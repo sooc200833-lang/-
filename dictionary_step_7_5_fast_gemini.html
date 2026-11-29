@@ -25643,6 +25643,7 @@ function ask(sys, user, max, raw){
 var SYS='너는 한국 웹툰·만화 작가를 돕는 기획 편집자다. 작가의 생각을 존중하고, 결정은 작가가 하도록 선택지를 준다. 한국어로 짧고 구체적으로 쓴다. 기존 작품을 베끼지 않는다.';
 function ctx(upto){ var o=[]; if(P.genre) o.push('장르: '+P.genre); if(P.idea) o.push('아이디어: '+P.idea); if(P.homage) o.push('오마주할 작품: '+P.homage);
   if(P.picks.length) o.push('고른 재료: '+P.picks.map(function(p){ return p.t+' 「'+p.n+'」'; }).join(', '));
+  var HI=homOk(); if(HI) o.push('오마주 작품 정리: '+String(HI.summary||'').slice(0,400)+((HI.borrow||[]).length?'\n빌려 올 것: '+HI.borrow.join(' / '):'')+((HI.change||[]).length?'\n바꿀 것: '+HI.change.join(' / '):''));
   if(P.rough) o.push('대략 아이디어: '+P.rough); if(P.hook) o.push('한 줄 훅: '+P.hook);
   var cs=P.cast.filter(function(c){ return c.name||c.lack||c.pers; }); if(cs.length && upto>3) o.push('캐릭터:\n'+cs.map(function(c){ return '- '+c.role+' '+(c.name||'(이름 미정)')+' / 성별 '+(c.gender||'-')+' / 나이 '+(c.age||'-')+' / 체격 '+(c.build||'-')+': 결핍 '+(c.lack||'-')+' / 성격 '+(c.pers||'-')+' / 외모 '+(c.look||'-')+' / 목표 '+(c.goal||'-')+(c.rel?' / 관계 '+c.rel:''); }).join('\n'));
   var L=P.line; if(upto>4 && (L.logline||L.start)) o.push('스토리라인: '+[L.logline, '시작 '+L.start, '전환 '+L.turn, '위기 '+L.crisis, '절정 '+L.climax, '결말 '+L.end].join(' / '));
@@ -25680,6 +25681,7 @@ genre:function(){ var G=genreList();
 idea:function(){ var F=P.found;
   return '<label class="small">아이디어</label>'+ta('idea', P.idea, 4, '예) 기억을 파는 가게. 주인공은 동생 병원비 때문에 자기 기억을 판다')+
     '<label class="small">오마주할 작품(선택) <input class="sq-in" data-f="homage" value="'+E(P.homage)+'" placeholder="예) 장송의 프리렌"></label>'+
+    (P.homage?'<div class="filterbar">'+aiBtn('hom','📖 이 작품 자세히 알아보기')+'</div>':'')+homHTML()+
     '<div class="filterbar">'+aiBtn('find','사전에서 재료 찾기')+'<button type="button" class="chip" data-a="img">🖼 그림으로 컷 연출 읽기</button></div>'+
     (F?'<p class="small">'+E(F.note||'')+'</p><div class="sq-cards">'+F.items.map(function(x,i){ var on=P.picks.some(function(p){ return p.n===x.n&&p.t===x.t; });
       return '<div class="sq-card'+(on?' on':'')+'"><label><input type="checkbox" data-pick="'+i+'"'+(on?' checked':'')+'> <span class="small">'+E(x.t)+'</span> <b>'+E(x.n)+'</b></label><p class="small">'+E(x.why||x.d||'')+'</p>'+
@@ -25744,6 +25746,14 @@ function render(){ var i=stepIdx(), s=SQ[i];
   root.innerHTML=head()+bar()+'<div class="sq-step"><h3>'+(i+1)+'. '+E(s[2])+'</h3><p class="small">'+E(s[3])+'</p>'+VIEW[s[0]]()+'</div><p class="small sq-msg" aria-live="polite"></p>'+nav(); }
 
 // ---------- 값 고치기 ----------
+function homOk(){ var H=P.homInfo; return H && H.for && P.homage && H.for.trim()===P.homage.trim() ? H : null; }   // 지금 적힌 오마주 작품의 자세한 정보
+function homHTML(){ var H=homOk(); if(!H) return ''; var sec=function(t,v){ return v?'<h4>'+t+'</h4><p class="small" style="white-space:pre-wrap">'+E(v)+'</p>':''; }, li=function(t,a){ return (a&&a.length)?'<h4>'+t+'</h4><ul class="small">'+a.map(function(x){ return '<li>'+E(x)+'</li>'; }).join('')+'</ul>':''; };
+  return '<details class="sq-card sq-hom" open><summary><b>📖 '+E(H.title||H.for)+'</b> <span class="small">'+E(H.info||'')+'</span></summary>'+
+    (H.web?'':'<p class="small">⚠ 웹 검색 없이 AI가 아는 내용으로 쓴 거라 틀린 곳이 있을 수 있어요. AI 연결에서 웹 검색을 켜면 더 정확해요.</p>')+
+    sec('줄거리', H.summary)+sec('세계관·배경', H.world)+
+    ((H.chars||[]).length?'<h4>주요 인물</h4><ul class="small">'+H.chars.map(function(c){ return '<li><b>'+E(c.name)+'</b>'+(c.role?' ('+E(c.role)+')':'')+' — '+E(c.desc||'')+'</li>'; }).join('')+'</ul>':'')+
+    sec('전개 흐름', H.flow)+sec('왜 재미있나', H.fun)+li('연출·그림 특징', H.tech)+li('쓰인 클리셰·장치', H.cliche)+li('빌려 올 만한 것', H.borrow)+li('바꿔야 할 것(베끼지 않게)', H.change)+
+    (H.src&&H.src.length&&typeof webSrcHTML==='function'?webSrcHTML(H.src):'')+'</details>'; }
 function syncGoal(){ var hero=P.cast.filter(function(c){ return c.role==='주인공'; })[0]; if(hero && P.fun && P.fun.goal) hero.goal=P.fun.goal; }   // 주인공 목표는 한 곳(목표·재미 요소)에서 정하고 캐릭터 칸에 넣는다
 function setPath(path, v){ var p=path.split('.'), o=P; for(var i=0;i<p.length-1;i++) o=o[p[i]]; o[p[p.length-1]]=(p[p.length-1]==='n')?Math.max(1,+v||1):v; }
 root.addEventListener('input', function(e){ var t=e.target, d=t.dataset;
@@ -25794,7 +25804,8 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     return ask(SYS, ctx(3)+'\n\n['+cc.role+'] 칸을 채운다. 이미 적힌 값은 살린다: '+JSON.stringify(cc)+'\n참고할 캐릭터 모티브(사전):\n'+cand.map(function(x){ return '- '+x.n+': '+x.d+' ('+x.m+')'; }).join('\n')+
       '\n\nJSON만: {"name":"이름","gender":"성별","age":"나이(숫자나 연령대)","build":"체격(키·몸집)","lack":"결핍","pers":"성격","look":"외모(그림으로 그릴 수 있게)","goal":"목표","rel":"다른 인물과 관계"}', 900).then(function(o){ ['name','gender','age','build','lack','pers','look','goal','rel'].forEach(function(k){ if(!cc[k] && o[k]) cc[k]=String(o[k]); }); }); }); return; }
   if(a==='find') return run(a, function(){
-    var pre=(P.homage && typeof webOn==='function' && webOn() && typeof webPlot==='function')?webPlot(P.homage,'작품',P.idea).then(function(t){ return aiIsErr(t)||/찾지 못함/.test(t)?'':t; }):Promise.resolve('');
+    var pre=(P.homage && typeof webOn==='function' && webOn() && typeof webPlot==='function')?webPlot(P.homage,'작품',P.idea).then(function(r){ return (!r||r.none||aiIsErr(r.text))?'':String(r.text||''); }):Promise.resolve('');
+    if(homOk()) pre=Promise.resolve(String(homOk().summary||'')+'\n'+String(homOk().flow||''));
     return pre.then(function(plot){ var text=[P.genre, P.idea, P.homage, plot].join(' '), cand=sqFind(text);
       if(!cand.length){ P.found={note:'사전에서 가까운 항목을 못 찾았어요. 아이디어를 조금 더 구체적으로 적어 주세요.', items:[], chars:[], tech:[]}; return; }
       return ask(SYS, ctx(1)+(plot?'\n오마주 작품 줄거리(웹): '+plot.slice(0,1200):'')+'\n\n사전 후보(번호. [종류] 이름: 뜻):\n'+cand.map(function(x,i){ return (i+1)+'. ['+x.t+'] '+x.n+': '+String(x.d).slice(0,80); }).join('\n')+
@@ -25802,6 +25813,17 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
         .then(function(o){ var items=(o.picks||[]).map(function(p){ var x=cand[(+p.i||0)-1]; return x?{t:x.t, n:x.n, d:x.d, why:p.why}:null; }).filter(Boolean);
           cand.forEach(function(x){ if(!items.some(function(y){ return y.n===x.n&&y.t===x.t; }) && items.length<16) items.push({t:x.t, n:x.n, d:x.d}); });
           P.found={note:o.note||'', items:items, chars:o.chars||[], tech:o.tech||[]}; }); }); });
+  if(a==='hom'){ if(!P.homage||!P.homage.trim()){ msg('오마주할 작품 이름을 먼저 적어 주세요.'); return; }
+    return run(a, function(){ var name=P.homage.trim(), useWeb=typeof webOn==='function' && webOn() && typeof webPlot==='function';
+      var pre=useWeb?webPlot(name,'작품',P.idea).then(function(r){ return r||{}; }, function(){ return {}; }):Promise.resolve({});
+      return pre.then(function(r){ var plot=(r && !r.none && r.text && !aiIsErr(r.text))?String(r.text):'';
+        return ask('너는 만화·웹툰·애니·소설에 밝은 작품 분석가다. 작가가 이 작품을 오마주해 새 만화를 만들려 한다. 작품을 길고 자세하게 정리하되, 대사나 본문을 그대로 옮기지 않고 네 말로 요약한다. 확실하지 않은 사실은 「~로 알려져 있다」처럼 조심해서 쓰거나 뺀다. 한국어.',
+          '작품: 《'+name+'》'+(P.genre?'\n작가가 만들 만화 장르: '+P.genre:'')+(P.idea?'\n작가의 아이디어: '+P.idea:'')+(plot?'\n\n[웹에서 찾은 줄거리 — 이것을 사실의 기준으로 삼는다]\n'+plot.slice(0,3000):'')+
+          '\n\n동명 작품이 여럿이면 가장 널리 알려진 것. 모르는 작품이면 summary에 「잘 모르는 작품」이라고만 쓴다.\nJSON만: {"title":"정식 제목","info":"매체 · 연도 · 작가(아는 만큼)","summary":"줄거리를 처음부터 결말까지 12~20문장","world":"세계관·배경·규칙 4~6문장","chars":[{"name":"이름","role":"역할","desc":"성격·결핍·목표·변화 2문장"}],"flow":"전개 흐름(도입·전환·위기·절정·결말이 어떻게 이어지나) 5~8문장","fun":"독자가 빠져드는 이유·훅 4~6문장","tech":["연출·그림·컷 특징"],"cliche":["쓰인 클리셰·장치"],"borrow":["작가가 빌려 올 만한 것(작가의 아이디어와 연결)"],"change":["베끼지 않으려면 바꿔야 할 것"]}', 6000)
+        .then(function(o){ var A=function(x,n){ return (Array.isArray(x)?x:[]).map(String).filter(Boolean).slice(0,n); };
+          P.homInfo={for:name, web:!!plot, src:(r&&r.sources)||[], title:String(o.title||name), info:String(o.info||''), summary:String(o.summary||''), world:String(o.world||''), flow:String(o.flow||''), fun:String(o.fun||''),
+            chars:(Array.isArray(o.chars)?o.chars:[]).filter(function(c){ return c&&c.name; }).slice(0,8).map(function(c){ return {name:String(c.name), role:String(c.role||''), desc:String(c.desc||'')}; }),
+            tech:A(o.tech,8), cliche:A(o.cliche,10), borrow:A(o.borrow,6), change:A(o.change,6)}; }); }); }); }
   if(a==='polish') return run(a, function(){ return ask(SYS, ctx(2)+'\n\n위 재료로 이 만화의 대략 아이디어를 한 단락(5~7문장)으로 정리한다. 작가가 적은 내용을 우선한다.\nJSON만: {"rough":"한 단락","hook":"한 줄 훅","ask":"작가가 정해야 할 것 한 가지"}', 1400).then(function(o){ if(o.rough) P.rough=o.rough; P.hook=o.hook||''; P.roughAsk=o.ask||''; }); });
   if(a==='qs') return run(a, function(){ return ask(SYS, ctx(5)+'\n\n이야기 뼈대를 만들기 전에 작가가 직접 정해야 하는 갈림길을 질문 4개로 묻는다. 주인공 목표·재미 요소는 이미 정했으니 다시 묻지 않는다(결말의 방향, 목표를 이루는 대가, 관계의 끝, 숨긴 진실, 결말의 감정 같은 것). 답을 유도하지 말고 선택지를 짧게 예로 든다.\nJSON만: {"qs":["질문"]}', 900).then(function(o){ P.line.qs=(o.qs||[]).slice(0,5); P.line.ans=[]; }); });
   if(a==='line'){ var ans=P.line.ans.filter(function(x){ return x&&x.trim(); }); if(ans.length<2){ msg('질문에 두 개 이상 답해 주세요. 작가의 결정이 이야기의 중심이에요.'); return; }
