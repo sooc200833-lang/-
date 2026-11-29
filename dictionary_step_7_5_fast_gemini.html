@@ -17447,7 +17447,7 @@ function ctLookSafe(nm){ try{ return ctLook(nm); }catch(e){ return ''; } }
 function chGptOne(x, k, n){
   var h=x.sheet||{};
   return '⚠ OUTPUT: a PNG with a FULLY TRANSPARENT background (alpha channel) — no background color, no floor, no shadow. This is a cut-out sheet.\n'+(n>1?'[Character '+k+' of '+n+'] ':'')+'Draw ONE image: a character reference sheet for '+x.name+'.\n'+
-    'Appearance: '+chLookEn(x)+'\n'+(h.pers?'Personality (show it in posture and expressions): '+h.pers+'\n':'')+(x.role?'Role: '+x.role+'\n':'')+
+    'Appearance: '+chLookEn(x)+'\n'+'HAIR: draw exactly the hairstyle, bangs and hair color written in Appearance. Do NOT default to side-swept bangs or hair parted to one side unless it is written.\n'+(h.pers?'Personality (show it in posture and expressions): '+h.pers+'\n':'')+(x.role?'Role: '+x.role+'\n':'')+
     'LAYOUT (exactly 2 rows): TOP ROW = 4 full-body figures (front, 3/4, side, back), same height. BOTTOM ROW = 6 FACE CLOSE-UPS (head only: from the top of the hair down to the chin — NO neck, NO shoulders, NO body), facing the viewer, the face filling each cell, all heads the same size and level — in this order: neutral, smile, angry, sad, surprised, '+(h.fear?'scared':'embarrassed')+'. Every figure and head is separated by wide clear empty gaps — nothing touches or overlaps, no ground shadows.\n'+
     'Korean webtoon style, clean line art, flat colors, TRANSPARENT background (PNG with alpha channel; if transparency is impossible, use flat pure white #FFFFFF with no texture, no shadow, no gradient), NO text, NO names, NO labels. Keep outfit and colors identical in every view.';
 }
@@ -25674,6 +25674,18 @@ function epSel(){ if(!P.eps.length) return '<p class="small">먼저 「화 줄�
   return '<label class="small">화 <select data-a="cur">'+P.eps.map(function(e,i){ return '<option value="'+i+'"'+(i===P.cur?' selected':'')+'>'+(i+1)+'화 '+E(e.title||'')+'</option>'; }).join('')+'</select></label>'; }
 function ep(){ return P.eps[Math.min(P.cur, P.eps.length-1)]||null; }
 
+// 외모 뽑기(2026-11-29): 캐릭터 그림 부품(FIG_SEL·FIG_CHK)과 사전 CHARS의 「외모」 모티브를 응용. 작가가 후보를 보고 고른다
+var LK=[['hair','머리 모양',['짧은 커트','투블럭','울프컷','짧은 곱슬','단발','곱슬 단발','턱선 단발','중단발','긴 생머리','웨이브 장발','포니테일','하이 포니테일','트윈테일','땋은 머리','반묶음','올림머리 똥머리','삐죽삐죽한 머리','부스스한 머리','한쪽만 긴 머리','민머리','뒤로 넘긴 머리','짧게 묶은 장발']],
+  ['bangs','앞머리',['이마를 드러냄','일자 앞머리','가운데 가르마','짧은 앞머리','눈을 가리는 앞머리','들쭉날쭉한 앞머리','옆으로 넘긴 앞머리','잔머리만 내림']],
+  ['color','머리색',['새까만 흑발','짙은 갈색','밝은 갈색','금발','은발','백발','붉은 머리','푸른빛 도는 검정','회색','투톤(안쪽만 다른 색)','앞머리 한 줄 브릿지','끝만 물든 머리']],
+  ['build','체형',['작고 마름','작고 통통','보통 키 마름','보통','다부짐','큰 키 마름','큰 키 근육질','어깨 넓음','구부정한 장신']],
+  ['outfit','옷',['교복','교복 위 후드','정장','헐렁한 후드티','작업복','앞치마','긴 코트','가죽 재킷','트레이닝복','니트 조끼','셔츠 소매 걷음','망토','로브','제복','한복풍 옷','낡은 외투']],
+  ['mark','눈에 띄는 것',['안경','동그란 안경','한쪽 귀걸이','머리 위 삐침','눈 밑 그늘','얼굴 흉터','반창고','붕대','목도리','헤어핀','머리끈을 손목에','한쪽 이어폰','모자','주근깨','점','송곳니','손가락 반지','큰 가방']]];
+function lkMarks(){ var m=LK[5][2].slice(); try{ (typeof CHARS!=='undefined'?CHARS:[]).forEach(function(r){ if(r[0]==='외모' && /눈매|소품|흔적/.test(r[1]) && m.indexOf(r[2])<0) m.push(r[2]); }); }catch(e){} return m; }
+function lkText(o){ return [o.color&&o.hair?o.color+' '+o.hair:(o.hair||o.color), o.bangs, o.build, o.outfit, o.mark].filter(Boolean).join(', '); }
+function lkRoll(c){ var used=P.cast.filter(function(q){ return q!==c; }).map(function(q){ return q.look||''; }).join(' '), marks=lkMarks(), out=[], tries=0;
+  while(out.length<3 && tries++<60){ var o={}; LK.forEach(function(p){ var pool=(p[0]==='mark'?marks:p[2]).filter(function(v){ return used.indexOf(v)<0 && !out.some(function(x){ return x[p[0]]===v; }); }); o[p[0]]=rnd(pool.length?pool:p[2]); }); out.push(o); }
+  return out; }
 var STF=['logline:한 줄','start:시작','turn:전환','crisis:위기','climax:절정','end:결말 방향(정하지 않아도 됨)','e1open:1화 첫 장면','e1show:1화에서 꼭 보여 줄 것','e1event:1화의 사건','e1end:1화가 끝나는 순간(마지막 컷)','ep1:1화 메모(예전 칸)'];
 var STP={e1open:'예) 새벽, 기억 상점 앞에 줄 선 사람들 사이에 하루가 서 있다', e1show:'예) 하루의 결핍(동생 병원비) · 기억은 팔면 돌아오지 않는다는 규칙', e1event:'예) 하루가 처음으로 「행복한 기억」 하나를 판다', e1end:'예) 판 기억 속에서 낯선 소녀가 하루의 이름을 부른다'};
 function ep1Text(L){ L=L||P.line; return [L.e1open&&('첫 장면 '+L.e1open), L.e1show&&('꼭 보여 줄 것 '+L.e1show), L.e1event&&('사건 '+L.e1event), L.e1end&&('끝 '+L.e1end), L.ep1].filter(Boolean).join(' / '); }
@@ -25702,6 +25714,8 @@ cast:function(){
     return '<div class="sq-card sq-ch"><div class="filterbar"><select data-c="'+i+'" data-k="role">'+ROLES.concat(ROLES.indexOf(c.role)<0?[c.role]:[]).map(function(r){ return '<option'+(r===c.role?' selected':'')+'>'+E(r)+'</option>'; }).join('')+'</select>'+
       aiBtn('ch'+i,'AI 제안')+'<button type="button" class="chip" data-a="sheet'+i+'">🖌 GPT 시트</button><label class="chip sv-up">'+(art?'시트 바꾸기':'📥 시트 넣기')+'<input type="file" accept="image/*" hidden data-art="'+i+'"></label>'+
       '<button type="button" class="chip" data-a="tocast'+i+'">등장인물에 저장</button><button type="button" class="chip" data-a="rm'+i+'">빼기</button></div>'+
+      '<div class="filterbar"><button type="button" class="chip" data-a="lk'+i+'">🎲 외모 뽑기</button>'+aiBtn('lkai'+i,'스토리에 맞게 외모 추천')+'</div>'+
+      ((c.lookRoll||[]).length?'<div class="sq-cards">'+c.lookRoll.map(function(o,j){ return '<div class="sq-card"><p class="small">'+LK.map(function(p){ return o[p[0]]?'<b>'+p[1]+'</b> '+E(o[p[0]]):''; }).filter(Boolean).join('<br>')+'</p>'+(o.why?'<p class="small">→ '+E(o.why)+'</p>':'')+'<button type="button" class="chip ct-go" data-lkpick="'+i+':'+j+'">이 외모로</button></div>'; }).join('')+'</div>':'')+
       (art?'<img class="sq-art" alt="'+E(c.name)+' 시트" src="'+art+'">':'')+
       F('name','이름')+F('gender','성별','예) 여')+F('age','나이','예) 17')+F('build','체격','예) 마른 편, 165cm')+F('lack','결핍','무엇이 비어 있나')+F('pers','성격')+F('look','외모')+F('goal','목표', c.role==='주인공'?'다음 단계(목표·재미 요소)에서 정하면 여기 들어가요':'')+F('rel','관계','다른 인물과')+'</div>'; }).join('')+'</div>'+
     '<div class="filterbar"><button type="button" class="chip" data-a="addch">＋ 인물 추가</button></div>'; },
@@ -25816,6 +25830,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     if(!slot){ slot={role:c.role||'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}; P.cast.push(slot); } ['gender','age','build','lack','pers','look','goal'].forEach(function(k){ if(!slot[k]) slot[k]=c[k]||''; }); save(); msg('「'+slot.role+'」 칸에 넣었어요.'); return; }
   if(d.mv!=null){ var i=+d.mv, j=i+(+d.d); if(j<0||j>=P.eps.length) return; var tmp=P.eps[i]; P.eps[i]=P.eps[j]; P.eps[j]=tmp; save(); render(); return; }
   if(d.sg){ var sr=P.structRec||{}, sv=sr[d.sg]||''; if(d.how==='set') P.line[d.sg]=sv; else if(d.how==='add') P.line[d.sg]=(P.line[d.sg]?P.line[d.sg]+'\n':'')+sv; delete sr[d.sg]; save(); render(); return; }
+  if(d.lkpick){ var lp=d.lkpick.split(':'), lc=P.cast[+lp[0]], lo=lc&&(lc.lookRoll||[])[+lp[1]]; if(!lo) return; lc.look=lkText(lo); if(!lc.build && lo.build) lc.build=lo.build; lc.lookParts=lo; lc.lookRoll=[]; save(); render(); return; }
   if(d.wadd!=null){ var wr=P.world.rec.splice(+d.wadd,1)[0]; if(wr) P.world.items.push(wr); save(); render(); return; }
   if(d.wrm!=null){ P.world.items.splice(+d.wrm,1); save(); render(); return; }
   if(d.newch){ var np=d.newch.split(':'), nc=((P.eps[+np[0]]||{}).newch||[])[+np[1]]; if(!nc) return; if(P.cast.some(function(c){ return nc.name && c.name===nc.name; })){ msg('「'+nc.name+'」은(는) 이미 캐릭터에 있어요.'); return; }
@@ -25835,6 +25850,14 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
   if(a==='addw'){ P.world.items.push({n:'', kind:'장소', d:'', when:'now', at:''}); save(); render(); return; }
   if(a==='addep'){ P.eps.push({title:'', sum:'', arc:''}); save(); render(); return; }
   var m;
+  if((m=a.match(/^lk(\d+)$/))){ var lkc=P.cast[+m[1]]; lkc.lookRoll=lkRoll(lkc); save(); render(); return; }
+  if((m=a.match(/^lkai(\d+)$/))){ var la=P.cast[+m[1]], lothers=P.cast.filter(function(q){ return q!==la && q.look; }); return run(a, function(){
+    return ask(SYS, ctx(6)+'\n\n['+(la.name||la.role)+'('+la.role+')] 외모를 정한다. 이 인물: '+JSON.stringify({gender:la.gender, age:la.age, build:la.build, lack:la.lack, pers:la.pers, goal:la.goal, rel:la.rel})+
+      (lothers.length?'\n다른 인물 외모(겹치지 않게):\n'+lothers.map(function(q){ return '- '+(q.name||q.role)+': '+q.look; }).join('\n'):'')+
+      '\n\n아래 부품표에서만 골라 서로 다른 조합 3개. 성격·결핍·처지·세계관이 드러나게, 이야기 속 장면에서 이 인물을 한눈에 알아보게. 마지막 「눈에 띄는 것」은 목록에서 하나.\n'+LK.map(function(p){ return p[1]+'('+p[0]+'): '+(p[0]==='mark'?lkMarks():p[2]).join(' / '); }).join('\n')+
+      '\nJSON만: {"looks":[{"hair":"","bangs":"","color":"","build":"","outfit":"","mark":"","why":"이 이야기에서 왜 어울리는지 한 줄"}]}', 1400)
+    .then(function(o){ var ok=function(k,v){ var pool=k==='mark'?lkMarks():(LK.filter(function(p){ return p[0]===k; })[0]||[,,[]])[2]; return pool.indexOf(v)>-1?v:''; };
+      la.lookRoll=(o.looks||[]).slice(0,3).map(function(x){ var r={why:String(x.why||'')}; LK.forEach(function(p){ r[p[0]]=ok(p[0], String(x[p[0]]||'')); }); return r; }).filter(function(r){ return r.hair||r.outfit; }); }); }); }
   if((m=a.match(/^rm(\d+)$/))){ P.cast.splice(+m[1],1); save(); render(); return; }
   if((m=a.match(/^tocast(\d+)$/))){ var c2=P.cast[+m[1]]; if(!c2.name){ msg('이름을 먼저 적어 주세요.'); return; } var r=window.__castUpsert?window.__castUpsert({name:c2.name, role:c2.role, desc:[c2.gender&&('성별 '+c2.gender),c2.age&&('나이 '+c2.age),c2.build&&('체격 '+c2.build),'결핍 '+c2.lack,'성격 '+c2.pers,'외모 '+c2.look,'목표 '+c2.goal].filter(function(x){ return x && !/ $/.test(x); }).join(' / ')}):''; msg(r==='new'?'등장인물에 새로 넣었어요.':r==='upd'?'등장인물에 이미 있어 빈 칸만 채웠어요.':'등장인물 페이지를 쓸 수 없어요.'); return; }
   if((m=a.match(/^sheet(\d+)$/))){ var c3=P.cast[+m[1]]; var q=window.__ctSheetPrompt?window.__ctSheetPrompt({name:c3.name||c3.role, role:c3.role, note:[c3.gender, c3.age&&(c3.age+'살'), c3.build, c3.look].filter(Boolean).join(', '), sheet:{pers:c3.pers, look:[c3.gender, c3.age&&(c3.age+'살'), c3.build, c3.look].filter(Boolean).join(', '), fear:'', want:c3.goal}}):'';
@@ -25842,7 +25865,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     copyOpen(q, '캐릭터 시트'); return; }
   if((m=a.match(/^ch(\d+)$/))){ var ci=+m[1], cc=P.cast[ci]; run(a, function(){ var cand=sqFind([cc.role, cc.lack, cc.pers, P.rough, P.idea, P.line.start, P.line.turn].join(' ')).filter(function(x){ return x.t==='캐릭터 모티브'; }).slice(0,12), others=P.cast.filter(function(q){ return q!==cc && (q.name||q.look); });
     return ask(SYS, ctx(6)+(P.eps.length?'\n지금까지의 화: '+P.eps.slice(-3).map(function(e){ return (e.title||'')+' — '+String(e.syn||e.sum||'').slice(0,150); }).join(' / '):'')+'\n\n['+cc.role+'] 칸을 채운다. 이미 적힌 값은 살린다: '+JSON.stringify(cc)+'\n\n규칙: 위의 줄거리 흐름(전체 구조·1화·세계관)에서 이 인물이 맡는 역할을 먼저 정하고, 결핍·성격·목표·관계가 그 흐름과 이어지게 쓴다. 외모는 성격·직업·처지·세계관이 드러나게 쓰고, 머리 모양·길이·색, 체형, 옷, 눈에 띄는 특징 하나를 구체적으로. 흔한 기본값(한쪽으로 내린 앞머리, 단정한 흑발 같은 것)으로 때우지 않는다.'+(others.length?'\n다른 인물 외모(겹치지 않게 — 머리 모양·실루엣·색을 다르게):\n'+others.map(function(q){ return '- '+(q.name||q.role)+': '+(q.look||'-'); }).join('\n'):'')+'\n참고할 캐릭터 모티브(사전):\n'+cand.map(function(x){ return '- '+x.n+': '+x.d+' ('+x.m+')'; }).join('\n')+
-      '\n\nJSON만: {"name":"이름","gender":"성별","age":"나이(숫자나 연령대)","build":"체격(키·몸집)","lack":"결핍","pers":"성격","look":"외모(그림으로 그릴 수 있게)","goal":"목표","rel":"다른 인물과 관계"}', 900).then(function(o){ ['name','gender','age','build','lack','pers','look','goal','rel'].forEach(function(k){ if(!cc[k] && o[k]) cc[k]=String(o[k]); }); }); }); return; }
+      '\n\n외모는 쓰지 않는다(작가가 「외모 뽑기」로 정한다).\nJSON만: {"name":"이름","gender":"성별","age":"나이(숫자나 연령대)","build":"체격(키·몸집)","lack":"결핍","pers":"성격","goal":"목표","rel":"다른 인물과 관계"}', 900).then(function(o){ ['name','gender','age','build','lack','pers','goal','rel'].forEach(function(k){ if(!cc[k] && o[k]) cc[k]=String(o[k]); }); }); }); return; }
   if(a==='find') return run(a, function(){
     var pre=(P.homage && typeof webOn==='function' && webOn() && typeof webPlot==='function')?webPlot(P.homage,'작품',P.idea).then(function(r){ return (!r||r.none||aiIsErr(r.text))?'':String(r.text||''); }):Promise.resolve('');
     if(homOk()) pre=Promise.resolve(String(homOk().summary||'')+'\n'+String(homOk().flow||''));
