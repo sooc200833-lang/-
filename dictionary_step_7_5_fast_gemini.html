@@ -25686,6 +25686,19 @@ function lkText(o){ return [o.color&&o.hair?o.color+' '+o.hair:(o.hair||o.color)
 function lkRoll(c){ var used=P.cast.filter(function(q){ return q!==c; }).map(function(q){ return q.look||''; }).join(' '), marks=lkMarks(), out=[], tries=0;
   while(out.length<3 && tries++<60){ var o={}; LK.forEach(function(p){ var pool=(p[0]==='mark'?marks:p[2]).filter(function(v){ return used.indexOf(v)<0 && !out.some(function(x){ return x[p[0]]===v; }); }); o[p[0]]=rnd(pool.length?pool:p[2]); }); out.push(o); }
   return out; }
+// 다음 화 클리셰 뽑기(2026-11-29): 1~2개 랜덤(장르로 거름) → 쓸 것 체크 → 「비틀기」 3안 중 고르거나 직접 → 다음 화 후보가 이걸 토대로
+function nclList(no){ var X=P.ncl; return (X && X.no===no) ? X.list : []; }
+function nclHTML(no){ var Ls=nclList(no);
+  return '<h4>이번 화 클리셰 <span class="small">(사전에서 뽑기 — 고르고 비틀면 후보가 이걸로 만들어져요)</span></h4><div class="filterbar"><button type="button" class="chip" data-a="nclroll">🎲 클리셰 '+(Ls.length?'다시 ':'')+'뽑기</button>'+(Ls.length?'<button type="button" class="chip" data-a="nclmore">＋ 하나 더</button>':'')+'</div>'+
+    (Ls.length?'<div class="sq-cards">'+Ls.map(function(x,i){ return '<div class="sq-card'+(x.on?' on':'')+'"><label><input type="checkbox" data-nclon="'+i+'"'+(x.on?' checked':'')+'> <b>'+E(x.n)+'</b></label> <span class="small">'+E(x.g||'')+'</span><p class="small">'+E(String(x.d||'').slice(0,110))+'</p>'+
+      '<div class="filterbar">'+aiBtn('ncltw'+i, x.tw&&x.tw.length?'다른 비틀기':'비틀기')+'</div>'+
+      ((x.tw||[]).length?x.tw.map(function(t,j){ return '<button type="button" class="chip'+(x.pick===j?' on':'')+'" data-nclpick="'+i+':'+j+'" aria-pressed="'+(x.pick===j)+'" style="text-align:left;white-space:normal">'+E(t)+'</button>'; }).join(''):'')+
+      '<input class="sq-in" data-nclmine="'+i+'" value="'+E(x.mine||'')+'" placeholder="직접 비틀기 (적으면 이걸 씀)" style="width:100%;box-sizing:border-box;margin-top:.3rem"></div>'; }).join('')+'</div>':''); }
+function nclPrompt(no){ var on=nclList(no).filter(function(x){ return x.on; }); if(!on.length) return '';
+  return '\n\n[이번 화에 쓸 클리셰 — 후보마다 반드시 넣고, 비튼 방향대로 쓴다]\n'+on.map(function(x){ var tw=x.mine||(x.pick!=null&&x.tw?x.tw[x.pick]:''); return '- 「'+x.n+'」: '+String(x.d||'').slice(0,100)+(tw?' → 비틀기: '+tw:' (비틀지 않고 그대로)'); }).join('\n'); }
+function nclPick(n){ var g=P.genre||'', have=(P.ncl&&P.ncl.list||[]).map(function(x){ return x.n; }), used=[]; P.eps.forEach(function(e){ (e.ncl||[]).forEach(function(x){ used.push(x); }); });
+  var pool=ROWS.filter(function(r){ return r[0] && have.indexOf(r[0])<0 && used.indexOf(r[0])<0 && (!g || String(r[1]).indexOf(g)>-1 || g.indexOf(String(r[1]))>-1); }); if(pool.length<5) pool=ROWS.filter(function(r){ return r[0] && have.indexOf(r[0])<0; });
+  var out=[]; while(out.length<n && pool.length){ var k=Math.floor(Math.random()*pool.length), r=pool.splice(k,1)[0]; out.push({n:r[0], g:r[1], d:r[8], on:true, tw:[], pick:null, mine:''}); } return out; }
 var STF=['logline:한 줄','start:시작','turn:전환','crisis:위기','climax:절정','end:결말 방향(정하지 않아도 됨)','e1open:1화 첫 장면','e1show:1화에서 꼭 보여 줄 것','e1event:1화의 사건','e1end:1화가 끝나는 순간(마지막 컷)','ep1:1화 메모(예전 칸)'];
 var STP={e1open:'예) 새벽, 기억 상점 앞에 줄 선 사람들 사이에 하루가 서 있다', e1show:'예) 하루의 결핍(동생 병원비) · 기억은 팔면 돌아오지 않는다는 규칙', e1event:'예) 하루가 처음으로 「행복한 기억」 하나를 판다', e1end:'예) 판 기억 속에서 낯선 소녀가 하루의 이름을 부른다'};
 function ep1Text(L){ L=L||P.line; return [L.e1open&&('첫 장면 '+L.e1open), L.e1show&&('꼭 보여 줄 것 '+L.e1show), L.e1event&&('사건 '+L.e1event), L.e1end&&('끝 '+L.e1end), L.ep1].filter(Boolean).join(' / '); }
@@ -25762,7 +25775,7 @@ syn:function(){ var e=ep(), first=!(P.eps[0]&&P.eps[0].syn), no=first?1:P.eps.le
       '<h4>이 화에 쓸 클리셰·연출 <span class="small">(사전 항목에서만)</span></h4><div class="filterbar">'+aiBtn('epcl','사전에서 추천')+'</div>'+
       ((e.cl||[]).length?'<div class="sq-cards">'+e.cl.map(function(x){ return '<div class="sq-card"><span class="small">'+E(x.t)+'</span> <b>'+E(x.n)+'</b><p class="small">'+E(String(x.d||'').slice(0,90))+'</p><p class="small">→ '+E(x.how||'')+'</p></div>'; }).join('')+'</div>':''):'')+
       '<h4>다음 화 이어가기 ('+no+'화)</h4>';
-  return top+'<label class="small">'+(first?'1화에 대강 넣고 싶은 것 (비워도 돼요 — 전체 구조의 「1화 범위」 네 칸을 써요)':no+'화에 대강 넣고 싶은 것 (비워도 돼요)')+'</label>'+ta('draft', P.draft, 3, first?'예) 주인공이 처음 기억을 파는 장면으로 시작, 끝에 첫사랑 얼굴이 기억 속에 보인다':'예) 라이벌 첫 등장, 상점의 규칙 하나가 밝혀진다')+
+  return top+nclHTML(no)+'<label class="small">'+(first?'1화에 대강 넣고 싶은 것 (비워도 돼요 — 전체 구조의 「1화 범위」 네 칸을 써요)':no+'화에 대강 넣고 싶은 것 (비워도 돼요)')+'</label>'+ta('draft', P.draft, 3, first?'예) 주인공이 처음 기억을 파는 장면으로 시작, 끝에 첫사랑 얼굴이 기억 속에 보인다':'예) 라이벌 첫 등장, 상점의 규칙 하나가 밝혀진다')+
     '<div class="filterbar">'+aiBtn('cands', no+'화 후보 2~3개')+'</div>'+
     (C&&C.no===no&&(C.list||[]).length?'<div class="sq-cards">'+C.list.map(function(c,i){ return '<div class="sq-card"><b>'+E(c.title)+'</b>'+(c.arc?' <span class="small">흐름: '+E(c.arc)+(c.arcNew?' (새 흐름)':'')+'</span>':'')+'<p class="small">'+E(c.sum)+'</p>'+
       ((c.reveal||[]).length?'<p class="small">공개할 설정: '+c.reveal.map(E).join(', ')+'</p>':'')+((c.newch||[]).length?'<p class="small">새 인물: '+c.newch.map(function(x){ return E(x.name||x.role); }).join(', ')+'</p>':'')+(c.hook?'<p class="small">끝의 훅: '+E(c.hook)+'</p>':'')+
@@ -25802,6 +25815,7 @@ root.addEventListener('input', function(e){ var t=e.target, d=t.dataset;
   if(d.arc!=null){ P.serial.arcs[+d.arc][d.k]=(d.k==='from'||d.k==='to')?+t.value:t.value; save(); return; }
   if(d.ep!=null){ P.eps[+d.ep][d.k]=t.value; save(); return; }
   if(d.w!=null && d.k){ P.world.items[+d.w][d.k]=t.value; save(); if(t.tagName==='SELECT') render(); return; }
+  if(d.nclmine!=null){ var nm=(P.ncl&&P.ncl.list||[])[+d.nclmine]; if(nm){ nm.mine=t.value; save(); } return; }
   if(d.sc!=null){ var e2=ep(); if(!e2) return; var sc=e2.scenes[+d.sc]; if(d.k==='lines') sc.lines=t.value.split('\n').filter(Boolean); else sc[d.k]=t.value; save(); } });
 root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
   if(t.classList.contains('sq-open')){ var L=list(); if(t.value && L[t.value]){ save(true); P=Object.assign(blank(), sqV2(L[t.value])); save(true); render(); } return; }
@@ -25809,16 +25823,17 @@ root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
   if(d.c!=null && d.k==='role'){ P.cast[+d.c].role=t.value; save(); return; }
   if(d.pick!=null){ var x=P.found.items[+d.pick]; P.picks=P.picks.filter(function(p){ return !(p.n===x.n&&p.t===x.t); }); if(t.checked) P.picks.push({t:x.t, n:x.n, d:x.d, why:x.why}); save(); render(); return; }
   if(d.use!=null){ P.adv.use[+d.use].on=t.checked; save(); render(); return; }
+  if(d.nclon!=null){ var no2=(P.ncl&&P.ncl.list||[])[+d.nclon]; if(no2){ no2.on=t.checked; save(); render(); } return; }
   if(d.wshown!=null){ var wi=P.world.items[+d.wshown]; wi.shown=t.checked; if(!t.checked) delete wi.shownEp; save(); render(); return; }
   if(d.art!=null || d.bgart!=null){ var f=t.files&&t.files[0]; if(!f||!window.__ppArt) return; var r=new FileReader(); r.onload=function(){ var id='sq'+Date.now().toString(36);
     window.__ppArt.put(id, r.result).then(function(){ if(d.art!=null) P.cast[+d.art].art=id; else { var e3=ep(); if(e3) e3.scenes[+d.bgart].art=id; } save(); render(); }); }; r.readAsDataURL(f); } });
 function pickCand(i){ var C=P.cands, c=C&&C.list&&C.list[i]; if(!c||BUSY) return; var no=C.no, first=no===1, prev=first?null:P.eps[P.eps.length-1];
-  run('pick'+i, function(){ return ask(SYS, ctx(first?6:7)+(prev?'\n\n[바로 앞 화 줄거리]\n'+String(prev.syn||'').slice(0,1500):'')+'\n\n[작가 메모]\n'+(P.draft||'(없음)')+'\n\n고른 '+no+'화 후보: 「'+c.title+'」 '+c.sum+(c.reveal.length?'\n이번 화에 공개할 설정: '+c.reveal.join(', '):'')+(c.newch.length?'\n새 인물: '+c.newch.map(function(x){ return (x.name||x.role)+'('+x.desc+')'; }).join(', '):'')+(c.hook?'\n끝의 훅: '+c.hook:'')+
+  run('pick'+i, function(){ return ask(SYS, ctx(first?6:7)+(prev?'\n\n[바로 앞 화 줄거리]\n'+String(prev.syn||'').slice(0,1500):'')+nclPrompt(no)+'\n\n[작가 메모]\n'+(P.draft||'(없음)')+'\n\n고른 '+no+'화 후보: 「'+c.title+'」 '+c.sum+(c.reveal.length?'\n이번 화에 공개할 설정: '+c.reveal.join(', '):'')+(c.newch.length?'\n새 인물: '+c.newch.map(function(x){ return (x.name||x.role)+'('+x.desc+')'; }).join(', '):'')+(c.hook?'\n끝의 훅: '+c.hook:'')+
     '\n\n이 화의 줄거리를 장면 순서대로 8~14문장. 마지막은 다음 화로 넘기는 훅.\nJSON만: {"syn":"줄거리"}', 2400).then(function(o){
-      var e={title:c.title, sum:c.sum, arc:c.arc, syn:String(o.syn||c.sum), reveal:c.reveal.slice(), newch:c.newch.slice()};
+      var e={title:c.title, sum:c.sum, arc:c.arc, syn:String(o.syn||c.sum), reveal:c.reveal.slice(), newch:c.newch.slice(), ncl:nclList(no).filter(function(x){ return x.on; }).map(function(x){ return x.n; })};
       if(first){ P.eps[0]=Object.assign({}, P.eps[0]||{}, e); P.cur=0; } else { P.eps.push(e); P.cur=P.eps.length-1; }
       c.reveal.forEach(function(n){ P.world.items.forEach(function(x){ if(x.n===n){ x.shown=true; x.shownEp=no; } }); });
-      P.cands=null; P.draft=''; }); }); }
+      P.cands=null; P.draft=''; P.ncl=null; }); }); }
 function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q.slice(0,6000)); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
 root.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||!root.contains(b)) return; var d=b.dataset;
   if(d.go!=null){ save(); P.step=+d.go; save(); render(); root.scrollIntoView({block:'start'}); return; }
@@ -25830,6 +25845,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     if(!slot){ slot={role:c.role||'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}; P.cast.push(slot); } ['gender','age','build','lack','pers','look','goal'].forEach(function(k){ if(!slot[k]) slot[k]=c[k]||''; }); save(); msg('「'+slot.role+'」 칸에 넣었어요.'); return; }
   if(d.mv!=null){ var i=+d.mv, j=i+(+d.d); if(j<0||j>=P.eps.length) return; var tmp=P.eps[i]; P.eps[i]=P.eps[j]; P.eps[j]=tmp; save(); render(); return; }
   if(d.sg){ var sr=P.structRec||{}, sv=sr[d.sg]||''; if(d.how==='set') P.line[d.sg]=sv; else if(d.how==='add') P.line[d.sg]=(P.line[d.sg]?P.line[d.sg]+'\n':'')+sv; delete sr[d.sg]; save(); render(); return; }
+  if(d.nclpick){ var pp=d.nclpick.split(':'), px=(P.ncl&&P.ncl.list||[])[+pp[0]]; if(px){ px.pick=(px.pick===+pp[1])?null:+pp[1]; px.on=true; save(); render(); } return; }
   if(d.lkpick){ var lp=d.lkpick.split(':'), lc=P.cast[+lp[0]], lo=lc&&(lc.lookRoll||[])[+lp[1]]; if(!lo) return; lc.look=lkText(lo); if(!lc.build && lo.build) lc.build=lo.build; lc.lookParts=lo; lc.lookRoll=[]; save(); render(); return; }
   if(d.wadd!=null){ var wr=P.world.rec.splice(+d.wadd,1)[0]; if(wr) P.world.items.push(wr); save(); render(); return; }
   if(d.wrm!=null){ P.world.items.splice(+d.wrm,1); save(); render(); return; }
@@ -25847,9 +25863,14 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     P.rnd={m:rnd(MOTIFDATA)[0], c:rnd(rows)[0], e:rnd(ENDINGS)[1]}; save(); render(); return; }
   if(a==='rndin'){ var R=P.rnd; P.rough=(P.rough?P.rough+'\n':'')+'소재 「'+R.m+'」에 클리셰 「'+R.c+'」, 끝은 「'+R.e+'」.'; save(); render(); return; }
   if(a==='addch'){ P.cast.push({role:'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}); save(); render(); return; }
+  if(a==='nclroll'||a==='nclmore'){ var nno=!(P.eps[0]&&P.eps[0].syn)?1:P.eps.length+1; if(a==='nclroll'||!P.ncl||P.ncl.no!==nno) P.ncl={no:nno, list:[]}; P.ncl.list=P.ncl.list.concat(nclPick(a==='nclroll'?(Math.random()<0.5?1:2):1)); save(); render(); return; }
   if(a==='addw'){ P.world.items.push({n:'', kind:'장소', d:'', when:'now', at:''}); save(); render(); return; }
   if(a==='addep'){ P.eps.push({title:'', sum:'', arc:''}); save(); render(); return; }
   var m;
+  if((m=a.match(/^ncltw(\d+)$/))){ var tx=(P.ncl&&P.ncl.list||[])[+m[1]]; if(!tx) return; var tno=P.ncl.no, tprev=tno>1?P.eps[tno-2]:null;
+    return run(a, function(){ return ask(SYS, ctx(7)+(tprev?'\n\n[바로 앞 화 줄거리]\n'+String(tprev.syn||'').slice(0,1200):'')+'\n\n[클리셰] 「'+tx.n+'」 ('+(tx.g||'')+'): '+tx.d+
+      '\n\n이 클리셰를 '+tno+'화에 쓰려고 한다. 이 이야기의 인물·상황에 맞춰 서로 다른 비틀기 3개: 뒤집기(기대를 반대로), 결합(이 이야기의 다른 설정과 붙여서), 전복(누가 누구에게 하는지를 바꿔서). 각 한두 문장, 인물 이름과 장면으로.'+(tx.tw&&tx.tw.length?' 앞서 낸 것과 다르게: '+tx.tw.join(' / '):'')+'\nJSON만: {"tw":["뒤집기: …","결합: …","전복: …"]}', 1200)
+      .then(function(o){ tx.tw=(o.tw||[]).map(String).filter(Boolean).slice(0,3); tx.pick=null; tx.on=true; }); }); }
   if((m=a.match(/^lk(\d+)$/))){ var lkc=P.cast[+m[1]]; lkc.lookRoll=lkRoll(lkc); save(); render(); return; }
   if((m=a.match(/^lkai(\d+)$/))){ var la=P.cast[+m[1]], lothers=P.cast.filter(function(q){ return q!==la && q.look; }); return run(a, function(){
     return ask(SYS, ctx(6)+'\n\n['+(la.name||la.role)+'('+la.role+')] 외모를 정한다. 이 인물: '+JSON.stringify({gender:la.gender, age:la.age, build:la.build, lack:la.lack, pers:la.pers, goal:la.goal, rel:la.rel})+
@@ -25911,7 +25932,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
   if(a==='cands'){ var first=!(P.eps[0]&&P.eps[0].syn), no=first?1:P.eps.length+1, prev=first?null:P.eps[P.eps.length-1], hid=P.world.items.filter(function(x){ return x.when==='later' && !x.shown; });
     return run(a, function(){ return ask(SYS, ctx(first?6:7)+(prev?'\n\n[바로 앞 '+(no-1)+'화 줄거리]\n'+String(prev.syn||'').slice(0,1500):'')+
       (hid.length?'\n\n[아직 공개 안 한 설정 — 때가 됐으면 이번 화에 공개할 수 있다]\n'+hid.map(function(x){ return '- '+x.n+' (공개 시점: '+(x.at||'미정')+')'; }).join('\n'):'')+
-      '\n\n[작가 메모 — 반드시 반영]\n'+(P.draft||'(없음)'+(first?' → 전체 구조의 1화 범위(첫 장면·꼭 보여 줄 것·사건·끝나는 순간)를 그대로 따른다':''))+
+      nclPrompt(no)+'\n\n[작가 메모 — 반드시 반영]\n'+(P.draft||'(없음)'+(first?' → 전체 구조의 1화 범위(첫 장면·꼭 보여 줄 것·사건·끝나는 순간)를 그대로 따른다':''))+
       '\n\n'+no+'화 후보 2~3개를 서로 방향이 다르게 낸다. '+(first?'1화는 주인공과 훅을 보여 주고 2화를 누르게 끝낸다.':'앞 화에서 자연스럽게 이어지고, 전체 구조의 흐름 안에서 한 걸음 나아간다.')+' 흐름(아크) 이름: 앞 화와 같은 국면이면 같은 이름, 새 국면이 시작되면 새 이름(arcNew true). 새 인물이 꼭 필요할 때만 newch. reveal은 위 숨긴 설정 이름 중에서만.\nJSON만: {"cands":[{"title":"제목","sum":"3~4문장","arc":"흐름 이름","arcNew":false,"reveal":["설정 이름"],"newch":[{"role":"역할","name":"이름","desc":"한 줄"}],"hook":"끝의 훅"}]}', 2600)
       .then(function(o){ var names=hid.map(function(x){ return x.n; }); P.cands={no:no, list:(o.cands||[]).filter(function(c){ return c&&c.title; }).slice(0,3).map(function(c){ return {title:String(c.title), sum:String(c.sum||''), arc:String(c.arc||''), arcNew:!!c.arcNew, hook:String(c.hook||''),
         reveal:(c.reveal||[]).map(String).filter(function(n){ return names.indexOf(n)>-1; }), newch:(Array.isArray(c.newch)?c.newch:[]).filter(function(x){ return x&&(x.name||x.role); }).slice(0,3).map(function(x){ return {role:String(x.role||''), name:String(x.name||''), desc:String(x.desc||'')}; })}; })}; }); }); }

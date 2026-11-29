@@ -620,3 +620,8 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - `LK` 부품표(머리 모양·앞머리·머리색·체형·옷·눈에 띄는 것, 캐릭터 그림 부품 FIG_SEL·FIG_CHK 응용) + 사전 CHARS 「외모」 중 눈매·소품·흔적(`lkMarks`, 실루엣은 체형과 부딪혀 뺌)
 - 「🎲 외모 뽑기」(`lk<i>`, `lkRoll`: 다른 인물이 쓴 부품은 피함) / 「✨ 스토리에 맞게 외모 추천」(`lkai<i>`: ctx(6)+다른 인물 외모, 부품표 안 값만 받음, 이유 why) → `c.lookRoll` 후보 3장 → 「이 외모로」가 `c.look`(lkText)·빈 체격·`c.lookParts`를 채움
 - 그림 요청문 `chGptOne`에 HAIR 줄: 적힌 머리 모양·앞머리·색 그대로, 적혀 있지 않으면 옆으로 넘긴 앞머리 기본값 금지(콘티 시트에도 적용)
+
+## 2026-11-29 다음 화 클리셰 뽑기·비틀기
+- 화 줄거리 단계 「이번 화 클리셰」(`nclHTML`): 🎲 뽑기(`nclroll`, 1~2개)·＋ 하나 더(`nclmore`) — ROWS에서 장르로 거르고, 이미 쓴 화의 클리셰(`e.ncl`)는 피함(`nclPick`). `P.ncl={no, list:[{n,g,d,on,tw[],pick,mine}]}`
+- 「비틀기」(`ncltw<i>`): 앞 화·이야기 맥락으로 뒤집기·결합·전복 3안 → 하나 고르거나(`data-nclpick`) 직접 적기(`data-nclmine`, 적으면 이걸 씀). 체크(`data-nclon`)한 것만 사용
+- `nclPrompt(no)`가 다음 화 후보(cands)·줄거리(pickCand) 프롬프트에 「반드시 넣고 비튼 방향대로」로 들어감. 줄거리를 만들면 화에 `ncl`(이름 목록)을 남기고 `P.ncl`은 비움
