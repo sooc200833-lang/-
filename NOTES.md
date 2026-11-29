@@ -593,3 +593,7 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 ## 2026-11-29 구글 드라이브 연결 오류 문구
 - 노트북에서 연결 안 된다는 말에 `gdAuth` 오류를 원인별로 나눔: github.io가 아닌 주소·내 컴퓨터 파일(file:)로 연 경우 / GIS 스크립트가 막힌 경우(차단 확장) / 팝업 차단(`popup_failed_to_open`) / 허용 안 누름(`access_denied`) / 그 밖의 오류는 코드를 그대로 보여 줌
 - 로그인 방식은 구글 GIS 토큰 클라이언트(`initTokenClient`, 범위 drive.appdata) 그대로. 직접 accounts.google.com으로 보내는 옛 암시적 흐름은 쓰지 않음
+
+## 2026-11-29 구글 드라이브 OAuth 클라이언트 교체
+- 옛 클라이언트(프로젝트 349312731183)는 지금 계정으로 열 수 없어 사용자가 새 프로젝트 namul-workroom에 웹 클라이언트를 만듦. `GD.cid`=417231648429-…(승인된 출처: sooc200833-lang.github.io, namul-workroom.pages.dev). 테스트 모드라 로그인 계정을 테스트 사용자에 넣어야 함
+- 드라이브 appDataFolder는 클라이언트(프로젝트)별이라 옛 동기화 파일은 새 연결에서 안 보임 → 데이터 있는 기기에서 먼저 연결해 올린다
