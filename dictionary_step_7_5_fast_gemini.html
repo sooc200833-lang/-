@@ -25594,7 +25594,7 @@ window.__cutDict={list:CUT_DICT, layouts:CUT_LAYOUT, groups:CD_GROUPS, layoutGro
 
 aiBar(); favAiBar(); aiSlots(); if(typeof ideaWriteBar==='function') ideaWriteBar();
 if(window.__reSlots) window.__reSlots(); if(typeof renderFavs==='function') renderFavs();
-// [[MOD:seqwork]] 순서대로만화작업 (2026-11-29) — 장르 → 아이디어·오마주 → 대략 아이디어 → 캐릭터 → 스토리라인 → 연재 분량 → 클리셰 조언 → 화 배치 → 화별 줄거리 → 대사 글 → 장소·인물·대사 → 콘티로 넘겨 그리기
+// [[MOD:seqwork]] 순서대로만화작업 (2026-11-29) — 장르 → 아이디어 → 캐릭터 → 목표·재미 요소 → 전체 구조 → 세계관 → 화 줄거리(1화, 다음 화 이어가기) → 대사 글 → 장소·인물·대사 → 콘티로 넘겨 그리기
 // 저장: localStorage seqWork(지금 프로젝트) · seqWorks({id: 프로젝트}). 드라이브 동기화(GD_KEYS·gdMerge)에 들어 있다. AI는 aiAsk(모델은 AI 연결 페이지에서 고른 것 그대로)
 (function(){
 var root=document.getElementById('sq-root'); if(!root) return;
@@ -25603,11 +25603,9 @@ var SQ=[
   ['idea',0,'아이디어','아이디어나 오마주할 작품을 적으면 사전에서 재료(소재 중심)를 찾아 주고, 한 단락으로 다듬는다.'],
   ['cast',0,'캐릭터','역할마다 이름·성별·나이·체격·결핍·성격·외모. 주인공 목표는 다음 단계에서 정한다. 시트 그림은 GPT로.'],
   ['fun',1,'목표·재미 요소','주인공 목표(여기서 한 번만 정한다)와, 독자가 다음 화를 누르게 만드는 재미 요소를 고른다.'],
-  ['line',1,'스토리라인','AI가 결말·관계 같은 갈림길을 묻고, 작가가 답한 내용으로 이야기 뼈대를 만든다.'],
-  ['serial',1,'연재 분량','몇 화로 할지 정하면 아크(구간)마다 흐름을 추천한다.'],
-  ['cliche',1,'클리셰 조언','지금까지 정한 설정으로 사전을 참고해 어디에 무엇을 쓸지 조언한다.'],
-  ['eps',1,'화 배치','화마다 담을 내용을 한 줄씩.'],
-  ['syn',2,'화별 줄거리','화를 골라 줄거리를 쓴다.'],
+  ['line',1,'전체 구조','화수는 정하지 않고 큰 흐름(시작·전환·위기·절정·결말 방향)과 1화가 어디까지인지 잡는다.'],
+  ['world',1,'세계관','장소·세력·규칙·설정. 처음부터 보여 줄지, 나중에 공개할지(언제쯤) 정하고 「세계관 넓히기」로 늘린다.'],
+  ['syn',2,'화 줄거리','대강 쓴 글로 후보 2~3개 → 고르면 줄거리. 1화를 만든 뒤에는 「다음 화 이어가기」로 계속 늘린다.'],
   ['script',2,'대사 글','줄거리로 장면·행동·대사·나레이션 글을 쓴다.'],
   ['scene',2,'장소·인물·대사','장면마다 장소와 나오는 인물, 대사를 정리하고 배경 그림을 만든다.'],
   ['draw',3,'콘티·그림·말풍선','이 화를 콘티 구성기로 넘겨 컷·3D·그림·말풍선을 만든다.']];
@@ -25615,11 +25613,11 @@ var GROUPS=['기획','이야기','화 작업','그리기'], ROLES=['주인공','
 var KEY='seqWork', LKEY='seqWorks', BUSY='';
 function E(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function rid(){ return 'sq'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
-function blank(){ return {id:rid(), sv:2, name:'새 만화', step:0, genre:'', idea:'', homage:'', found:null, picks:[], rough:'', cast:['주인공','히로인','조연','악역'].map(function(r){ return {role:r, name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}; }),
-  line:{qs:[], ans:[], logline:'', start:'', turn:'', crisis:'', climax:'', end:''}, serial:{n:20, arcs:[]}, fun:{goal:'', need:'', obstacle:'', stakes:'', ids:[]}, funRec:null, adv:null, eps:[], cur:0, at:Date.now()}; }
+function blank(){ return {id:rid(), sv:3, name:'새 만화', step:0, genre:'', idea:'', homage:'', found:null, picks:[], rough:'', cast:['주인공','히로인','조연','악역'].map(function(r){ return {role:r, name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}; }),
+  line:{qs:[], ans:[], logline:'', start:'', turn:'', crisis:'', climax:'', end:'', ep1:''}, world:{items:[], rec:[]}, draft:'', cands:null, serial:{n:20, arcs:[]}, fun:{goal:'', need:'', obstacle:'', stakes:'', ids:[]}, funRec:null, adv:null, eps:[], cur:0, at:Date.now()}; }
 function J(s, d){ try{ var v=JSON.parse(s); return v==null?d:v; }catch(e){ return d; } }
 function list(){ var L=J(localStorage.getItem(LKEY)||'{}', {}); return (L&&typeof L==='object')?L:{}; }
-var P=(function(){ var p=J(localStorage.getItem(KEY)||'null', null); return (p&&p.id)?Object.assign(blank(), sqV2(p)):blank(); })();   function sqV2(p){ if(p && !p.sv){ var m={2:1,3:2,4:4,5:3}; if(m[p.step]!=null) p.step=m[p.step]; p.sv=2; } return p; }   // 2026-11-29 단계 정리(아이디어 합침·목표가 스토리 앞) 전 저장본의 단계 번호를 맞춘다
+var P=(function(){ var p=J(localStorage.getItem(KEY)||'null', null); return (p&&p.id)?Object.assign(blank(), sqV2(p)):blank(); })();   function sqV2(p){ if(p && !p.sv){ var m={2:1,3:2,4:4,5:3}; if(m[p.step]!=null) p.step=m[p.step]; p.sv=2; } if(p && p.sv===2){ var m3={6:6,7:6,8:6,9:7,10:8,11:9}; if(m3[p.step]!=null) p.step=m3[p.step]; p.sv=3; } if(p && !p.world) p.world={items:[], rec:[]}; return p; }   // sv3(2026-11-29): 연재 분량·클리셰 조언·화 배치를 빼고 세계관·화 줄거리(이어가기)로   // 2026-11-29 단계 정리(아이디어 합침·목표가 스토리 앞) 전 저장본의 단계 번호를 맞춘다
 var saveT=0;
 function save(now){ P.at=Date.now(); clearTimeout(saveT); var go=function(){ try{ localStorage.setItem(KEY, JSON.stringify(P)); var L=list(); L[P.id]=P; localStorage.setItem(LKEY, JSON.stringify(L)); }catch(e){ msg('저장 공간이 모자라 저장하지 못했어요.'); } }; if(now) go(); else saveT=setTimeout(go, 400); }
 function msg(t){ var m=root.querySelector('.sq-msg'); if(m) m.textContent=t||''; }
@@ -25649,15 +25647,16 @@ function ctx(upto){ var o=[]; if(P.genre) o.push('장르: '+P.genre); if(P.idea)
   var cs=P.cast.filter(function(c){ return c.name||c.lack||c.pers; }); if(cs.length && upto>3) o.push('캐릭터:\n'+cs.map(function(c){ return '- '+c.role+' '+(c.name||'(이름 미정)')+' / 성별 '+(c.gender||'-')+' / 나이 '+(c.age||'-')+' / 체격 '+(c.build||'-')+': 결핍 '+(c.lack||'-')+' / 성격 '+(c.pers||'-')+' / 외모 '+(c.look||'-')+' / 목표 '+(c.goal||'-')+(c.rel?' / 관계 '+c.rel:''); }).join('\n'));
   var L=P.line; if(upto>4 && (L.logline||L.start)) o.push('스토리라인: '+[L.logline, '시작 '+L.start, '전환 '+L.turn, '위기 '+L.crisis, '절정 '+L.climax, '결말 '+L.end].join(' / '));
   var FU=P.fun||{}, FL=window.__funList||[]; if(upto>4 && (FU.goal||(FU.ids||[]).length)) o.push('주인공 목표: '+[FU.goal, FU.need&&('진짜 필요 '+FU.need), FU.obstacle&&('장애물 '+FU.obstacle), FU.stakes&&('걸린 것 '+FU.stakes)].filter(Boolean).join(' / ')+((FU.ids||[]).length?'\n재미 요소: '+FU.ids.map(function(id){ var x=FL.filter(function(q){ return q[0]===id; })[0]; return x?x[1]+'('+x[2]+')':id; }).join(' · '):''));
-  if(upto>5 && P.serial.arcs.length) o.push('연재 '+P.serial.n+'화, 아크: '+P.serial.arcs.map(function(a){ return a.name+'('+a.from+'~'+a.to+'화): '+a.goal; }).join(' / '));
-  if(upto>6 && P.adv && P.adv.use) o.push('쓰기로 한 클리셰·연출: '+P.adv.use.filter(function(u){ return u.on!==false; }).map(function(u){ return u.n+'('+u.arc+')'; }).join(', '));
+  if(upto>4 && L.ep1) o.push('1화 범위: '+L.ep1);
+  var W=(P.world&&P.world.items)||[]; if(upto>5 && W.length) o.push('세계관:\n'+W.map(function(x){ return '- '+x.n+(x.kind?'('+x.kind+')':'')+': '+(x.d||'')+(x.when==='later'&&!x.shown?' [아직 독자에게 숨김 — 공개 시점: '+(x.at||'미정')+']':''); }).join('\n'));
+  if(upto>6 && P.eps.length) o.push('지금까지의 화:\n'+P.eps.map(function(e,i){ return (i+1)+'화 「'+(e.title||'')+'」'+(e.arc?' ['+e.arc+']':'')+': '+String(e.sum||e.syn||'').slice(0,120); }).join('\n'));
   return o.join('\n'); }
 function run(tag, fn){ if(BUSY) return; BUSY=tag; msg('AI가 생각하는 중…'); render(); fn().then(function(){ BUSY=''; msg(''); save(); render(); }, function(e){ BUSY=''; if(e && e.message!=='nokey') msg(String(e.message||e).slice(0,160)); render(); }); }
 
 // ---------- 그리기 ----------
 function stepIdx(){ return Math.max(0, Math.min(SQ.length-1, P.step|0)); }
 function done(i){ var k=SQ[i][0];
-  return k==='genre'?!!P.genre : k==='idea'?!!(P.idea||P.homage||P.rough) : k==='cast'?P.cast.some(function(c){ return c.name; }) : k==='line'?!!(P.line.logline||P.line.start) :
+  return k==='genre'?!!P.genre : k==='idea'?!!(P.idea||P.homage||P.rough) : k==='cast'?P.cast.some(function(c){ return c.name; }) : k==='line'?!!(P.line.logline||P.line.start) : k==='world'?!!(P.world&&P.world.items.length) :
     k==='fun'?!!(P.fun&&(P.fun.goal||(P.fun.ids||[]).length)) : k==='serial'?P.serial.arcs.length>0 : k==='cliche'?!!P.adv : k==='eps'?P.eps.length>0 : k==='syn'?P.eps.some(function(e){ return e.syn; }) : k==='script'?P.eps.some(function(e){ return e.script; }) :
     k==='scene'?P.eps.some(function(e){ return e.scenes&&e.scenes.length; }) : k==='draw'?P.eps.some(function(e){ return e.sid; }) : false; }
 function bar(){ var i=stepIdx(), g=SQ[i][1];
@@ -25671,7 +25670,7 @@ function nav(){ var i=stepIdx();
   return '<div class="filterbar sq-nav">'+(i>0?'<button type="button" class="chip" data-go="'+(i-1)+'">← '+E(SQ[i-1][2])+'</button>':'')+(i<SQ.length-1?'<button type="button" class="chip ct-go" data-go="'+(i+1)+'">다음: '+E(SQ[i+1][2])+' →</button>':'')+'</div>'; }
 function aiBtn(a, label){ return '<button type="button" class="chip ct-go" data-a="'+a+'"'+(BUSY?' disabled':'')+'>'+(BUSY===a?'⏳ 생각하는 중…':'✨ '+label)+'</button>'; }
 function ta(f, val, rows, ph){ return '<textarea class="sq-ta" data-f="'+f+'" rows="'+(rows||4)+'" placeholder="'+E(ph||'')+'">'+E(val||'')+'</textarea>'; }
-function epSel(){ if(!P.eps.length) return '<p class="small">먼저 「화 배치」에서 화를 만들어 주세요.</p>';
+function epSel(){ if(!P.eps.length) return '<p class="small">먼저 「화 줄거리」에서 1화를 만들어 주세요.</p>';
   return '<label class="small">화 <select data-a="cur">'+P.eps.map(function(e,i){ return '<option value="'+i+'"'+(i===P.cur?' selected':'')+'>'+(i+1)+'화 '+E(e.title||'')+'</option>'; }).join('')+'</select></label>'; }
 function ep(){ return P.eps[Math.min(P.cur, P.eps.length-1)]||null; }
 
@@ -25704,9 +25703,18 @@ cast:function(){
       F('name','이름')+F('gender','성별','예) 여')+F('age','나이','예) 17')+F('build','체격','예) 마른 편, 165cm')+F('lack','결핍','무엇이 비어 있나')+F('pers','성격')+F('look','외모')+F('goal','목표', c.role==='주인공'?'다음 단계(목표·재미 요소)에서 정하면 여기 들어가요':'')+F('rel','관계','다른 인물과')+'</div>'; }).join('')+'</div>'+
     '<div class="filterbar"><button type="button" class="chip" data-a="addch">＋ 인물 추가</button></div>'; },
 line:function(){ var L=P.line; if(!L.logline && P.hook) L.logline=P.hook;
-  return '<p class="small">AI가 이야기의 갈림길을 질문으로 묻는다. 답을 적어야 스토리라인을 만든다 — 결정은 작가가.</p><div class="filterbar">'+aiBtn('qs','질문 받기')+'</div>'+
-    (L.qs.length?'<ol class="sq-qs">'+L.qs.map(function(q,i){ return '<li><b class="small">'+E(q)+'</b><textarea class="sq-ta" data-ans="'+i+'" rows="2">'+E(L.ans[i]||'')+'</textarea></li>'; }).join('')+'</ol><div class="filterbar">'+aiBtn('line','답으로 스토리라인 만들기')+'</div>':'')+
-    (L.logline||L.start?['logline:한 줄','start:시작','turn:전환','crisis:위기','climax:절정','end:결말'].map(function(x){ var p=x.split(':'); return '<label class="small">'+p[1]+'</label>'+ta('line.'+p[0], L[p[0]], p[0]==='logline'?2:3); }).join(''):''); },
+  return '<p class="small">기획(아이디어·캐릭터·목표)으로 큰 흐름을 잡는다. 화수는 정하지 않는다 — 화는 1화부터 이어 가며 늘린다. 칸은 고쳐 써도 된다.</p><div class="filterbar">'+aiBtn('struct', (L.start?'구조 다시 제안':'전체 구조 제안'))+'</div>'+
+    ['logline:한 줄','start:시작','turn:전환','crisis:위기','climax:절정','end:결말 방향(정하지 않아도 됨)','ep1:1화는 어디까지'].map(function(x){ var p=x.split(':'); return '<label class="small">'+p[1]+'</label>'+ta('line.'+p[0], L[p[0]], p[0]==='logline'||p[0]==='ep1'?2:3); }).join('')+
+    '<p class="small">구조를 제안할 때 「나중에 공개할 설정」도 세계관 단계에 같이 들어가요.</p>'; },
+world:function(){ var W=P.world, KD=['장소','세력','규칙','역사','물건','관계','비밀'];
+  return '<div class="filterbar">'+aiBtn('wexp','세계관 넓히기 (후보 5개)')+'<button type="button" class="chip" data-a="addw">＋ 직접 추가</button></div>'+
+    ((W.rec||[]).length?'<h4>넓히기 후보 — 고른 것만 들어가요</h4><div class="sq-cards">'+W.rec.map(function(x,i){ return '<div class="sq-card"><b>'+E(x.n)+'</b> <span class="small">'+E(x.kind||'')+' · '+(x.when==='later'?'나중에 공개'+(x.at?'('+E(x.at)+')':''):'처음부터')+'</span><p class="small">'+E(x.d||'')+'</p><button type="button" class="chip" data-wadd="'+i+'">＋ 세계관에 넣기</button></div>'; }).join('')+'</div>':'')+
+    (W.items.length?'<div class="sq-cards">'+W.items.map(function(x,i){ return '<div class="sq-card'+(x.when==='later'&&!x.shown?'':' on')+'"><div class="filterbar"><input class="sq-in" data-w="'+i+'" data-k="n" value="'+E(x.n)+'" placeholder="이름">'+
+        '<select data-w="'+i+'" data-k="kind">'+KD.concat(x.kind&&KD.indexOf(x.kind)<0?[x.kind]:[]).map(function(k){ return '<option'+(k===x.kind?' selected':'')+'>'+E(k)+'</option>'; }).join('')+'</select><button type="button" class="chip" data-wrm="'+i+'">빼기</button></div>'+
+        '<textarea class="sq-ta" data-w="'+i+'" data-k="d" rows="2" placeholder="설명">'+E(x.d||'')+'</textarea>'+
+        '<div class="filterbar"><select data-w="'+i+'" data-k="when"><option value="now"'+(x.when!=='later'?' selected':'')+'>처음부터 보여 줌</option><option value="later"'+(x.when==='later'?' selected':'')+'>나중에 공개</option></select>'+
+        (x.when==='later'?'<input class="sq-in" data-w="'+i+'" data-k="at" value="'+E(x.at||'')+'" placeholder="언제쯤 (예: 10화쯤, 첫 패배 뒤)"><label class="small"><input type="checkbox" data-wshown="'+i+'"'+(x.shown?' checked':'')+'> 공개함'+(x.shownEp?' ('+x.shownEp+'화)':'')+'</label>':'')+'</div></div>'; }).join('')+'</div>'
+      :'<p class="small">아직 설정이 없어요. 「전체 구조」에서 제안을 받거나 「세계관 넓히기」를 눌러 보세요.</p>'); },
 fun:function(){ var hero=P.cast.filter(function(c){ return c.role==='주인공'; })[0]; if(P.fun && !P.fun.goal && hero && hero.goal) P.fun.goal=hero.goal; var F=P.fun||{}, FL=window.__funList||[], R=P.funRec, Fi=function(k,l,ph){ return '<label class="small">'+l+' <input class="sq-in" data-f="fun.'+k+'" value="'+E(F[k])+'" placeholder="'+E(ph||'')+'"></label>'; };
   return '<div class="filterbar">'+aiBtn('fun','목표·재미 요소 추천')+'</div>'+
     (R&&R.goals&&R.goals.length?'<h4>목표 후보 (누르면 아래 칸에)</h4><div class="sq-cards">'+R.goals.map(function(g,i){ return '<div class="sq-card"><b>'+E(g.goal)+'</b><p class="small">'+[g.need&&('필요 '+E(g.need)), g.obstacle&&('장애물 '+E(g.obstacle)), g.stakes&&('걸린 것 '+E(g.stakes))].filter(Boolean).join(' · ')+'</p><button type="button" class="chip" data-fungoal="'+i+'">이 목표로</button></div>'; }).join('')+'</div>':'')+
@@ -25728,8 +25736,19 @@ eps:function(){
     (P.eps.length?'<ol class="sq-eps">'+P.eps.map(function(e,i){ return '<li><div class="filterbar"><input class="sq-in" data-ep="'+i+'" data-k="title" value="'+E(e.title)+'" placeholder="제목"><span class="small">'+E(e.arc||'')+'</span>'+
       '<button type="button" class="chip" data-mv="'+i+'" data-d="-1" aria-label="위로">↑</button><button type="button" class="chip" data-mv="'+i+'" data-d="1" aria-label="아래로">↓</button><button type="button" class="chip" data-rmep="'+i+'">빼기</button></div>'+
       '<textarea class="sq-ta" data-ep="'+i+'" data-k="sum" rows="2" placeholder="이 화에 담을 내용">'+E(e.sum)+'</textarea></li>'; }).join('')+'</ol>':'<p class="small">아직 화가 없어요.</p>'); },
-syn:function(){ var e=ep();
-  return epSel()+(e?'<p class="small">이 화 내용: '+E(e.sum||'-')+'</p><div class="filterbar">'+aiBtn('syn','줄거리 쓰기')+'</div><textarea class="sq-ta" data-ep="'+P.cur+'" data-k="syn" rows="10" placeholder="줄거리">'+E(e.syn||'')+'</textarea>':''); },
+syn:function(){ var e=ep(), first=!(P.eps[0]&&P.eps[0].syn), no=first?1:P.eps.length+1, C=P.cands;
+  var top=first?'<h4>1화 만들기</h4>':epSel()+(e?'<div class="filterbar"><input class="sq-in" data-ep="'+P.cur+'" data-k="title" value="'+E(e.title||'')+'" placeholder="제목"> <span class="small">'+E(e.arc?'흐름: '+e.arc:'')+'</span>'+aiBtn('syn','이 화 줄거리 다시 쓰기')+'</div>'+
+      '<textarea class="sq-ta" data-ep="'+P.cur+'" data-k="syn" rows="9" placeholder="줄거리">'+E(e.syn||'')+'</textarea>'+
+      ((e.newch||[]).length?'<p class="small">이 화의 새 인물: '+e.newch.map(function(c,i){ return '<button type="button" class="chip" data-newch="'+P.cur+':'+i+'">＋ '+E(c.name||c.role)+(c.desc?' — '+E(c.desc):'')+'</button>'; }).join(' ')+'</p>':'')+
+      ((e.reveal||[]).length?'<p class="small">이 화에서 공개한 설정: '+e.reveal.map(E).join(', ')+'</p>':'')+
+      '<h4>이 화에 쓸 클리셰·연출 <span class="small">(사전 항목에서만)</span></h4><div class="filterbar">'+aiBtn('epcl','사전에서 추천')+'</div>'+
+      ((e.cl||[]).length?'<div class="sq-cards">'+e.cl.map(function(x){ return '<div class="sq-card"><span class="small">'+E(x.t)+'</span> <b>'+E(x.n)+'</b><p class="small">'+E(String(x.d||'').slice(0,90))+'</p><p class="small">→ '+E(x.how||'')+'</p></div>'; }).join('')+'</div>':''):'')+
+      '<h4>다음 화 이어가기 ('+no+'화)</h4>';
+  return top+'<label class="small">'+(first?'1화에 대강 넣고 싶은 것 (비워도 돼요 — 전체 구조의 「1화는 어디까지」를 써요)':no+'화에 대강 넣고 싶은 것 (비워도 돼요)')+'</label>'+ta('draft', P.draft, 3, first?'예) 주인공이 처음 기억을 파는 장면으로 시작, 끝에 첫사랑 얼굴이 기억 속에 보인다':'예) 라이벌 첫 등장, 상점의 규칙 하나가 밝혀진다')+
+    '<div class="filterbar">'+aiBtn('cands', no+'화 후보 2~3개')+'</div>'+
+    (C&&C.no===no&&(C.list||[]).length?'<div class="sq-cards">'+C.list.map(function(c,i){ return '<div class="sq-card"><b>'+E(c.title)+'</b>'+(c.arc?' <span class="small">흐름: '+E(c.arc)+(c.arcNew?' (새 흐름)':'')+'</span>':'')+'<p class="small">'+E(c.sum)+'</p>'+
+      ((c.reveal||[]).length?'<p class="small">공개할 설정: '+c.reveal.map(E).join(', ')+'</p>':'')+((c.newch||[]).length?'<p class="small">새 인물: '+c.newch.map(function(x){ return E(x.name||x.role); }).join(', ')+'</p>':'')+(c.hook?'<p class="small">끝의 훅: '+E(c.hook)+'</p>':'')+
+      '<button type="button" class="chip ct-go" data-cand="'+i+'"'+(BUSY?' disabled':'')+'>'+(BUSY==='pick'+i?'⏳ 줄거리 쓰는 중…':'이걸로 줄거리 만들기')+'</button></div>'; }).join('')+'</div>':''); },
 script:function(){ var e=ep();
   return epSel()+(e?'<div class="filterbar">'+aiBtn('script','대사 글 쓰기')+'</div><p class="small">형식: [장면] 장소 · 때 / 행동 줄 / 이름: 대사 / (속마음) / 나레이션: …</p><textarea class="sq-ta" data-ep="'+P.cur+'" data-k="script" rows="16">'+E(e.script||'')+'</textarea>'+
     '<div class="filterbar"><input class="sq-in" data-f="fix" value="'+E(P.fix||'')+'" placeholder="AI에게 고쳐 달라고 할 것 (예: 2장면 대사를 더 짧게)">'+aiBtn('fix','고쳐 쓰기')+'</div>':''); },
@@ -25764,6 +25783,7 @@ root.addEventListener('input', function(e){ var t=e.target, d=t.dataset;
   if(d.c!=null && d.k){ P.cast[+d.c][d.k]=t.value; save(); return; }
   if(d.arc!=null){ P.serial.arcs[+d.arc][d.k]=(d.k==='from'||d.k==='to')?+t.value:t.value; save(); return; }
   if(d.ep!=null){ P.eps[+d.ep][d.k]=t.value; save(); return; }
+  if(d.w!=null && d.k){ P.world.items[+d.w][d.k]=t.value; save(); if(t.tagName==='SELECT') render(); return; }
   if(d.sc!=null){ var e2=ep(); if(!e2) return; var sc=e2.scenes[+d.sc]; if(d.k==='lines') sc.lines=t.value.split('\n').filter(Boolean); else sc[d.k]=t.value; save(); } });
 root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
   if(t.classList.contains('sq-open')){ var L=list(); if(t.value && L[t.value]){ save(true); P=Object.assign(blank(), sqV2(L[t.value])); save(true); render(); } return; }
@@ -25771,8 +25791,16 @@ root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
   if(d.c!=null && d.k==='role'){ P.cast[+d.c].role=t.value; save(); return; }
   if(d.pick!=null){ var x=P.found.items[+d.pick]; P.picks=P.picks.filter(function(p){ return !(p.n===x.n&&p.t===x.t); }); if(t.checked) P.picks.push({t:x.t, n:x.n, d:x.d, why:x.why}); save(); render(); return; }
   if(d.use!=null){ P.adv.use[+d.use].on=t.checked; save(); render(); return; }
+  if(d.wshown!=null){ var wi=P.world.items[+d.wshown]; wi.shown=t.checked; if(!t.checked) delete wi.shownEp; save(); render(); return; }
   if(d.art!=null || d.bgart!=null){ var f=t.files&&t.files[0]; if(!f||!window.__ppArt) return; var r=new FileReader(); r.onload=function(){ var id='sq'+Date.now().toString(36);
     window.__ppArt.put(id, r.result).then(function(){ if(d.art!=null) P.cast[+d.art].art=id; else { var e3=ep(); if(e3) e3.scenes[+d.bgart].art=id; } save(); render(); }); }; r.readAsDataURL(f); } });
+function pickCand(i){ var C=P.cands, c=C&&C.list&&C.list[i]; if(!c||BUSY) return; var no=C.no, first=no===1, prev=first?null:P.eps[P.eps.length-1];
+  run('pick'+i, function(){ return ask(SYS, ctx(first?6:7)+(prev?'\n\n[바로 앞 화 줄거리]\n'+String(prev.syn||'').slice(0,1500):'')+'\n\n[작가 메모]\n'+(P.draft||'(없음)')+'\n\n고른 '+no+'화 후보: 「'+c.title+'」 '+c.sum+(c.reveal.length?'\n이번 화에 공개할 설정: '+c.reveal.join(', '):'')+(c.newch.length?'\n새 인물: '+c.newch.map(function(x){ return (x.name||x.role)+'('+x.desc+')'; }).join(', '):'')+(c.hook?'\n끝의 훅: '+c.hook:'')+
+    '\n\n이 화의 줄거리를 장면 순서대로 8~14문장. 마지막은 다음 화로 넘기는 훅.\nJSON만: {"syn":"줄거리"}', 2400).then(function(o){
+      var e={title:c.title, sum:c.sum, arc:c.arc, syn:String(o.syn||c.sum), reveal:c.reveal.slice(), newch:c.newch.slice()};
+      if(first){ P.eps[0]=Object.assign({}, P.eps[0]||{}, e); P.cur=0; } else { P.eps.push(e); P.cur=P.eps.length-1; }
+      c.reveal.forEach(function(n){ P.world.items.forEach(function(x){ if(x.n===n){ x.shown=true; x.shownEp=no; } }); });
+      P.cands=null; P.draft=''; }); }); }
 function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q.slice(0,6000)); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
 root.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||!root.contains(b)) return; var d=b.dataset;
   if(d.go!=null){ save(); P.step=+d.go; save(); render(); root.scrollIntoView({block:'start'}); return; }
@@ -25783,6 +25811,11 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
   if(d.chuse!=null){ var c=P.found.chars[+d.chuse], slot=P.cast.filter(function(q){ return q.role===c.role && !q.lack && !q.pers; })[0];
     if(!slot){ slot={role:c.role||'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}; P.cast.push(slot); } ['gender','age','build','lack','pers','look','goal'].forEach(function(k){ if(!slot[k]) slot[k]=c[k]||''; }); save(); msg('「'+slot.role+'」 칸에 넣었어요.'); return; }
   if(d.mv!=null){ var i=+d.mv, j=i+(+d.d); if(j<0||j>=P.eps.length) return; var tmp=P.eps[i]; P.eps[i]=P.eps[j]; P.eps[j]=tmp; save(); render(); return; }
+  if(d.wadd!=null){ var wr=P.world.rec.splice(+d.wadd,1)[0]; if(wr) P.world.items.push(wr); save(); render(); return; }
+  if(d.wrm!=null){ P.world.items.splice(+d.wrm,1); save(); render(); return; }
+  if(d.newch){ var np=d.newch.split(':'), nc=((P.eps[+np[0]]||{}).newch||[])[+np[1]]; if(!nc) return; if(P.cast.some(function(c){ return nc.name && c.name===nc.name; })){ msg('「'+nc.name+'」은(는) 이미 캐릭터에 있어요.'); return; }
+    P.cast.push({role:nc.role||'조연', name:nc.name||'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:nc.desc||''}); save(); msg('캐릭터 단계에 「'+(nc.name||nc.role)+'」을(를) 넣었어요. 거기서 나머지 칸을 채워 주세요.'); return; }
+  if(d.cand!=null) return pickCand(+d.cand);
   if(d.rmep!=null){ P.eps.splice(+d.rmep,1); P.cur=Math.min(P.cur, Math.max(0,P.eps.length-1)); save(); render(); return; }
   if(d.bg!=null){ var e4=ep(), s=e4.scenes[+d.bg]; copyOpen('Draw ONE background image for a Korean webtoon panel. Place: '+(s.place||'')+(s.time?', time: '+s.time:'')+'. Genre: '+(P.genre||'')+'. No people, no text, no speech bubbles. Clean line art, flat colors, wide shot, eye level. Keep it usable as the same location in many panels.', '배경'); return; }
   var a=d.a; if(!a) return;
@@ -25794,6 +25827,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     P.rnd={m:rnd(MOTIFDATA)[0], c:rnd(rows)[0], e:rnd(ENDINGS)[1]}; save(); render(); return; }
   if(a==='rndin'){ var R=P.rnd; P.rough=(P.rough?P.rough+'\n':'')+'소재 「'+R.m+'」에 클리셰 「'+R.c+'」, 끝은 「'+R.e+'」.'; save(); render(); return; }
   if(a==='addch'){ P.cast.push({role:'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}); save(); render(); return; }
+  if(a==='addw'){ P.world.items.push({n:'', kind:'장소', d:'', when:'now', at:''}); save(); render(); return; }
   if(a==='addep'){ P.eps.push({title:'', sum:'', arc:''}); save(); render(); return; }
   var m;
   if((m=a.match(/^rm(\d+)$/))){ P.cast.splice(+m[1],1); save(); render(); return; }
@@ -25836,6 +25870,25 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
       '\n\n주인공 목표 후보 3개(서로 방향이 다르게)와 이 이야기에 맞는 재미 요소 2~4개를 고른다.\nJSON만: {"goals":[{"goal":"주인공이 원하는 것(구체적인 행동·결과)","need":"진짜 필요한 것","obstacle":"가장 큰 장애물","stakes":"실패하면 잃는 것"}],"fun":[{"id":"목록의 id","why":"이 이야기에서 어디서 쌓고 어디서 터뜨리는지 한 줄"}]}', 1600)
       .then(function(o){ P.funRec={goals:(o.goals||[]).filter(function(g){ return g&&g.goal; }).slice(0,3), fun:(o.fun||[]).filter(function(x){ return x && FL.some(function(q){ return q[0]===x.id; }); }).slice(0,4)};
         if(!(P.fun.ids||[]).length) P.fun.ids=P.funRec.fun.map(function(x){ return x.id; }); }); });
+  if(a==='struct') return run(a, function(){ var L0=P.line, had=[L0.start,L0.turn,L0.crisis,L0.climax,L0.end,L0.ep1].some(Boolean);
+    return ask(SYS, ctx(4)+(had?'\n\n[작가가 적어 둔 구조 — 살리고 다듬는다]\n'+['시작 '+L0.start,'전환 '+L0.turn,'위기 '+L0.crisis,'절정 '+L0.climax,'결말 '+L0.end,'1화 '+L0.ep1].join('\n'):'')+
+      '\n\n이 만화의 전체 구조를 잡는다. 화수는 정하지 않는다(연재하며 늘린다). 결말은 방향만. 1화가 어디서 시작해 어디서 끝나는지(독자가 2화를 누르게 하는 끝) 2~3문장.\n세계관 설정 4~6개도 낸다: 처음부터 보여 줄 것과, 나중에 공개하면 좋은 비밀·규칙(언제쯤 공개할지 사건 기준으로)을 섞는다.\nJSON만: {"logline":"한 줄","start":"시작","turn":"전환","crisis":"위기","climax":"절정","end":"결말 방향","ep1":"1화 범위","world":[{"n":"이름","kind":"장소·세력·규칙·역사·물건·관계·비밀 중 하나","d":"설명 1~2문장","when":"now 또는 later","at":"later면 언제쯤"}]}', 2600)
+    .then(function(o){ ['logline','start','turn','crisis','climax','end','ep1'].forEach(function(k){ if(o[k]) P.line[k]=String(o[k]); });
+      (o.world||[]).forEach(function(x){ if(x&&x.n && !P.world.items.some(function(y){ return y.n===x.n; })) P.world.items.push({n:String(x.n), kind:String(x.kind||''), d:String(x.d||''), when:x.when==='later'?'later':'now', at:String(x.at||'')}); }); }); });
+  if(a==='wexp') return run(a, function(){ return ask(SYS, ctx(5)+'\n\n세계관을 넓힐 후보 5개. 이미 있는 설정과 겹치지 않고, 이야기 구조와 인물의 결핍·목표에 엮이는 것으로. 처음부터 보여 줄지 나중에 공개할지, 나중이면 언제쯤(사건 기준)인지도.\nJSON만: {"world":[{"n":"이름","kind":"장소·세력·규칙·역사·물건·관계·비밀 중 하나","d":"설명 2문장","when":"now 또는 later","at":"later면 언제쯤"}]}', 1800)
+    .then(function(o){ P.world.rec=(o.world||[]).filter(function(x){ return x&&x.n && !P.world.items.some(function(y){ return y.n===x.n; }); }).slice(0,6).map(function(x){ return {n:String(x.n), kind:String(x.kind||''), d:String(x.d||''), when:x.when==='later'?'later':'now', at:String(x.at||'')}; }); }); });
+  if(a==='cands'){ var first=!(P.eps[0]&&P.eps[0].syn), no=first?1:P.eps.length+1, prev=first?null:P.eps[P.eps.length-1], hid=P.world.items.filter(function(x){ return x.when==='later' && !x.shown; });
+    return run(a, function(){ return ask(SYS, ctx(first?6:7)+(prev?'\n\n[바로 앞 '+(no-1)+'화 줄거리]\n'+String(prev.syn||'').slice(0,1500):'')+
+      (hid.length?'\n\n[아직 공개 안 한 설정 — 때가 됐으면 이번 화에 공개할 수 있다]\n'+hid.map(function(x){ return '- '+x.n+' (공개 시점: '+(x.at||'미정')+')'; }).join('\n'):'')+
+      '\n\n[작가 메모 — 반드시 반영]\n'+(P.draft||'(없음)'+(first?' → 전체 구조의 1화 범위를 따른다':''))+
+      '\n\n'+no+'화 후보 2~3개를 서로 방향이 다르게 낸다. '+(first?'1화는 주인공과 훅을 보여 주고 2화를 누르게 끝낸다.':'앞 화에서 자연스럽게 이어지고, 전체 구조의 흐름 안에서 한 걸음 나아간다.')+' 흐름(아크) 이름: 앞 화와 같은 국면이면 같은 이름, 새 국면이 시작되면 새 이름(arcNew true). 새 인물이 꼭 필요할 때만 newch. reveal은 위 숨긴 설정 이름 중에서만.\nJSON만: {"cands":[{"title":"제목","sum":"3~4문장","arc":"흐름 이름","arcNew":false,"reveal":["설정 이름"],"newch":[{"role":"역할","name":"이름","desc":"한 줄"}],"hook":"끝의 훅"}]}', 2600)
+      .then(function(o){ var names=hid.map(function(x){ return x.n; }); P.cands={no:no, list:(o.cands||[]).filter(function(c){ return c&&c.title; }).slice(0,3).map(function(c){ return {title:String(c.title), sum:String(c.sum||''), arc:String(c.arc||''), arcNew:!!c.arcNew, hook:String(c.hook||''),
+        reveal:(c.reveal||[]).map(String).filter(function(n){ return names.indexOf(n)>-1; }), newch:(Array.isArray(c.newch)?c.newch:[]).filter(function(x){ return x&&(x.name||x.role); }).slice(0,3).map(function(x){ return {role:String(x.role||''), name:String(x.name||''), desc:String(x.desc||'')}; })}; })}; }); }); }
+  if(a==='epcl'){ var e11=ep(); if(!e11||!e11.syn){ msg('먼저 이 화 줄거리를 만들어 주세요.'); return; }
+    return run(a, function(){ var cand=sqFind([P.genre, e11.title, e11.syn].join(' ')).filter(function(x){ return /클리셰|연출|엔딩|소재/.test(x.t); }).slice(0,28);
+      if(!cand.length){ e11.cl=[]; msg('사전에서 가까운 항목을 못 찾았어요.'); return Promise.resolve(); }
+      return ask(SYS, (P.cur+1)+'화 줄거리:\n'+e11.syn+'\n\n[사전 항목 — 이 안에서만 고른다]\n'+cand.map(function(x,i){ return (i+1)+'. ['+x.t+'] '+x.n+': '+String(x.d).slice(0,80); }).join('\n')+'\n\n이 화에 실제로 쓸 만한 것을 3~6개 번호로 고르고, 이 화의 어느 장면에서 어떻게 쓰는지 한 줄씩. 억지로 맞추지 말고 어울리는 것만.\nJSON만: {"picks":[{"i":번호,"how":"어느 장면에서 어떻게"}]}', 1400)
+        .then(function(o){ e11.cl=(o.picks||[]).map(function(p){ var x=cand[(+p.i||0)-1]; return x?{t:x.t, n:x.n, d:x.d, how:String(p.how||'')}:null; }).filter(Boolean).slice(0,6); }); }); }
   if(a==='arcs') return run(a, function(){ return ask(SYS, ctx(5)+'\n\n이 이야기를 '+P.serial.n+'화 연재로 나눈다. 아크(구간) 3~7개, 화 범위가 1~'+P.serial.n+'을 빈틈없이 덮게. 아크마다 흐름·인물 비중·끝의 전환. 초반 3화 안에 주인공의 결핍과 훅이 보이게.\nJSON만: {"arcs":[{"name":"아크 이름","from":1,"to":5,"goal":"이 구간에서 일어나는 일","cast":"인물 비중","turn":"끝의 전환"}]}', 2200).then(function(o){ P.serial.arcs=(o.arcs||[]).map(function(x){ return {name:x.name||'', from:+x.from||1, to:+x.to||1, goal:x.goal||'', cast:x.cast||'', turn:x.turn||''}; }); }); });
   if(a==='adv') return run(a, function(){ var full=ctx(6), dc=(typeof dictCtx==='function'?dictCtx(full, 14):''), combo=(typeof CHAR_COMBO!=='undefined'?CHAR_COMBO.slice(0,20).map(function(c){ return (c.names||[]).join('+')+': '+(c.note||''); }).join('\n'):'');
     return ask(SYS, full+'\n\n'+dc+'\n\n[흔해서 피하는 인물 조합(사전)]\n'+combo+'\n\n[작가가 아이디어 단계에서 고른 재료 — 먼저 모두 배치한다]\n'+(P.picks.length?P.picks.map(function(p){ return '- '+p.t+' 「'+p.n+'」'+(p.why?': '+p.why:''); }).join('\n'):'(없음)')+'\n\n고른 재료마다 어느 아크에서 어떻게 비틀어 쓰는지(src "pick"), 아크에 빈 곳이 있으면 사전 항목에서 1~3개만 새로 추천(src "new"). 피할 조합·클리셰, 전체 조언.\nJSON만: {"note":"전체 조언 2~3문장","use":[{"src":"pick 또는 new","arc":"아크 이름","n":"클리셰·연출 이름","how":"어떻게","why":"왜"}],"avoid":[{"n":"이름","why":"이유"}]}', 2600).then(function(o){ P.adv={note:o.note||'', use:(o.use||[]).map(function(u){ u.on=true; return u; }), avoid:o.avoid||[]}; }); });
