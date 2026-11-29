@@ -14752,6 +14752,7 @@ function d3Fig(look, pose, ex){
   if(lk.glasses){ [-1,1].forEach(function(s){ var r=d3Mesh(G.tor, M.ink, .03, .026, .03, hd, s*.045, .012, .118, true); }); d3Mesh(G.box, M.ink, .03, .005, .005, hd, 0, .016, .122, true); }
   // 머리카락
   var hm=lk.dark?M.hairD:M.hairL, hair=lk.hair||'', HV=null;
+  if(FT && FT.__hair && M.hairL && M.hairL.clone){ var hk='hr'+FT.__hair.join('_'); if(!M[hk]){ M[hk]=M.hairL.clone(); M[hk].color=new window.THREE.Color('rgb('+FT.__hair.join(',')+')'); } hm=M[hk]; }
   var HA=(HDm && HDm.plain && hair!=='민머리' && !lk.hood && !lk.helmet)?d3HeadU(D3_HAIR_SET, '__hairset'):null, hap=HA&&HA.parts.filter(function(p){ return p.name==='Hair_'+(D3_HAIR_STYLE[hair]||'short'); })[0];
   if(hap){ var hmh=new window.THREE.Mesh(hap.geo, hm); hmh.castShadow=true; hmh.add(new window.THREE.Mesh(hap.geo, d3OutlineSkin())); hd.add(hmh); HV=true; }   // 애니풍 머리카락(색은 검은 머리/밝은 머리 재질, 외곽선)
   else if(HDm && HDm.plain && hair!=='민머리' && !lk.hood && !lk.helmet){ HV=d3HairV(/긴|단발|묶은|한쪽만/.test(hair)?'f':'m'); if(HV && HV.vroid){ var hg=d3Group(hd, 0, -.004, -.004); hg.scale.setScalar(1.04); d3HeadPutV(hg, HV, {}, lk, P, true); if(/긴|단발|묶은|한쪽만/.test(hair)){ var bk=lk.dark?'bobVd':'bobV'; if(!M[bk]) M[bk]=new window.THREE.MeshBasicMaterial({color:lk.dark?0x15121c:0x2c2538, side:window.THREE.DoubleSide}); d3Mesh(G.bobF, M[bk], .138, .15, .136, hd, 0, -.004, -.012, true); } } else HV=null; }   // VRoid 머리카락(받는 동안은 예전 덮개)
@@ -14915,30 +14916,34 @@ function d3FaceFeat(im){ var W0=im.naturalWidth, H0=im.naturalHeight; if(!W0||!H
   if(face){ face.px.forEach(function(p){ R.push(d[p*4]); G2.push(d[p*4+1]); B2.push(d[p*4+2]); }); fx0=face.x0; fx1=face.x1; fy0=face.y0; fy1=Math.min(face.y1, fy0+Math.round((fx1-fx0+1)*1.35)); }
   else { for(y=Math.round(H*.2);y<H*.6;y++) for(x=Math.round(W*.28);x<W*.72;x++){ i=y*W+x; if(A[i]&&Lm[i]>105){ R.push(d[i*4]); G2.push(d[i*4+1]); B2.push(d[i*4+2]); } } if(R.length<25) return null; fx0=0; fx1=W-1; fy0=0; fy1=H-1; }
   sr=med(R); sg=med(G2); sb=med(B2); var fw=fx1-fx0+1, fh=fy1-fy0+1, skin=[sr,sg,sb], box=[fx0/W, fy0/H, (fx1+1)/W, (fy1+1)/H];
+  var hair=null; if(face){ var HR=[], HG=[], HB=[], pad=Math.round(fw*.25), hx0=Math.max(0,fx0-pad), hx1=Math.min(W-1,fx1+pad), hy1=Math.min(H-1, fy0+Math.round(fh*.45));   // 2026-11-29: 시트의 머리카락 색 → 3D 머리카락을 그 색으로
+    for(y=0;y<=hy1;y++) for(x=hx0;x<=hx1;x++){ i=y*W+x; if(!A[i]||K[i]) continue; if(y>=fy0 && x>=fx0 && x<=fx1) continue; var r3=d[i*4], g3=d[i*4+1], b3=d[i*4+2], q3=(r3-sr)*(r3-sr)+(g3-sg)*(g3-sg)+(b3-sb)*(b3-sb); if(q3<3600 || Lm[i]>242 || Lm[i]<28) continue; HR.push(r3); HG.push(g3); HB.push(b3); }
+    if(HR.length>fw*fh*.05) hair=[med(HR), med(HG), med(HB)]; }
   var inB=function(x,y){ return x>=fx0&&x<=fx1&&y>=fy0&&y<=fy1; }, S=new Uint8Array(n); for(i=0;i<n;i++) if(A[i]){ var dr=d[i*4]-sr, dg=d[i*4+1]-sg, db=d[i*4+2]-sb; if(dr*dr+dg*dg+db*db>=3600){ x=i%W; y=(i-x)/W; if(inB(x,y)) S[i]=1; } }   // S = 얼굴 상자 안의 피부 아닌 것
   var In=comps(S, inB).filter(function(c){ return !c.out && c.n>=fw*fh*.0012; }).map(function(c){ return {n:c.n, cx:c.sx/c.n, cy:c.sy/c.n, w:c.x1-c.x0+1, h:c.y1-c.y0+1}; });
   var best=null, bs=0, fcx=(fx0+fx1)/2; for(var a=0;a<In.length;a++) for(var b=a+1;b<In.length;b++){ var P=In[a], Q=In[b], dy=Math.abs(P.cy-Q.cy), dx=Math.abs(P.cx-Q.cx);
     if(dy>fh*.09 || dx<fw*.16 || dx>fw*.75 || Math.max(P.n,Q.n)/Math.min(P.n,Q.n)>3.2) continue; var mid=(P.cx+Q.cx)/2; if(Math.abs(mid-fcx)>fw*.18) continue; var yy=((P.cy+Q.cy)/2-fy0)/fh; if(yy<.12||yy>.75) continue;
     var thin=(P.h/P.w<.32?.45:1)*(Q.h/Q.w<.32?.45:1), sco=(P.n+Q.n)*thin*(1-dy/(fh*.09)*.5)*(.6+yy); if(sco>bs){ bs=sco; best=P.cx<Q.cx?[P,Q]:[Q,P]; } }
-  if(!best) return {eyes:null, skin:skin, face:face?box:null};
+  if(!best) return {eyes:null, skin:skin, hair:hair, face:face?box:null};
   var ey=(best[0].cy+best[1].cy)/2, mo=null, mn=0; In.forEach(function(c){ if(c===best[0]||c===best[1]) return; if(c.cy>ey+fh*.1 && Math.abs(c.cx-(best[0].cx+best[1].cx)/2)<fw*.2 && c.n>mn){ mn=c.n; mo=c; } });
-  return {eyes:[[best[0].cx/W, best[0].cy/H],[best[1].cx/W, best[1].cy/H]], mouth:mo?[mo.cx/W, mo.cy/H]:null, skin:skin, face:face?box:null}; }
+  return {eyes:[[best[0].cx/W, best[0].cy/H],[best[1].cx/W, best[1].cy/H]], mouth:mo?[mo.cx/W, mo.cy/H]:null, skin:skin, hair:hair, face:face?box:null}; }
 function d3FaceFit(im, F){ if(!F || !(F.eyes||F.face)) return null; var a=im.naturalWidth/Math.max(1,im.naturalHeight), ha=.24/.28, su=1, sv=1; if(a>ha) sv=ha/a; else su=a/ha;
   var k, mu, mv, ty, ok=1;
   var big=F.face && (F.face[2]-F.face[0])>=.45;   // 2026-11-29: 얼굴만 있는 표정 칸(얼굴이 그림 폭의 45% 이상)은 눈을 찾지 않고 가운데·얼굴 폭으로 맞춘다(앞머리에 눈이 가려도 흔들리지 않게)
   if(F.eyes && !big){ var de=F.eyes[1][0]-F.eyes[0][0]; if(de<.05) return null; k=(2*.045/.24)/(de*su); mu=(F.eyes[0][0]+F.eyes[1][0])/2; mv=(F.eyes[0][1]+F.eyes[1][1])/2; ty=.012; }
-  else { var fb=F.face, fwn=fb[2]-fb[0]; if(fwn<.05) return null; k=(.19/.24)/(fwn*su); mu=(fb[0]+fb[2])/2; mv=(fb[1]+fb[3])/2; ty=-.035; ok=2; }   // 눈을 못 찾으면: 얼굴 상자 폭을 3D 얼굴 폭에, 가운데를 얼굴 가운데에
+  else { var fb=F.face, fwn=fb[2]-fb[0]; if(fwn<.05) return null; k=(.19/.24)/(fwn*su)*1.9; mu=(fb[0]+fb[2])/2; mv=(fb[1]+fb[3])/2; ty=-.035; ok=2; }   // 2026-11-29 사용자: 크기 190·위아래 30이 딱 맞음 → 그걸 기본(0)으로   // 눈을 못 찾으면: 얼굴 상자 폭을 3D 얼굴 폭에, 가운데를 얼굴 가운데에
   var SU=su*k, SV=sv*k, cx=.5-(mu-.5)*SU, cy=(.5-(ty-.003)/.28)-(mv-.5)*SV;
-  return {s:clamp(Math.round(k*100),30,900), x:Math.round((cx-.5)*1000)/10, y:Math.round((.5-cy)*1000)/10, ok:ok, mouth:!!F.mouth}; }
+  return {s:clamp(Math.round(k*100),30,900), x:Math.round((cx-.5)*1000)/10, y:Math.round((.5-cy)*1000)/10+(ok===2?30:0), ok:ok, mouth:!!F.mouth}; }
 function d3FaceTexU(u, ff, noAuto){ if(!u || !window.THREE) return null; var I=D3FI[u];
-  if(!I){ I=D3FI[u]={st:1}; var im=new Image(); im.onload=function(){ I.im=im; I.st=2; try{ var FF=d3FaceFeat(im); D3FA[u]=Object.assign(d3FaceFit(im, FF)||{ok:0}, {skin:FF&&FF.skin}); }catch(e){ D3FA[u]={ok:0}; } SPR={}; SPR_N=0; d3RedrawAll(); }; im.onerror=function(){ I.st=-1; }; im.src=u; return null; }
+  if(!I){ I=D3FI[u]={st:1}; var im=new Image(); im.onload=function(){ I.im=im; I.st=2; try{ var FF=d3FaceFeat(im); D3FA[u]=Object.assign(d3FaceFit(im, FF)||{ok:0}, {skin:FF&&FF.skin, hair:FF&&FF.hair}); }catch(e){ D3FA[u]={ok:0}; } SPR={}; SPR_N=0; d3RedrawAll(); }; im.onerror=function(){ I.st=-1; }; im.src=u; return null; }
   if(I.st!==2) return null; ff=ff||{}; var AF=(!noAuto && D3FA[u] && D3FA[u].ok)?D3FA[u]:null;   // 자동 맞춤 + 손으로 고친 값(크기는 곱, 자리·기울기는 더함)
   var fs=+(ff.s||100)*(AF?AF.s/100:1), fx=+(ff.x||0)+(AF?AF.x:0), fy=+(ff.y||0)+(AF?AF.y:0), fr=+(ff.r||0), key=u+'|'+[fs,fx,fy,fr].join(','); if(D3FT[key]) return D3FT[key];
   if(++D3FT_N>80){ D3FT={}; D3FT_N=1; }
   var T=window.THREE, im2=I.im, t=new T.Texture(im2), a=im2.naturalWidth/Math.max(1,im2.naturalHeight), ha=.24/.28, su=1, sv=1; if(a>ha) sv=ha/a; else su=a/ha;
   su*=fs/100; sv*=fs/100; var Sx=1/su, Sy=1/sv, rot=fr*Math.PI/180, c=Math.cos(rot), sn=Math.sin(rot), dx=fx/100, dy=-fy/100;   // uv는 위가 0이라 위로 올리면 -
   t.colorSpace=T.SRGBColorSpace; t.flipY=false; t.wrapS=t.wrapT=T.ClampToEdgeWrapping; t.center.set(.5,.5); t.rotation=rot; t.repeat.set(Sx, Sy); t.offset.set(-Sx*(c*dx+sn*dy), -Sy*(-sn*dx+c*dy)); t.needsUpdate=true;
-  if(D3FA[u] && D3FA[u].skin) t.__skin=D3FA[u].skin;   // 시트 얼굴 피부색(머리를 그 색으로)
+  if(D3FA[u] && D3FA[u].skin) t.__skin=D3FA[u].skin;
+  if(D3FA[u] && D3FA[u].hair) t.__hair=D3FA[u].hair;   // 시트 머리카락 색(3D 머리카락을 그 색으로)   // 시트 얼굴 피부색(머리를 그 색으로)
   return D3FT[key]=t; }
 function d3FrontGeo(geo){ if(geo.__front) return geo.__front; var T=window.THREE, p=geo.attributes.position, ix=geo.index, n=ix?ix.count:p.count, keep=[], A=new T.Vector3(), Bv=new T.Vector3(), C=new T.Vector3();
   for(var i=0;i<n;i+=3){ var a=ix?ix.getX(i):i, b=ix?ix.getX(i+1):i+1, c=ix?ix.getX(i+2):i+2; A.fromBufferAttribute(p,a); Bv.fromBufferAttribute(p,b); C.fromBufferAttribute(p,c);
