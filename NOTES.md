@@ -589,3 +589,7 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 결과 `P.homInfo={for, web, src, title, info, summary(12~20문장), world, chars[{name,role,desc}], flow, fun, tech[], cliche[], borrow[], change[]}` → `homHTML()`이 펼침 카드로 보여 줌. `homOk()`는 지금 적힌 작품 이름과 같을 때만 씀
 - `ctx()`에 「오마주 작품 정리(요약 400자)·빌려 올 것·바꿀 것」이 들어가 뒤 단계 AI가 모두 참고. 「사전에서 재료 찾기」도 homInfo가 있으면 그 요약을 씀
 - 고침: 재료 찾기가 `webPlot`의 반환값({text,sources,none})을 글로 다뤄 웹 검색을 켠 상태에서 깨지던 문제
+
+## 2026-11-29 구글 드라이브 연결 오류 문구
+- 노트북에서 연결 안 된다는 말에 `gdAuth` 오류를 원인별로 나눔: github.io가 아닌 주소·내 컴퓨터 파일(file:)로 연 경우 / GIS 스크립트가 막힌 경우(차단 확장) / 팝업 차단(`popup_failed_to_open`) / 허용 안 누름(`access_denied`) / 그 밖의 오류는 코드를 그대로 보여 줌
+- 로그인 방식은 구글 GIS 토큰 클라이언트(`initTokenClient`, 범위 drive.appdata) 그대로. 직접 accounts.google.com으로 보내는 옛 암시적 흐름은 쓰지 않음
