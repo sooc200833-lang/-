@@ -583,3 +583,9 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 「이 화를 콘티로」: `__ctFromSeq`에 `scenes:[{place,time,what,lines,art}]`를 넘기면 콘티의 `B.scenes`(컷 범위는 대사 줄 수+2 비례, 마지막 장면이 끝 컷까지)와 `B.sceneBg[a]={art,place,nm}`를 미리 채우고 `layScenes()`·`B.scenesKey=srcKey()`로 장면 배정을 확정 — 콘티 구성기에서 장면·배경을 다시 나누지 않아도 됨
 - 저장본 단계 번호: 새 저장본은 `sv:2`. `sqV2(p)`가 sv 없는 옛 저장본의 step을 {2→1, 3→2, 5→3}으로 바꿈(불러오는 네 곳 모두)
 - 고침: `__ctFromSeq`가 stSave의 저장 항목(객체)을 돌려줘 `e.sid`가 객체로 저장되던 것 → id 문자열만 돌려줌. 「콘티 열기」는 옛 객체 sid도 처리
+
+## 2026-11-29 순서대로만화작업 — 오마주 작품 자세히 알아보기
+- 아이디어 단계에서 오마주 작품을 적으면 「📖 이 작품 자세히 알아보기」(AI 태그 `hom`). 웹 검색이 켜져 있으면 `webPlot`으로 줄거리를 먼저 찾아 사실 기준으로 넘기고, 꺼져 있으면 AI 기억으로 쓰며 카드에 경고 표시
+- 결과 `P.homInfo={for, web, src, title, info, summary(12~20문장), world, chars[{name,role,desc}], flow, fun, tech[], cliche[], borrow[], change[]}` → `homHTML()`이 펼침 카드로 보여 줌. `homOk()`는 지금 적힌 작품 이름과 같을 때만 씀
+- `ctx()`에 「오마주 작품 정리(요약 400자)·빌려 올 것·바꿀 것」이 들어가 뒤 단계 AI가 모두 참고. 「사전에서 재료 찾기」도 homInfo가 있으면 그 요약을 씀
+- 고침: 재료 찾기가 `webPlot`의 반환값({text,sources,none})을 글로 다뤄 웹 검색을 켠 상태에서 깨지던 문제
