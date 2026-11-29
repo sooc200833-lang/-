@@ -14909,7 +14909,7 @@ function d3FaceFeat(im){ var W0=im.naturalWidth, H0=im.naturalHeight; if(!W0||!H
   var comps=function(M, inBox){ var lab=new Int32Array(n).fill(-1), C=[], st=[]; for(var i=0;i<n;i++){ if(!M[i]||lab[i]>=0) continue; var c={n:0,sx:0,sy:0,x0:W,x1:0,y0:H,y1:0,out:false,px:[]}, id=C.length; C.push(c); st.push(i); lab[i]=id;
       while(st.length){ var p=st.pop(), px=p%W, py=(p-px)/W; c.n++; c.sx+=px; c.sy+=py; c.px.push(p); if(px<c.x0)c.x0=px; if(px>c.x1)c.x1=px; if(py<c.y0)c.y0=py; if(py>c.y1)c.y1=py;
         for(var k=0;k<4;k++){ var qx=px+(k===0?1:k===1?-1:0), qy=py+(k===2?1:k===3?-1:0); if(qx<0||qy<0||qx>=W||qy>=H||(inBox&&!inBox(qx,qy))){ c.out=true; continue; } var q=qy*W+qx; if(!A[q]){ c.out=true; continue; } if(!M[q]||lab[q]>=0) continue; lab[q]=id; st.push(q); } } } return C; };
-  var K=new Uint8Array(n); for(i=0;i<n;i++) if(A[i]){ var r=d[i*4], gg=d[i*4+1], bb=d[i*4+2]; if(r>130 && r>=gg-6 && gg>=bb-14 && r-bb>8 && Lm[i]>118) K[i]=1; }
+  var K=new Uint8Array(n); for(i=0;i<n;i++) if(A[i]){ var r=d[i*4], gg=d[i*4+1], bb=d[i*4+2]; if(r>130 && r>=gg-6 && gg>=bb-14 && r-bb>8 && gg-bb<72 && Lm[i]>118) K[i]=1; }
   var face=null; comps(K).forEach(function(c){ if(c.n<n*.008 || c.sy/c.n>H*.72) return; var sco=c.n*(1.2-c.sy/c.n/H); if(!face || sco>face.sco){ c.sco=sco; face=c; } });
   var sr, sg, sb, fx0, fx1, fy0, fy1, med=function(a){ a.sort(function(p,q){ return p-q; }); return a[a.length>>1]; }, R=[], G2=[], B2=[];
   if(face){ face.px.forEach(function(p){ R.push(d[p*4]); G2.push(d[p*4+1]); B2.push(d[p*4+2]); }); fx0=face.x0; fx1=face.x1; fy0=face.y0; fy1=Math.min(face.y1, fy0+Math.round((fx1-fx0+1)*1.35)); }
@@ -14925,7 +14925,8 @@ function d3FaceFeat(im){ var W0=im.naturalWidth, H0=im.naturalHeight; if(!W0||!H
   return {eyes:[[best[0].cx/W, best[0].cy/H],[best[1].cx/W, best[1].cy/H]], mouth:mo?[mo.cx/W, mo.cy/H]:null, skin:skin, face:face?box:null}; }
 function d3FaceFit(im, F){ if(!F || !(F.eyes||F.face)) return null; var a=im.naturalWidth/Math.max(1,im.naturalHeight), ha=.24/.28, su=1, sv=1; if(a>ha) sv=ha/a; else su=a/ha;
   var k, mu, mv, ty, ok=1;
-  if(F.eyes){ var de=F.eyes[1][0]-F.eyes[0][0]; if(de<.05) return null; k=(2*.045/.24)/(de*su); mu=(F.eyes[0][0]+F.eyes[1][0])/2; mv=(F.eyes[0][1]+F.eyes[1][1])/2; ty=.012; }
+  var big=F.face && (F.face[2]-F.face[0])>=.45;   // 2026-11-29: 얼굴만 있는 표정 칸(얼굴이 그림 폭의 45% 이상)은 눈을 찾지 않고 가운데·얼굴 폭으로 맞춘다(앞머리에 눈이 가려도 흔들리지 않게)
+  if(F.eyes && !big){ var de=F.eyes[1][0]-F.eyes[0][0]; if(de<.05) return null; k=(2*.045/.24)/(de*su); mu=(F.eyes[0][0]+F.eyes[1][0])/2; mv=(F.eyes[0][1]+F.eyes[1][1])/2; ty=.012; }
   else { var fb=F.face, fwn=fb[2]-fb[0]; if(fwn<.05) return null; k=(.19/.24)/(fwn*su); mu=(fb[0]+fb[2])/2; mv=(fb[1]+fb[3])/2; ty=-.035; ok=2; }   // 눈을 못 찾으면: 얼굴 상자 폭을 3D 얼굴 폭에, 가운데를 얼굴 가운데에
   var SU=su*k, SV=sv*k, cx=.5-(mu-.5)*SU, cy=(.5-(ty-.003)/.28)-(mv-.5)*SV;
   return {s:clamp(Math.round(k*100),30,900), x:Math.round((cx-.5)*1000)/10, y:Math.round((.5-cy)*1000)/10, ok:ok, mouth:!!F.mouth}; }
@@ -16674,7 +16675,7 @@ function ctGptPrompt(cuts){
     return 'Aspect ratio '+ratio+'.\nShot: '+(sh?sh[1]+' ('+sh[2]+')':'medium shot')+(an&&an[0]?', angle '+an[2]:'')+(c.focus?', speed/focus lines':'')+(c.flash?', flashback border look':'')+'.\n'+perspBlock(c)+
       'What we see: '+(c.scr||'')+'\n'+(c.stage3d?.length?stage3dPrompt(c)+'\n':'')+(c.line?'Mood from dialogue (do NOT draw text): '+String(c.line).replace(/\n/g,' / ')+'\n':'')+
       (who.length?'Characters (left to right, keep designs consistent):\n'+who.map(function(nm){ var w=wp[nm]||{}; return '- '+nm+': '+(ctLook(nm)||'')+(w.pose?'; pose '+w.pose:'')+(w.face?'; facing '+w.face:''); }).join('\n'):'No characters.'); };
-  var head='Korean webtoon style, clean line art, cel shading, full color. NO speech bubbles, NO text, NO sound-effect letters, NO panel borders. Leave some empty space for speech bubbles.\n\n';
+  var head='Korean webtoon style, clean line art, cel shading, full color. NO speech bubbles, NO text, NO sound-effect letters, NO panel borders. Leave some empty space for speech bubbles.\nORIGINAL characters only: every face, hairstyle, scar and outfit must be an original design — do NOT make anyone resemble an existing anime, manga or webtoon character (no famous look-alikes). Follow the attached character sheets and the descriptions, not your memory of other works.\n\n';
   if(cuts.length===1) return 'Draw ONE webtoon panel image. '+head+one(cuts[0]);
   return 'Draw these '+cuts.length+' webtoon panels ONE BY ONE as separate images, in order. Before each image write only the panel number. Keep every character design identical.\n'+head+cuts.map(function(c){ return '=== PANEL '+c.n+' ===\n'+one(c); }).join('\n\n');
 }
@@ -16795,8 +16796,8 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.closest ||
     var rest=ai.filter(function(x){ return !x.done; }); renderScenes(); dlgRender(dlgCheck(), rest); stat(q[0]+'번 컷 대사를 바꿨다'); }
 });
 // ===== 단계 진행 (2026-11-21): 구체화 → 캐릭터 시트 → 대사 배정 → 콘티 → 장면·배경 → 다듬기 → 주요 컷 =====
-var STEPS=[[1,'이야기'],[2,'캐릭터'],[2.5,'연재 시트'],[3,'대사 배정'],[4,'콘티'],[5,'장면·배경'],[6,'컷 제작·다듬기'],[7,'GPT 일괄 제작'],[8,'완성 콘티'],[9,'Grok 애니메이션']];
-var CT_IMAGE_STEPS=[[1,'이미지 분석'],[2,'캐릭터 시트'],[2.5,'연재 시트'],[3,'스토리 구성'],[4,'콘티 제작']].concat(STEPS.slice(5)), ctImageMode=false;
+var STEPS=[[1,'이야기'],[2,'캐릭터'],[3,'대사 배정'],[4,'콘티'],[5,'장면·배경'],[6,'컷 제작·다듬기'],[7,'GPT 일괄 제작'],[8,'완성 콘티'],[9,'Grok 애니메이션']];
+var CT_IMAGE_STEPS=[[1,'이미지 분석'],[2,'캐릭터 시트'],[3,'스토리 구성'],[4,'콘티 제작']].concat(STEPS.slice(4)), ctImageMode=false;   // 2026-11-29 사용자: 2.5 연재 시트 단계 삭제(이미 넣은 연재 시트 그림은 컷에서 계속 씀)
 function ctVisibleSteps(){return ctImageMode?CT_IMAGE_STEPS:STEPS;}
 var CSTEP=(function(){ try{ var v=+localStorage.getItem('ctStep')||1;return v===7.5?6:v; }catch(e){ return 1; } })();
 function stepDone(n){ var st=(document.getElementById('ct-story')||{}).value||'';
@@ -16822,7 +16823,7 @@ function stepDone(n){ var st=(document.getElementById('ct-story')||{}).value||''
 function stepNav(){ var nv=document.getElementById('ct-steps'); if(!nv) return; var gm=gptMode(); setTimeout(function(){ var on=nv.querySelector('.ct-stb.on'); if(on) nv.scrollLeft=Math.max(0,on.offsetLeft-nv.clientWidth/2+on.offsetWidth/2); },0); try{ var w=document.getElementById('ct-stwarn'); if(!w){ w=document.createElement('div'); w.id='ct-stwarn'; nv.after(w); } w.innerHTML=storeWarn()+(function(){ try{ return funLine(); }catch(e){ return ''; } })(); }catch(e){}
   document.querySelectorAll('#conti .ct-gmh').forEach(function(h){ h.innerHTML='<span class="ct-gm small">시트 여러 장을 GPT에 <button type="button" class="chip'+(gm==='all'?' on':'')+'" data-gm="all">한 번에 모두</button><button type="button" class="chip'+(gm==='step'?' on':'')+'" data-gm="step">한 장씩 (「다음」)</button></span>'+(window.imgAIChips?window.imgAIChips():''); });
   nv.innerHTML=ctVisibleSteps().map(function(s){ return '<button type="button" class="ct-stb'+(s[0]===CSTEP?' on':'')+(stepDone(s[0])?' done':'')+'" data-step="'+s[0]+'"'+(s[0]===CSTEP?' aria-current="step"':'')+'><i>'+(stepDone(s[0])&&s[0]!==CSTEP?'✓':s[0])+'</i>'+s[1]+'</button>'; }).join(''); }
-function goStep(n, noScroll){ if(+n!==CSTEP) try{ stat(''); }catch(e){} if(CSTEP===9&&+n!==9) grokClearPhotos(); CSTEP=Math.max(1,Math.min(9,+n||1)); if(B && B.projectStep!==CSTEP && !root.classList.contains('ct-choosing')){B.projectStep=CSTEP;save();} try{ localStorage.setItem('ctStep',CSTEP); }catch(e){}
+function goStep(n, noScroll){ if(+n===2.5) n=3; if(+n!==CSTEP) try{ stat(''); }catch(e){} if(CSTEP===9&&+n!==9) grokClearPhotos(); CSTEP=Math.max(1,Math.min(9,+n||1)); if(B && B.projectStep!==CSTEP && !root.classList.contains('ct-choosing')){B.projectStep=CSTEP;save();} try{ localStorage.setItem('ctStep',CSTEP); }catch(e){}
   document.querySelectorAll('#conti .ct-step').forEach(function(d){ d.hidden=+d.dataset.st!==CSTEP; });
   document.querySelectorAll('#conti .ct-step').forEach(function(d){ var current=d.querySelector('.ct-nx'), mode=ctImageMode?'image':'text'; if(current?.dataset.mode===mode) return; if(current) current.remove();
     var steps=ctVisibleSteps(), k=+d.dataset.st, ix=steps.findIndex(function(q){return q[0]===k;}); if(ix<0) return;
@@ -17447,7 +17448,7 @@ function ctLookSafe(nm){ try{ return ctLook(nm); }catch(e){ return ''; } }
 function chGptOne(x, k, n){
   var h=x.sheet||{};
   return '⚠ OUTPUT: a PNG with a FULLY TRANSPARENT background (alpha channel) — no background color, no floor, no shadow. This is a cut-out sheet.\n'+(n>1?'[Character '+k+' of '+n+'] ':'')+'Draw ONE image: a character reference sheet for '+x.name+'.\n'+
-    'Appearance: '+chLookEn(x)+'\n'+'HAIR: draw exactly the hairstyle, bangs and hair color written in Appearance. Do NOT default to side-swept bangs or hair parted to one side unless it is written.\n'+(h.pers?'Personality (show it in posture and expressions): '+h.pers+'\n':'')+(x.role?'Role: '+x.role+'\n':'')+
+    'Appearance: '+chLookEn(x)+'\n'+'HAIR: draw exactly the hairstyle, bangs and hair color written in Appearance. Do NOT default to side-swept bangs or hair parted to one side unless it is written.\nORIGINAL characters only: every face, hairstyle, scar and outfit must be an original design — do NOT make anyone resemble an existing anime, manga or webtoon character (no famous look-alikes). Follow the description, not your memory of other works.\n'+(h.pers?'Personality (show it in posture and expressions): '+h.pers+'\n':'')+(x.role?'Role: '+x.role+'\n':'')+
     'LAYOUT (exactly 2 rows): TOP ROW = 4 full-body figures (front, 3/4, side, back), same height. BOTTOM ROW = 6 FACE CLOSE-UPS (head only: from the top of the hair down to the chin — NO neck, NO shoulders, NO body), facing the viewer, the face filling each cell, all heads the same size and level — in this order: neutral, smile, angry, sad, surprised, '+(h.fear?'scared':'embarrassed')+'. Every figure and head is separated by wide clear empty gaps — nothing touches or overlaps, no ground shadows.\n'+
     'Korean webtoon style, clean line art, flat colors, TRANSPARENT background (PNG with alpha channel; if transparency is impossible, use flat pure white #FFFFFF with no texture, no shadow, no gradient), NO text, NO names, NO labels. Keep outfit and colors identical in every view.';
 }
@@ -23193,8 +23194,8 @@ function sheetControls(c,cv){
   function choices(){
     pairs.replaceChildren();
     var n=select.value, v=layout(), entry=SER_LIVE[n], S=serOf(n);
-    if(!S?.head||!S.body){pairs.textContent='머리·몸통 개별 편집은 2.5단계에서 두 시트를 등록하면 사용할 수 있습니다.';sliders();return;}
-    if(!entry?.ready){pairs.textContent='시트 칸을 준비하고 있습니다. 시트가 표시되지 않으면 2.5단계에서 원본을 확인하세요.';sliders();return;}
+    if(!S?.head||!S.body){pairs.textContent='머리·몸통 개별 편집은 예전에 연재 시트(머리·몸통)를 등록한 인물만 쓸 수 있습니다.';sliders();return;}
+    if(!entry?.ready){pairs.textContent='시트 칸을 준비하고 있습니다. 시트가 표시되지 않으면 예전에 등록한 연재 시트 원본을 확인하세요.';sliders();return;}
     var cfg=serLiveCfg(S), p=v.pair||serLivePick(v.face||cmp75Faces(c,n),v.angle||c.ang);
     var head=entry.hs.cells.filter(function(q){return q.bb;}), body=entry.bs.cells.filter(function(q){return q.bb;});
     var comboLabel=document.createElement('label'), combo=document.createElement('select');
