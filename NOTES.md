@@ -597,3 +597,12 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 ## 2026-11-29 구글 드라이브 OAuth 클라이언트 교체
 - 옛 클라이언트(프로젝트 349312731183)는 지금 계정으로 열 수 없어 사용자가 새 프로젝트 namul-workroom에 웹 클라이언트를 만듦. `GD.cid`=417231648429-…(승인된 출처: sooc200833-lang.github.io, namul-workroom.pages.dev). 테스트 모드라 로그인 계정을 테스트 사용자에 넣어야 함
 - 드라이브 appDataFolder는 클라이언트(프로젝트)별이라 옛 동기화 파일은 새 연결에서 안 보임 → 데이터 있는 기기에서 먼저 연결해 올린다
+
+## 2026-11-29 순서대로만화작업 — 전체 구조·세계관·화 이어가기 (sv3)
+- 사용자 결정: 화수·아크를 미리 쪼개지 않는다. 전체 구조를 잡고, 1화를 만든 뒤 「다음 화 이어가기」로 늘린다. 아크는 다음 화 후보에 붙어 나온다. 클리셰 추천은 사전 항목에서만
+- 단계: 장르 → 아이디어 → 캐릭터 → 목표·재미 요소 → **전체 구조**(`line` 칸 + `ep1` 1화 범위, AI `struct`가 세계관 설정 4~6개도 넣음) → **세계관**(`P.world.items=[{n,kind,d,when:'now'|'later',at,shown,shownEp}]`, 「세계관 넓히기」 `wexp` → `P.world.rec` 후보 중 고른 것만 추가) → **화 줄거리**(`syn`) → 대사 글 → 장소·인물·대사 → 콘티
+- 빠진 단계: 연재 분량(serial)·클리셰 조언(adv)·화 배치(eps). VIEW·핸들러 코드는 남아 있지만 SQ에서 뺐다(옛 데이터 보존)
+- 화 줄거리: `P.eps[0].syn`이 비어 있으면 「1화 만들기」, 있으면 지금 화 편집 + 「다음 화 이어가기(N화)」. `P.draft`(작가 메모) → `cands` 후보 2~3개 `P.cands={no, list:[{title,sum,arc,arcNew,reveal[],newch[],hook}]}` → `pickCand(i)`가 줄거리를 써서 eps에 붙이고, reveal된 세계관 항목을 shown(공개 화 번호)으로 표시. reveal은 아직 숨긴 설정 이름 중에서만 받음
+- 화의 새 인물(`e.newch`) 단추 → 캐릭터 목록에 추가. 화별 클리셰 `epcl`: `sqFind(줄거리)`로 사전 후보(클리셰·연출·엔딩·소재)에 번호를 붙여 AI는 번호로만 고름 → `e.cl=[{t,n,d,how}]`
+- ctx: 1화 범위(upto>4), 세계관(upto>5, 숨긴 설정은 「아직 숨김 — 공개 시점」 표시), 지금까지의 화 제목·흐름·요약(upto>6). 연재·조언 줄은 뺌
+- 저장본 sv3: `sqV2`가 sv2의 step {7,8→6, 9→7, 10→8, 11→9}로 바꾸고 world 기본값을 넣음
