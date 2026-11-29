@@ -7118,11 +7118,11 @@ function gdMerge(L,R,B){
 function gdAuth(prompt){
   return new Promise(function(res,rej){
     if(GD.token && Date.now()<GD.exp-60000){ res(GD.token); return; }
-    if(location.protocol==='file:' || !/github\.io$/.test(location.hostname)){ rej(new Error('이 주소('+(location.protocol==='file:'?'내 컴퓨터 파일':location.hostname)+')에서는 구글 연결이 안 된다. https://sooc200833-lang.github.io/-/ 에서 연다')); return; }
+    if(location.protocol==='file:'){ rej(new Error('내 컴퓨터 파일로 열면 구글 연결이 안 된다. 인터넷 주소(https://…)로 연다')); return; }
     if(!window.google || !google.accounts || !google.accounts.oauth2){ rej(new Error('구글 로그인 스크립트를 불러오지 못했다. 광고·추적 차단 확장이 accounts.google.com 을 막고 있는지 확인하고 새로고침한다')); return; }
     GD.client=google.accounts.oauth2.initTokenClient({client_id:GD.cid, scope:GD.scope,
       callback:function(r){ if(r&&r.access_token){ GD.token=r.access_token; GD.exp=Date.now()+(r.expires_in||3600)*1000; res(GD.token); } else { var er=String(r&&r.error||''); rej(new Error(er==='access_denied'?'구글 창에서 허용을 누르지 않았다(드라이브 권한 체크를 켜고 허용)':('로그인 실패'+(er?' ('+er+(r.error_description?': '+r.error_description:'')+')':'')))); } },
-      error_callback:function(e){ var ty=(e&&e.type)||''; rej(new Error(ty==='popup_closed'?'로그인 창이 닫혔다':ty==='popup_failed_to_open'?'로그인 창(팝업)이 막혔다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」한 뒤 다시 누른다':'로그인 창을 열지 못했다'+(ty?' ('+ty+')':'')+'. 브라우저의 서드파티 쿠키·팝업 차단을 이 사이트만 풀어 본다')); }});
+      error_callback:function(e){ var ty=(e&&e.type)||''; rej(new Error(ty==='popup_closed'?'로그인 창이 닫혔다 (구글 창에 origin_mismatch 가 보였다면 구글 클라우드에서 '+location.origin+' 을 승인된 출처에 넣어야 한다)':ty==='popup_failed_to_open'?'로그인 창(팝업)이 막혔다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」한 뒤 다시 누른다':'로그인 창을 열지 못했다'+(ty?' ('+ty+')':'')+'. 브라우저의 서드파티 쿠키·팝업 차단을 이 사이트만 풀어 본다')); }});
     GD.client.requestAccessToken({prompt:prompt||''});
   });
 }
