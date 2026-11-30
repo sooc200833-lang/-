@@ -692,3 +692,5 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 ## 2026-12-01 순서대로만화작업 캐릭터 폴더
 - 캐릭터 단계를 「이번 화에 나올 인물 · 엑스트라 · 나중에 나올 인물」 세 폴더(`.sq-folder`, 접힘 `P.fold`)로. 나중=`cast[i].later`, 엑스트라로 옮기면 `extras[i].full`에 카드 내용을 보관
 - 나중 인물은 `ctx`에 표시, 대사 글·고쳐 쓰기의 인물 목록(`castNow`)에서 빠지고, 그래도 말하면 대사 글에 알림. 콘티로 넘길 때는 대본에 이름이 있을 때만
+- 엑스트라 AI 생김새(2026-12-01): `exLooks` — 「빈 생김새 AI로 채우기」(`exai`)와 줄마다 「AI 생성/다시」(`exaiN`). 대본·기존 외모를 참고, 눈 묘사 없음
+- 엑스트라 시트 한 번에 따기(2026-12-01): 요청할 때 칸 배치를 `exPlan`(콘티 `B.exPlan`, 순서대로 `P.exPlan`)에 남기고, 받은 시트를 넣으면 `__ppSliceGrid`가 배경 지우기 → 줄·칸 자르기, 항목의 `arts[]`(「N명」은 N개)에 저장. 썸네일을 누르면 PNG 내려받기. 콘티로 같이 넘어감
