@@ -684,3 +684,7 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - `aiCall`이 고른 모델이 외부면 `extCall`로 보낸다(브라우저 fetch. Claude는 `anthropic-dangerous-direct-browser-access`). 외부 모델은 자동 선택·대체·검토용에 쓰지 않는다(요금 원칙). 웹 검색·콘티 감정 보조(`cmp75AiFlush`)는 제미나이 전용
 - 요금: Claude는 `CL_PRICE`, OpenAI는 적지 않음(토큰만 센다)
 - 작업별 모델(2026-11-30, 사용자 요청): 기본 모델=간단한 작업, 「이야기 모델」`aiStoryModel`(`#ai-story`)=`opts.job==='story'` 호출. 표시한 곳: 글쓰기(WSYS), 콘티 쓰기·컷 추가·다시 쓰기·다듬기·검토·흐름·대사 추천·이야기 늘리기, 그림→글, 클리셰·캐스팅 플레이, 순서대로만화작업 `struct|line|cands|pick|syn|script|fix`. 새 이야기 생성 호출에는 `job:'story'`를 붙인다. 자동 선택 없음
+
+## 2026-11-30 콘티 2단계: 체크한 엑스트라 정면 전신 한꺼번에
+- `.ct-pk` 안 `exRow`: 체크(`PPICK`)한 엑스트라만 `exFullPrompt` — 한 사람 한 칸, 이름의 「N명」은 N칸, 한 장 10칸까지(5칸까지 1줄, 넘으면 2줄), 넘으면 장을 고르게 나눔. 기존 「엑스트라만」(상반신·전신 섞은 시트)은 그대로
+- 순서대로만화작업 엑스트라(2026-11-30): 대사 글의 목록에 없는 화자를 「👥 엑스트라」로 → `P.extras=[{name,look,off}]`. 대사 글·캐릭터 단계에 `exHTML`, 요청문은 콘티와 같은 `window.__exFull`. `ctx`에 이름 포함, 콘티로 넘길 때 대본에 나오는 것만 `B.props`로
