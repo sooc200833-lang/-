@@ -1363,6 +1363,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .se-wrap{border:1px solid var(--line,#ddd);border-radius:8px;overflow:hidden;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px}.se-ctl .se-orig{display:block}.se-cv{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
 .ct-cutsl{display:flex;flex-wrap:wrap;gap:.3rem;align-items:flex-end;margin:.3rem 0}.ct-cutsl>span{width:100%}.ct-cutsl figure{margin:0;text-align:center}.ct-cutsl img{height:64px;width:auto;max-width:72px;object-fit:contain;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/10px 10px;border-radius:4px;cursor:zoom-in}.ct-cutsl figcaption{font-size:.66rem;color:var(--ink-3)}
 .allsh-list,.gq-list{display:grid;gap:.4rem;margin:.4rem 0}.pl-item{border:1px solid var(--line,#ddd);border-radius:8px;padding:.35rem .5rem}.pl-h{display:flex;justify-content:space-between;align-items:center;gap:.4rem}.pl-item pre{white-space:pre-wrap;font-size:.72rem;max-height:9em;overflow:auto;margin:.3rem 0 0;background:var(--soft,#f6f6f6);padding:.4rem;border-radius:6px}
+.ex-ths{display:flex;flex-wrap:wrap;gap:.35rem;margin:.35rem 0}.ex-th{display:inline-block;border:1px solid var(--rule-hard,#ccc);border-radius:6px;padding:2px;background:var(--paper)}.ex-th img{display:block;height:84px;width:auto;max-width:120px;object-fit:contain}
 .pk-l{display:flex;flex-wrap:wrap;gap:.2rem .8rem;margin:.3rem 0;font-size:.84rem}.pk-pr{width:100%;font:inherit;font-size:.78rem;margin-top:.3rem}
 .ct-shin{border-style:dashed}.ct-shrow{display:grid;gap:.3rem;border-top:1px solid var(--line,#eee);padding:.4rem 0}.ct-shrow select,.ct-shnew{font:inherit;font-size:.84rem}
 .ct-grp{border:1px solid var(--line,#ddd);border-radius:10px;padding:.5rem .6rem;margin:.4rem 0}
@@ -18024,9 +18025,21 @@ function exFullPrompt(list){ var P=exPages(list); if(!P.length) return ''; if(P.
   return 'I will give you '+P.length+' sheets. '+gptHead()+' Same Korean webtoon art style and same character scale for all.\n\n'+P.map(function(L,i){ return '=== SHEET '+(i+1)+' ===\n'+exFullOne(L); }).join('\n\n'); }
 function exLabel(list){ var P=exPages(list), n=P.reduce(function(s,L){ return s+L.length; },0); if(!n) return '체크한 엑스트라 없음';
   return n+'명 · '+(P.length>1?P.length+'장 (':'')+P.map(function(L){ var g=exGrid(L.length); return g.rows+'줄×'+g.cols+'칸'; }).join(', ')+(P.length>1?')':''); }
+function exPlan(list){ return exPages(list).map(function(L){ var g=exGrid(L.length); return {rows:g.rows, cols:g.cols, cells:L.map(function(c){ return {name:c.name, k:c.k}; })}; }); }
+// 받은 시트 한 장을 요청 때의 칸 배치(pg)로 따서 목록 항목의 arts[]에 넣는다
+function exSlice(file, pg, list){ if(!window.__ppSliceGrid||!window.__ppArt) return Promise.reject(new Error('그림 도구를 아직 못 불러왔어요.'));
+  return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(r.result); }; r.onerror=rej; r.readAsDataURL(file); }).then(function(u){ return window.__ppSliceGrid(u, pg.rows, pg.cols, pg.cells.length); }).then(function(o){
+    var base='ex'+Date.now().toString(36), n=0, jobs=[];
+    pg.cells.forEach(function(c,i){ var u=o.cells[i], x=list.filter(function(q){ return q.name===c.name; })[0]; if(!u||!x) return; var id=base+i; x.arts=(x.arts||[]).slice(); x.arts[c.k-1]=id; n++; jobs.push(window.__ppArt.put(id,u)); });
+    return Promise.all(jobs).then(function(){ return {n:n, want:pg.cells.length, found:o.found}; }); }); }
+function exSliceMsg(r){ return r.n+'/'+r.want+'명을 땄어요.'+(r.found&&r.n===r.want?'':' 그림의 사람 사이 틈이 요청과 달라 칸 위치대로 잘랐어요. 그림을 눌러 확인해 주세요.'); }
+function exThumbs(x){ var A=window.__ppArt; return (x.arts||[]).map(function(id,i){ var u=id&&A&&A.get(id); if(!u) return ''; var nm=String(x.name||'extra').replace(/[<>&"\/\\:*?|]/g,'')+((x.arts.length>1)?'_'+(i+1):''); return '<a class="ex-th" href="'+u+'" download="'+nm+'.png" title="눌러서 PNG 내려받기"><img alt="'+nm+'" src="'+u+'"></a>'; }).join(''); }
+function exUps(pages, attr){ return pages.map(function(pg,i){ return '<label class="chip sv-up">✂ '+(pages.length>1?(i+1)+'번 장 ':'')+'받은 시트 넣고 한 번에 따기 ('+pg.cells.length+'명)<input type="file" accept="image/*" hidden '+attr+'="'+i+'"></label>'; }).join(''); }
+window.__exTool={plan:exPlan, slice:exSlice, msg:exSliceMsg, thumbs:exThumbs, ups:exUps};
 window.__exFull=function(list){ return {prompt:exFullPrompt(list||[]), label:exLabel(list||[])}; };   // 순서대로만화작업의 엑스트라도 같은 요청문
 function exRow(L){ if(!L.some(function(x){ return x.kind==='엑스트라'; })) return '';
-  return '<div class="sv-act ct-exfull"><b class="small">🧍 체크한 엑스트라 정면 전신 — <span class="ex-n">'+exLabel()+'</span></b><button class="chip ct-go" type="button" data-pp="exf">📤 한꺼번에 그리기 요청</button><button class="chip" type="button" data-pp="exfshow">요청문 보기</button><button class="chip" type="button" data-pp="exon">엑스트라 모두 체크</button><button class="chip" type="button" data-pp="exoff">모두 해제</button></div>'; }
+  var plan=(B&&B.exPlan&&B.exPlan.length)?B.exPlan:exPlan(), th=L.filter(function(x){ return x.kind==='엑스트라'; }).map(exThumbs).join('');
+  return '<div class="sv-act ct-exup">'+exUps(plan,'data-ctex')+'</div>'+(th?'<div class="ex-ths">'+th+'</div>':'')+'<div class="sv-act ct-exfull"><b class="small">🧍 체크한 엑스트라 정면 전신 — <span class="ex-n">'+exLabel()+'</span></b><button class="chip ct-go" type="button" data-pp="exf">📤 한꺼번에 그리기 요청</button><button class="chip" type="button" data-pp="exfshow">요청문 보기</button><button class="chip" type="button" data-pp="exon">엑스트라 모두 체크</button><button class="chip" type="button" data-pp="exoff">모두 해제</button></div>'; }
 // 모든 시트 한 번에: 라인업 → 인물별 → 엑스트라·동물·사물 → 장면 배경 파노라마
 function allSheetsList(){ var imgs=[], cs=chars().filter(function(x){ return x&&x.name; });
   if(cs.length>1) imgs.push(['LINEUP','⚠ OUTPUT: a PNG with a FULLY TRANSPARENT background (alpha channel) — no background color, no floor, no shadow. This is a cut-out sheet.\nDraw ONE image: a character lineup of '+cs.length+' characters standing side by side, full body, front view, same scale (show height differences), TRANSPARENT background (or flat pure white), Korean webtoon style, clean line art, flat colors. NO text, NO names.\nFrom left to right:\n'+cs.map(function(x,i){ return (i+1)+'. '+x.name+(x.role?' ('+x.role+')':'')+': '+chLookEn(x); }).join('\n')]);
@@ -18056,11 +18069,16 @@ function renderProps(){ var box=document.getElementById('ct-props'); if(!box) re
       :'<p class="small">아직 없다. 캐릭터 시트를 짜면 같이 생기고, 콘티가 있으면 AI가 찾아 준다.</p>')+
     '<div class="sv-act"><button class="chip" type="button" data-pfind="1">🧠 콘티에서 엑스트라·사물 찾기</button></div></div>';
   box.innerHTML=pk+(h?'<h4 class="ct-reft">GPT로 받은 시트 그림</h4><p class="small">인물 카드의 「시트 그림 넣기」와 여기에 넣는다. 넣은 시트는 주요 컷을 그릴 때 첨부할 그림으로 안내된다.</p>'+h:''); }
-document.addEventListener('change', function(e){ var t=e.target; if(t.dataset && t.dataset.pk!=null){ PPICK[+t.dataset.pk]=t.checked; var el=document.querySelector('.ct-pk .ex-n'); if(el) el.textContent=exLabel(); } });
+document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.ctex==null || !t.files[0] || !B) return;
+  var pg=((B.exPlan&&B.exPlan.length)?B.exPlan:exPlan())[+t.dataset.ctex], file=t.files[0], board=B; if(!pg) return stat('먼저 엑스트라를 체크해 주세요.'); stat('엑스트라 시트를 따는 중…');
+  exSlice(file, pg, (board.props||[]).filter(function(x){ return x.kind==='엑스트라'; })).then(function(r){ if(B!==board) return;
+    return window.__ppArt.fromFile(file).then(function(id){ if(+t.dataset.ctex===0){ B.sheetArts=B.sheetArts||{}; B.sheetArts['엑스트라']=id; } save(); renderProps(); try{ renderShChk(); }catch(er){} stat(exSliceMsg(r)); }); }).catch(function(){ stat('시트를 따지 못했다. 다른 그림으로 다시 넣어 보세요.'); }); });
+document.addEventListener('change', function(e){ var t=e.target; if(t.dataset && t.dataset.pk!=null){ PPICK[+t.dataset.pk]=t.checked; if(B){ B.exPlan=null; var up=document.querySelector('.ct-pk .ct-exup'); if(up) up.innerHTML=exUps(exPlan(),'data-ctex'); } var el=document.querySelector('.ct-pk .ex-n'); if(el) el.textContent=exLabel(); } });
 document.addEventListener('input', function(e){ if(e.target.classList && e.target.classList.contains('pk-pr')) e.target.dataset.dirty='1'; });
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-pp]'); if(!b||!B||!b.closest('.ct-pk')) return; var v=b.dataset.pp, box=b.closest('.ct-pk'), kinds=['엑스트라','동물','사물'];
   if(v==='exon'||v==='exoff'){ ((B&&B.props)||[]).forEach(function(x,i){ if(x.kind!=='엑스트라') return; PPICK[i]=(v==='exon'); var c=box.querySelector('[data-pk="'+i+'"]'); if(c) c.checked=PPICK[i]; }); var el=box.querySelector('.ex-n'); if(el) el.textContent=exLabel(); return; }
   if(v==='exf'||v==='exfshow'){ var qx=exFullPrompt(); if(!qx) return stat('체크한 엑스트라가 없다');
+    B.exPlan=exPlan(); save(); var up=box.querySelector('.ct-exup'); if(up) up.innerHTML=exUps(B.exPlan,'data-ctex');
     var tx=box.querySelector('.pk-pr');
     if(v==='exfshow'){ var open=tx.hidden||tx.dataset.kind!=='ex'; tx.value=qx; tx.dataset.kind='ex'; delete tx.dataset.dirty; tx.hidden=!open; return; }
     if(tx && !tx.hidden && tx.dataset.kind==='ex' && tx.dataset.dirty && tx.value.trim()) qx=tx.value;
@@ -20884,7 +20902,7 @@ function enterProject(step){
    var chars=(o.chars||[]).map(function(c){ return {name:String(c.name||''), role:c.role||'', look:{}, note:c.note||'', sheet:Object.assign({kind:c.role==='주인공'?'주연':'조연'}, c.sheet||{}), sheetArt:c.sheetArt||''}; }).filter(function(c){ return c.name; });
    var n=Math.max(8, Math.min(150, +o.total||40)), next={v:2,total:n,target:n,band:[],cl:[],drawn:'',story:String(o.story||''),cuts:[],chars:chars,projectRefs:{},projectStep:1,imageComposer:false,seq:1,at:Date.now()};
    if(o.fun && (o.fun.goal || (o.fun.fun||[]).length)) next.fun=o.fun;
-   if((o.props||[]).length) next.props=o.props.map(function(x){ return {kind:x.kind||'엑스트라', name:String(x.name||'').slice(0,20), look:String(x.look||'').slice(0,160), lookEn:''}; });
+   if((o.props||[]).length) next.props=o.props.map(function(x){ return {kind:x.kind||'엑스트라', name:String(x.name||'').slice(0,20), look:String(x.look||'').slice(0,160), lookEn:'', arts:x.arts||[]}; });
    if((o.scenes||[]).length){   // 장면 배정표·배경을 미리 채운다: 컷 범위는 대사 줄 수(+2)에 비례, 배경 그림은 장소 이름으로 찾게(sbgFind)
      var W=o.scenes.map(function(x){ return (x.lines||[]).length+2; }), sum=W.reduce(function(p,q){ return p+q; },0), at=1, sb={};
      next.scenes=o.scenes.map(function(x,i){ var cnt=i===o.scenes.length-1?n-at+1:Math.max(1, Math.round(n*W[i]/sum)), a=Math.min(at, n), b=Math.min(n, a+cnt-1); at=b+1; var pl=String(x.place||'').slice(0,30);
@@ -26674,9 +26692,19 @@ function spkHTML(e){ var U=spkUnknown(e), warn='';
 function exOn(){ return (P.extras||[]).filter(function(x){ return !x.off && x.name; }); }
 function exInfo(){ var L=exOn(); return L.length&&window.__exFull?window.__exFull(L):{prompt:'', label:'체크한 엑스트라 없음'}; }
 function exHTML(){ var L=P.extras||[]; if(!L.length) return '';
-  return '<div class="sq-card sq-extras"><h4>👥 엑스트라 <span class="small">(체크한 것만 정면 전신으로 그려요)</span></h4>'+L.map(function(x,i){ return '<div class="filterbar"><label class="small"><input type="checkbox" data-exon="'+i+'"'+(x.off?'':' checked')+'> <b>'+E(x.name)+'</b></label><input class="sq-in" data-exlook="'+i+'" value="'+E(x.look||'')+'" placeholder="생김새 (비워도 돼요) 예) 앞치마 두른 50대" style="flex:1;min-width:12em">'+
-      '<button type="button" class="chip" data-exchar="'+i+'">🎬 이번 화로</button><button type="button" class="chip" data-exlater="'+i+'">🕓 나중에로</button><button type="button" class="chip" data-exrm="'+i+'" aria-label="'+E(x.name)+' 빼기">✕</button></div>'; }).join('')+
-    '<p class="small sq-exn">'+E(exInfo().label)+'</p><div class="filterbar"><button type="button" class="chip ct-go" data-a="exdraw">📤 체크한 엑스트라 한꺼번에 그리기 요청</button><button type="button" class="chip" data-a="exshow">요청문 보기</button></div><textarea class="sq-ta sq-expr" rows="8" readonly hidden></textarea></div>'; }
+  return '<div class="sq-card sq-extras"><h4>👥 엑스트라 <span class="small">(체크한 것만 정면 전신으로 그려요)</span></h4>'+L.map(function(x,i){ return '<div class="filterbar"><label class="small"><input type="checkbox" data-exon="'+i+'"'+(x.off?'':' checked')+'> <b>'+E(x.name)+'</b></label><input class="sq-in" data-exlook="'+i+'" value="'+E(x.look||'')+'" placeholder="생김새 (비워도 돼요) 예) 앞치마 두른 50대" style="flex:1;min-width:12em">'+(window.__exTool?window.__exTool.thumbs(x):'')+
+      aiBtn('exai'+i, x.look?'다시':'AI 생성')+'<button type="button" class="chip" data-exchar="'+i+'">🎬 이번 화로</button><button type="button" class="chip" data-exlater="'+i+'">🕓 나중에로</button><button type="button" class="chip" data-exrm="'+i+'" aria-label="'+E(x.name)+' 빼기">✕</button></div>'; }).join('')+
+    '<p class="small sq-exn">'+E(exInfo().label)+'</p><div class="filterbar">'+aiBtn('exai','빈 생김새 AI로 채우기')+'<button type="button" class="chip ct-go" data-a="exdraw">📤 체크한 엑스트라 한꺼번에 그리기 요청</button><button type="button" class="chip" data-a="exshow">요청문 보기</button></div><textarea class="sq-ta sq-expr" rows="8" readonly hidden></textarea><div class="filterbar">'+(window.__exTool?window.__exTool.ups(exPlanNow(),'data-exsheet'):'')+'</div></div>'; }
+function exPlanNow(){ return (P.exPlan&&P.exPlan.length)?P.exPlan:(window.__exTool&&exOn().length?window.__exTool.plan(exOn()):[]); }
+function exKeep(){ P.exPlan=window.__exTool?window.__exTool.plan(exOn()):null; save(); }
+// AI 생김새(2026-12-01): idx 하나면 그 사람을 다시, 없으면 비어 있는 모두. 간단한 작업이라 기본 모델
+function exLooks(tag, idx){ var L=(P.extras||[]), T=idx==null?L.filter(function(x){ return !String(x.look||'').trim(); }):[L[idx]].filter(Boolean);
+  if(!T.length){ msg('비어 있는 생김새가 없어요. 한 명만 다시 만들려면 그 줄의 「다시」를 누르세요.'); return; }
+  var e=ep(), used=L.filter(function(x){ return T.indexOf(x)<0 && x.look; }).map(function(x){ return x.name+': '+x.look; }).concat(P.cast.filter(function(c){ return c.name && c.look; }).map(function(c){ return c.name+': '+c.look; }));
+  run(tag, function(){ return ask(SYS, ctx(6)+(e&&e.script?'\n\n[이 화 대본]\n'+String(e.script).slice(0,3000):'')+(used.length?'\n\n[이미 있는 인물 외모 — 겹치지 않게]\n'+used.join('\n'):'')+
+    '\n\n[외모를 만들 엑스트라(단역)]\n'+T.map(function(x,i){ return (i+1)+'. '+x.name+(x.look?' (지금 것과 다르게: '+x.look+')':''); }).join('\n')+
+    '\n\n각자 장르·대본의 역할에 맞는 생김새를 한 줄(60자 안팎)로: 나이대·성별·체형·머리·옷·눈에 띄는 것 하나. 단역이라 단순하게, 주요 인물보다 튀지 않게. 눈은 묘사하지 않는다. 이름에 「N명」이 있으면 그 무리의 공통점과 서로 다른 점을 적는다.\nJSON만: {"extras":[{"no":1,"look":"생김새"}]}', 1400)
+    .then(function(o){ var n=0; (o.extras||[]).forEach(function(r){ var x=T[(+r.no||0)-1]; if(x && r.look && L.indexOf(x)>-1){ x.look=String(r.look).trim().slice(0,160); n++; } }); if(!n) throw new Error('생김새를 받지 못했어요. 다시 눌러 주세요.'); msg(n+'명의 생김새를 만들었어요. 칸에서 고칠 수 있어요.'); }); }); }
 // 폴더(2026-12-01): 이번 화(기본) · 엑스트라 · 나중(c.later). 엑스트라로 보낸 캐릭터는 칸 내용을 full에 들고 있다가 돌아올 때 되살린다
 function foldSel(attr, cur){ return '<select class="sq-fold" '+attr+' aria-label="폴더 옮기기">'+[['now','🎬 이번 화'],['extra','👥 엑스트라'],['later','🕓 나중에']].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===cur?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'; }
 function toExtra(i){ var c=P.cast[i]; if(!c) return false; if(!c.name){ msg('이름을 먼저 적어야 엑스트라로 옮길 수 있어요.'); return false; } P.extras=P.extras||[]; P.cast.splice(i,1);
@@ -26832,7 +26860,9 @@ root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
   if(d.fold!=null){ if(t.value==='extra'){ toExtra(+d.fold); } else if(P.cast[+d.fold]) P.cast[+d.fold].later=(t.value==='later'); save(); var note=root.querySelector('.sq-msg'), tx=note?note.textContent:''; render(); msg(tx); return; }
   if(d.pick!=null){ var x=P.found.items[+d.pick]; P.picks=P.picks.filter(function(p){ return !(p.n===x.n&&p.t===x.t); }); if(t.checked) P.picks.push({t:x.t, n:x.n, d:x.d, why:x.why}); save(); render(); return; }
   if(d.use!=null){ P.adv.use[+d.use].on=t.checked; save(); render(); return; }
-  if(d.exon!=null){ P.extras[+d.exon].off=!t.checked; save(); var en=root.querySelector('.sq-exn'); if(en) en.textContent=exInfo().label; var tx=root.querySelector('.sq-expr'); if(tx) tx.hidden=true; return; }
+  if(d.exsheet!=null){ var pg=exPlanNow()[+d.exsheet], file=t.files&&t.files[0], proj=P; if(!pg||!file||!window.__exTool) return; msg('엑스트라 시트를 따는 중…');
+    window.__exTool.slice(file, pg, proj.extras||[]).then(function(r){ if(P!==proj) return; save(true); render(); msg(window.__exTool.msg(r)); }).catch(function(){ msg('시트를 따지 못했어요. 다른 그림으로 다시 넣어 주세요.'); }); return; }
+  if(d.exon!=null){ P.exPlan=null; P.extras[+d.exon].off=!t.checked; save(); setTimeout(render,0); var en=root.querySelector('.sq-exn'); if(en) en.textContent=exInfo().label; var tx=root.querySelector('.sq-expr'); if(tx) tx.hidden=true; return; }
   if(d.nclon!=null){ var no2=(P.ncl&&P.ncl.list||[])[+d.nclon]; if(no2){ no2.on=t.checked; save(); render(); } return; }
   if(d.wshown!=null){ var wi=P.world.items[+d.wshown]; wi.shown=t.checked; if(!t.checked) delete wi.shownEp; save(); render(); return; }
   if(d.art!=null || d.bgart!=null){ var f=t.files&&t.files[0]; if(!f||!window.__ppArt) return; var r=new FileReader(); r.onload=function(){ var id='sq'+Date.now().toString(36);
@@ -26879,9 +26909,10 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
   if(a==='rnd'){ var g=P.genre, rows=ROWS.filter(function(r){ return !g || String(r[1]).indexOf(g)>-1; }); if(!rows.length) rows=ROWS;
     P.rnd={m:rnd(MOTIFDATA)[0], c:rnd(rows)[0], e:rnd(ENDINGS)[1]}; save(); render(); return; }
   if(a==='rndin'){ var R=P.rnd; P.rough=(P.rough?P.rough+'\n':'')+'소재 「'+R.m+'」에 클리셰 「'+R.c+'」, 끝은 「'+R.e+'」.'; save(); render(); return; }
+  var xm=a.match(/^exai(\d*)$/); if(xm){ exLooks(a, xm[1]===''?null:+xm[1]); return; }
   if(a==='exall'){ spkUnknown(ep()).forEach(function(x){ exAdd(x.n); }); save(); render(); return; }
-  if(a==='exdraw'){ var q=exInfo().prompt; if(!q){ msg('그릴 엑스트라를 체크해 주세요.'); return; } copyOpen(q,'엑스트라 전신'); return; }
-  if(a==='exshow'){ var qs=exInfo().prompt, t=root.querySelector('.sq-expr'); if(!qs){ msg('그릴 엑스트라를 체크해 주세요.'); return; } t.value=qs; t.hidden=!t.hidden; return; }
+  if(a==='exdraw'){ var q=exInfo().prompt; if(!q){ msg('그릴 엑스트라를 체크해 주세요.'); return; } exKeep(); render(); copyOpen(q,'엑스트라 전신'); return; }
+  if(a==='exshow'){ var qs=exInfo().prompt, t=root.querySelector('.sq-expr'); if(!qs){ msg('그릴 엑스트라를 체크해 주세요.'); return; } exKeep(); t.value=qs; t.hidden=!t.hidden; return; }
   if(a==='addch'||a==='addlater'){ P.cast.push({role:'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:'', later:a==='addlater'}); save(); render(); return; }
   if(a==='addex'){ var ni=root.querySelector('.sq-exnew'), nv=ni?ni.value.trim():''; if(!nv){ msg('엑스트라 이름을 적어 주세요.'); return; } if(P.cast.some(function(c){ return c.name===nv; })){ msg('「'+nv+'」은(는) 캐릭터에 있어요. 카드에서 폴더를 옮겨 주세요.'); return; } exAdd(nv); save(); render(); return; }
   if(a==='nclroll'||a==='nclmore'){ var nno=!(P.eps[0]&&P.eps[0].syn)?1:P.eps.length+1; if(a==='nclroll'||!P.ncl||P.ncl.no!==nno) P.ncl={no:nno, list:[]}; P.ncl.list=P.ncl.list.concat(nclPick(a==='nclroll'?(Math.random()<0.5?1:2):1)); save(); render(); return; }
@@ -26988,7 +27019,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     var story=e9.script+((e9.scenes||[]).length?'\n\n[장소]\n'+e9.scenes.map(function(s,i){ return (i+1)+'. '+s.place+(s.time?' · '+s.time:'')+(s.what?' — '+s.what:''); }).join('\n'):'');
     location.hash='#conti';
     setTimeout(function(){ if(!window.__ctFromSeq){ msg('콘티 구성기를 열지 못했어요.'); return; }
-      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name && story.indexOf(x.name)>-1; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||''}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:(e9.scenes||[]).map(function(s){ return {place:s.place, time:s.time, what:s.what, lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
+      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name && story.indexOf(x.name)>-1; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:(e9.scenes||[]).map(function(s){ return {place:s.place, time:s.time, what:s.what, lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
       if(id && !/^error|^busy/.test(id)){ e9.sid=id; save(true); } else msg(String(id||'콘티로 넘기지 못했어요.').replace(/^error:|^busy:/,'')); }, 600); return; }
   if(a==='openconti'){ var e10=ep(); location.hash='#conti'; setTimeout(function(){ if(window.__ctStore && e10.sid) window.__ctStore.open(typeof e10.sid==='object'?e10.sid.id:e10.sid); }, 600); return; }
 });
@@ -27363,6 +27394,17 @@ function importCharSheet(name, src, opt){ opt=opt||{};
     if(face && face.cells.length){ SPR[name]=m; sprHeadSet(name, true); }
     return put('spr',{id:name,m:SPR[name]||m}).then(function(){ try{ rerender(); }catch(e){} return {faces:face?m:{}, faceN:face?Math.min(face.cells.length,6):0, bodies:bodies, rows:rows.length}; }); }); }
 
+// 엑스트라 전신 시트(2026-12-01): rows줄, 줄마다 cols칸, 사람 n명 → 왼쪽 위부터 한 명씩 투명 PNG. found=틈으로 사람 수가 맞게 나뉘었는지
+window.__ppSliceGrid=function(src, rows, cols, n){ return urlCanvas(src).then(function(c0){ var c=removeBg(c0, 34), w=c.width, hh=c.height, d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,hh).data, row=new Array(hh).fill(0);
+  for(var j=0;j<hh;j++) for(var i=0;i<w;i++) if(d[(j*w+i)*4+3]>30) row[j]++;
+  var cuts=[0]; for(var r=1;r<rows;r++){ var mid=hh*r/rows, best=Math.round(mid), score=1e12; for(var y=Math.round(mid-hh*.18); y<mid+hh*.18; y++){ var s=(row[y]||0)*1000+Math.abs(y-mid); if(s<score){ score=s; best=y; } } cuts.push(best); } cuts.push(hh);
+  var out=[], exact=true;
+  for(var q=0;q<rows;q++){ var want=Math.min(cols, n-q*cols); if(want<=0) break; var y0=cuts[q], y1=cuts[q+1]-1, col=new Array(w).fill(0);
+    for(var jj=y0;jj<=y1;jj++) for(var ii=0;ii<w;ii++) if(d[(jj*w+ii)*4+3]>30) col[ii]++;
+    var xs=runs(col, Math.max(4,w*0.008)).filter(function(x){ return x[1]-x[0]>w*0.025; });
+    if(xs.length!==want){ exact=false; xs=[]; for(var k=0;k<want;k++) xs.push([Math.round(w*k/cols), Math.round(w*(k+1)/cols)-1]); }   // 틈이 안 맞으면 요청한 칸 그대로 자른다
+    xs.forEach(function(x){ var b=cropBox(c,d,w,x[0],x[1],y0,y1,900); out.push(b?b.u:null); }); }
+  return {cells:out, found:exact}; }); };
 // 시트 따기 편집기용: 자동 칸 좌표 · 칸으로 자르기 · 표정 저장
 function sheetPick(rows){ var face=null, body=null;
   if(rows.length===1){ if(rows[0].cells.length>=5) face=rows[0]; else body=rows[0]; }
