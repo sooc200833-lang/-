@@ -26847,10 +26847,10 @@ script:function(){ var e=ep();
   return epSel()+(e?'<div class="filterbar">'+aiBtn('script', !e.script?'대사 글 쓰기':scLocked(e).length?'고정 빼고 새로 쓰기':'대사 글 전체 새로 쓰기')+'</div><p class="small">형식: [장면] 장소 · 때 / 행동 줄 / 이름: 대사 / (속마음) / 나레이션: …</p><textarea class="sq-ta" data-ep="'+P.cur+'" data-k="script" rows="16">'+E(e.script||'')+'</textarea>'+
     versHTML()+'<div class="sq-lockbox">'+scLockHTML(e)+'</div>'+spkHTML(e)+'<div class="filterbar"><input class="sq-in" data-f="fix" value="'+E(P.fix||'')+'" placeholder="AI에게 고쳐 달라고 할 것 (예: 2장면 대사를 더 짧게)">'+aiBtn('fix','고쳐 쓰기')+'</div>':''); },
 scene:function(){ var e=ep();
-  return epSel()+(e?'<div class="filterbar">'+aiBtn('scenes','장면 나누기')+'</div>'+((e.scenes||[]).length?'<div class="sq-cards">'+e.scenes.map(function(s,i){ var art=s.art&&window.__ppArt?window.__ppArt.get(s.art):'';
-    return '<div class="sq-card"><div class="filterbar"><b>'+(i+1)+'.</b><input class="sq-in" data-sc="'+i+'" data-k="place" value="'+E(s.place)+'" placeholder="장소"> <input class="sq-in" data-sc="'+i+'" data-k="time" value="'+E(s.time||'')+'" placeholder="때" style="width:6em"></div>'+
+  return epSel()+(e?'<div class="filterbar">'+aiBtn('scenes','장면 나누기')+((e.scenes||[]).length?'<button type="button" class="chip ct-go" data-bgall="1">🖼 체크한 장소 '+bgPlaces(e).length+'곳 파노라마 한 번에 요청</button><button type="button" class="chip" data-bgsel="all">전체 체크</button><button type="button" class="chip" data-bgsel="none">전체 해제</button><button type="button" class="chip" data-bgsel="new">그림 없는 것만</button>':'')+'</div>'+((e.scenes||[]).length?'<p class="small">배경은 3:1 파노라마로 그려요. 장면 앞 체크 상자로 이번에 같이 그릴 것만 고르면(같은 장소는 한 번만, 5~6곳씩 권장) 요청문 하나로 복사돼요. 그림이 이미 있는 장면은 처음에 체크가 빠져 있어요. 콘티에서 컷마다 다른 부분을 잘라 써요.</p><div class="sq-cards">'+e.scenes.map(function(s,i){ var art=s.art&&window.__ppArt?window.__ppArt.get(s.art):'';
+    return '<div class="sq-card"><div class="filterbar"><label class="small"><input type="checkbox" data-bgck="'+i+'"'+(bgOn(s)?' checked':'')+'></label><b>'+(i+1)+'.</b><input class="sq-in" data-sc="'+i+'" data-k="place" value="'+E(s.place)+'" placeholder="장소"> <input class="sq-in" data-sc="'+i+'" data-k="time" value="'+E(s.time||'')+'" placeholder="때" style="width:6em"></div>'+
       '<p class="small">나오는 인물: '+E((s.who||[]).join(', '))+'</p><textarea class="sq-ta" data-sc="'+i+'" data-k="lines" rows="3">'+E((s.lines||[]).join('\n'))+'</textarea>'+
-      (art?'<img class="sq-art" alt="'+E(s.place)+' 배경" src="'+art+'">':'')+'<div class="filterbar"><button type="button" class="chip" data-bg="'+i+'">🖌 배경 그림 요청</button><label class="chip sv-up">'+(art?'배경 바꾸기':'📥 배경 넣기')+'<input type="file" accept="image/*" hidden data-bgart="'+i+'"></label></div></div>'; }).join('')+'</div>':''):''); },
+      (art?'<img class="sq-art" alt="'+E(s.place)+' 배경" src="'+art+'">':'')+'<div class="filterbar"><button type="button" class="chip" data-bg="'+i+'">🖌 이 장소만 파노라마 요청</button><label class="chip sv-up">'+(art?'배경 바꾸기':'📥 배경 넣기')+'<input type="file" accept="image/*" hidden data-bgart="'+i+'"></label></div></div>'; }).join('')+'</div>':''):''); },
 draw:function(){ var e=ep();
   return epSel()+(e?'<ol class="small sq-todo"><li>「🎬 이 화를 콘티로」를 누르면 이 화의 대사 글·인물(시트)·장소가 담긴 새 콘티가 콘티 구성기에 열린다.</li><li>콘티 구성기 <b>4단계 콘티</b>에서 컷을 만들고, 컷마다 ✎·🎥로 고치거나 다시 쓴다.</li><li><b>7단계 GPT 일괄 제작</b>에서 3D 콘티·시트·배경으로 그림을 그린다.</li><li><b>8단계 완성 콘티</b>에서 말풍선을 넣는다.</li></ol>'+
     '<div class="filterbar"><button type="button" class="chip ct-go" data-a="toconti">🎬 이 화를 콘티로</button>'+(e.sid?'<button type="button" class="chip" data-a="openconti">만든 콘티 열기</button>':'')+'</div>'+(e.sid?'<p class="small">이 화 콘티가 콘티 저장소에 있어요.</p>':''):''); }
@@ -26884,6 +26884,7 @@ root.addEventListener('input', function(e){ var t=e.target, d=t.dataset;
   if(d.nclmine!=null){ var nm=(P.ncl&&P.ncl.list||[])[+d.nclmine]; if(nm){ nm.mine=t.value; save(); } return; }
   if(d.sc!=null){ var e2=ep(); if(!e2) return; var sc=e2.scenes[+d.sc]; if(d.k==='lines') sc.lines=t.value.split('\n').filter(Boolean); else sc[d.k]=t.value; save(); } });
 root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
+  if(d.bgck!=null){ var ee=ep(), sc=ee&&ee.scenes[+d.bgck]; if(sc){ sc.bgSel=!!t.checked; save(); render(); } return; }
   if(t.classList.contains('sq-open')){ var L=list(); if(t.value && L[t.value]){ save(true); P=Object.assign(blank(), sqV2(L[t.value])); save(true); render(); } return; }
   if(d.a==='cur'){ P.cur=+t.value; save(); render(); return; }
   if(d.k==='script' && d.ep!=null){ save(true); snap('직접 고침'); var vb=root.querySelector('.sq-vers'), op=vb&&vb.open, tmp=document.createElement('div'); tmp.innerHTML=versHTML(); if(vb){ vb.replaceWith(tmp.querySelector('.sq-vers')); if(op) root.querySelector('.sq-vers').open=true; } }
@@ -26906,6 +26907,19 @@ function pickCand(i){ var C=P.cands, c=C&&C.list&&C.list[i]; if(!c||BUSY) return
       if(first){ P.eps[0]=Object.assign({}, P.eps[0]||{}, e); P.cur=0; } else { P.eps.push(e); P.cur=P.eps.length-1; }
       c.reveal.forEach(function(n){ P.world.items.forEach(function(x){ if(x.n===n){ x.shown=true; x.shownEp=no; } }); });
       P.cands=null; P.draft=''; P.ncl=null; }); }); }
+/* 배경 = 3:1 파노라마. 컷마다 다른 부분을 잘라 쓴다(콘티 구성기 bgPrompt와 같은 방식). 장소는 같은 곳이면 한 번만. */
+function bgPano(s){ s=s||{};
+  return 'Draw ONE image: a wide PANORAMA background for a Korean webtoon scene, aspect ratio 3:1 (very wide), one continuous 180-degree view of the whole place from eye level.\n'+
+    'It will be cropped into many panels (wide shots and close-ups), so: keep the horizon at about 45% height across the whole width, straight vertical lines, even detail everywhere, and spread distinct areas from left to right (e.g. entrance, main area, window/view, corner details) so each crop looks different.\n'+
+    'NO characters, NO people, NO text, NO speech bubbles. Clean line art, full color, consistent lighting.\n'+
+    'Location: '+(s.place||'')+'\nTime & lighting: '+(s.time||'')+'\nGenre: '+(P.genre||''); }
+function bgOn(s){ return s.bgSel==null ? !s.art : !!s.bgSel; }
+function bgPlaces(e){ var seen={}, out=[]; (e.scenes||[]).forEach(function(s,i){ if(!bgOn(s)) return; var k=String(s.place||'').replace(/\s+/g,'').toLowerCase()||('scene'+i); if(seen[k]!=null){ if(s.time && out[seen[k]].times.indexOf(s.time)<0) out[seen[k]].times.push(s.time); return; } seen[k]=out.length; out.push({place:s.place||'', times:s.time?[s.time]:[], scenes:[i+1]}); }); return out; }
+function bgAllPrompt(L){ var n=L.length;
+  return 'I will give you '+n+' background images to draw for one Korean webtoon episode. Draw them ALL in this one reply, one after another, same art style for every image. Do not ask questions.\n'+
+    'EVERY image is a wide PANORAMA, aspect ratio 3:1 (very wide), one continuous 180-degree view of the whole place from eye level. Each panorama will be cropped into many panels (wide shots and close-ups), so keep the horizon at about 45% height across the whole width, straight vertical lines, even detail everywhere, and spread distinct areas from left to right (e.g. entrance, main area, window/view, corner details) so each crop looks different. NO characters, NO people, NO text, NO speech bubbles. Clean line art, full color, consistent lighting.\n'+
+    'Genre: '+(P.genre||'')+'\n\n'+
+    L.map(function(x,i){ return '=== BACKGROUND '+(i+1)+'/'+n+' ===\nLocation: '+x.place+(x.times.length?'\nTime & lighting: '+x.times.join(' / '):''); }).join('\n\n'); }
 function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q.slice(0,6000)); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
 root.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||!root.contains(b)) return; var d=b.dataset;
   if(d.go!=null){ save(); P.step=+d.go; save(); render(); root.scrollIntoView({block:'start'}); return; }
@@ -26934,7 +26948,9 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     P.cast.push({role:nc.role||'조연', name:nc.name||'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:nc.desc||''}); save(); msg('캐릭터 단계에 「'+(nc.name||nc.role)+'」을(를) 넣었어요. 거기서 나머지 칸을 채워 주세요.'); return; }
   if(d.cand!=null) return pickCand(+d.cand);
   if(d.rmep!=null){ P.eps.splice(+d.rmep,1); P.cur=Math.min(P.cur, Math.max(0,P.eps.length-1)); save(); render(); return; }
-  if(d.bg!=null){ var e4=ep(), s=e4.scenes[+d.bg]; copyOpen('Draw ONE background image for a Korean webtoon panel. Place: '+(s.place||'')+(s.time?', time: '+s.time:'')+'. Genre: '+(P.genre||'')+'. No people, no text, no speech bubbles. Clean line art, flat colors, wide shot, eye level. Keep it usable as the same location in many panels.', '배경'); return; }
+  if(d.bg!=null){ var e4=ep(), s=e4.scenes[+d.bg]; copyOpen(bgPano(s), '배경 파노라마'); return; }
+  if(d.bgsel){ var e6=ep(); if(e6) (e6.scenes||[]).forEach(function(s){ s.bgSel=d.bgsel==='all'?true:d.bgsel==='none'?false:!s.art; }); save(); render(); return; }
+  if(d.bgall!=null){ var e5=ep(); if(!e5||!(e5.scenes||[]).length){ msg('먼저 「장면 나누기」를 해 주세요.'); return; } var Lb=bgPlaces(e5); if(!Lb.length){ msg('체크한 장면이 없어요. 장면 앞 체크 상자를 눌러 주세요.'); return; } copyOpen(bgAllPrompt(Lb), '모든 장소 배경('+Lb.length+'곳, 파노라마 한 번에)'); return; }
   var a=d.a; if(!a) return;
   if(a==='new'){ save(true); P=blank(); save(true); render(); return; }
   if(a==='del'){ if(b.dataset.arm!=='1'){ b.dataset.arm='1'; b.textContent='정말 지우기 — 한 번 더'; return; } var L=list(); L[P.id]={id:P.id, gone:1, at:Date.now()}; try{ localStorage.setItem(LKEY, JSON.stringify(L)); }catch(er){}
