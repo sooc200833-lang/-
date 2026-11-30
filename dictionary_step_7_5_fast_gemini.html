@@ -20919,7 +20919,7 @@ function enterProject(step){
      next.scenes[next.scenes.length-1].b=n; if(Object.keys(sb).length) next.sceneBg=sb; }   // 주인공 목표·재미 요소(콘티 1단계 🎯 칸)
    localStorage.setItem('contiBoard',JSON.stringify(next)); B=next;
    var st=document.getElementById('ct-story'); if(st) st.value=next.story;
-   totalSet(n); if(next.scenes){ try{ if(typeof layScenes==='function') layScenes(); if(typeof srcKey==='function') B.scenesKey=srcKey(); }catch(er){} } if(window.__ctModeSync) window.__ctModeSync(); renderAll();
+   totalSet(n); if(next.scenes){ try{ if(typeof layScenes==='function') layScenes(); if(typeof srcKey==='function') B.scenesKey=srcKey(); }catch(er){} } if(window.__ctModeSync) window.__ctModeSync(); renderAll(); try{ renderProps(); }catch(er){}
    var id=stSave(o.name||'순서대로만화작업', true, true); enterProject(1); save();
    stat('「'+(o.name||'')+'」 대사 글과 인물을 넣었어요. 1단계부터 확인하고 「다음 단계」로 진행하세요.');
    return (id && typeof id==='object') ? (id.id||'') : (id||'');   // stSave는 저장 항목을 돌려준다 — id만 넘긴다
@@ -26847,7 +26847,7 @@ script:function(){ var e=ep();
   return epSel()+(e?'<div class="filterbar">'+aiBtn('script', !e.script?'대사 글 쓰기':scLocked(e).length?'고정 빼고 새로 쓰기':'대사 글 전체 새로 쓰기')+'</div><p class="small">형식: [장면] 장소 · 때 / 행동 줄 / 이름: 대사 / (속마음) / 나레이션: …</p><textarea class="sq-ta" data-ep="'+P.cur+'" data-k="script" rows="16">'+E(e.script||'')+'</textarea>'+
     versHTML()+'<div class="sq-lockbox">'+scLockHTML(e)+'</div>'+spkHTML(e)+'<div class="filterbar"><input class="sq-in" data-f="fix" value="'+E(P.fix||'')+'" placeholder="AI에게 고쳐 달라고 할 것 (예: 2장면 대사를 더 짧게)">'+aiBtn('fix','고쳐 쓰기')+'</div>':''); },
 scene:function(){ var e=ep();
-  return epSel()+(e?'<div class="filterbar">'+aiBtn('scenes','장면 나누기')+((e.scenes||[]).length?'<button type="button" class="chip ct-go" data-bgall="1">🖼 체크한 장소 '+bgPlaces(e).length+'곳 파노라마 한 번에 요청</button><button type="button" class="chip" data-bgsel="all">전체 체크</button><button type="button" class="chip" data-bgsel="none">전체 해제</button><button type="button" class="chip" data-bgsel="new">그림 없는 것만</button>':'')+'</div>'+((e.scenes||[]).length?'<p class="small">배경은 3:1 파노라마로 그려요. 장면 앞 체크 상자로 이번에 같이 그릴 것만 고르면(같은 장소는 한 번만, 5~6곳씩 권장) 요청문 하나로 복사돼요. 그림이 이미 있는 장면은 처음에 체크가 빠져 있어요. 콘티에서 컷마다 다른 부분을 잘라 써요.</p><div class="sq-cards">'+e.scenes.map(function(s,i){ var art=s.art&&window.__ppArt?window.__ppArt.get(s.art):'';
+  return epSel()+(e?'<div class="filterbar">'+aiBtn('scenes','장면 나누기')+((e.scenes||[]).length?'<button type="button" class="chip ct-go" data-bgall="1">🖼 체크한 장소 '+bgPlaces(e).length+'곳 파노라마 한 번에 요청</button><button type="button" class="chip" data-bgsel="all">전체 체크</button><button type="button" class="chip" data-bgsel="none">전체 해제</button><label class="chip sv-up">📥 받은 그림 한 번에 넣기<input type="file" accept="image/*" multiple hidden data-bgmulti="1"></label><button type="button" class="chip" data-bgsel="new">그림 없는 것만</button>':'')+'</div>'+((e.scenes||[]).length?'<p class="small">그림을 받으면 「받은 그림 한 번에 넣기」: 체크한 장소 수만큼 여러 장을 고르면 이름순으로 차례대로, 한 장(파노라마를 세로로 쌓은 것)이면 위에서부터 장소 수만큼 잘라 넣어요.</p><p class="small">배경은 3:1 파노라마로 그려요. 장면 앞 체크 상자로 이번에 같이 그릴 것만 고르면(같은 장소는 한 번만, 5~6곳씩 권장) 요청문 하나로 복사돼요. 그림이 이미 있는 장면은 처음에 체크가 빠져 있어요. 콘티에서 컷마다 다른 부분을 잘라 써요.</p><div class="sq-cards">'+e.scenes.map(function(s,i){ var art=s.art&&window.__ppArt?window.__ppArt.get(s.art):'';
     return '<div class="sq-card"><div class="filterbar"><label class="small"><input type="checkbox" data-bgck="'+i+'"'+(bgOn(s)?' checked':'')+'></label><b>'+(i+1)+'.</b><input class="sq-in" data-sc="'+i+'" data-k="place" value="'+E(s.place)+'" placeholder="장소"> <input class="sq-in" data-sc="'+i+'" data-k="time" value="'+E(s.time||'')+'" placeholder="때" style="width:6em"></div>'+
       '<p class="small">나오는 인물: '+E((s.who||[]).join(', '))+'</p><textarea class="sq-ta" data-sc="'+i+'" data-k="lines" rows="3">'+E((s.lines||[]).join('\n'))+'</textarea>'+
       (art?'<img class="sq-art" alt="'+E(s.place)+' 배경" src="'+art+'">':'')+'<div class="filterbar"><button type="button" class="chip" data-bg="'+i+'">🖌 이 장소만 파노라마 요청</button><label class="chip sv-up">'+(art?'배경 바꾸기':'📥 배경 넣기')+'<input type="file" accept="image/*" hidden data-bgart="'+i+'"></label></div></div>'; }).join('')+'</div>':''):''); },
@@ -26884,6 +26884,7 @@ root.addEventListener('input', function(e){ var t=e.target, d=t.dataset;
   if(d.nclmine!=null){ var nm=(P.ncl&&P.ncl.list||[])[+d.nclmine]; if(nm){ nm.mine=t.value; save(); } return; }
   if(d.sc!=null){ var e2=ep(); if(!e2) return; var sc=e2.scenes[+d.sc]; if(d.k==='lines') sc.lines=t.value.split('\n').filter(Boolean); else sc[d.k]=t.value; save(); } });
 root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
+  if(d.bgmulti!=null){ var fl=t.files; if(fl&&fl.length) bgPutMany(fl); t.value=''; return; }
   if(d.bgck!=null){ var ee=ep(), sc=ee&&ee.scenes[+d.bgck]; if(sc){ sc.bgSel=!!t.checked; save(); render(); } return; }
   if(t.classList.contains('sq-open')){ var L=list(); if(t.value && L[t.value]){ save(true); P=Object.assign(blank(), sqV2(L[t.value])); save(true); render(); } return; }
   if(d.a==='cur'){ P.cur=+t.value; save(); render(); return; }
@@ -26914,12 +26915,23 @@ function bgPano(s){ s=s||{};
     'NO characters, NO people, NO text, NO speech bubbles. Clean line art, full color, consistent lighting.\n'+
     'Location: '+(s.place||'')+'\nTime & lighting: '+(s.time||'')+'\nGenre: '+(P.genre||''); }
 function bgOn(s){ return s.bgSel==null ? !s.art : !!s.bgSel; }
-function bgPlaces(e){ var seen={}, out=[]; (e.scenes||[]).forEach(function(s,i){ if(!bgOn(s)) return; var k=String(s.place||'').replace(/\s+/g,'').toLowerCase()||('scene'+i); if(seen[k]!=null){ if(s.time && out[seen[k]].times.indexOf(s.time)<0) out[seen[k]].times.push(s.time); return; } seen[k]=out.length; out.push({place:s.place||'', times:s.time?[s.time]:[], scenes:[i+1]}); }); return out; }
+function bgPlaces(e){ var seen={}, out=[]; (e.scenes||[]).forEach(function(s,i){ if(!bgOn(s)) return; var k=String(s.place||'').replace(/\s+/g,'').toLowerCase()||('scene'+i); if(seen[k]!=null){ out[seen[k]].scenes.push(i+1); if(s.time && out[seen[k]].times.indexOf(s.time)<0) out[seen[k]].times.push(s.time); return; } seen[k]=out.length; out.push({place:s.place||'', times:s.time?[s.time]:[], scenes:[i+1]}); }); return out; }
 function bgAllPrompt(L){ var n=L.length;
   return 'I will give you '+n+' background images to draw for one Korean webtoon episode. Draw them ALL in this one reply, one after another, same art style for every image. Do not ask questions.\n'+
     'EVERY image is a wide PANORAMA, aspect ratio 3:1 (very wide), one continuous 180-degree view of the whole place from eye level. Each panorama will be cropped into many panels (wide shots and close-ups), so keep the horizon at about 45% height across the whole width, straight vertical lines, even detail everywhere, and spread distinct areas from left to right (e.g. entrance, main area, window/view, corner details) so each crop looks different. NO characters, NO people, NO text, NO speech bubbles. Clean line art, full color, consistent lighting.\n'+
     'Genre: '+(P.genre||'')+'\n\n'+
     L.map(function(x,i){ return '=== BACKGROUND '+(i+1)+'/'+n+' ===\nLocation: '+x.place+(x.times.length?'\nTime & lighting: '+x.times.join(' / '):''); }).join('\n\n'); }
+/* 받은 그림을 체크한 장소에 한 번에 넣는다. 파일이 장소 수와 같으면 순서대로, 한 장이면 위→아래로 장소 수만큼 자른다(3:1 파노라마를 세로로 쌓아 준 경우). */
+function bgSlice(url, n){ return new Promise(function(ok, no){ var im=new Image(); im.onload=function(){ var out=[], hh=Math.floor(im.height/n); for(var i=0;i<n;i++){ var c=document.createElement('canvas'); c.width=im.width; c.height=hh; c.getContext('2d').drawImage(im,0,i*hh,im.width,hh,0,0,im.width,hh); out.push(c.toDataURL('image/jpeg',0.92)); } ok(out); }; im.onerror=function(){ no(new Error('img')); }; im.src=url; }); }
+function bgRead(f){ return new Promise(function(ok){ var r=new FileReader(); r.onload=function(){ ok(r.result); }; r.readAsDataURL(f); }); }
+function bgPutMany(files){ var e=ep(); if(!e||!window.__ppArt){ msg('그림 저장소를 아직 못 열었어요. 잠시 뒤 다시 해 주세요.'); return; }
+  var L=bgPlaces(e), n=L.length; if(!n){ msg('체크한 장면이 없어요. 장면 앞 체크 상자를 먼저 눌러 주세요.'); return; }
+  files=[].slice.call(files).sort(function(a,b){ return a.name<b.name?-1:a.name>b.name?1:0; });
+  Promise.all(files.map(bgRead)).then(function(urls){
+    if(urls.length===1 && n>1) return bgSlice(urls[0], n);
+    if(urls.length!==n){ msg('체크한 장소는 '+n+'곳인데 그림은 '+urls.length+'장이에요. 장소 수와 같게 고르거나, 세로로 쌓인 한 장을 넣어 주세요.'); return null; }
+    return urls; }).then(function(parts){ if(!parts) return;
+    return Promise.all(parts.map(function(u,i){ var id='sq'+Date.now().toString(36)+i; return window.__ppArt.put(id,u).then(function(){ L[i].scenes.forEach(function(no){ var s=e.scenes[no-1]; if(s){ s.art=id; s.bgSel=false; } }); }); })).then(function(){ save(); render(); msg(n+'곳 배경을 한 번에 넣었어요.'); }); }).catch(function(){ msg('그림을 읽지 못했어요.'); }); }
 function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q.slice(0,6000)); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
 root.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||!root.contains(b)) return; var d=b.dataset;
   if(d.go!=null){ save(); P.step=+d.go; save(); render(); root.scrollIntoView({block:'start'}); return; }
@@ -27074,7 +27086,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     var story=e9.script+((e9.scenes||[]).length?'\n\n[장소]\n'+e9.scenes.map(function(s,i){ return (i+1)+'. '+s.place+(s.time?' · '+s.time:'')+(s.what?' — '+s.what:''); }).join('\n'):'');
     location.hash='#conti';
     setTimeout(function(){ if(!window.__ctFromSeq){ msg('콘티 구성기를 열지 못했어요.'); return; }
-      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name && story.indexOf(x.name)>-1; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[], faces:x.faces||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:(e9.scenes||[]).map(function(s){ return {place:s.place, time:s.time, what:s.what, lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
+      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[], faces:x.faces||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:(e9.scenes||[]).map(function(s){ return {place:s.place, time:s.time, what:s.what, lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
       if(id && !/^error|^busy/.test(id)){ e9.sid=id; save(true); } else msg(String(id||'콘티로 넘기지 못했어요.').replace(/^error:|^busy:/,'')); }, 600); return; }
   if(a==='openconti'){ var e10=ep(); location.hash='#conti'; setTimeout(function(){ if(window.__ctStore && e10.sid) window.__ctStore.open(typeof e10.sid==='object'?e10.sid.id:e10.sid); }, 600); return; }
 });
