@@ -678,3 +678,9 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - AI 연결 페이지 「모델별 요금」 표(`#ai-price`, `gmPriceTable`)와 모델 고르기 항목 옆 「무료 가능 / 유료만 · 입력/출력」. 자료는 `GM_PRICE`(확인일 `GM_PRICE_AT`) — 구글 API는 요금을 알려 주지 않아 손으로 적은 값이라 바뀌면 고친다. 날짜 예정 인상은 그날부터 자동 반영
 - 표시만 한다. 모델 자동 선택은 그대로(요금 원칙)
 - 사용량(2026-11-30): `gmUse(모델, 응답)`이 `aiCall`·`cmp75AiFlush`의 답에서 `usageMetadata`를 `localStorage.gmUsage`(기기별, 동기화 안 함, 62일)에 쌓는다. 상단 `#ai-use`(오늘 토큰·예상 원화, 무료 키면 0원), AI 연결 「내 사용량」, 고른 모델 요금 `#ai-mprice`. 환율 `GM_KRW`=1400. 새 제미나이 호출을 만들면 `gmUse`를 부른다
+
+## 2026-11-30 ChatGPT·Claude 직접 연결 — `[[MOD:extai]]`
+- 사용자 선택: OpenRouter가 아니라 OpenAI·Anthropic 직접. 모델 값 `oa:…`·`cl:…`(`gmModel`에 같이 저장), 키 `oaKey`·`clKey`(동기화 안 함), 목록 `extModels`(각 /v1/models에서 실시간)
+- `aiCall`이 고른 모델이 외부면 `extCall`로 보낸다(브라우저 fetch. Claude는 `anthropic-dangerous-direct-browser-access`). 외부 모델은 자동 선택·대체·검토용에 쓰지 않는다(요금 원칙). 웹 검색·콘티 감정 보조(`cmp75AiFlush`)는 제미나이 전용
+- 요금: Claude는 `CL_PRICE`, OpenAI는 적지 않음(토큰만 센다)
+- 작업별 모델(2026-11-30, 사용자 요청): 기본 모델=간단한 작업, 「이야기 모델」`aiStoryModel`(`#ai-story`)=`opts.job==='story'` 호출. 표시한 곳: 글쓰기(WSYS), 콘티 쓰기·컷 추가·다시 쓰기·다듬기·검토·흐름·대사 추천·이야기 늘리기, 그림→글, 클리셰·캐스팅 플레이, 순서대로만화작업 `struct|line|cands|pick|syn|script|fix`. 새 이야기 생성 호출에는 `job:'story'`를 붙인다. 자동 선택 없음
