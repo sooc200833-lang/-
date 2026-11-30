@@ -1797,33 +1797,12 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 .ct-s3pick canvas{width:100%; aspect-ratio:4/3; background:var(--paper)}
 .ct-s3pick[aria-pressed="true"]{outline:3px solid var(--mark)}
 /* [[CSS:cutdict]] */
-.cd-bar .cd-q{flex:1 1 14rem; min-width:0; font:inherit; font-size:.88rem; padding:.3rem .5rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard)}
-.cd-grp{margin:1.6rem 0 0}
-.cd-grp>h3{margin:0 0 .2rem}
-.cd-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px 14px; margin-top:.7rem}
-.cd-card{border:1px solid var(--rule); border-top:3px solid var(--ink-2); background:var(--paper-2); min-width:0; padding:.6rem .7rem .7rem; display:grid; gap:.3rem; align-content:start; transition:outline-color .3s}
-.cd-card.cd-hit{outline:3px solid var(--mark); outline-offset:2px}
-.cd-cv{display:block; width:100%; aspect-ratio:4/3; background:var(--paper); border:1px solid var(--rule)}
-.cd-card h4{margin:.2rem 0 0; font-size:1.02rem; font-family:"Hahmlet",serif}
-.cd-aka{margin:0; font-size:.74rem; color:var(--ink-3)}
-.cd-fx{margin:0; font-size:.86rem; line-height:1.6}
-.cd-more{font-size:.84rem; line-height:1.6}
-.cd-more summary{cursor:pointer; color:var(--note); font-size:.8rem}
-.cd-more p{margin:.35rem 0}
-.cd-ex{margin:.2rem 0; padding-left:1.1rem}
-.cd-warn{color:var(--ink-2)}
-.cd-warn b{color:var(--mark)}
-.cd-rel{font-size:.8rem}
-.cd-link{font:inherit; font-size:inherit; background:none; border:0; padding:0; color:var(--note); text-decoration:underline; text-underline-offset:.2em; cursor:pointer; text-align:left}
-.cd-src{margin-top:2rem; font-size:.84rem}
-.cd-tabs{display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; border-bottom:2px solid var(--ink); padding-bottom:.4rem; margin:.4rem 0 .6rem}
-.cd-tab{font:inherit; font-family:"Hahmlet",serif; font-weight:700; font-size:1rem; background:none; border:0; border-bottom:3px solid transparent; padding:.25rem .5rem; color:var(--ink-3); cursor:pointer}
-.cd-tab span{font-family:"IBM Plex Sans KR",sans-serif; font-weight:400; font-size:.78rem}
-.cd-tab[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--mark)}
-.cd-tabs #cd-redraw{margin-left:auto}
-.cd-lede{max-width:66ch}
-.cd-grid-lay{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
-.cd-lay .cd-cv{aspect-ratio:3/4}
+.cd-cv{display:block; width:100%; max-width:15rem; aspect-ratio:4/3; background:var(--paper); border:1px solid var(--rule)}
+.cd-cv[hidden]{display:none}
+.ct-sclay .cd-cv{aspect-ratio:3/4}
+.ct-cdfx{display:grid; gap:.35rem; min-width:0}
+.ct-cdfx select{max-width:100%}
+.ct-cdt:empty{display:none}
 /* [[/CSS:cutdict]] */
 </style>
 <body>
@@ -3242,13 +3221,6 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <h2 class="big">에셋 모음</h2>
   <div id="assets-root"></div>
 </section>
-
-<section class="blk" id="cutdict">
-  <h2 class="big">컷 연출 사전</h2>
-  <div class="drawtog" role="group" aria-label="그림 방식"></div>
-  <div id="cutdict-root"></div>
-</section>
-
 
 <section class="blk" id="arc">
   <h2 class="big">아크 점검표</h2>
@@ -5772,7 +5744,6 @@ var PAGES=[
  {g:'색인',id:'endidx',t:'엔딩 색인',d:'334개. 구조·승패·인물·관계·세계·정서·반전·연재.'},
  {g:'색인',id:'epidx',t:'에피소드 소재 색인',d:'220개. 한 화를 채우는 작은 사건. 로맨스·개그·일상.'},
  {g:'색인',id:'ctfx',t:'콘티 연출 색인',d:'컷 여러 개를 잇는 연출 46가지. 반응 컷·교차 편집·넘김 훅·스크롤 여백을 그림 순서로 보고 콘티에 바로 넣는다.'},
- {g:'사전',id:'cutdict',t:'컷 연출 사전',d:'칸 배치가 만드는 효과 32가지(같은 구도 확대·넓히며 공개·쪼개기…)와 한 칸 연출 69가지를 배치도·효과·예시로.'},
  {g:'사전',id:'combo',t:'금지 조합과 표준 체인',d:'서로 죽이는 짝 20개, 덩어리로 움직이는 줄 9개.'},
  {g:'사전',id:'m1',t:'첫 컷 실전 등장',d:'원샷의 필수. 1–2쪽에 캐릭터를 판다.'},
  {g:'사전',id:'m2',t:'각성 · 한계 돌파',d:'참는 컷이 없으면 스프레드는 큰 그림에 그친다.'},
@@ -16775,7 +16746,7 @@ function compDesc(c){ if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Desc(c); var cp=
   var ko=shk+' · '+ank+' · '+({'wide lens, lots of environment':'넓게','normal lens':'보통','telephoto feel, background compressed':'당겨서'})[lens]+(bpk.none?' · 배경 없음':hasBg?' · 배경 '+(bpk.own?'이 컷 그림':(bpk.x&&(c.comp&&c.comp.bgSrc||'').indexOf('scene:')===0?dispNm(bpk.x.name||'')+' ':'')+(bg.x<30?'왼쪽':bg.x>70?'오른쪽':'가운데'))+(bg.blur?' 흐림':''):'')+
     (cp.ppl.length?' | '+cp.ppl.map(function(p,i){ return p.nm+'('+viewOf(p).ko+', '+posKo(p.x)+', '+cropOf(p).ko+(depth[i]?', '+dk[depth[i]]:'')+')'; }).join(' · '):'')+(bal?' | 말풍선 자리 '+({'top right':'오른쪽 위','top left':'왼쪽 위','top':'위'})[free]:'')+(fxAllHas(cp.all)?' | 색감 '+((FX_MOODS.filter(function(q){ return q[0]===cp.all.mood; })[0]||[])[1]||'필터'):'')+(cp.ppl.some(function(p){ return fxHas(p.f); })||(cp.bg.f&&fxHas(cp.bg.f))?' | 층별 필터 있음':'');
   return {en:en.join('\n'), ko:ko}; }
-function ctCompPrompt(c, k, n){ var kp=ctKeyPrompt(c,k,n); if(c.s3){ var t=stage3dPrompt(c); if(t) kp=kp.replace(t+'\n',''); } return kp+compDesc(c).en+'\n(A layout reference image for this panel may be attached — follow its placement.)\n'; }
+function ctCompPrompt(c, k, n){ var kp=ctKeyPrompt(c,k,n); if(c.s3){ var t=c3Prompt(c); if(t) kp=kp.replace(t+'\n',''); } return kp+compDesc(c).en+'\n(A layout reference image for this panel may be attached — follow its placement.)\n'; }
 function gptMode(){ try{ return localStorage.getItem('gptMode')||'all'; }catch(e){ return 'all'; } }
 function gptHead(kind){ return (kind==='all' || (kind!=='cut' && gptMode()==='all'))?'Draw ALL of them now in this one reply — one separate image for each, in order, without waiting for me. ':'Draw ONLY the first now. Each time I reply "다음", draw the next one. '; }
 
@@ -17468,7 +17439,11 @@ function camUI(ed, c, cur, setCam){
 function ctLook(nm){ var sh=null; (B&&B.chars||[]).forEach(function(x){ if(x.name===nm && x.sheet && x.sheet.lookEn) sh=x.sheet.lookEn; }); if(sh) return sh; var pr=null; try{ pr=(JSON.parse(localStorage.getItem('ppProf')||'{}')[nm]||{}).look; }catch(e){} if(pr) return pr;
   var m=window.__castFind?window.__castFind(nm):null; if(m) return [m.look&&typeof m.look==='string'?m.look:'', m.desc, m.memo].filter(Boolean).join(', ').slice(0,200);
   var ch=null; (B&&B.chars||[]).forEach(function(x){ if(x.name===nm) ch=x; }); if(ch){ var l=ch.look||{}; return [l.hair&&(l.hair+' hair'), l.dark&&'dark hair', l.glasses&&'glasses', l.hat&&'hat', l.scar&&'scar', l.build&&(l.build+' build'), ch.note].filter(Boolean).join(', '); } return ''; }
-function stage3dPrompt(c){
+// 컷에 고른 「한 칸 연출」(c.cdfx) — 그림 요청문에 붙는다
+function cdfxPrompt(c){ var e=c&&c.cdfx&&window.__cutDict&&window.__cutDict.get('one',c.cdfx); return e?'한 칸 연출 「'+e.name+'」을 이 컷에 쓴다: '+e.fx:''; }
+function cdfxOpts(cur){ var D=window.__cutDict; return '<option value="">없음</option>'+(D?D.groups.map(function(g){ return '<optgroup label="'+cesc(g[1])+'">'+D.list.filter(function(e){ return e.g===g[0]; }).map(function(e){ return '<option value="'+e.id+'"'+(cur===e.id?' selected':'')+'>'+cesc(e.name)+'</option>'; }).join('')+'</optgroup>'; }).join(''):''); }
+function stage3dPrompt(c){ return [layout3dPrompt(c), cdfxPrompt(c)].filter(Boolean).join('\n'); }
+function layout3dPrompt(c){
   var c3t=c3Prompt(c);
   if(!c.stage3d?.length) return c3t;
   return (c3t?c3t+'\n':'')+'3D 배치 참고 (가로와 앞뒤는 3D 공간 좌표, 앞뒤가 작을수록 기본 카메라에서 멀어짐) '+c.stage3d.map(function(item){
@@ -17519,9 +17494,9 @@ function ctPagePrompt(x, idx, tot){
     (bgOf(x)?bgLine(x):'')+(AIP?(bgOf(x)?'':'Setting: '+(AIP.setting||'')+'\n')+'Lighting & mood: '+(AIP.light||'')+'\n':'')+
     '\nPANELS:\n'+cuts.map(function(c,i){ var ap=AIP&&(AIP.panels||[]).filter(function(q){ return +q.n===c.n; })[0];
       if(ap){ var sh2=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an2=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], fc=ap.faces||{};
-        return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh2?sh2[1]:'medium shot')+(an2&&an2[0]?', '+an2[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(ap.see||'')+(ap.staging&&!c.s3?' | Staging: '+ap.staging:'')+
+        return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh2?sh2[1]:'medium shot')+(an2&&an2[0]?', '+an2[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(ap.see||'')+(ap.staging&&!c.s3?' | Staging: '+ap.staging:'')+
           (Object.keys(fc).length?' | Faces: '+Object.keys(fc).map(function(k){ return k+' '+fc[k]; }).join('; '):'')+(ap.emph?' | Emphasis: '+ap.emph:''); } var sh=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], w=ctWho(c);
-      return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(c.scr||c.hint)+
+      return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(c.scr||c.hint)+
         (w.length?' ['+w.join(', ')+']':'')+(c.line?' (mood: '+String(c.line).replace(/\n/g,' / ')+')':''); }).join('\n');
 }
 function ctAllPages(){ var L=sceneList(); if(!L.length && B && B.cuts.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -18102,7 +18077,7 @@ function ctKeyPrompt(c, k, n){ var x=sceneOfCut(c.n)||{a:1,b:B.cuts.length,name:
   var w=ctWho(c), fc=(pp&&pp.faces)||{};
   return (n>1?'=== PANEL '+k+' of '+n+' (cut '+c.n+') ===\n':'')+'Draw ONE finished webtoon panel. Korean webtoon style, clean line art, cel shading, full color. NO speech bubbles, NO text, NO panel border. Leave empty space for speech bubbles.\n'+
     'Aspect ratio '+(z==='wide'?'2:1':z==='tall'?'9:16':z==='half'?'3:4':'4:3')+'. Shot: '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+'.\n'+perspBlock(c)+
-    (n===1&&sheetRefs(w).length?'Character sheet images are attached — copy the characters exactly.\n':'')+'Scene: '+dispNm(x.name||'')+'\n'+cutBgLine(c, x)+'What we see: '+((pp&&pp.see)||c.scr||'')+'\n'+(pp&&pp.staging&&!c.s3?'Staging: '+pp.staging+'\n':'')+(c.s3&&stage3dPrompt(c)?stage3dPrompt(c)+'\n':'')+
+    (n===1&&sheetRefs(w).length?'Character sheet images are attached — copy the characters exactly.\n':'')+'Scene: '+dispNm(x.name||'')+'\n'+cutBgLine(c, x)+'What we see: '+((pp&&pp.see)||c.scr||'')+'\n'+(pp&&pp.staging&&!c.s3?'Staging: '+pp.staging+'\n':'')+(stage3dPrompt(c)?stage3dPrompt(c)+'\n':'')+
     (w.length?'Characters:\n'+w.map(function(nm){ return '- '+nm+': '+(ctLookSafe(nm)||'')+(fc[nm]?'; expression: '+fc[nm]:''); }).join('\n')+'\n':'')+
     (c.line?'Mood from dialogue (do NOT draw text): '+String(c.line).replace(/\n/g,' / ')+'\n':'')+(pp&&pp.emph?'Emphasis: '+pp.emph+'\n':''); }
 function keyCuts(){ return (B&&B.cuts||[]).filter(function(c){ return c.scr && autoKey(c); }); }
@@ -18611,6 +18586,7 @@ function openEdit(f,show3d){
     '<div class="ct-nrow"><label>나레이션 <textarea class="ct-ni" rows="1" placeholder="예: 그날 이후, 우리는 말을 하지 않았다."></textarea></label>'+
     '<label>위치 <select class="ct-np"><option value="top">위</option><option value="bottom">아래</option><option value="between">컷 사이</option></select></label></div>'+
     '<div class="ct-c3"><label>3D 구도 <select class="ct-s3">'+c3Opts(c.s3||'')+'</select></label><label><input type="checkbox" class="ct-s3m"'+(c.s3m?' checked':'')+'>좌우 반전</label><button class="chip ct-s3rec" type="button">화면 글로 추천</button><a class="small" href="#poses">그림으로 고르기</a><div class="ct-s3list"></div></div>'+
+    '<div class="ct-cdfx"><label>한 칸 연출 (효과선·기호·빛·말풍선) <select class="ct-cd">'+cdfxOpts(c.cdfx||'')+'</select></label><canvas class="cd-cv" role="img" aria-label="한 칸 연출 그림" hidden></canvas><p class="small ct-cdt"></p></div>'+
     (enable3d?'<div class="ct-3d"><label>3D 배경 <select class="ct-set"><option value="">자동 (장소에서)</option><option value="none">없음</option>'+D3_SETS.map(function(x){ return '<option value="'+x[0]+'"'+(c.set===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></label>'+
       '<label>대화 컷 <select class="ct-ots"><option value="">자동</option><option value="1">어깨 너머로</option><option value="0">일반</option></select></label>'+
       '<button class="chip ct-camb" type="button" aria-expanded="false">🎥 3D 카메라·배치</button><span class="small ct-camt"></span></div><div class="ct-camv" hidden></div>':'')+
@@ -18621,6 +18597,9 @@ function openEdit(f,show3d){
     (window.__bcPick?'<div class="filterbar ct-bc"><button class="chip ct-bcin" type="button">베스트컷에서 넣기</button><button class="chip ct-bcout" type="button">이 컷을 베스트컷으로 저장</button></div><div class="ct-bcbox"></div>':'');
   ed.querySelector('.ct-s').value=c.scr||''; ed.querySelector('.ct-l').value=c.line||''; ed.querySelector('.ct-ni').value=c.nar||''; ed.querySelector('.ct-np').value=(c.narPos==='bottom'||c.narPos==='between')?c.narPos:'top'; ed.querySelector('.ct-w').value=whoOf(c).map(function(x){ return x.name||'?'; }).join(', ');
   f.appendChild(ed);
+  (function(){ var sl=ed.querySelector('.ct-cd'), cv=ed.querySelector('.ct-cdfx canvas'), tx=ed.querySelector('.ct-cdt');
+    function paint(){ var D=window.__cutDict, e=D&&D.get('one',sl.value); cv.hidden=!e; tx.textContent=e?e.fx+' · 쓸 때: '+e.when+' — 콘티 칸 그림은 바뀌지 않고, 그림 요청문에 붙는다.':''; if(e) D.draw(cv,'one',e.id); }
+    sl.addEventListener('change', paint); paint(); })();
   (function(){ var r=document.createElement('div'); r.className='filterbar ct-gpt';
     r.innerHTML='<button class="chip ct-go" type="button" data-cg="gpt">🖌 GPT로 이 컷 그리기</button><button class="chip" type="button" data-cg="copy">요청문만 복사</button>'+ctCutArtUploadButton(c)+''+(c.art?'<button class="chip" type="button" data-cg="x">그림 빼기</button>':'');
     r.insertAdjacentHTML('beforeend','<span class="small" data-stage6-upload-message aria-live="polite"></span>');
@@ -18705,6 +18684,7 @@ function openEdit(f,show3d){
     var wp={}; c.who.forEach(function(nm,i){ var k=nm||('#'+i), w=wpCur[k]; if(!w) return; var o={}; if(w.pose) o.pose=w.pose; if(w.face) o.face=w.face; if(w.emo) o.emo=w.emo; if(w.prop) o.prop=w.prop; if(w.pa && Object.keys(w.pa).length) o.pa=w.pa; if(w.x!=null) o.x=w.x; if(Object.keys(o).length) wp[k]=o; });
     if(Object.keys(wp).length) c.wp=wp; else delete c.wp;
     var dy=+ed.querySelector('.ct-dyn').value||0; if(dy) c.dyn=dy; else delete c.dyn;
+    var cdv=ed.querySelector('.ct-cd').value; if(cdv) c.cdfx=cdv; else delete c.cdfx;
     var s3v=ed.querySelector('.ct-s3').value; if(s3v){ c.s3=s3v; c.use3d=1; if(ed.querySelector('.ct-s3m').checked) c.s3m=1; else delete c.s3m; } else { delete c.s3; delete c.s3m; }
     var sz=ed.querySelector('.ct-sz').value, uu=ed.querySelector('.ct-use').value; if(sz) c.size=sz; else delete c.size;
     var gq=ed.querySelector('.ct-gap'); if(gq){ if(gq.value==='') delete c.gap; else c.gap=+gq.value; }
@@ -20074,11 +20054,11 @@ function sceneLayForm(d, x){
   var opts=layList(wt).map(function(p){ var ok=L>=p.n[0]; return '<option value="'+p.id+'"'+(p.id===cur?' selected':'')+(ok?'':' disabled')+'>'+cesc(p.name)+' · '+p.n[0]+(p.n[1]>p.n[0]?'~'+p.n[1]:'')+'컷'+(ok?'':' (장면이 짧다)')+'</option>'; }).join('');
   var fm=document.createElement('div'); fm.className='ct-sclay';
   fm.innerHTML='<label for="sl-'+x.a+'">컷 배치</label><select id="sl-'+x.a+'"><option value="">(없음 — 장면 종류대로)</option>'+opts+'</select>'+
-    '<p class="ct-slfx"></p><div class="filterbar"><button class="chip" type="button" data-sc="layset">이 장면에 깔기</button><button class="chip" type="button" data-sc="laysee">사전에서 그림 보기</button><button class="chip" type="button" data-sc="layclose">닫기</button></div>'+
+    '<canvas class="cd-cv" role="img" aria-label="컷 배치 그림" hidden></canvas><p class="ct-slfx"></p><div class="filterbar"><button class="chip" type="button" data-sc="layset">이 장면에 깔기</button><button class="chip" type="button" data-sc="layclose">닫기</button></div>'+
     '<p class="small ct-scn">'+(wt?'':'만화 판에서는 세로 컷·작은 컷 대신 보통 컷으로 깐다. ')+'모양이 네모 격자로 안 되는 배치(사선 칸·겹친 칸 등)는 목록에 없다.</p>';
   d.appendChild(fm);
   var sel=fm.querySelector('select'), fx=fm.querySelector('.ct-slfx');
-  var paint=function(){ var p=CT_LAY.by[sel.value]; fx.textContent=p?p.fx+'.':'고르지 않으면 장면 종류의 구도 순서를 그대로 쓴다.'; fm.querySelector('[data-sc="laysee"]').disabled=!p; };
+  var paint=function(){ var p=CT_LAY.by[sel.value]; fx.textContent=p?p.fx+'.':'고르지 않으면 장면 종류의 구도 순서를 그대로 쓴다.'; var cv=fm.querySelector('canvas'); cv.hidden=!p || !window.__cutDict; if(!cv.hidden) window.__cutDict.draw(cv,'lay',sel.value); };
   sel.addEventListener('change', paint); paint(); sel.focus();
 }
 function sceneLaySet(x, id){
@@ -20164,7 +20144,6 @@ document.getElementById('ct-board').addEventListener('click', function(e){
   if(act==='org'){ var dm1=b.closest('details'); if(dm1) dm1.open=false; SORG=true; SOSEL=[]; flowDecorate(); var bx1=document.getElementById('ct-sorgbox'); if(bx1) try{ bx1.scrollIntoView({block:'center'}); }catch(er){} return; }
   if(act==='lay'){ var dm0=b.closest('details'); if(dm0) dm0.open=false; sceneLayForm(d, x); return; }
   if(act==='layclose'){ var lf=d.querySelector('.ct-sclay'); if(lf) lf.remove(); return; }
-  if(act==='laysee'){ var sv=d.querySelector('.ct-sclay select'); if(sv && sv.value && window.__cutDict){ location.hash='#cutdict'; setTimeout(function(){ try{ window.__cutDict.show(sv.value); }catch(err){} },60); } return; }
   if(act==='layset'){ if(running || redoBusy){ stat('다른 쓰기가 끝난 뒤 다시 누른다.'); return; } var sl=d.querySelector('.ct-sclay select'); sceneLaySet(x, sl?sl.value:''); return; }
   if(act==='close'){ var fm=d.querySelector('.ct-sced'); if(fm) fm.remove(); return; }
   if(act==='save'){ var v={}; [].slice.call(d.querySelectorAll('.ct-sced input')).forEach(function(i){ v[i.dataset.k]=i.value; });
@@ -25313,10 +25292,10 @@ if(location.hash==='#grammar') setTimeout(function(){ if(!root.firstChild) build
     if(b.dataset.draw!==mode()){ window.__setDraw(b.dataset.draw); var m=b.parentNode.querySelector('.dt-msg'); if(m) m.textContent=b.dataset.draw==='3d'?'3D 인형으로 다시 그린다 (처음 한 번 불러온다)':'선 그림으로 다시 그린다'; } });
   window.addEventListener('drawmode', paint); paint();
 })();
-// [[MOD:cutdict]] 컷 연출 사전 — 탭 1 「컷 배치 연출」(여러 칸 배치가 만드는 효과, CUT_LAYOUT·CL_GROUPS·layoutDraw), 탭 2 「한 칸 연출」(칸 모양·효과선·만화 기호·빛과 공간·글자·웹툰 한 칸, CUT_DICT). 여러 컷을 잇는 연출은 콘티 연출 색인(ctfx), 자세는 자세·구도(poses)
-// 그림은 Rough.js로 이 모듈이 직접 그린다(콘티 그림과 같은 손그림 선). 항목 데이터 CUT_DICT, 창구 window.__cutDict={list, show(id)}
+// [[MOD:cutdict]] 컷 연출 자료 — 「컷 연출 사전」 페이지는 2026-11-30 사용자 요청으로 없앴다. 남긴 것: 컷 배치 연출(CUT_LAYOUT)·한 칸 연출(CUT_DICT) 자료와 그림.
+// 쓰는 곳: 콘티 장면 메뉴 「컷 배치」의 배치 그림, 컷 편집 창 「한 칸 연출」(그림 요청문에 붙음), 사전 참고(dictRef)·순서대로만화작업. 창구 window.__cutDict={list, layouts, groups, get(kind,id), draw(cv,kind,id)}
+// 그림은 Rough.js로 이 모듈이 직접 그린다(콘티 그림과 같은 손그림 선)
 (function(){
-var root=document.getElementById('cutdict-root'); if(!root) return;
 
 var CD_GROUPS=[
   ['frame','칸 모양·테두리','칸의 크기·모양·테두리만 바꿔도 시간과 감정이 달라진다.'],
@@ -25669,17 +25648,6 @@ var CUT_DICT=[
  rel:[['ctfx','bubble-bridge','콘티 연출 색인 「말풍선 다리」']]}
 ];
 
-var CD_SRC=[
-  ['CLIP STUDIO 「小学館 まんが家養成講座 まんがの背景を描こう!(後編)」 — 집중선·스피드선·베타 플래시','https://www.clipstudio.net/oekaki/archives/151280'],
-  ['CLIP STUDIO 「フキダシと描き文字」 — 말풍선 종류와 손글씨 글자','https://www.clipstudio.net/oekaki/archives/152081'],
-  ['Japanese with Anime 「Line Effects」 — 효과선·기호 정리','https://japanesewithanime.com/2020/03/line-effects.html'],
-  ['Japanese with Anime 「Blue Lines」 — 세로줄과 만화 기호','https://www.japanesewithanime.com/2020/03/blue-lines.html'],
-  ['motoso 「コマ割り」 노트 — 보여 주는 칸·타치키리·여백','https://scrapbox.io/motoso/%E3%82%B3%E3%83%9E%E5%89%B2%E3%82%8A'],
-  ['assist 「漫画のコマ割り」 — 변형 칸·삐져나오기·칸 크기','https://lifestyle.assist-all.co.jp/?p=56730'],
-  ['Making Comics 「I’ve Been Framed: Comic Panels」 — 테두리 없는 칸·블리드·인셋','https://makingcomics.com/2014/03/31/ive-been-framed-comic-panels/'],
-  ['CLIP STUDIO 한국어 「효과·톤 도구」','https://www.clipstudio.net/kr/comics-manga/tool/effects-tones/']
-];
-
 /* ---------- 그리기 ---------- */
 var SEED=1;
 function CC(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
@@ -25690,7 +25658,7 @@ function needRough(cb){
   (needRough.q=needRough.q||[]).push(cb); if(needRough.busy) return; needRough.busy=1;
   var s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/roughjs@4.6.6/bundled/rough.js';
   s.onload=function(){ var q=needRough.q; needRough.q=[]; needRough.busy=0; q.forEach(function(f){ try{ f(); }catch(e){} }); };
-  s.onerror=function(){ needRough.busy=0; needRough.q=[]; var m=root.querySelector('.cd-msg'); if(m) m.textContent='선 그림 라이브러리를 불러오지 못했다. 인터넷 연결을 확인하고 새로고침한다.'; };
+  s.onerror=function(){ needRough.busy=0; needRough.q=[]; };
   document.head.appendChild(s);
 }
 function mk(cv){
@@ -26315,104 +26283,15 @@ var CUT_LAYOUT=[
    D.rc.line(x,y+h*.95,x+w,y+h*.95,D.ink()); fig(D,x+w*.5,y+h*.89,h*.06,{back:true}); }]], post:function(D,A){ arrowDown(D,A.x+A.w+8,A.y+A.h*.1,A.y+A.h*.85,''); }}}
 ];
 
-/* ---------- 화면: 두 탭(컷 배치 연출 · 한 칸 연출) ---------- */
-var SETS={
-  lay:{name:'컷 배치 연출', data:CUT_LAYOUT, groups:CL_GROUPS, lede:'칸 <b>여러 개를 어떻게 놓느냐</b>에 따라 생기는 효과를 모았다. 같은 구도를 점점 확대하며 표정을 키우기, 놀란 얼굴 다음 칸부터 넓혀 가며 상황을 드러내기처럼 크기·순서·자리·방향이 감정과 시간을 만든다. 그림은 한 쪽(웹툰은 세로 화면)의 칸 배치이고, 파란 숫자는 읽는 순서다.'},
-  one:{name:'한 칸 연출', data:CUT_DICT, groups:CD_GROUPS, lede:'칸 <b>하나 안에서</b> 쓰는 연출 — 칸 모양과 테두리, 효과선, 만화 기호, 빛과 공간, 글자와 말풍선, 웹툰 화면 한 장.'}
-};
-var CD={set:'lay', g:{lay:'',one:''}, q:{lay:'',one:''}, built:false, io:null, open:{}};
-try{ var t0=localStorage.getItem('cdTab'); if(t0==='one'||t0==='lay') CD.set=t0; }catch(e){}
-function relHTML(e){
-  if(!e.rel) return ''; return '<p class="cd-rel"><b>함께 보기</b> '+e.rel.map(function(r){ return '<button type="button" class="cd-link" data-p="'+esc(r[0])+'" data-id="'+esc(r[1])+'">'+esc(r[2])+'</button>'; }).join(' ')+'</p>';
-}
-function cardHTML(set,e,i){
-  return '<article class="cd-card'+(set==='lay'?' cd-lay':'')+'" id="cd-'+esc(e.id)+'" data-id="'+esc(e.id)+'" data-g="'+e.g+'" data-set="'+set+'">'+
-    '<canvas class="cd-cv" data-set="'+set+'" data-i="'+i+'" data-seed="'+(i*13+(set==='lay'?301:7))+'" role="img" aria-label="'+esc(e.name)+' 그림"></canvas>'+
-    '<h4>'+esc(e.name)+'</h4><p class="cd-aka">'+esc(e.aka||'')+'</p>'+
-    '<p class="cd-fx">'+esc(e.fx)+'</p>'+
-    '<details class="cd-more"'+(CD.open[e.id]?' open':'')+'><summary>언제 · 예시'+(e.warn?' · 주의':'')+'</summary>'+
-      '<p><b>언제</b> '+esc(e.when)+'</p>'+
-      '<ul class="cd-ex">'+(e.ex||[]).map(function(x){ return '<li>'+esc(x)+'</li>'; }).join('')+'</ul>'+
-      (e.warn?'<p class="cd-warn"><b>주의</b> '+esc(e.warn)+'</p>':'')+relHTML(e)+
-    '</details></article>';
-}
-function setHTML(set){
-  var S0=SETS[set], h='<div class="cd-set" data-set="'+set+'"'+(CD.set===set?'':' hidden')+'><p class="small cd-lede">'+S0.lede+'</p>'+
-    '<div class="filterbar cd-bar"><input type="search" class="cd-q" id="cd-q-'+set+'" data-set="'+set+'" placeholder="찾기 (예: 충격, 회상, 확대)" aria-label="'+S0.name+' 찾기">'+
-    '<button type="button" class="chip" data-cg="" data-set="'+set+'" aria-pressed="true">전체 '+S0.data.length+'</button>'+
-    S0.groups.map(function(g){ var n=S0.data.filter(function(e){ return e.g===g[0]; }).length; return '<button type="button" class="chip" data-cg="'+g[0]+'" data-set="'+set+'" aria-pressed="false">'+g[1]+' '+n+'</button>'; }).join('')+
-    '<span class="count cd-msg"></span></div>';
-  S0.groups.forEach(function(g){
-    h+='<section class="cd-grp" data-g="'+g[0]+'"><h3>'+g[1]+'</h3><p class="small">'+g[2]+'</p><div class="cd-grid'+(set==='lay'?' cd-grid-lay':'')+'">';
-    S0.data.forEach(function(e,i){ if(e.g===g[0]) h+=cardHTML(set,e,i); });
-    h+='</div></section>';
-  });
-  return h+'</div>';
-}
-function build(){
-  if(CD.built) return; CD.built=true;
-  var h='<div class="cd-tabs" role="tablist" aria-label="컷 연출 사전 갈래">'+['lay','one'].map(function(s){ return '<button type="button" role="tab" class="cd-tab" data-tab="'+s+'" aria-selected="'+(CD.set===s?'true':'false')+'">'+SETS[s].name+' <span>'+SETS[s].data.length+'</span></button>'; }).join('')+
-    '<button type="button" class="chip" id="cd-redraw">선 다시 긋기</button></div>'+
-    '<p class="small">칸과 칸을 잇는 연출을 콘티 그림 순서로 보려면 <button type="button" class="cd-link" data-p="ctfx" data-id="">콘티 연출 색인</button>, 인물 자세는 <button type="button" class="cd-link" data-p="poses" data-id="">만화 자세·구도</button>.</p>'+
-    setHTML('lay')+setHTML('one');
-  h+='<details class="cd-src"><summary>참고한 자료</summary><ul>'+CD_SRC.map(function(s){ return '<li><a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'; }).join('')+'</ul>'+
-    '<p class="small">그림은 이 사이트가 선으로 다시 그린 설명용 배치도다. 작품 이름은 그 연출이 널리 알려진 예로만 적었다.</p></details>';
-  root.innerHTML=h;
-  root.addEventListener('click', onClick);
-  root.addEventListener('toggle', function(e){ var d=e.target; if(d.classList&&d.classList.contains('cd-more')){ var c=d.closest('.cd-card'); if(c) CD.open[c.dataset.id]=d.open; } }, true);
-  root.querySelectorAll('.cd-q').forEach(function(q){ q.addEventListener('input', function(){ CD.q[q.dataset.set]=q.value.trim(); filter(q.dataset.set); }); });
-  if('IntersectionObserver' in window){ CD.io=new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ paint(en.target); CD.io.unobserve(en.target); } }); }, {rootMargin:'300px'}); }
-  observeAll();
-}
-function observeAll(){ root.querySelectorAll('.cd-set:not([hidden]) .cd-cv').forEach(function(cv){ if(CD.io) CD.io.observe(cv); else paint(cv); }); }
-function paint(cv){
-  needRough(function(){ if(!cv.isConnected || cv.offsetParent===null) return; var set=cv.dataset.set, e=SETS[set].data[+cv.dataset.i]; if(!e) return;
+/* ---------- 콘티에서 부르는 창구 ---------- */
+function get(kind,id){ var L=kind==='lay'?CUT_LAYOUT:CUT_DICT; for(var i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
+function draw(cv,kind,id){
+  var e=get(kind,id); if(!e) return; cv.dataset.cd=kind+':'+id;
+  needRough(function(){ if(!cv.isConnected || cv.offsetParent===null || cv.dataset.cd!==kind+':'+id) return;
     var D=mk(cv); if(!D) return; fillR(D,0,0,D.w,D.h,D.c.paper);
-    try{ if(set==='lay') layoutDraw(D,e.L); else DRAW[e.id](D); }catch(err){ window.__cdErr=(window.__cdErr||[]).concat(e.id+': '+(err&&err.message)); } });
+    try{ if(kind==='lay') layoutDraw(D,e.L); else DRAW[e.id](D); }catch(err){ window.__cdErr=(window.__cdErr||[]).concat(e.id+': '+(err&&err.message)); } });
 }
-function repaintAll(){ if(!CD.built) return; if(CD.io) CD.io.disconnect(); observeAll(); }
-window.addEventListener('drawmode', function(){ repaintAll(); });   // 3D 인형을 다 불러왔거나 그림 방식을 바꿨을 때
-function filter(set){
-  var S0=SETS[set], box=root.querySelector('.cd-set[data-set="'+set+'"]'), q=CD.q[set].toLowerCase(), any=0;
-  box.querySelectorAll('.cd-card').forEach(function(c){ var e=S0.data.filter(function(x){ return x.id===c.dataset.id; })[0];
-    var hay=(e.name+' '+e.aka+' '+e.fx+' '+e.when+' '+(e.ex||[]).join(' ')+' '+(e.warn||'')).toLowerCase();
-    var on=(!CD.g[set] || e.g===CD.g[set]) && (!q || hay.indexOf(q)>-1); c.hidden=!on; if(on) any++; });
-  box.querySelectorAll('.cd-grp').forEach(function(s){ s.hidden=!s.querySelector('.cd-card:not([hidden])'); });
-  box.querySelectorAll('[data-cg]').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.cg===CD.g[set]?'true':'false'); });
-  var m=box.querySelector('.cd-msg'); if(m) m.textContent=any?(q||CD.g[set]?any+'개':''):'맞는 항목이 없다.';
-  repaintAll();
-}
-function tab(set){
-  CD.set=set; try{ localStorage.setItem('cdTab',set); }catch(e){}
-  root.querySelectorAll('.cd-set').forEach(function(s){ s.hidden=s.dataset.set!==set; });
-  root.querySelectorAll('.cd-tab').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.tab===set?'true':'false'); });
-  repaintAll();
-}
-function onClick(ev){
-  var b=ev.target.closest('button'); if(!b) return;
-  if(b.dataset.tab){ tab(b.dataset.tab); return; }
-  if(b.hasAttribute('data-cg')){ CD.g[b.dataset.set]=b.dataset.cg; filter(b.dataset.set); return; }
-  if(b.id==='cd-redraw'){ SEED++; repaintAll(); return; }
-  if(b.classList.contains('cd-link')){ var p=b.dataset.p, id=b.dataset.id;
-    if(p==='ctfx'){ if(window.__ctFx && id) window.__ctFx.show(id); else location.hash='#ctfx'; return; }
-    if(p==='poses'){ location.hash='#poses'; if(window.__poseRef && id) setTimeout(function(){ try{ window.__poseRef.filter('', id); }catch(e){} },60); return; }
-    show(id); return; }
-}
-function show(id){
-  if((location.hash||'')!=='#cutdict') location.hash='#cutdict';
-  build(); var c=root.querySelector('.cd-card[data-id="'+id+'"]'); if(!c) return false;
-  var set=c.dataset.set; if(CD.set!==set) tab(set);
-  if(c.hidden){ CD.g[set]=''; CD.q[set]=''; var q=root.querySelector('#cd-q-'+set); if(q) q.value=''; filter(set); }
-  root.querySelectorAll('.cd-hit').forEach(function(x){ x.classList.remove('cd-hit'); }); c.classList.add('cd-hit');
-  setTimeout(function(){ try{ c.scrollIntoView({block:'center', behavior:'smooth'}); }catch(e){ c.scrollIntoView(); } },90);
-  setTimeout(function(){ c.classList.remove('cd-hit'); },2600); return true;
-}
-window.PAGE_ON=window.PAGE_ON||{};
-var prev=window.PAGE_ON.cutdict; window.PAGE_ON.cutdict=function(){ if(prev) try{ prev(); }catch(e){} build(); repaintAll(); };
-window.addEventListener('resize', function(){ clearTimeout(CD.rz); CD.rz=setTimeout(function(){ var s=document.getElementById('cutdict'); if(CD.built && s && s.classList.contains('page-on')) repaintAll(); },200); });
-try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaintAll); }catch(e){}
-new MutationObserver(function(){ repaintAll(); }).observe(document.documentElement,{attributes:true, attributeFilter:['data-theme']});
-window.__cutDict={list:CUT_DICT, layouts:CUT_LAYOUT, groups:CD_GROUPS, layoutGroups:CL_GROUPS, show:show, tab:tab};
+window.__cutDict={list:CUT_DICT, layouts:CUT_LAYOUT, groups:CD_GROUPS, get:get, draw:draw};
 })();
 // [[/MOD:cutdict]]
 
