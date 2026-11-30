@@ -3122,7 +3122,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <div id="ct-aiadd"></div>
   <div id="ct-shchk"></div>
   <div id="ct-gptq"></div>
-  <div class="filterbar ct-vwbar"><button class="chip on" id="ct-vw-s" type="button">장면별 보기</button><button class="chip" id="ct-vw-b" type="button">컷 그림판</button><button class="chip" id="ct-c3auto" type="button" title="AI 없이, 화면 글과 인원에 맞는 3D 구도를 컷마다 넣는다. 되돌릴 수 있다">🧍 3D 구도 자동 넣기</button><label class="small"><input type="checkbox" id="ct-colon" checked> GPT 배경·인물로 보기</label></div>
+  <div class="filterbar ct-vwbar"><button class="chip on" id="ct-vw-s" type="button">장면별 보기</button><button class="chip" id="ct-vw-b" type="button">컷 그림판</button><button class="chip" id="ct-c3auto" type="button" title="규칙으로 후보를 추리고 AI가 컷마다 장면에 맞는 3D 구도를 고른다(키가 없으면 규칙으로). 되돌릴 수 있다">🧍 3D 구도 자동 넣기(AI)</button><label class="small"><input type="checkbox" id="ct-colon" checked> GPT 배경·인물로 보기</label></div>
   <p class="small" id="ct-stage6-upload-status" role="status" hidden></p>
   <input id="ct-stage6-image-file" type="file" accept="image/*,.heic,.heif" hidden>
   <div id="ct-sv"></div>
@@ -15450,7 +15450,7 @@ function c3Png(c, W){ var z=''; try{ z=cutSize(c); }catch(e){} var H=Math.round(
       if(drawCv(p)) g.drawImage(p,0,0,W,H); else { g.fillStyle='#555'; g.font='24px sans-serif'; g.fillText('3D 그림을 만들지 못했다',16,40); } }catch(e){}
     p.remove(); res(out); })(); });
 }
-// ----- 3D 구도 자동 넣기(AI 호출 없음): 장면 글·인원·구도 크기에 맞는 것을 컷마다 -----
+// ----- 3D 구도 자동 넣기(2026-12-01 AI 기반): 규칙 점수로 컷마다 후보 5개를 추리고, AI가 장면 글·앞뒤 흐름을 보고 하나씩 고른다. 키가 없거나 AI가 실패하면 규칙 1순위로 넣는다 -----
 var C3_AUTOKEY=[['duel',/싸우|싸움|결투|칼|검을|검이|주먹|발차기|공격|총을|총구|마법|격투|겨누|겨눈|베어|벤다|때리|맞선|맞서/],['battle',/전투|적들|포위|부대|전쟁|괴물/],['action',/달리|달려|뛰어|뛴다|점프|추락|떨어지|날아|도망|추격|착지|질주/],
   ['love',/포옹|껴안|끌어안|안긴|안아|손을 잡|고백|키스|입맞|연인|설레|업어|업힌|기대/],['clash',/화를|화난|화가|분노|멱살|따귀|말다툼|다툼|소리치|소리를 지|노려|밀치|따지|윽박/],['gag',/황당|어이없|개그|태클|허당/],['daily',/아침|식탁|밥을|밥 먹|먹는|먹으|버스를|지하철|간식|청소|편의점|병실|병문안/]];
 // [글의 낱말, 어울리는 구도(이름·자세)]
@@ -15459,12 +15459,12 @@ var C3_SYN=[[/겨누|겨눈|대치|맞서/,/대치|겨눔|겨눈/],[/앉/,/앉|�
 var C3_ARMS=[/검|칼/,/총|권총|저격/,/창/,/활/,/방패/,/마법|장풍|필살|마력|주문/];
 var C3_STOP={'사람':1,'인물':1,'하나':1,'서로':1,'장면':1,'순간':1,'화면':1,'구도':1,'정면':1,'위에':1,'너머':1,'가운데':1};
 function c3Band(k){ return /^(cu|ecu)$/.test(k)?0:/^(bs|ms|two|ots|pov|insert)$/.test(k)?1:2; }
-function c3AutoPick(c, used){
+function c3AutoPick(c, used, k){
   var n=ctWho(c).filter(function(x){ return x && x!=='?'; }).length || (c.who||[]).length; if(!n || !c.scr) return null;
   var text=String(c.scr)+' '+String(c.line||''), hit=C3_AUTOKEY.filter(function(k){ return k[1].test(text); }).map(function(k){ return k[0]; });
-  var base=n===1?['solo','dist','angle','frame']:n===2?['talk']:['trio','group'], best=null, bs=-1e9;
+  var base=n===1?['solo','dist','angle','frame']:n===2?['talk']:['trio','group'], best=null, bs=-1e9, all=[];
   C3_LIST.forEach(function(e,i){
-    if(e.p.length!==n) return; var inHit=hit.indexOf(e.cat)>-1, inBase=base.indexOf(e.cat)>-1; if(!inHit && !inBase) return;
+    if(e.p.length!==n) return; var inHit=hit.indexOf(e.cat)>-1, inBase=base.indexOf(e.cat)>-1; if(!inHit && !inBase && !(k && e.cat!=='space')) return;   // AI가 고를 때(k)는 인원이 맞는 모든 갈래(공간 빼고)를 후보 풀에 넣는다 — 새로 넣은 구도도 쓰이게
     var words=0, seen={}; (e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')).split(/[^가-힣]+/).forEach(function(w){ if(w.length<2||seen[w]||C3_STOP[w]) return; seen[w]=1; if(text.indexOf(w)>-1) words+=1; });
     var s=words*4+(inHit?5:0), nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ');
     C3_SYN.forEach(function(q){ if(q[0].test(text) && q[1].test(nm)){ s+=8; words++; } });
@@ -15477,10 +15477,11 @@ function c3AutoPick(c, used){
     if((e.cam.pov||e.cat==='angle') && !words) s-=2;
     if(e.cat==='frame' && !words) s-=3;
     s-=(used[e.id]||0)*6; s+=((c.n*7+i*13)%11)/10;      // 같은 구도가 되풀이되지 않게
-    if(s>bs){ bs=s; best=e; } });
+    all.push({e:e, s:s}); if(s>bs){ bs=s; best=e; } });
+  if(k){ all.sort(function(p,q){ return q.s-p.s; }); return all.slice(0,k).map(function(x){ return x.e; }); }
   return best;
 }
-function c3AutoApply(){
+function c3AutoRules(note){
   if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
   var snap=JSON.stringify(B), used={}, done=0, kept=0, none=0;
   B.cuts.forEach(function(c){ if(c.s3) used[c.s3]=(used[c.s3]||0)+1; });
@@ -15490,7 +15491,36 @@ function c3AutoApply(){
     used[e.id]=(used[e.id]||0)+1; c.s3=e.id; c.use3d=1; c.k=c3Shot(e); c.ang=c3Ang(e); delete c.cam; delete c.s3m; done++; });
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
   setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
-  save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. 어색한 컷은 눌러서 바꾼다.');
+  save(); renderAll(); stat((note||'')+'3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. 어색한 컷은 눌러서 바꾼다.');
+}
+function c3AutoApply(){
+  if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
+  if(window.__c3Busy) return stat('AI가 3D 구도를 고르는 중이다. 끝난 뒤 다시 누른다.');
+  if(!aiReady()) return c3AutoRules('AI 키가 없어 규칙으로 넣었다. ');
+  var snap=JSON.stringify(B), used={}, T=[], kept=0, none=0, done=0, aiN=0, fb=0, CH=12, bid=B;
+  B.cuts.forEach(function(c){ if(c.s3) used[c.s3]=(used[c.s3]||0)+1; });
+  B.cuts.forEach(function(c){
+    if(c.s3||c.art||c.comicArt||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
+    var L=c3AutoPick(c, used, 8); if(!L||!L.length){ none++; return; } T.push({c:c, L:L}); });
+  if(!T.length) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
+  window.__c3Busy=1; var btn=document.getElementById('ct-c3auto'); if(btn) btn.disabled=true;
+  var SYS3='당신은 웹툰 콘티 연출가다. 컷마다 후보 3D 구도 중 그 컷의 화면 글·대사·인물 수에 가장 어울리는 하나를 고른다. 앞뒤 컷과 시선·거리의 흐름이 이어지게 하고, 가까운 컷에서 같은 구도를 되풀이하지 않는다. 글에 없는 무기·마법·소품이 든 구도는 고르지 않는다. JSON만 답한다.';
+  var finish=function(){ window.__c3Busy=0; if(btn) btn.disabled=false; if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
+    if(!done) return stat('넣을 컷이 없다.');
+    setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
+    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb:'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. 어색한 컷은 눌러서 바꾼다.'); };
+  var apply=function(t, e, byAi){ var c=t.c; used[e.id]=(used[e.id]||0)+1; c.s3=e.id; c.use3d=1; c.k=c3Shot(e); c.ang=c3Ang(e); delete c.cam; delete c.s3m; done++; if(byAi) aiN++; else fb++; };
+  var run=function(i){ if(i>=T.length) return finish(); if(B!==bid){ return finish(); }
+    var part=T.slice(i,i+CH); stat('AI가 3D 구도를 고르는 중… ('+Math.min(i+CH,T.length)+'/'+T.length+'컷)');
+    var txt=part.map(function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', ');
+      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):''); }).join('\n'); }).join('\n');
+    var prevTxt=T.slice(Math.max(0,i-3),i).map(function(t){ return t.c.n+'번 → '+(t.c.s3||''); }).join(', ');
+    return aiAsk(SYS3, '[이야기]\n'+String(B.story||'').slice(0,900)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n[컷과 후보]\n'+txt+'\n\n컷마다 후보 번호 하나를 고른다. 형식: [{"n":컷번호,"pick":후보번호}] — 위 컷 번호를 빠짐없이.', 1500, {json:true, temperature:0.3}).then(function(r){
+      var j=[]; if(!aiIsErr(r)){ try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){} }
+      var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=+x.pick; });
+      part.forEach(function(t){ var pk=by[t.c.n], ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); });
+      return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
+  run(0);
 }
 document.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('#ct-c3auto')) c3AutoApply(); });
 // ----- 3D 장면 -----
@@ -19586,6 +19616,7 @@ function contiRules(ch, hasScenes){
     '인물 칸에는 그 컷에 보이는 인물 이름을 화면 왼쪽부터 쉼표로 적는다(많아야 2명). 등장인물 목록의 이름을 그대로 쓴다. 인물이 없으면 비운다. 몸짓이 이야기에 중요한 컷은 이름 뒤 괄호에 자세·방향을 적는다. 예: 서윤(달리기), 도현(팔짱·왼쪽 45도). '+
       '자세: '+Object.keys(POSE_INFO).join('·')+'. 방향: 정면·왼쪽 45도·오른쪽 45도·왼쪽·오른쪽·뒤. 서서 말만 하는 컷은 괄호 없이 둔다.',
     '화면 칸은 누가 어디서 무엇을 하는지 40자 안쪽.',
+    (B&&B.seqScript ? '이 원고는 작가가 이미 쓴 대본이다(「[장면] 장소 · 때」 아래 「이름: 대사」). 대본의 대사 줄을 앞에서부터 순서대로, 한 줄도 빠뜨리거나 합치거나 순서를 바꾸지 말고 글자 그대로(말한 사람 이름도 대본 그대로) 컷의 대사 칸에 넣는다. 대사가 없는 사이 컷만 무음으로 둔다. 컷의 인물 칸에는 등장인물·엑스트라 목록에 있는 이름만 쓰고, 목록에 없는 인물을 새로 만들지 않는다. 대본의 행동 줄은 화면 칸의 근거로 쓴다.' : ''),
     srcOnly() ? '대사 칸에는 원고(대강 이야기·웹소설·컷별 콘티)에 적힌 대사만 글자 그대로 옮긴다. 줄이거나 바꾸거나 새로 만들지 않는다 — 원고에 그 장면의 말이 없으면 대사 칸을 비운다(더할 대사는 작가가 따로 고른다). 같은 말을 여러 컷에 나누지 않는다. 여러 개면 「 / 」로 잇고, 인물 칸에 두 사람이 있으면 말풍선마다 앞에 「이름: 」을 붙인다(그 컷 인물 칸의 이름). 속마음은 (괄호).' :
     '대사 칸은 이야기를 앞으로 움직이는 말만 쓴다 — 새 정보, 결심·선택, 갈등, 관계가 바뀌는 말. 감탄사(어?·헉)·맞장구(응·그래)·「…」만 있는 풍선, 그림으로 보이는 것·앞 컷 말의 되풀이는 쓰지 않는다. 대화 장면 밖의 표정·반응·풍경·인서트·움직임 컷과 무음 컷은 대사를 비우고, 대사 있는 컷은 전체의 절반을 넘지 않는다. '+
       '말풍선은 한 컷에 하나가 기본, 둘은 두 사람이 주고받을 때만(셋은 쓰지 않는다). 한 풍선은 한 문장 25자 안쪽, 여러 개면 「 / 」로 잇는다. 인물 칸에 두 사람이 있으면 말풍선마다 앞에 「이름: 」을 붙인다(그 컷 인물 칸의 이름). 속마음은 (괄호), 외침은 !로 끝낸다.',
@@ -19608,7 +19639,7 @@ function contiRules(ch, hasScenes){
     wt ? '장면이나 이번 묶음의 마지막 컷, 넘김 훅 컷은 답이 아니라 질문으로 끊고, 그다음 컷 앞에 여백을 둔다.'
        : '「쪽 넘김 자리」 컷(컷 배정표에 표시)과 넘김 훅 컷은 답이 아니라 질문으로 끊는다. 답은 쪽을 넘긴 첫 컷에 둔다.'
   ];
-  return '규칙\n'+R.map(function(x){ return '- '+x; }).join('\n')+
+  return '규칙\n'+R.filter(Boolean).map(function(x){ return '- '+x; }).join('\n')+
     '\n\n연출\n'+D.map(function(x){ return '- '+x; }).join('\n')+
     '\n\n[형식·리듬 예시 — 예시의 내용·인물은 쓰지 않는다. 「예」 표시 없이 이번 범위의 번호로 쓴다]\n'+CEX.join('\n')+
     '\n\n이제 위 이야기로 '+ch.a+'번부터 '+ch.b+'번까지 쓴다.';
@@ -20909,13 +20940,13 @@ function enterProject(step){
    if(ctImageMode && window.__contiShow) window.__contiShow(false,false);
    archiveProject();
    var chars=(o.chars||[]).map(function(c){ return {name:String(c.name||''), role:c.role||'', look:{}, note:c.note||'', sheet:Object.assign({kind:c.role==='주인공'?'주연':'조연'}, c.sheet||{}), sheetArt:c.sheetArt||''}; }).filter(function(c){ return c.name; });
-   var n=Math.max(8, Math.min(150, +o.total||40)), next={v:2,total:n,target:n,band:[],cl:[],drawn:'',story:String(o.story||''),cuts:[],chars:chars,projectRefs:{},projectStep:1,imageComposer:false,seq:1,at:Date.now()};
+   var n=Math.max(8, Math.min(150, +o.total||40)), next={v:2,total:n,target:n,seqScript:true,band:[],cl:[],drawn:'',story:String(o.story||''),cuts:[],chars:chars,projectRefs:{},projectStep:1,imageComposer:false,seq:1,at:Date.now()};
    if(o.fun && (o.fun.goal || (o.fun.fun||[]).length)) next.fun=o.fun;
    if((o.props||[]).length) next.props=o.props.map(function(x){ return {kind:x.kind||'엑스트라', name:String(x.name||'').slice(0,20), look:String(x.look||'').slice(0,160), lookEn:'', arts:x.arts||[], faces:x.faces||[]}; });
    if((o.scenes||[]).length){   // 장면 배정표·배경을 미리 채운다: 컷 범위는 대사 줄 수(+2)에 비례, 배경 그림은 장소 이름으로 찾게(sbgFind)
      var W=o.scenes.map(function(x){ return (x.lines||[]).length+2; }), sum=W.reduce(function(p,q){ return p+q; },0), at=1, sb={};
      next.scenes=o.scenes.map(function(x,i){ var cnt=i===o.scenes.length-1?n-at+1:Math.max(1, Math.round(n*W[i]/sum)), a=Math.min(at, n), b=Math.min(n, a+cnt-1); at=b+1; var pl=String(x.place||'').slice(0,30);
-       if(x.art) sb[a]={art:x.art, place:pl, nm:pl}; return {a:a, b:Math.max(a,b), sum:(x.what||pl), show:(x.lines||[]).slice(0,3).join(' / '), place:pl}; }).filter(function(x){ return x.a<=n; });
+       if(x.art) sb[a]={art:x.art, place:pl, nm:pl}; return {a:a, b:Math.max(a,b), sum:(x.what||pl), show:(x.lines||[]).slice(0,3).join(' / '), place:pl, who:String(x.who||'').slice(0,60)}; }).filter(function(x){ return x.a<=n; });
      next.scenes[next.scenes.length-1].b=n; if(Object.keys(sb).length) next.sceneBg=sb; }   // 주인공 목표·재미 요소(콘티 1단계 🎯 칸)
    localStorage.setItem('contiBoard',JSON.stringify(next)); B=next;
    var st=document.getElementById('ct-story'); if(st) st.value=next.story;
@@ -26932,6 +26963,13 @@ function bgPutMany(files){ var e=ep(); if(!e||!window.__ppArt){ msg('그림 저�
     if(urls.length!==n){ msg('체크한 장소는 '+n+'곳인데 그림은 '+urls.length+'장이에요. 장소 수와 같게 고르거나, 세로로 쌓인 한 장을 넣어 주세요.'); return null; }
     return urls; }).then(function(parts){ if(!parts) return;
     return Promise.all(parts.map(function(u,i){ var id='sq'+Date.now().toString(36)+i; return window.__ppArt.put(id,u).then(function(){ L[i].scenes.forEach(function(no){ var s=e.scenes[no-1]; if(s){ s.art=id; s.bgSel=false; } }); }); })).then(function(){ save(); render(); msg(n+'곳 배경을 한 번에 넣었어요.'); }); }).catch(function(){ msg('그림을 읽지 못했어요.'); }); }
+/* 대사 글의 「[장면] 장소 · 때」 표시로 장면을 나눈다(「장면 나누기」를 안 눌렀을 때 콘티로 넘기는 대신 쓴다) */
+function scriptScenes(sc){ var out=[], cur=null; String(sc||'').split('\n').forEach(function(l){ var m=l.match(/^\s*\[장면[^\]]*\]\s*(.*)$/);
+  if(m){ var pt=m[1].split(/\s*[·\/|]\s*/); cur={place:(pt[0]||'장면 '+(out.length+1)).trim(), time:(pt[1]||'').trim(), what:'', who:[], lines:[], art:''}; out.push(cur); return; }
+  if(!cur) return; var d=l.match(/^([^\[\s:：(][^:：]{0,12})[:：]\s*(.+)$/);
+  if(d){ var nm=d[1].trim(); if(nm!=='나레이션' && cur.who.indexOf(nm)<0) cur.who.push(nm); cur.lines.push(l.trim()); }
+  else if(!cur.what && l.trim() && !/^\(/.test(l.trim())) cur.what=l.trim().slice(0,80); });
+  return out; }
 function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q.slice(0,6000)); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
 root.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||!root.contains(b)) return; var d=b.dataset;
   if(d.go!=null){ save(); P.step=+d.go; save(); render(); root.scrollIntoView({block:'start'}); return; }
@@ -27081,12 +27119,12 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
   if(a==='scenes'){ var e8=ep(); if(!e8.script){ msg('먼저 「대사 글」을 써 주세요.'); return; }
     return run(a, function(){ return ask(SYS, '아래 만화 대본을 장면별로 나눈다. 장면마다 장소·때·나오는 인물 이름·대사 줄(「이름: 대사」 그대로)·화면 요약.\n등장인물: '+P.cast.map(function(c){ return c.name; }).filter(Boolean).join(', ')+'\n\n'+e8.script+'\n\nJSON만: {"scenes":[{"place":"장소","time":"때","who":["이름"],"lines":["이름: 대사"],"what":"화면 요약"}]}', 3600).then(function(o){ e8.scenes=(o.scenes||[]).map(function(s){ var old=(e8.scenes||[]).filter(function(x){ return x.place===s.place && x.art; })[0]; return {place:s.place||'', time:s.time||'', who:s.who||[], lines:s.lines||[], what:s.what||'', art:old?old.art:''}; }); }); }); }
   if(a==='toconti'){ var e9=ep(); if(!e9.script){ msg('먼저 「대사 글」을 써 주세요.'); return; }
-    var ap=function(c){ return [c.gender, c.age&&(c.age+'살'), c.build, c.look].filter(Boolean).join(', '); }; var names=(e9.scenes||[]).reduce(function(s,x){ return s.concat(x.who||[]); }, []), chars=P.cast.filter(function(c){ return c.name && (!c.later || e9.script.indexOf(c.name)>-1) && (!names.length || names.indexOf(c.name)>-1); });
-    var lines=e9.script.split('\n').filter(function(l){ return /^[^\[\s][^:：]{0,12}[:：]/.test(l); }).length, total=Math.max(16, Math.min(80, Math.round(lines*1.3)+(e9.scenes||[]).length*2));
-    var story=e9.script+((e9.scenes||[]).length?'\n\n[장소]\n'+e9.scenes.map(function(s,i){ return (i+1)+'. '+s.place+(s.time?' · '+s.time:'')+(s.what?' — '+s.what:''); }).join('\n'):'');
+    var sc9=sc9.length?e9.scenes:scriptScenes(e9.script); var ap=function(c){ return [c.gender, c.age&&(c.age+'살'), c.build, c.look].filter(Boolean).join(', '); }; var names=sc9.reduce(function(s,x){ return s.concat(x.who||[]); }, []), chars=P.cast.filter(function(c){ return c.name && (!c.later || e9.script.indexOf(c.name)>-1) && (!names.length || names.indexOf(c.name)>-1); });
+    var lines=e9.script.split('\n').filter(function(l){ return /^[^\[\s][^:：]{0,12}[:：]/.test(l); }).length, total=Math.max(16, Math.min(80, Math.round(lines*1.3)+sc9.length*2));
+    var story=e9.script+(sc9.length?'\n\n[장소]\n'+sc9.map(function(s,i){ return (i+1)+'. '+s.place+(s.time?' · '+s.time:'')+(s.what?' — '+s.what:''); }).join('\n'):'');
     location.hash='#conti';
     setTimeout(function(){ if(!window.__ctFromSeq){ msg('콘티 구성기를 열지 못했어요.'); return; }
-      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[], faces:x.faces||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:(e9.scenes||[]).map(function(s){ return {place:s.place, time:s.time, what:s.what, lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
+      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[], faces:x.faces||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:sc9.map(function(s){ return {place:s.place, time:s.time, what:s.what, who:(s.who||[]).join(', '), lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
       if(id && !/^error|^busy/.test(id)){ e9.sid=id; save(true); } else msg(String(id||'콘티로 넘기지 못했어요.').replace(/^error:|^busy:/,'')); }, 600); return; }
   if(a==='openconti'){ var e10=ep(); location.hash='#conti'; setTimeout(function(){ if(window.__ctStore && e10.sid) window.__ctStore.open(typeof e10.sid==='object'?e10.sid.id:e10.sid); }, 600); return; }
 });
