@@ -1762,6 +1762,10 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 .sq-art{max-width:100%; max-height:12rem; display:block; margin:.3rem 0; border-radius:6px}
 .sq-qs li{margin:.4rem 0}
 .sq-eps li{margin:.35rem 0}
+.aiprice{overflow-x:auto}
+.aiprice table{border-collapse:collapse; font-size:.82rem; width:100%; min-width:30rem}
+.aiprice th,.aiprice td{border:1px solid var(--line,#ccc); padding:.3rem .5rem; text-align:left; vertical-align:top}
+.aiprice tr.on{background:var(--paper-2,#f4f2ee)}
 .sq-chips{max-height:9rem; overflow:auto}
 .sq-scenes{display:flex; flex-direction:column; gap:.35rem; max-height:22rem; overflow:auto}
 .sq-scrow{display:flex; gap:.6rem; align-items:flex-start; flex:none}
@@ -1831,6 +1835,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 <button class="synclink airef" id="ai-refresh" type="button" title="AI 새로고침 — 키·모델 다시 읽기, 막힘 표시 풀기, 연결 확인">🔄<i id="ai-ref-st">AI</i></button>
 <button class="synclink" id="img-ai" type="button" data-imgai="tog" title="그림 요청을 보낼 AI — 눌러서 ChatGPT / Gemini 바꾸기">🖌<i>GPT</i></button>
 <button class="synclink aitier t-unk" id="ai-tier" type="button" aria-haspopup="dialog" aria-controls="ai-tierpop" hidden><i>요금제 ?</i></button><div id="ai-tierpop" class="aitierpop" role="dialog" aria-label="키 요금제" hidden></div>
+<a class="synclink" id="ai-use" href="#ai" hidden>📊<i>오늘 0토큰</i></a>
 <a class="synclink" id="sync-dot" href="#favs" title="드라이브 동기화">☁<i id="sync-st">꺼짐</i></a>
 <a class="favlink" href="#favs" title="즐겨찾기"><span>★</span><i id="topfavn">0</i></a></div>
 <div class="minihead"><a href="#home">← 만화 클리셰 사전</a><span id="mh-t"></span></div>
@@ -3465,6 +3470,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
       <input id="ai-msearch" type="search" placeholder="모델 검색 (예: flash, lite, pro)" style="margin-top:.4rem">
       <i id="ai-minfo">이 키로 쓸 수 있는 제미나이 모델만 보여 준다. 위쪽 「추천」은 계열별 최신 모델이다.</i></label>
   </div>
+  <p class="small" id="ai-mprice"></p>
   <div class="filterbar">
     <button class="chip" id="ai-test">연결 확인</button>
     <button class="chip" id="ai-reload">모델 목록 새로 받기</button>
@@ -3475,6 +3481,14 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <p class="small" id="ai-credit"></p>
   <p class="small" id="ai-lasterr"></p>
   <details class="aidet"><summary>구글이 보낸 원문 보기 (문제 신고용)</summary><p class="small" id="ai-lastraw" style="word-break:break-all"></p></details>
+  <h3>내 사용량</h3>
+  <p class="small">이 기기의 사전에서 부른 것만 센다(다른 기기·다른 앱에서 같은 키를 쓴 것은 빠진다). 구글이 답에 적어 준 토큰 수에 아래 요금표를 곱한 <b>어림값</b>이고, 원화는 1달러 1,400원으로 계산했다. 실제 청구액은 <a href="https://aistudio.google.com/" target="_blank" rel="noopener">AI 스튜디오</a>의 결제 화면에서 본다.</p>
+  <div id="ai-usage" class="aiprice"></div>
+  <div class="filterbar"><button class="chip" type="button" id="ai-usereset">사용량 기록 비우기</button></div>
+  <h3>모델별 요금</h3>
+  <p class="small"><b>무료 가능</b> 모델은 결제를 켜지 않은 키로 0원에 쓴다(분당·하루 한도가 있고, 정확한 횟수는 <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">AI 스튜디오</a>에서 본다). 결제를 켠 키는 쓴 만큼 낸다. 입력·출력은 100만 토큰당 달러이고, 「긴 글 1번」은 입력 5천·출력 5천 토큰으로 어림한 값이다(AI의 생각 토큰도 출력에 들어가 더 나올 수 있다).</p>
+  <div id="ai-price" class="aiprice"></div>
+  <p class="small">웹 검색(Gemini 3 이후): 한 달 5,000번 무료, 넘으면 1,000번에 $14. 2026-11-30에 확인한 <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">구글 요금표</a> 기준이라 바뀔 수 있다. 2.5 Flash·2.5 Pro는 2026-12-01부터 새 모델로 자동 연결된다.</p>
   <h3>쓸 수 있는 것</h3>
   <ul class="small">
     <li><b>비틀기</b> — 클리셰 색인의 각 항목 옆, 랜덤 구성기의 클리셰 칸, 즐겨찾기의 클리셰 옆에 있다. 뒤집기·결합·전복·해체 네 단계로 비튼다. 다시 누르면 접힌다.</li>
@@ -6488,7 +6502,76 @@ function aiDrawn(noIdea){
 
 // ----- 모델 목록 (제미나이 실시간) -----
 var ORM={list:null, rec:[], loading:false};
-function ormPrice(m){ return ''; }
+// 모델 요금(2026-11-30 구글 요금표 aistudio.google.com/docs/pricing 확인, Standard, 100만 토큰당 달러). [이름, 무료 등급, 입력, 출력, 바뀌는 날, 바뀐 입력, 바뀐 출력]
+// 요금이 바뀌면 이 표와 GM_PRICE_AT만 고친다. 여기 없는 모델은 「요금 확인 안 됨」
+var GM_PRICE_AT='2026-11-30', GM_PRICE=[
+  ['gemini-3.5-flash-lite',1,0.30,2.50],
+  ['gemini-3.1-flash-lite',1,0.25,1.50],
+  ['gemini-3.8-flash',1,0.75,3.75,'2027-01-01',1.50,7.50],
+  ['gemini-3.6-flash',1,0.75,3.75,'2027-01-01',1.50,7.50],
+  ['gemini-3-flash-preview',1,0.50,3.00],
+  ['gemini-3.1-pro-preview',0,2.00,12.00],
+  ['gemini-4-hydrogen',1,1.50,7.50],
+  ['gemini-4-neon',0,3.00,15.00],
+  ['gemini-4-carbon',0,2.00,10.00,'2026-12-01',4.00,20.00],
+  ['gemini-4-argon',0,2.00,10.00,'2026-12-01',4.00,20.00],
+  ['gemini-2.5-flash-lite',1,0.10,0.40]
+];
+function gmPriceOf(id, now){
+  var r=GM_PRICE.filter(function(p){ return id===p[0] || (id.indexOf(p[0]+'-')===0 && /^(\d{3}|preview[\w-]*|customtools)$/.test(id.slice(p[0].length+1))); })[0]; if(!r) return null;
+  var d=now||new Date(), late=!!(r[4] && d>=new Date(r[4]+'T00:00:00'));
+  return {id:r[0], free:!!r[1], i:late?r[5]:r[2], o:late?r[6]:r[3], next:(r[4]&&!late)?{at:r[4], i:r[5], o:r[6]}:null};
+}
+function gmUsd(v){ return '$'+v.toFixed(2); }
+var GM_KRW=1400;   // 원화 어림 환율(1달러). 실제 청구 환율과 다를 수 있다
+function gmWon(usd){ var w=usd*GM_KRW; return w>0&&w<10 ? (w<0.1?'0.1원 미만':w.toFixed(1)+'원') : Math.round(w).toLocaleString('ko-KR')+'원'; }
+function ormPrice(m){ var p=gmPriceOf(m.id); if(!p) return '요금 확인 안 됨'; return (p.free?'무료 가능':'유료만')+' · 100만 토큰당 입력 '+gmWon(p.i)+' / 출력 '+gmWon(p.o); }
+// ----- 사용량 (2026-11-30): 구글 답의 usageMetadata를 날짜·모델별로 쌓는다. localStorage gmUsage={'YYYY-MM-DD':{모델:{n,i,o,w,c(달러, 그때 요금),u(요금 모르는 호출)}}}. 이 기기만, 62일 보관
+function gmDay(d){ d=d||new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function gmUseAll(){ try{ var o=JSON.parse(localStorage.getItem('gmUsage')||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function gmUse(model, d){
+  try{ var m=d&&d.usageMetadata; if(!m) return;
+    var i=(+m.promptTokenCount||0)+(+m.toolUsePromptTokenCount||0), o=(+m.candidatesTokenCount||0)+(+m.thoughtsTokenCount||0); if(!i && !o) return;
+    var g=((d.candidates||[])[0]||{}).groundingMetadata||{}, w=(g.webSearchQueries||[]).length;
+    var all=gmUseAll(), day=gmDay(), x=(all[day]=all[day]||{}), r=(x[model]=x[model]||{n:0,i:0,o:0,w:0,c:0,u:0}), p=gmPriceOf(model);
+    if(p){ var hi=(p.id==='gemini-3.1-pro-preview' && i>200000); r.c+=(i*(hi?4:p.i)+o*(hi?18:p.o))/1e6; } else r.u++;
+    r.n++; r.i+=i; r.o+=o; r.w+=w;
+    Object.keys(all).sort().slice(0,-62).forEach(function(k){ delete all[k]; });
+    localStorage.setItem('gmUsage', JSON.stringify(all)); gmUsePaint();
+  }catch(e){}
+}
+function gmSum(prefix){ var all=gmUseAll(), S={n:0,i:0,o:0,w:0,c:0,u:0,by:{}};
+  Object.keys(all).forEach(function(day){ if(day.indexOf(prefix)!==0) return; Object.keys(all[day]).forEach(function(id){ var r=all[day][id], b=(S.by[id]=S.by[id]||{n:0,i:0,o:0,w:0,c:0,u:0});
+    ['n','i','o','w','c','u'].forEach(function(k){ var v=+r[k]||0; S[k]+=v; b[k]+=v; }); }); });
+  return S; }
+function gmTok(n){ return n<10000 ? n.toLocaleString('ko-KR') : (n/10000).toFixed(n<1000000?1:0)+'만'; }
+function gmCost(S){ var t=(typeof tierGet==='function'&&tierGet()||{}).t, w=gmWon(S.c), more=S.u?' + 요금 모름 '+S.u+'번':'';
+  if(t==='free') return '0원 (무료 키)';
+  return (t==='paid'?'약 ':'유료라면 약 ')+w+more; }
+function gmUsePaint(){
+  var day=gmSum(gmDay()), a=document.getElementById('ai-use');
+  if(a){ a.hidden=!(day.n || (typeof AIKEY!=='undefined'&&AIKEY));
+    a.querySelector('i').textContent='오늘 '+gmTok(day.i+day.o)+'토큰'+(day.n?' · '+gmCost(day):'');
+    a.title='오늘 AI 호출 '+day.n+'번 · 입력 '+day.i.toLocaleString('ko-KR')+' · 출력 '+day.o.toLocaleString('ko-KR')+' 토큰 (이 기기, 어림값) — 누르면 자세히'; }
+  var box=document.getElementById('ai-usage'); if(!box) return;
+  var mon=gmSum(gmDay().slice(0,7)), row=function(name,S){ return '<tr><td>'+name+'</td><td>'+gmCost(S)+'</td><td>'+S.n+'번</td><td>'+S.i.toLocaleString('ko-KR')+'</td><td>'+S.o.toLocaleString('ko-KR')+'</td></tr>'; };
+  box.innerHTML='<table><thead><tr><th></th><th>예상 요금</th><th>호출</th><th>입력 토큰</th><th>출력 토큰</th></tr></thead><tbody>'+row('<b>오늘</b>',day)+row('<b>이번 달</b>',mon)+
+    Object.keys(mon.by).sort(function(p,q){ return mon.by[q].c-mon.by[p].c; }).map(function(id){ return row('└ '+String(id).replace(/[<>&"]/g,'')+' <span class="small">(이번 달)</span>', mon.by[id]); }).join('')+'</tbody></table>'+
+    (mon.w?'<p class="small">이번 달 웹 검색 '+mon.w+'번 (Gemini 3 이후는 한 달 5,000번까지 무료라 요금에 넣지 않았다)</p>':'');
+}
+function gmMPrice(){
+  var el=document.getElementById('ai-mprice'); if(!el) return; var id=String((typeof AIMODEL!=='undefined'&&AIMODEL)||''); if(!id){ el.textContent=''; return; }
+  var p=gmPriceOf(id); if(!p){ el.textContent='지금 모델 '+id+': 요금 확인 안 됨 — 구글 요금표에서 확인한다.'; return; }
+  var one=function(v){ return gmUsd(v)+' (약 '+gmWon(v)+', 1천 토큰에 약 '+gmWon(v/1000)+')'; };
+  el.innerHTML='<b>지금 모델 '+p.id+'</b> — '+(p.free?'무료 키로 쓸 수 있다.':'<b>유료 키만</b> 쓸 수 있다.')+'<br>유료일 때 100만 토큰당 · 입력 '+one(p.i)+'<br>유료일 때 100만 토큰당 · 출력 '+one(p.o)+(p.next?'<br>'+p.next.at+'부터 입력 '+gmUsd(p.next.i)+' · 출력 '+gmUsd(p.next.o):'');
+}
+function gmPriceTable(){
+  var box=document.getElementById('ai-price'); if(!box) return;
+  var cur=gmPriceOf(String(AIMODEL||''));
+  box.innerHTML='<table><thead><tr><th>모델</th><th>무료 키</th><th>입력</th><th>출력</th><th>긴 글 1번</th></tr></thead><tbody>'+GM_PRICE.map(function(r){ var p=gmPriceOf(r[0]), me=cur&&cur.id===p.id;
+    return '<tr'+(me?' class="on"':'')+'><td>'+p.id+(me?' <b>← 지금 모델</b>':'')+(p.next?'<br><span class="small">'+p.next.at+'부터 '+gmUsd(p.next.i)+' / '+gmUsd(p.next.o)+'</span>':'')+'</td><td>'+(p.free?'<b>무료 가능</b>':'안 됨')+'</td><td>'+gmUsd(p.i)+'<br><span class="small">'+gmWon(p.i)+'</span></td><td>'+gmUsd(p.o)+'<br><span class="small">'+gmWon(p.o)+'</span></td><td>약 '+gmWon((p.i+p.o)*5000/1e6)+'</td></tr>'; }).join('')+'</tbody></table>';
+  gmMPrice(); gmUsePaint();
+}
 function gmVer(id){ var m=/gemini-(\d+(?:\.\d+)?)/.exec(id); return m?parseFloat(m[1]):0; }
 function ormTextOK(m){
   var id=m.id||'';
@@ -6518,10 +6601,11 @@ function ormFill(filter){
   if(!q && ORM.rec.length){
     html+='<optgroup label="추천">'+ORM.rec.map(function(r){ var p=ormPrice(r.m); return '<option value="'+r.m.id+'">'+(qIsOut(r.m.id)?'⛔ 오늘 한도 소진 · ':'')+(r.m.name||r.m.id)+(p?' · '+p:'')+' — '+r.why+'</option>'; }).join('')+'</optgroup>';
   }
-  var all=ORM.list.filter(function(m){ return !q || (m.id+' '+(m.name||'')).toLowerCase().indexOf(q)>-1 || (q==='free'||q==='무료')&&/:free$/.test(m.id); });
+  var all=ORM.list.filter(function(m){ return !q || (m.id+' '+(m.name||'')).toLowerCase().indexOf(q)>-1 || (q==='free'||q==='무료')&&!!(gmPriceOf(m.id)||{}).free; });
   html+='<optgroup label="'+(q?'검색 결과 '+all.length+'개':'전체 '+all.length+'개')+'">'+all.slice(0,300).map(function(m){ var p=ormPrice(m); return '<option value="'+m.id+'">'+(qIsOut(m.id)?'⛔ ':'')+(m.name||m.id)+(p?' · '+p:'')+'</option>'; }).join('')+'</optgroup>';
   sel.innerHTML=html;
   if(AIMODEL && [].some.call(sel.options,function(o){ return o.value===AIMODEL; })) sel.value=AIMODEL;
+  gmPriceTable();
 }
 function ormHas(id){ return !!(ORM.list && ORM.list.some(function(m){ return m.id===id; })); }
 var GM_HEAVY=/pro|carbon|neon|hydrogen|argon/, GM_DEFAULT='gemini-3.5-flash-lite';   // 무거운(유료 위주) 계열 · 목록을 못 받았을 때 기본 모델
@@ -6642,6 +6726,9 @@ function aiRefresh(){
     });
   });
 }
+(function(){ var r=document.getElementById('ai-usereset'); if(r) r.addEventListener('click',function(){ if(r.dataset.arm!=='1'){ r.dataset.arm='1'; r.textContent='정말 비우기 — 한 번 더'; return; } r.dataset.arm=''; r.textContent='사용량 기록 비우기'; try{ localStorage.removeItem('gmUsage'); }catch(e){} gmUsePaint(); });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) gmUsePaint(); }); window.addEventListener('storage',function(e){ if(e.key==='gmUsage') gmUsePaint(); }); })();
+(function(){ gmPriceTable(); var s=document.getElementById('ai-model'); if(s) s.addEventListener('change',function(){ setTimeout(gmPriceTable,0); }); })();
 (function(){ var b=document.getElementById('ai-refresh'); if(b) b.addEventListener('click',function(){ aiRefresh(); }); })();
 // ----- 네비 「무료/유료」 표시 (2026-11-01): 구글이 한도 오류에 free_tier·paid_tier를 적어 보내면 저절로 정하고, 아니면 사용자가 AI 스튜디오에서 보고 고른다 -----
 // localStorage gmTier={t:'free'|'paid', src:'auto'|'me', k:키 끝 6자, at}. 키가 바뀌면 모름으로.
@@ -6660,6 +6747,7 @@ function tierPaint(){
   b.querySelector('i').textContent=o?(o.t==='free'?'무료 키':'유료 키'):'요금제 ?';
   b.title=o?((o.t==='free'?'무료 키':'유료(결제) 키')+(o.src==='auto'?' — 구글 한도 응답에서 확인':' — 직접 고름')+' · 누르면 바꾼다'):'이 키가 무료인지 유료인지 아직 모른다 · 눌러서 확인';
   var p=document.getElementById('ai-tierpop'); if(p && !p.hidden) tierPop(true);
+  gmUsePaint();
 }
 function tierPop(keep){
   var p=document.getElementById('ai-tierpop'); if(!p) return;
@@ -6755,6 +6843,7 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
      return r.json();
    })
    .then(function(d){
+     gmUse(model, d);
      var c=(d&&d.candidates&&d.candidates[0])||null, parts=(c&&c.content&&c.content.parts)||[];
      var t=aiClean(parts.filter(function(p){ return p && p.text && !p.thought; }).map(function(p){ return p.text; }).join(''));
      if(opts.onSources){
@@ -17704,6 +17793,7 @@ function cmp75AiFlush(){
  var model=AIMODEL||'gemini-2.5-flash';
  var body={systemInstruction:{parts:[{text:'웹툰 콘티의 감정만 분류한다. JSON만 출력. items 배열의 각 항목은 cut(숫자), name(문자열), emotion(n,smile,angry,sad,surprised,shy 중 하나)이다. 추측이 불확실하면 n. 설명 금지.'}]},contents:[{role:'user',parts:[{text:JSON.stringify(payload)}]}],generationConfig:{temperature:0,maxOutputTokens:500,responseMimeType:'application/json'}};
  fetch(GM_BASE+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':AIKEY},body:JSON.stringify(body),signal:ctrl.signal}).then(function(r){if(!r.ok)throw Error('Gemini '+r.status);return r.json();}).then(function(data){
+  gmUse(model,data);
   var raw=((data.candidates||[])[0]||{}).content,tx=(raw&&raw.parts||[]).map(function(p){return p.text||'';}).join('');
   var obj=JSON.parse(tx.replace(/^```(?:json)?\s*|\s*```$/g,'')),items=Array.isArray(obj)?obj:obj.items||[];
   items.forEach(function(it){var job=jobs.find(function(j){return +j.cut.n===+it.cut&&j.names.indexOf(it.name)>=0;});if(!job)return;
