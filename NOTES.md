@@ -673,3 +673,8 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 없앤 것: 섹션 `cutdict`, 페이지 목록 항목, 탭·카드·검색 화면, 참고 자료 목록(CD_SRC)
 - 남긴 것(`[[MOD:cutdict]]`, 창구 `__cutDict={list,layouts,groups,get,draw}`): 자료 CUT_LAYOUT 32·CUT_DICT 69와 Rough.js 그림. 사전 참고(dictRef)·순서대로만화작업이 계속 읽는다
 - 새로 쓰는 곳: 콘티 장면 메뉴 「컷 배치」에서 고르면 배치 그림이 바로 보인다. 컷 편집 창 「한 칸 연출」(`c.cdfx`) — 설명·그림을 보고 고르면 그림 요청문에 붙는다(`cdfxPrompt`, stage3dPrompt에 합침). 콘티 칸 그림은 바꾸지 않는다
+
+## 2026-11-30 모델별 요금 표시
+- AI 연결 페이지 「모델별 요금」 표(`#ai-price`, `gmPriceTable`)와 모델 고르기 항목 옆 「무료 가능 / 유료만 · 입력/출력」. 자료는 `GM_PRICE`(확인일 `GM_PRICE_AT`) — 구글 API는 요금을 알려 주지 않아 손으로 적은 값이라 바뀌면 고친다. 날짜 예정 인상은 그날부터 자동 반영
+- 표시만 한다. 모델 자동 선택은 그대로(요금 원칙)
+- 사용량(2026-11-30): `gmUse(모델, 응답)`이 `aiCall`·`cmp75AiFlush`의 답에서 `usageMetadata`를 `localStorage.gmUsage`(기기별, 동기화 안 함, 62일)에 쌓는다. 상단 `#ai-use`(오늘 토큰·예상 원화, 무료 키면 0원), AI 연결 「내 사용량」, 고른 모델 요금 `#ai-mprice`. 환율 `GM_KRW`=1400. 새 제미나이 호출을 만들면 `gmUse`를 부른다
