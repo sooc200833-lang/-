@@ -1553,6 +1553,8 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-ed .ct-cdfx,.ct-ed .ct-dynl,.ct-ed .ct-gpt,.ct-ed .ct-bc,.ct-ed .ct-bcbox{display:none!important}
 .a7-l{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.5rem;max-height:34rem;overflow:auto}.a7-l li{display:flex;gap:.6rem;align-items:flex-start;border-top:1px solid var(--rule-hard,#ccc);padding-top:.5rem}
 .a7-l img,.a7-no{width:96px;height:96px;flex:none;object-fit:contain;border:1px solid var(--rule-hard,#ccc);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--ink-3)}.a7-l li>div{min-width:0;flex:1}
+.ct-pin3{position:absolute; right:3.4rem; top:8px; z-index:2; height:2.3rem; padding:0 .6rem; border-radius:1.2rem; border:1.5px solid var(--ink); background:var(--paper); font:inherit; font-size:.76rem; cursor:pointer}
+.ct-pin3.on{background:var(--ink); color:var(--paper); font-weight:700}
 .ct-cam3:hover,.ct-cam3:focus-visible{background:var(--high)}
 .g3-h{margin-top:2rem}
 #gram3d h4{margin:1.1rem 0 .4rem}
@@ -3127,6 +3129,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <p class="small">컷 그림은 모두 <b>3D 인형</b>이다. 컷의 <b>🎥</b>로 카메라·배치를 바꾸고, 컷을 눌러 화면·대사·구도를 고친다. 그린 그림을 올리고 자르는 일은 <b>7단계</b>에서 한다.</p>
   <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button></div>
   <div id="ct-aiadd"></div>
+  <details class="sv-all ct-dckd"><summary><b>💬 대사 배정 점검</b> <span class="small">누가 말하는지·화면에 있는지·말투가 맞는지</span></summary><div class="sv-act"><button class="chip ct-go" type="button" id="sv-dckb">점검하기</button></div><div id="sv-dck"></div></details>
   <p class="small" id="ct-stage6-upload-status" role="status" hidden></p>
   <input id="ct-stage6-image-file" type="file" accept="image/*,.heic,.heif" hidden>
   <div id="ct-board"></div>
@@ -14257,11 +14260,15 @@ function stgNames(x){ var seen={}, L=[]; for(var n=x.a;n<=x.b;n++){ var c=B.cuts
 function stgAuto(names){ var n=names.length, o={}; names.forEach(function(nm,i){ var off=i-(n-1)/2, x=n===1?0:off*(n===2?1.1:.95), z=n>2?-.25*Math.abs(off):0, yaw=n===1?0:n===2?(x<0?50:-50):clamp(Math.round(-x*40),-65,65); o[nm]={x:Math.round(x*100)/100, z:Math.round(z*100)/100, yaw:yaw}; }); return o; }
 function stgGet(x){ var S=(B.stg||{})[x.a]||{}, names=stgNames(x), au=stgAuto(names), pos={}; names.forEach(function(nm){ var p=S.pos&&S.pos[nm]; pos[nm]=p?{x:+p.x||0, z:+p.z||0, yaw:+p.yaw||0}:au[nm]; }); return {names:names, pos:pos, off:!!S.off, noOts:!!S.noOts}; }
 function stgSpeaker(c, names){ var sp=''; String(c.line||'').split('\n').some(function(L){ var m=L.match(/^\s*([^:：]{1,10})\s*[:：]/); if(m && names.indexOf(m[1].trim())>=0){ sp=m[1].trim(); return true; } return false; }); return sp; }
+// 자동 어깨 너머 후보(2026-12-02): 대사가 있는 ms·bs·two 컷 중 행동·손발·소품을 보여 줄 컷은 뺀다
+function stgOtsAuto(c, G){ if(!c || c.ots3===0 || G.noOts || !c.line || !/^(ms|bs|two)$/.test(c.k||'ms')) return false;
+  var scr=String(c.scr||''), p=poseFromText(scr); if(p && !D3_IDLE[p] && POSE_IDLE.indexOf(p)<0) return false; return !d3Find(D3_PART_RX, scr); }
 function stgData(c, wl){ var x=stgScene(c.n); if(!x || /^(insert|pov|empty)$/.test(c.k||'')) return null; var G=stgGet(x); if(G.off || !G.names.length) return null;
   var all=G.names.map(function(nm){ var w=null; wl.forEach(function(q){ if(q.name===nm) w=q; }); if(!w){ var ch=charOf(nm), ww=wpOf(c,nm,-1); w={name:nm, look:(ch&&ch.look)||{}}; if(ww) ['pose','emo','prop','pa'].forEach(function(q){ if(ww[q]) w[q]=ww[q]; }); }
-    var p=G.pos[nm]; return Object.assign({}, w, {sx:p.x, sz:p.z, syaw:p.yaw}); });
-  var foc=wl.map(function(q){ return q.name; }).filter(function(nm){ return G.names.indexOf(nm)>=0; }), ots=null, spk=stgSpeaker(c, G.names)||foc[0];
-  var want=c.ots3===1 || (c.k==='ots' && c.ots3!==0) || (c.ots3!==0 && !G.noOts && !!c.line && /^(ms|bs|two)$/.test(c.k||'ms'));
+    var p=G.pos[nm], up=((B.stg||{})[x.a]||{}).pos; return Object.assign({}, w, {sx:p.x, sz:p.z, syaw:p.yaw, su:(up&&up[nm])||w.x!=null?1:0}); });   // su = 사용자가 정한 자리
+  var foc=wl.map(function(q){ return q.name; }).filter(function(nm){ return G.names.indexOf(nm)>=0; }), ots=null, run=0; for(var m=c.n-1; m>=x.a && stgOtsAuto(B.cuts[m-1], G); m--) run++;   // 같은 장면에서 바로 앞에 이어진 후보 컷 수 — 셋 중 하나는 어깨 너머를 쉰다
+  var spk=stgSpeaker(c, G.names)||foc[run%(foc.length||1)];
+  var want=c.ots3===1 || (c.k==='ots' && c.ots3!==0) || (stgOtsAuto(c, G) && run%3!==2);
   if(want && spk && G.names.length>1){ var lis=foc.filter(function(nm){ return nm!==spk; })[0]; if(!lis){ var P0=G.pos[spk], bd=1e9; G.names.forEach(function(nm){ if(nm===spk) return; var p=G.pos[nm], d=Math.hypot(p.x-P0.x, p.z-P0.z); if(d<bd){ bd=d; lis=nm; } }); } if(lis) ots=[spk, lis]; }
   return {all:all, foc:foc, ots:ots}; }
 // 장면 인물 배치도(🎥 3D 카메라·배치 안): 위에서 본 그림, 끌어서 자리, ⟲⟳로 방향. 바로 장면 전체에 저장
@@ -14977,7 +14984,7 @@ var POSE_X_SRC={
  '따귀 때리기=sp 0,42,0|hd 0,-24,0|ra -84,86,-18|la 12,24,-30',
  '따귀 맞기=sp 0,24,10|hd 4,56,22|la -20,40,-52|ra 12,18,-20',
  '삿대질=sp 16|hd -8|ra -94,0,-4|la 18,22,-48|ll -24,6,16|rl 14,6,6',
- '책상 내리치기=sp 38|hd -26|b -46,24,-26|ll -14,10,20|rl -14,10,20|dy -.05',
+ '책상 내리치기=sp 38|hd -26|b -46,24,-26|ll -14,10,20|rl -14,10,20|dy -.05|p desk',
  '앞으로 내밀며 고함=sp 28|hd -22|b 30,34,-34|ll -34,10,28|rl 24,10,10|dy -.08',
  '어깨 붙잡기=sp 10|b -84,14,-28',
  '밀치기=sp 20|b -86,8,-8|ll -38,6,28|rl 30,6,6|dy -.08',
@@ -15458,7 +15465,7 @@ function c3Png(c, W){ var z=''; try{ z=cutSize(c); }catch(e){} var H=Math.round(
 var C3_AUTOKEY=[['duel',/싸우|싸움|결투|칼|검을|검이|주먹|발차기|공격|총을|총구|마법|격투|겨누|겨눈|베어|벤다|때리|맞선|맞서/],['battle',/전투|적들|포위|부대|전쟁|괴물/],['action',/달리|달려|뛰어|뛴다|점프|추락|떨어지|날아|도망|추격|착지|질주/],
   ['love',/포옹|껴안|끌어안|안긴|안아|손을 잡|고백|키스|입맞|연인|설레|업어|업힌|기대/],['clash',/화를|화난|화가|분노|멱살|따귀|말다툼|다툼|소리치|소리를 지|노려|밀치|따지|윽박/],['gag',/황당|어이없|개그|태클|허당/],['daily',/아침|식탁|밥을|밥 먹|먹는|먹으|버스를|지하철|간식|청소|편의점|병실|병문안/]];
 // [글의 낱말, 어울리는 구도(이름·자세)]
-var C3_SYN=[[/겨누|겨눈|대치|맞서/,/대치|겨눔|겨눈/],[/앉/,/앉|식사|타자|턱 괴|벤치|좌탁/],[/마주/,/마주/],[/걷|걸어/,/걷|걸으/],[/달리|달려|뛰어|질주|도망/,/달리|질주|추격/],[/검|칼|베어|벤다/,/검|칼|베/],[/총/,/총|저격/],[/주먹|때리|때린/,/주먹|정권|어퍼/],[/발차기|걷어차/,/차기|하이킥/],
+var C3_SYN=[[/겨누|겨눈|대치|맞서/,/대치|겨눔|겨눈/],[/앉/,/앉|식사|타자|턱 괴|벤치|좌탁/],[/마주/,/마주/],[/걷|걸어/,/걷|걸으/],[/달리|달려|뛰어|질주|도망/,/달리|질주|추격/],[/검|칼|베어|벤다/,/검|칼|베/],[/총/,/총|저격/],[/주먹(을|으로)? ?(날|휘두|지르)|주먹으로|때리|때린/,/주먹|정권|어퍼/],[/주먹.{0,4}(쥐|쥔)/,/주먹 쥐고|손 인서트/],[/내리치|내리친|내려치|내려친/,/내리치/],[/손목/,/손목/],[/문을 열|들어온/,/방문자|문 앞/],[/발차기|걷어차/,/차기|하이킥/],
   [/끌어안|껴안|포옹|안아|안긴|안는/,/포옹|끌어안|안기/],[/멱살/,/멱살/],[/따귀|뺨/,/따귀/],[/놀라|놀란|충격|경악|굳/,/놀라|충격|소식|굳/],[/울|눈물/,/울/],[/웃/,/웃/],[/손을 잡/,/손잡|손끝|손목/],[/고백/,/고백|꽃/],[/키스|입맞/,/입 맞/],[/업/,/업/],[/휴대폰|핸드폰|전화|문자/,/휴대폰|전화/],[/눕|누워|누운|잠/,/눕|누워|잠/],[/뒤돌|돌아보/,/돌아보|뒤돌/],[/속삭/,/속삭/],[/쓰러/,/쓰러/],[/날아|하늘을 난/,/비행|날아/],[/추락|떨어/,/추락|낙하|떨어/]];
 var C3_ARMS=[/검|칼/,/총|권총|저격/,/창/,/활/,/방패/,/마법|장풍|필살|마력|주문/];
 var C3_STOP={'사람':1,'인물':1,'하나':1,'서로':1,'장면':1,'순간':1,'화면':1,'구도':1,'정면':1,'위에':1,'너머':1,'가운데':1};
@@ -15490,7 +15497,7 @@ function c3AutoRules(note){
   var snap=JSON.stringify(B), used={}, done=0, kept=0, none=0;
   B.cuts.forEach(function(c){ if(c.s3) used[c.s3]=(used[c.s3]||0)+1; });
   B.cuts.forEach(function(c){
-    if(c.s3||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
+    if(c.s3lock||c.s3||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
     var e=c3AutoPick(c, used); if(!e){ none++; return; }
     used[e.id]=(used[e.id]||0)+1; c.s3=e.id; c.use3d=1; c.k=c3Shot(e); c.ang=c3Ang(e); delete c.cam; delete c.s3m; done++; });
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
@@ -15545,7 +15552,7 @@ function c3AutoApply(redo){
       return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
   run(0);
 }
-document.addEventListener('click', function(e){ var pn=e.target.closest&&e.target.closest('[data-pin3]'); if(pn){ var pc=B&&B.cuts&&B.cuts[+pn.dataset.pin3-1]; if(pc){ if(pc.s3lock) delete pc.s3lock; else pc.s3lock=1; save(); try{ renderScenes(); }catch(er){ renderAll(); } stat(pc.s3lock?(pc.n||pn.dataset.pin3)+'번 컷 구도를 고정했다. 자동으로 바뀌지 않는다.':(pc.n||pn.dataset.pin3)+'번 컷 고정을 풀었다.'); } return; }
+document.addEventListener('click', function(e){
   var t=e.target.closest&&e.target.closest('#ct-c3auto'); if(!t) return;
   var after=function(){ var n=0; (function wait(){ if(window.__c3Busy && n++<600) return setTimeout(wait,500); })(); };
   var has=(B&&B.cuts||[]).filter(function(c){ return c.s3 && !c.s3lock; }).length;
@@ -15573,12 +15580,17 @@ function c3Figures(sc, S, cast){
     var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:(c&&c.prop)||p.pr||'', face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa}), fc=c&&d3Face(c.face);
     F.root.position.set(p.x, p.y||0, p.z); F.root.rotation.y=(fc!=null?fc:p.ry)*D3_DEG; sc.add(F.root); F.c=c; F.i=c?i:-2; return F; });
 }
+// 클로즈업에 쓸 손: 몸 앞·위로 더 나온 쪽
+function d3Hand(F){ var T=window.THREE, best='', bs=-1e9; if(D3_CONTACT[F.pose] && F.j['hn.R']) return 'hn.R'; ['hn.L','hn.R'].forEach(function(k){ if(!F.j[k]) return; var v=F.root.worldToLocal(F.j[k].getWorldPosition(new T.Vector3())), s=v.z+v.y*.3; if(s>bs){ bs=s; best=k; } }); return best||'hn.R'; }
 function c3Points(F, s){
   var T=window.THREE, j=F.j, out=[], add=function(o,x,y,z){ if(o) out.push(o.localToWorld(new T.Vector3(x||0,y||0,z||0))); };
   add(j.hd,0,.17,0); add(j.hd,0,-.15,0); add(j.hd,.13,0,0); add(j.hd,-.13,0,0);
   if(s==='face'||s==='eye') return out;
   if(s==='hand'){ out=[]; ['hn.L','hn.R'].forEach(function(k){ add(j[k],0,.06,0); add(j[k],0,-.14,0); }); return out; }
   if(s==='foot'){ out=[]; ['kn.L','kn.R'].forEach(function(k){ add(j[k],0,-.2,0); add(j[k],0,-.47,.14); }); return out; }
+  if(s==='prop' && F.pm){ out=[]; F.pm.updateWorldMatrix(true, true); F.pm.traverse(function(m){ if(!m.isMesh || m.material===D3.M.out) return;   // 소품 조각마다 상자 모서리(외곽선 껍질은 뺀다)
+      if(!m.geometry.boundingBox) m.geometry.computeBoundingBox(); var b=m.geometry.boundingBox; [b.min.x,b.max.x].forEach(function(x){ [b.min.y,b.max.y].forEach(function(y){ [b.min.z,b.max.z].forEach(function(z){ add(m,x,y,z); }); }); }); }); return out; }
+  if(s==='hand1' || s==='prop'){ out=[]; var hh=j[d3Hand(F)], iv=hh?1/(hh.scale.x||1):1; [[-.07,0,0],[.07,0,0],[0,.1,0],[0,-.14,0],[0,-.05,.07]].forEach(function(q){ add(hh,q[0]*iv,q[1]*iv,q[2]*iv); }); return out; }   // 주먹용으로 줄인 손목도 같은 크기로 잡는다
   add(j['sh.L']); add(j['sh.R']); add(j.sp,0,.2,0);
   if(s==='chest'){ add(j.sp,0,.24,.1); return out; }
   add(j.hips); add(j['el.L']); add(j['el.R']);
@@ -15708,6 +15720,47 @@ var D3_EMO_RX=[['cry',/울음|운다|울며|울고|울먹|눈물|흐느|오열|�
 // 소품: 화면 글에서 찾아 손에 쥐여 준다
 var D3_PROP_RX=[['umbrella',/우산/],['call',/전화를 받|전화를 걸|통화|전화한다|전화하며|전화 너머/],['phone',/휴대폰|핸드폰|스마트폰|폰을|폰 화면|문자를|메시지를|톡을/],['flower',/꽃다발|꽃을|장미/],
   ['letter',/편지|쪽지|봉투|러브레터/],['book',/책을|공책|노트를|교과서|책장을/],['cup',/컵|커피|잔을|음료|캔을|차를 마|우유/],['bag',/가방|책가방|배낭/]];
+// 클로즈업·삽입 컷이 보여 줄 것(2026-12-02): 화면 글에 적힌 부위·소품을 3D 카메라가 맞춰 잡는다. 앞의 것이 먼저
+var D3_PART_RX=[['fist',/주먹.{0,4}(쥐|쥔|떨)/],['wrist',/손목을\s?(꽉\s?)?(잡|붙잡|붙들|낚아|움켜)/],['hand',/손끝|손가락(?!질)|손바닥|손이\s?(바르르\s?|파르르\s?|덜덜\s?|가늘게\s?)?떨|반지(?!하)|악수/],
+  ['foot',/발끝|발걸음|발밑|발목|신발|구두|운동화/],['eye',/눈빛|눈동자|눈을\s?.{0,5}?(뜬|뜨|떴|떠)/],
+  ['prop:phone',/휴대폰|핸드폰|부재중|문자|메시지/],['prop:letter',/편지|쪽지|봉투/],['prop:clock',/시계|초침/],['prop:cup',/컵|커피(?!숍|점)|잔을/]];
+var D3_PART={fist:{s:'hand1',pose:'주먹 쥐고 참기',fist:1}, wrist:{s:'hand1',pose:'손목 붙잡기'}, hand:{s:'hand1',pose:'손 내밀기'}, foot:{s:'foot',pose:''}, eye:{s:'eye',pose:''},
+  'prop:phone':{s:'prop',prop:'phone',pose:'휴대폰 보기'}, 'prop:letter':{s:'prop',prop:'letter',pose:'책 보기'}, 'prop:cup':{s:'prop',prop:'cup',pose:'컵 들기'}, 'prop:clock':{s:'prop',prop:'clock',pose:''}, 'prop:book':{s:'prop',prop:'book',pose:'책 보기'}};
+function d3PartSpec(n){ return D3_PART[n] || (String(n).indexOf('prop:')===0?{s:'prop',prop:String(n).slice(5),pose:''}:null); }
+// 휴대폰·편지는 크게 키워 화면(밝은 판)과 글줄(짙은 막대)을 붙이고 카메라 쪽으로 돌린다
+function d3PartDress(F, a, e){ var m=F.pm&&F.pm.children[0], M=D3.M, G=D3.G; if(!m) return; var phone=F.propName==='phone';
+  m.scale.multiplyScalar(1.8); m.position.y+=.05; m.position.z+=.03; m.rotation.order='YXZ'; m.rotation.set(-e*D3_DEG, a*D3_DEG-F.root.rotation.y, 0);
+  if(phone) d3Mesh(G.box, M.glass, .84, .88, .1, m, 0, 0, .52, true);
+  [[.27,.64],[.11,.5],[-.05,.58],[-.21,.36]].forEach(function(r){ d3Mesh(G.box, M.dark, r[1], .045, .06, m, (r[1]-.66)/2, r[0], .6, true); }); }
+function d3PartCam(cam, tgt, F, PT, k, ang, aspect){ var s=PT.s; if(s==='prop' && !F.pm) s='hand1'; F.root.updateMatrixWorld(true);
+  var yw=F.root.rotation.y/D3_DEG, side=d3Hand(F)==='hn.L'?1:-1, a=yw+(s==='eye'?0:s==='foot'?30:s==='prop'?side*20:side*40), e=s==='eye'?0:s==='prop'?18:12;
+  if(PT.pair && s==='hand1'){ var pA=PT.pair[0].root.position, pB=PT.pair[1].root.position, nx=-(pB.z-pA.z), nz=pB.x-pA.x; if(nz<0){ nx=-nx; nz=-nz; } a=Math.atan2(nx, nz)/D3_DEG; }   // 맞닿는 손은 옆에서
+  if(ang==='high') e+=25; else if(ang==='low') e=Math.max(s==='foot'?3:-20, e-24);
+  if(s==='prop'){ if(F.propName==='phone' || F.propName==='letter') d3PartDress(F, a, e); F.root.updateMatrixWorld(true); }
+  var m=s==='eye'?1.15:s==='prop'?(F.propName==='cup'?2.2:1.35):s==='hand1'?(PT.fist?1.35:PT.pair?2.1:1.4):1.2;   // 컵은 작아서 손까지 보이게 멀리 if(k==='bs') m*=1.6; else if(k==='ecu') m*=.85;
+  c3Camera(cam, tgt, [F], {c:{s:s, a:a, e:e, m:m, x:0, y:0}}, aspect); return s; }
+// 손이 닿는 동작: at = 닿는 곳, pose = 상대에게 줄 자세(정하지 않았을 때)
+var D3_CONTACT={'손목 붙잡기':{at:'wrist', pose:'손잡으려 뻗기'}, '멱살 잡기':{at:'collar', pose:'멱살 잡히기'}, '따귀 때리기':{at:'cheek', pose:''}};
+// 잡는 사람의 오른손이 상대의 손목·멱살·뺨에 닿게: 팔 높이를 맞추고 상대를 마주 보게 옮긴다(keep = 잡는 사람 자리는 사용자가 정함)
+function d3Contact(sc, A, V, at, keep, hw){ var T=window.THREE, a=A.root.position, v=V.root.position, mx=(a.x+v.x)/2, mz=(a.z+v.z)/2;
+  if(!keep) A.root.rotation.y=Math.abs(v.x-a.x)+Math.abs(v.z-a.z)>.01?Math.atan2(v.x-a.x, v.z-a.z):Math.PI/2;
+  sc.updateMatrixWorld(true); var back=at==='wrist' && V.j['hn.L'] && V.root.worldToLocal(V.j['hn.L'].getWorldPosition(new T.Vector3())).z<.08;   // 상대 손이 몸 옆·뒤(뒷짐 등)면 뒤쫓아 잡는 모양
+  var face=A.root.rotation.y; V.root.rotation.y=face+(back?0:Math.PI);
+  var hand=function(){ sc.updateMatrixWorld(true); return A.j['hn.R'].localToWorld(new T.Vector3(0,-.05,0)); };
+  var spot=function(){ return at==='wrist'?V.j['hn.L'].getWorldPosition(new T.Vector3()):at==='collar'?V.j.sp.localToWorld(new T.Vector3(0,.34,.12)):V.j.hd.localToWorld(new T.Vector3(.1,-.03,.07)); };
+  var sh=A.j['sh.R']; if(!sh || !A.j['hn.R'] || (at==='wrist' && !V.j['hn.L'])) return;
+  var x0=sh.rotation.x, best=0, bv=1e9; for(var d=-60;d<=60;d+=2){ sh.rotation.x=x0+d*D3_DEG; var err=Math.abs(hand().y-spot().y)+Math.abs(d)*.0003; if(err<bv){ bv=err; best=d; } } sh.rotation.x=x0+best*D3_DEG;
+  v.x=a.x+Math.sin(face)*.8; v.z=a.z+Math.cos(face)*.8;
+  for(var it=0;it<5;it++){ var h=hand(), t=spot(); v.x+=h.x-t.x; v.z+=h.z-t.z; if(it<4) V.root.rotation.y=Math.atan2(a.x-v.x, a.z-v.z)+(back?Math.PI:0); }
+  if(!keep){ var dx=mx-(a.x+v.x)/2, dz=mz-(a.z+v.z)/2; if(hw){ var hi=Math.max(a.x,v.x)+dx, lo=Math.min(a.x,v.x)+dx; if(hi>hw) dx-=hi-hw; else if(lo<-hw) dx+=-hw-lo; } a.x+=dx; v.x+=dx; a.z+=dz; v.z+=dz; }
+  if(at==='wrist'){ [0,-.022].forEach(function(y){ var rg=d3Mesh(D3.G.tor, D3.M.skin, .034, .034, .07, V.j['hn.L'], 0, y, 0); rg.rotation.x=Math.PI/2; }); }   // 손목을 감아 쥔 손가락
+  sc.updateMatrixWorld(true); }
+// 얼굴 없는 시계 삽입 컷: 벽시계
+function d3Clock(sc){ var M=D3.M, G=D3.G, g=d3Group(sc, 0, 1.5, 0);
+  d3Mesh(G.cyl, M.dark, .17, .03, .17, g, 0, 0, -.012, true).rotation.x=Math.PI/2; d3Mesh(G.cyl, M.glass, .152, .03, .152, g, 0, 0, 0, true).rotation.x=Math.PI/2;
+  for(var i=0;i<12;i++){ var a=i*Math.PI/6, t=d3Mesh(G.box, M.ink, .008, i%3?.018:.032, .004, g, Math.sin(a)*.126, Math.cos(a)*.126, .018, true); t.rotation.z=-a; }
+  [[-1.05,.085,.016],[1.05,.125,.009]].forEach(function(q){ var h=d3Group(g, 0, 0, .022); h.rotation.z=-q[0]; d3Mesh(G.box, M.ink, q[2], q[1], .004, h, 0, q[1]*.42, 0, true); });
+  d3Mesh(G.sph, M.ink, .012, .012, .008, g, 0, 0, .026, true); }
 var D3_PROP_KO=[['','없음'],['umbrella','우산'],['phone','휴대폰'],['call','전화 통화'],['book','책'],['cup','컵'],['flower','꽃다발'],['letter','편지'],['bag','가방']];
 function d3Find(rx, t){ t=String(t||''); for(var i=0;i<rx.length;i++) if(rx[i][1].test(t)) return rx[i][0]; return ''; }
 // i번째 인물에 해당하는 글: 화면 글에서 그 이름 뒤 16자(다른 이름이 없으면 첫 사람은 화면 글 전체) + 그 사람의 대사
@@ -15737,6 +15790,10 @@ function d3PoseAdd(P, pa){ var o=Object.assign({}, P); Object.keys(pa||{}).forEa
   var b=(P[k]||(k==='la'||k==='ra'?POSE3[''][k]:null)||[0,0,0,0]).slice(); for(var j=0;j<d.length;j++) b[j]=(b[j]||0)+(+d[j]||0); o[k]=b; }); return o; }
 function d3Group(par, x, y, z){ var g=new window.THREE.Group(); g.position.set(x||0,y||0,z||0); par.add(g); return g; }
 function d3Rot(g, a, mir){ if(!a) return; g.rotation.set((a[0]||0)*D3_DEG, (a[1]||0)*D3_DEG*(mir?-1:1), (a[2]||0)*D3_DEG*(mir?-1:1)); }
+// 쥔 주먹(손목 그룹 아래): 둥근 손 + 접은 손가락 네 마디 + 앞을 감은 엄지
+function d3Fist(par, s){ var G=D3.G, M=D3.M; d3Mesh(G.sph, M.skin, .043, .045, .036, par, 0, -.043, 0);
+  [-.027,-.009,.009,.027].forEach(function(x){ d3Mesh(G.sph, M.skin, .0105, .022, .0135, par, x, -.066, .027); });
+  var t=d3Mesh(G.lim, M.skin, .017, .026, .017, par, s*.006, -.04, .042); t.rotation.z=s*1.3; }
 // 인형 하나: look(머리·체격·안경·모자·옷), pose 이름 → {root, head(세계 좌표 얻을 그룹), hr(머리 반지름)}
 function d3Fig(look, pose, ex){
   var T=window.THREE, G=D3.G, M=D3.M, lk=look||{}, P=POSE3[pose]||POSE3[''], root=new T.Group();
@@ -15810,7 +15867,8 @@ function d3Fig(look, pose, ex){
     var el=d3Group(sh, 0, -.29, 0); el.rotation.set((a[2]||0)*D3_DEG, 0, 0); bn['el.'+sd]=el;
     ball(el, .038, 0, 0, 0); if(mq) d3Mesh(Q.farm, M.skin, 1, 1, 1, el, 0, -.026, 0);   // 팔꿈치 마디 + 아래팔
     var hn=d3Group(el, 0, -.27, 0); ball(hn, .026, 0, 0, 0); bn['hn.'+sd]=hn;   // 손목 마디
-    if(mq){ d3Mesh(G.sph, M.skin, .036, .052, .022, hn, 0, -.052, 0);   // 손바닥(벙어리장갑 모양)
+    if(mq && ex.fist) d3Fist(hn, s);
+    else if(mq){ d3Mesh(G.sph, M.skin, .036, .052, .022, hn, 0, -.052, 0);   // 손바닥(벙어리장갑 모양)
       var th=d3Mesh(G.lim, M.skin, .02, .032, .02, hn, s*.03, -.035, .008); th.rotation.z=s*.55; }   // 엄지
     hands[A[0]]=hn; });
   // 다리
@@ -15835,10 +15893,14 @@ function d3Fig(look, pose, ex){
   if(pr==='magic' && hands.la){ d3Mesh(G.sph, M.mark, .06, .06, .06, hands.la, 0, -.09, 0, true); }
   if(pr==='bow' && hands.la){ var bw2=d3Mesh(G.tor, M.prop, .32, .32, .05, hands.la, 0, -.02, 0, true); bw2.rotation.y=Math.PI/2; }
   if(pr==='seat') d3Mesh(G.box, M.bg, .5, .45, .45, root, 0, .225, -.12);
+  if(pr==='desk' && (hands.la||hands.ra)){ root.updateMatrixWorld(true); var dk=[hands.la,hands.ra].filter(Boolean).map(function(h){ return root.worldToLocal(h.localToWorld(new T.Vector3(0,-.09,0))); });   // 내리치는 손 바로 아래에 책상(윗면 = 낮은 손끝)
+    var dtop=Math.max(.45, Math.min.apply(null, dk.map(function(v){ return v.y; }))-.012), dx0=dk.reduce(function(s,v){ return s+v.x; },0)/dk.length, dz0=Math.max.apply(null, dk.map(function(v){ return v.z; }))+.08;
+    d3Box(root, M.wood, .9, .06, .55, dx0, dtop-.03, dz0); [-1,1].forEach(function(a){ [-1,1].forEach(function(b){ d3Box(root, M.dark, .05, dtop-.06, .05, dx0+a*.4, (dtop-.06)/2, dz0+b*.22, false); }); }); }
   if(lk.pack) d3Mesh(G.box, M.prop, .26, .32, .14, sp, 0, .27, -.17);
   if(lk.cape) d3Mesh(G.box, M.cloth, .4, .9, .02, sp, 0, .02, -.14);
+  var pm=null;
   if(prop){ root.updateMatrixWorld(true); var hp=function(h){ var v=new T.Vector3(); if(h) h.getWorldPosition(v); return root.worldToLocal(v); };
-    var hl=hp(hands.la||hands.ra), hr2=hp(hands.ra||hands.la), mid=hl.clone().add(hr2).multiplyScalar(.5), pg=d3Group(root,0,0,0);
+    var hl=hp(hands.la||hands.ra), hr2=hp(hands.ra||hands.la), mid=hl.clone().add(hr2).multiplyScalar(.5), pg=d3Group(root,0,0,0); pm=pg;
     if(prop==='umbrella'){ var top=Math.max(1.86, hr2.y+.68); d3Mesh(G.cyl8, M.dark, .012, top-hr2.y+.15, .012, pg, hr2.x, (top+hr2.y-.15)/2, hr2.z, true);
       var cn=d3Mesh(G.cone, M.cloth, .62, .3, .62, pg, hr2.x*.4, top+.1, hr2.z*.5); cn.castShadow=true; d3Mesh(G.sph, M.dark, .02, .02, .02, pg, hr2.x*.4, top+.27, hr2.z*.5, true); }
     else if(prop==='phone' || prop==='call'){ var ph=d3Mesh(G.box, M.dark, .06, .12, .012, pg, hl.x, hl.y+.03, hl.z+.03); if(prop==='call'){ ph.rotation.y=Math.PI/2; } }
@@ -15848,7 +15910,8 @@ function d3Fig(look, pose, ex){
     else if(prop==='letter') d3Mesh(G.box, M.glass, .2, .13, .01, pg, mid.x, mid.y+.05, mid.z+.07);
     else if(prop==='bag') d3Mesh(G.box, M.dark, .32, .24, .1, pg, hr2.x, hr2.y-.12, hr2.z); }
   if(BD) d3BodyBind(root, bn, BD, {Top:cloth, Bottom:M.cloth, Skin:M.skin, Shoes:M.ink});
-  return {root:root, head:hd, hr:hr*bs, j:bn};
+  if(BD && ex.fist) [['la',1],['ra',-1]].forEach(function(A){ var h=hands[A[0]]; if(!h) return; h.scale.setScalar(.3); var fg=d3Group(h, 0, 0, 0); fg.scale.setScalar(1/.3); d3Fist(fg, A[1]); });   // 블렌더 몸: 편 손을 줄이고 주먹을 씌운다
+  return {root:root, head:hd, hr:hr*bs, j:bn, pm:pm&&pm.children.length?pm:null};
 }
 // ----- 배경 세트 -----
 // 인물은 원점 둘레(가로 ±1.5, 깊이 ±1)에 서고 카메라는 +z 쪽에서 본다. 세트는 그 둘레를 비워 두고 뒤(-z)·옆에 깐다.
@@ -16081,7 +16144,7 @@ function d3GlbPut(g, parts, mir){ var T=window.THREE, h=d3Group(g,0,0,0); h.scal
   parts.forEach(function(p){ var m=new T.Mesh(p.geo, d3GlbMat(p.mat)); m.castShadow=m.receiveShadow=true; h.add(m); h.add(new T.LineSegments(p.edge, D3.M.line)); }); return h; }
 function d3Set(sc, key, seed, wide){
   var M=D3.M, mir=(seed%2)?-1:1, r=function(i){ return ((seed*31+i*17)%97)/97; }, g=d3Group(sc,0,0,0), gl=d3Glb(key);
-  if(gl){ d3Floor(g, M.floor, 60, 70, 0, 10).position.y=-.012; d3GlbPut(g, gl, mir); }
+  if(gl){ g.userData.glb=1; d3Floor(g, M.floor, 60, 70, 0, 10).position.y=-.012; d3GlbPut(g, gl, mir); }
   else if(key==='room'){
     d3Floor(g, M.wood, 14, 40, 0, 17); d3Lines(g, 'room-plank', function(p){ for(var z=-3;z<=30;z+=.32) p.push(-7,0,z, 7,0,z); }, M.lineL, 0, .003, 0);
     d3Box(g, M.wall, 14, 2.8, .12, 0, 1.4, -2.7); d3Box(g, M.wall, .12, 2.8, 9, mir*-3.6, 1.4, 1.6);
@@ -16163,10 +16226,10 @@ var D3_STAGE_TYPES=[['truck','트럭'],['car','자동차'],['table','탁자'],['
 var D3_CROWD_FORMS=[['spread','흩어짐'],['rows','열 맞춤'],['arc','반원']];
 function d3StageLabel(kind){return D3_STAGE_TYPES.find(function(type){return type[0]===kind;})?.[1]||'';}
 function d3StageObjects(scene,items){
-  var G=D3.G,M=D3.M;
+  var G=D3.G,M=D3.M,out=[];
   items.forEach(function(item){
     if(!d3StageLabel(item.kind)) return;
-    var group=d3Group(scene,item.x,0,item.z);
+    var group=d3Group(scene,item.x,0,item.z); out.push(group);
     group.rotation.y=item.yaw*D3_DEG;group.scale.setScalar(item.scale);
     function box(w,h,d,x,y,z,material){return d3Box(group,material||M.wood,w,h,d,x,y,z,true);}
     if(item.kind==='crowd'){
@@ -16204,7 +16267,45 @@ function d3StageObjects(scene,items){
     else if(item.kind==='crate') box(1.45,1.2,1.15,0,.6,0);
     else box(1.75,1.75,1.75,0,.875,0,M.prop);
   });
+  return out;
 }
+// 컷에 보여야 할 인물이 화면 안에 있고 세트·사물에 가리지 않는지 본다(2026-12-02). 안 보이면 카메라를 돌리고 당겨 보고,
+// 그래도 안 되면(또는 사용자가 카메라를 정했으면) 가리는 배경 세트 조각만 숨긴다. 블렌더 세트(한 덩어리)는 가까운 면을 잘라 낸다.
+// subj=[{head:머리 위치|null, pts:[몸 위치]}], occ={set:배경 세트, extra:[무대 사물·구도 사물]}, shot={move, occOnly, user, roll, need}. 인물은 가리는 것으로 치지 않는다
+function d3Vis(cam, tgt, subj, occ, shot){
+  var T=window.THREE, ray=new T.Raycaster(), L=[], q=new T.Vector3(), dir=new T.Vector3(), at=new T.Vector3();
+  var take=function(g, own){ if(g) g.traverse(function(m){ if(!m.isMesh || m.geometry===D3.G.plane || m.material===D3.M.out) return; if(!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    L.push({m:m, own:own, box:m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)}); }); };
+  take(occ.set, true); (occ.extra||[]).forEach(function(g){ take(g, false); });
+  var blockers=function(p){ var hits=[]; dir.copy(p).sub(cam.position); var dist=dir.length(); if(dist<=.15) return hits; ray.set(cam.position, dir.divideScalar(dist)); ray.far=dist-.15;
+    L.forEach(function(o){ if(!o.m.visible || !ray.ray.intersectBox(o.box, at)) return; if(ray.intersectObject(o.m, false).some(function(h){ return h.distance>=cam.near; })) hits.push(o); }); return hits; };
+  var look=function(){ cam.updateMatrixWorld(true); var r={ok:true, score:0, occ:0, hit:[]}, n=0, nOk=0;
+    var see=function(p){ q.copy(p).project(cam); var inF=q.z>-1 && q.z<1 && Math.abs(q.x)<=.94 && q.y>=-.96 && q.y<=.92, h=blockers(p); if(h.length){ r.occ++; h.forEach(function(o){ if(r.hit.indexOf(o)<0) r.hit.push(o); }); } return inF && !h.length; };
+    subj.forEach(function(s){ if(s.head){ if(see(s.head)) r.score+=3; else r.ok=false; } s.pts.forEach(function(p){ n++; if(see(p)){ nOk++; r.score++; } }); });
+    if(n && nOk/n<shot.need) r.ok=false; return r; };
+  var r=look(), vis='';
+  if(!r.ok && shot.move && (!shot.occOnly || r.occ)){
+    var off=cam.position.clone().sub(tgt), fov0=cam.fov, up=new T.Vector3(0,1,0), best=null;
+    var put=function(y, f){ cam.position.copy(off).applyAxisAngle(up, y*D3_DEG).multiplyScalar(f).add(tgt); if(cam.position.y<.05) cam.position.y=.05;
+      cam.fov=f<1?Math.max(fov0, Math.min(55, 2*Math.atan(Math.tan(fov0*D3_DEG/2)/f)/D3_DEG)):fov0; cam.lookAt(tgt); if(shot.roll) cam.rotateZ(shot.roll*D3_DEG); cam.updateProjectionMatrix(); };
+    var Y=[0,-15,15,-30,30,-45,45,-60,60,180], F=[1,.75,.55,.4];
+    for(var i=0;i<F.length && !(best && best.r.ok);i++) for(var j=0;j<Y.length;j++){ var first=!i && !j; if(!first) put(Y[j], F[i]); var t=first?r:look();
+      if(!best || t.ok || t.score>best.r.score) best={r:t, y:Y[j], f:F[i]}; if(t.ok) break; }
+    put(best.y, best.f); r=look(); if(best.y || best.f!==1) vis='move:'+best.y+','+best.f;
+  }
+  if((!r.ok || shot.user) && r.hit.length){
+    if(occ.set && occ.set.userData.glb && r.hit.some(function(o){ return o.own; })){
+      var fw=cam.getWorldDirection(new T.Vector3()), near=1e9; subj.forEach(function(s){ (s.head?[s.head]:[]).concat(s.pts).forEach(function(p){ var z=q.copy(p).sub(cam.position).dot(fw); if(z>0) near=Math.min(near, z); }); });
+      if(near<1e9){ cam.near=Math.max(.02, near-.7); cam.updateProjectionMatrix(); r=look(); vis='cut'; }
+    } else { var cnt=0; r.hit.forEach(function(o){ if(o.own && !o.box.containsPoint(tgt)){ o.m.visible=false; cnt++; } }); if(cnt){ r=look(); vis='hide:'+cnt; } }
+  }
+  if(!vis) vis=r.ok?'ok':'fail';
+  return {vis:vis, blocked:function(p){ cam.updateMatrixWorld(true); return blockers(p).length>0; }};
+}
+// 가림 검사에 쓰는 몸 위치: 고르게 7곳까지
+function d3Sample(L){ if(L.length<=7) return L; var o=[]; for(var i=0;i<7;i++) o.push(L[Math.floor(i*L.length/7)]); return o; }
+// 걷고 뛰는 자세는 허리 위 컷에서도 다리가 보여야 읽힌다
+var D3_LOCO=/^(걷기|달리기|돌진|계단 오르기|뒷걸음질|모캡·(걷기|달리기) \d+)$/;
 function draw3d(D, kind){
   if(!d3Ready() || !d3Want(D.cv)) return false;
   var T=window.THREE, R=D3.R, w=D.w, h=D.h, o=D.opt, k=o.k||'ms', S=D3_SHOT[k]||D3_SHOT.ms, cast=D.cast||[];
@@ -16214,37 +16315,61 @@ function draw3d(D, kind){
   var L=D3.L; L.hemi.intensity=md.night?.75:1.5; L.sun.intensity=md.night?.95:(md.rain?1.7:2.4); sc.add(L.hemi); sc.add(L.sun); sc.add(L.sun.target);
   var fov=30, cam=new T.PerspectiveCamera(fov, w/h, .02, 300), d=S.vh/(2*Math.tan(fov*D3_DEG/2)), cy=S.cy, aspect=w/h, vw=S.vh*aspect;
   var ang=o.ang||'', pz=o.pz?String(o.pz).split('|'):[], wide=/^(els|ls|fs|stand|crowd|frame|empty|bird|high|low)$/.test(kind)||/^(els|ls|fs|stand|crowd|frame|empty)$/.test(k);
-  if(setK) d3Set(sc, setK, seed, wide);
+  var setG=null, objG=[];
+  if(setK) setG=d3Set(sc, setK, seed, wide);
   else if(!D.bgOn && (!o.nolabel || o.scene3)){ d3Floor(sc, D3.M.bg, 60, 60, 0, -10); if(wide && !o.scene3) d3Grid(sc, 'plain', 40, 40, 1, .003, 0, -10); }   // 장소를 모르면 바닥만(그림자 받기) — 초상화(nolabel)는 빈 종이
   var figs=[], who=function(i){ return cast[i]||null; };
   function add(i, x, z, yaw, poseDef){ return addC(who(i), i, x, z, yaw, poseDef); }
-  function addC(c, i, x, z, yaw, poseDef, staged){
-    var lk=Object.assign({}, (c&&c.look)||{}), pose=(c&&c.pose)||lk.pose3||lk.pose||pz[i]||poseDef||'', fc=d3Face((c&&c.face)||lk.face);
+  function addC(c, i, x, z, yaw, poseDef, staged, pt, force){
+    var lk=Object.assign({}, (c&&c.look)||{}), pose=force||(c&&c.pose)||lk.pose3||lk.pose||pz[i]||poseDef||'', fc=d3Face((c&&c.face)||lk.face);
     var P0=POSE3[pose]; if(staged) fc=null; else if(fc==null && P0 && P0.side && !/^(two|stand|ots|back|crowd)$/.test(k)) yaw=x>.05?-68:68;   // 움직임이 큰 자세는 옆에서 보여야 읽힌다
-    var tx=d3TextFor(o, cast, i), emo=(c&&c.emo)||lk.emo||d3Find(D3_EMO_RX, tx)||(i===0 && o.shock?'shock':''), prop=(c&&c.prop)||lk.prop||d3Find(D3_PROP_RX, tx);
+    var tx=d3TextFor(o, cast, i), emo=(c&&c.emo)||lk.emo||d3Find(D3_EMO_RX, tx)||(i===0 && o.shock?'shock':''), prop=(c&&c.prop)||lk.prop||(pt&&pt.prop)||d3Find(D3_PROP_RX, tx);
     if(P0 && P0.mouth && !emo) emo='shout';
-    var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:prop, face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa}); F.root.position.set(x,0,z); F.root.rotation.y=(fc!=null?fc:yaw||0)*D3_DEG; sc.add(F.root); F.c=c; F.i=i; figs.push(F); return F; }
+    var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:prop, face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa, fist:!!(pt&&pt.fist)}); F.root.position.set(x,0,z); F.root.rotation.y=(fc!=null?fc:yaw||0)*D3_DEG; sc.add(F.root); F.c=c; F.i=i; F.pose=P0?pose:''; F.propName=prop; figs.push(F); return F; }
   var n=Math.max(1, Math.min(3, cast.length||1)), xs=(o.pos3||o.pos)?JSON.parse(o.pos3||o.pos):null, xf=function(i,def){ var v=xs&&xs[i]!=null?+xs[i]:def; return (v-.5)*vw*.9; };
-  var tx=0, tz=0, camPos=null, look=null, dyS=0;
+  var tx=0, tz=0, camPos=null, look=null, dyS=0, camPosClock=false;
   var STG=null; try{ STG=o.stg?JSON.parse(o.stg):null; }catch(e){} if(STG && !(STG.all&&STG.all.length)) STG=null;
   var SC=null; try{ SC=o.scene3?JSON.parse(o.scene3):null; }catch(e){}
-  if(SC){ STG=null; figs=c3Figures(sc, SC, cast); c3Objects(sc, SC.o||[]); }   // 3D 구도 도감 장면
+  var PT=null, PF=null, FF=null;   // 클로즈업·삽입이 맞춰 잡을 부위·소품
+  if(!SC && /^(cu|ecu|bs|insert)$/.test(k) && !(STG&&STG.ots)){ var pn=o.part||'';
+    if(!pn && k==='insert'){ pn=d3Find(D3_PART_RX, o.scr); if(!pn){ var ip=(cast[0]&&(cast[0].prop||(cast[0].look||{}).prop))||d3Find(D3_PROP_RX, o.scr); if(ip) pn='prop:'+(ip==='call'?'phone':ip); } }
+    if(pn) PT=d3PartSpec(pn); if(PT) PT=Object.assign({}, PT);
+    if(PT && PT.prop==='clock' && k!=='insert' && cast.length) PT=null; }
+  if(SC){ STG=null; figs=c3Figures(sc, SC, cast); var n0=sc.children.length; c3Objects(sc, SC.o||[]); objG=sc.children.slice(n0); }   // 3D 구도 도감 장면
+  else if(PT && PT.prop==='clock'){ STG=null; d3Clock(sc); camPosClock=true; }
   else if(STG){   // 장면 무대: 장면 인물 모두를 자리대로 세우고, 카메라는 이 컷 인물을 잡는다
-    var byN={}; STG.all.forEach(function(e){ var ci=-1; cast.forEach(function(q,j){ if(q && q.name===e.name) ci=j; }); byN[e.name]=addC(ci>=0?cast[ci]:e, ci, +e.sx||0, +e.sz||0, +e.syaw||0, '', true); });
+    var byN={}, hw={corridor:1.55, stairs:1.4}[setK], ptN=PT?((STG.foc||[]).filter(function(nm){ return STG.all.some(function(e){ return e.name===nm; }); })[0]||STG.all[0].name):null;
+    STG.all.forEach(function(e){ var ci=-1, pt=PT&&e.name===ptN?PT:null; cast.forEach(function(q,j){ if(q && q.name===e.name) ci=j; }); var sx0=+e.sx||0; if(hw) sx0=clamp(sx0,-hw,hw);   // 좁은 복도·계단은 벽 안쪽에
+      byN[e.name]=addC(ci>=0?cast[ci]:e, ci, sx0, +e.sz||0, +e.syaw||0, pt?pt.pose:'', true, pt); byN[e.name].su=e.su; });
+    // 맞닿는 동작(손목·멱살·따귀): 상대의 자리가 자동이면 손이 닿게 마주 세운다
+    var pair=null, fl=(STG.foc||[]).map(function(nm){ return byN[nm]; }).filter(Boolean), Gr=STG.ots?null:fl.filter(function(F){ return D3_CONTACT[F.pose]; })[0], Vi=Gr&&fl.filter(function(F){ return F!==Gr && !F.su; }).sort(function(a,b){ return (D3_CONTACT[a.pose]?1:0)-(D3_CONTACT[b.pose]?1:0); })[0];
+    if(Vi){ var CT=D3_CONTACT[Gr.pose], vc=Vi.c||{}, vlk=vc.look||{};
+      if(CT.pose && !(vc.pose||vlk.pose||vlk.pose3) && (D3_IDLE[Vi.pose] || POSE_IDLE.indexOf(Vi.pose)>-1)){ var vn=Object.keys(byN).filter(function(nm){ return byN[nm]===Vi; })[0], old=Vi; sc.remove(old.root); figs.splice(figs.indexOf(old),1);
+        Vi=byN[vn]=addC(old.c, old.i, old.root.position.x, old.root.position.z, 0, '', true, null, CT.pose); }
+      d3Contact(sc, Gr, Vi, CT.at, !!Gr.su, hw); pair=[Gr, Vi];
+      var mx=(Gr.root.position.x+Vi.root.position.x)/2, mz=(Gr.root.position.z+Vi.root.position.z)/2; figs.forEach(function(F){ if(F!==Gr && F!==Vi && Math.hypot(F.root.position.x-mx, F.root.position.z-mz)<1.1) F.root.visible=false; }); }
     sc.updateMatrixWorld(true); var hv=new T.Vector3(), headY=function(F){ F.head.getWorldPosition(hv); return hv.y; }, pos=function(F){ return F.root.position; };
-    var FF=(STG.foc||[]).map(function(nm){ return byN[nm]; }).filter(Boolean); if(!FF.length) FF=STG.all.map(function(e){ return byN[e.name]; });
+    FF=pair||(STG.foc||[]).map(function(nm){ return byN[nm]; }).filter(Boolean); if(!FF.length) FF=STG.all.map(function(e){ return byN[e.name]; });
+    if(PT) PT.pair=pair;
     if(STG.ots && byN[STG.ots[0]] && byN[STG.ots[1]]){ var Fs=byN[STG.ots[0]], Fl=byN[STG.ots[1]], Sp=pos(Fs), Li=pos(Fl), ddx=Sp.x-Li.x, ddz=Sp.z-Li.z, dl=Math.hypot(ddx,ddz)||1; ddx/=dl; ddz/=dl; var qx=-ddz, qz=ddx; if(qz<0){ qx=-qx; qz=-qz; }
       Fs.root.rotation.y=Math.atan2(-ddx,-ddz); Fl.root.rotation.y=Math.atan2(ddx,ddz); sc.updateMatrixWorld(true);   // 어깨 너머 컷: 두 사람이 서로 마주 본다
       var hs=headY(Fs), hl=headY(Fl), back=/^(cu|bs)$/.test(k)?.75:.95; camPos=[Li.x-ddx*back+qx*.42, hl-.12+(ang==='high'?.35:ang==='low'?-.35:0), Li.z-ddz*back+qz*.42]; look=[Sp.x-qx*.08, hs-.2, Sp.z-qz*.05]; tx=Sp.x; tz=Sp.z; }
     else { var cxs=0, czs=0, hy=0; FF.forEach(function(F){ cxs+=pos(F).x; czs+=pos(F).z; hy+=headY(F); }); cxs/=FF.length; czs/=FF.length; hy/=FF.length;
-      var bx=0, bz=1; if(FF.length===1){ var yw=FF[0].root.rotation.y; bx=Math.sin(yw); bz=Math.cos(yw)+.8; }
+      var one=FF.length===1?FF[0]:null, P1=(one&&POSE3[one.pose])||{};
+      var bx=0, bz=1; if(one){ var yw=one.root.rotation.y, fc1=one.c&&(one.c.face||(one.c.look||{}).face); bx=Math.sin(yw); bz=Math.cos(yw)+.8;
+        if(P1.side && !fc1 && !/^(two|stand|ots|back)$/.test(k)){ var a1=yw+68*D3_DEG, a2=yw-68*D3_DEG, ay=Math.cos(a1)>=Math.cos(a2)?a1:a2; bx=Math.sin(ay); bz=Math.cos(ay); } }   // 움직임이 큰 자세는 카메라가 옆으로
       else if(FF.length===2){ var A=pos(FF[0]), Z=pos(FF[1]), lx=Z.x-A.x, lz=Z.z-A.z; bx=-lz; bz=lx; if(bz<0){ bx=-bx; bz=-bz; } if(Math.abs(bx)+Math.abs(bz)<1e-6){ bx=0; bz=1; } }
       var bl=Math.hypot(bx,bz)||1; bx/=bl; bz/=bl; if(k==='back'){ bx=-bx; bz=-bz; }
+      if(one && /^(cu|ecu|bs)$/.test(k)){ one.head.getWorldPosition(hv); cxs=hv.x; czs=hv.z; }   // 가까운 컷은 숙인 몸에서도 머리를 가운데에
       var span=0; FF.forEach(function(F){ FF.forEach(function(G2){ var p=pos(F), q=pos(G2), sv=Math.abs((p.x-q.x)*bz-(p.z-q.z)*bx); if(sv>span) span=sv; }); });
       var vh=S.vh; if(/^(els|ls|fs|ms|two|stand|crowd|high|low|frame|back)$/.test(k) && (span+.8)/aspect>vh) vh=(span+.8)/aspect;
-      var dd=vh/(2*Math.tan(fov*D3_DEG/2)), cy0=S.cy+(hy-1.69)*(/^(cu|ecu|bs|ms|two|ots)$/.test(k)?1:.5), py0=cy0, pz0=dd;
+      var loco=!!one && k==='ms' && D3_LOCO.test(one.pose); if(loco) vh=Math.max(vh, D3_SHOT.fs.vh*.85);
+      var desk=!!one && k==='ms' && P1.prop==='desk'; if(desk) vh=Math.max(vh, 1.55);
+      var cyf=!loco && /^(cu|ecu|bs|ms|two|ots)$/.test(k)?1:.5, pdy=(one && /^(fs|ls|ms)$/.test(k) && P1.dy)||0;
+      var dd=vh/(2*Math.tan(fov*D3_DEG/2)), cy0=(loco?D3_SHOT.fs.cy:S.cy)+(hy-pdy-1.69)*cyf+pdy*(k==='ms'?.6:.8)-(desk?.12:0), py0=cy0, pz0=dd;
       if(ang==='high'){ py0=cy0+dd*.62; pz0=dd*.82; } else if(ang==='low'){ py0=Math.max(.12, cy0-dd*.55); pz0=dd*.85; }
       camPos=[cxs+bx*pz0, py0, czs+bz*pz0]; look=[cxs, cy0, czs]; tx=cxs; tz=czs; } }
+  else if(PT){ addC(who(0), cast.length?0:-1, 0, 0, 0, PT.pose, false, PT); }
   else if(k==='two'){ add(0, xf(0,.3), 0, 55); add(1, xf(1,.7), 0, -55); }
   else if(k==='stand'){ add(0, xf(0,.22), 0, 88); add(1, xf(1,.78), 0, -88); }
   else if(k==='ots'){ add(0, .28, -.9, -14); var nf=add(1, -.42, .95, 170); camPos=[-.62, 1.56, 2.65]; look=[.22, 1.45, -.9]; }
@@ -16259,12 +16384,17 @@ function draw3d(D, kind){
   else if(k==='els'){ add(0, 0, 0, 20); }
   else { if(cast.length>=2 && /^(ms|fs|ls|bs)$/.test(k)){ add(0, xf(0,.32), 0, 35); add(1, xf(1,.68), 0, -35); }
     else { var x0=o.x!=null?+o.x:.5, F1=add(0, (x0-.5)*vw*.9, 0, x0<.45?22:(x0>.55?-22:0)), P1=POSE3[(F1.c&&F1.c.pose)||((F1.c&&F1.c.look)||{}).pose||pz[0]||'']; if(P1 && P1.dy && /^(fs|ls|ms)$/.test(k)) dyS=P1.dy*(k==='ms'?.6:.8); } }
+  if(!STG && !SC && k==='ms' && figs.length===1 && (POSE3[figs[0].pose]||{}).prop==='desk'){ d=1.55/(2*Math.tan(fov*D3_DEG/2)); cy=S.cy-.32; }
   if(k==='frame' && !SC){ [-1,1].forEach(function(s){ d3Mesh(D3.G.box, D3.M.bg, .14, 2.3, .14, sc, s*.75, 1.15, .9); }); d3Mesh(D3.G.box, D3.M.bg, 1.64, .14, .14, sc, 0, 2.3, .9); }
   if(!setK && !D.bgOn && !SC && (k==='els' || k==='empty' || (k==='ls' && !cast.length))){ for(var b=0;b<7;b++){ var bh=1.5+((b*29)%5)*1.1; d3Box(sc, D3.M.bg, 1.6+((b*13)%3)*.6, bh, 1.4, (b-3)*3.2, bh/2, -9-((b*17)%3)*3); } }
-  if(stage.length) d3StageObjects(sc,stage);
+  if(stage.length) objG=objG.concat(d3StageObjects(sc,stage));
+  if(camPosClock){ camPos=[.2, 1.53, .82]; look=[0, 1.5, 0]; }
+  if(PT && !camPosClock){ PF=STG?FF[0]:figs[0]; figs.forEach(function(F){ if(F!==PF && !(PT.pair && PT.pair.indexOf(F)>-1)) F.root.visible=false; }); }   // 손발·소품 컷은 옆 사람이 앞을 막지 않게
   // 카메라: 샷·앵글이 정한 자리 → 돌림(c.cam: 좌우 y°, 위아래 p°, 거리 배수 d)
   var tgt=new T.Vector3();
+  var pfs='';
   if(SC){ sc.updateMatrixWorld(true); c3Camera(cam, tgt, figs, SC, aspect); }
+  else if(PF){ sc.updateMatrixWorld(true); pfs=d3PartCam(cam, tgt, PF, PT, k, ang, aspect); }
   else if(k==='bird'){ cam.position.set(0, d*1.1, .01); cam.up.set(0,0,-1); tgt.set(0,0,0); }
   else if(camPos){ cam.position.set(camPos[0],camPos[1],camPos[2]); tgt.set(look[0],look[1],look[2]); }
   else {
@@ -16280,6 +16410,16 @@ function draw3d(D, kind){
     if(k==='bird') cam.up.set(-Math.sin(CC.y*D3_DEG),0,-Math.cos(CC.y*D3_DEG));
     if(cam.position.y<.05 && !SC) cam.position.y=.05; }
   cam.lookAt(tgt); if(SC && SC.c.r) cam.rotateZ(SC.c.r*D3_DEG);
+  // 가림 검사: 보여야 할 인물(부위)이 벽 뒤나 화면 밖이면 카메라를 고친다
+  var VIS=null; delete D.cv.dataset.vis;
+  if(cast.length && !/^(insert|empty|pov)$/.test(k)){ cam.updateProjectionMatrix(); sc.updateMatrixWorld(true);
+    var hpos=function(F){ return F.head.getWorldPosition(new T.Vector3()); }, subj=[], need=/^(els|ls|crowd)$/.test(k)?.4:.6;
+    var eyes=function(F){ return [-.045,.045].map(function(x){ return F.j.hd.localToWorld(new T.Vector3(x,.012,.12)); }); };
+    if(PF){ if(PF.i>=0) subj=[{head:null, pts:pfs==='eye'?eyes(PF):d3Sample(c3Points(PF, pfs))}]; }
+    else { var list=SC?figs.filter(function(F,i){ return !SC.c.t || SC.c.t.indexOf(i)>-1; }):STG?(STG.ots&&byN[STG.ots[0]]&&byN[STG.ots[1]]?[byN[STG.ots[0]]]:FF):k==='ots'?figs.slice(0,1):figs;   // 어깨 너머는 말하는 사람만
+      var vm=SC?(SC.c.s==='eye'?'face':SC.c.s):/^(cu|ecu)$/.test(k)?'face':/^(bs|ots)$/.test(k)?'chest':/^(ms|two|back)$/.test(k)?'waist':'full', partS=!!SC && /^(hand|foot|eye)$/.test(SC.c.s);
+      subj=list.filter(function(F){ return F && F.i>=0 && F.root.visible; }).map(function(F){ return {head:partS?null:hpos(F), pts:SC&&SC.c.s==='eye'?eyes(F):k==='ecu'?[]:d3Sample(c3Points(F, vm))}; }); }
+    if(subj.length){ VIS=d3Vis(cam, tgt, subj, {set:setG, extra:objG}, {move:!o.cam && k!=='bird' && !(SC && (SC.c.pov||SC.c.ots)), occOnly:!!SC, user:!!o.cam, roll:SC&&SC.c.r, need:need}); D.cv.dataset.vis=VIS.vis; } }
   // 해: 비추는 범위를 찍는 곳에 맞춘다(넓으면 넓게)
   var ext=clamp(SC?SC.p.reduce(function(m,p){ return Math.max(m, Math.abs(p.x-tgt.x)+2, Math.abs(p.z-tgt.z)+2); }, 3):Math.max(S.vh*aspect, S.vh)*.75*(CC?CC.d:1), 2.2, 18), sun=L.sun, sh=sun.shadow.camera;
   sun.target.position.copy(tgt).setY(0); sun.position.set(tgt.x-ext*.55, ext*1.4+3, tgt.z+ext*.7);
@@ -16293,10 +16433,10 @@ function draw3d(D, kind){
   // 머리 자리(말풍선 꼬리)·이름표
   var v=new T.Vector3(), up=new T.Vector3();
   figs.forEach(function(F){ if(F.i<0 || !F.root.visible) return;
-    F.head.getWorldPosition(v); var dist=v.distanceTo(cam.position); up.copy(v); v.project(cam);
+    F.head.getWorldPosition(v); var dist=v.distanceTo(cam.position), hid=!!VIS && VIS.blocked(v); up.copy(v); v.project(cam);
     if(v.z>1 || v.z<-1) return;
-    var x=(v.x+1)/2*w, y=(1-v.y)/2*h; if(mir) x=w-x; var r=Math.max(2, F.hr/(dist*Math.tan(fov*D3_DEG/2))*h/2);
-    var c=F.c; headAdd(D, c&&c.name||'', c?F.i:'g', x, y, r);
+    var x=(v.x+1)/2*w, y=(1-v.y)/2*h; if(mir) x=w-x; var r=Math.max(2, F.hr/(dist*Math.tan(cam.fov*D3_DEG/2))*h/2);
+    var c=F.c; headAdd(D, c&&c.name||'', c?F.i:'g', hid?null:x, y, r); if(hid) return;
     if(c && c.name && !o.nolabel && x>-r && x<w+r && y>-r && y<h+r) nameTag(D, x, Math.max(14, y-r*1.25), c.name, 'center');
   });
   // 장면에서 쓴 물건 정리(공유 도형·재질·빛은 두고 장면만 버린다)
@@ -16627,13 +16767,14 @@ function bgImg(id, cv){ var A=window.__bgAssets; if(!A) return null; var x=A.lis
   if(I.ok===1) return I.im; if(!I.ok && I.wait.indexOf(cv)<0) I.wait.push(cv); return null; }
 // 컷 → 그림 칸 data-* (콘티 칸·베스트컷이 같이 쓴다). 인물마다 자리 x가 다 있으면 data-pos
 // 화면 글(없으면 컷 역할)에서 자세 짐작 — 앞의 것이 먼저. 이름 뒤 12자 안에 있으면 그 사람의 자세
-var POSE_RULES=[['날아가며 맞음',/날아가|튕겨 나|나가떨어|날려 간/],['날아차기',/날아차|날라차|공중 발차기/],['점프 베기',/뛰어올라 베|뛰어올라.{0,4}내려 벤/],['회전 베기',/돌며 베|회전.{0,3}베/],['내려찍기',/내려찍|내리찍|내려친/],
+var POSE_RULES=[['책상 내리치기',/(책상|탁자|테이블|식탁)\S{0,2}\s?(쾅\s?|탕\s?)?(내리|내려)?(친|치며|쳤|치고)/],['주먹 쥐고 참기',/주먹을\s?(꽉|불끈|세게)?\s?쥐|주먹 쥔|주먹을 쥔|주먹이 (떨|부르)/],
+  ['따귀 때리기',/따귀|뺨을 (때|치|친|후려)/],['멱살 잡기',/멱살을 (잡|움켜|쥐)/],['손목 붙잡기',/손목을 (잡|붙잡|낚아|움켜)/],['날아가며 맞음',/날아가|튕겨 나|나가떨어|날려 간/],['날아차기',/날아차|날라차|공중 발차기/],['점프 베기',/뛰어올라 베|뛰어올라.{0,4}내려 벤/],['회전 베기',/돌며 베|회전.{0,3}베/],['내려찍기',/내려찍|내리찍|내려친|내리친/],
   ['검 휘두르기',/휘두르|휘두른|휘둘러|베어|벤다|칼질/],['검 겨누기',/겨누|겨눈|칼을 들|검을 들|칼끝|검을 뽑/],['활 쏘기',/활을|시위를/],['마법 시전',/주문을|마법|마력|손에서 빛/],['주먹 지르기',/주먹을 날|주먹으로|때린|후려|펀치|한 방 먹/],
-  ['발차기',/발차기|걷어차|차 버리|차올/],['몸 비틀어 피하기',/피한다|피하며|피해|비켜 선|몸을 비틀/],['막아서기',/막아서|가로막|앞을 막|앞에 선다/],['돌진',/돌진|덤벼|달려든|뛰어든/],['손 뻗어 붙잡기',/붙잡|움켜|손목을 잡|팔을 잡|잡아챈/],
-  ['미끄러지며 착지',/미끄러지며/],['착지',/착지|내려선/],['도약 준비',/몸을 낮|자세를 잡|뛰어오를 준비/],['점프',/뛰어오른|점프|뛰어내/],['달리기',/달린|달려|뛰어간|뛰어온|뛴다|도망|쫓아|질주/],['걷기',/걷는|걸어|걸음|걷다/],
+  ['발차기',/발차기|걷어차|차 버리|차올/],['몸 비틀어 피하기',/피한다|피하며|피해|비켜 선|몸을 비틀/],['막아서기',/막아서|가로막|앞을 막|앞에 선다/],['돌진',/돌진|덤벼|달려든|뛰어든/],['밀치기',/밀친|밀쳐|떠민|떠밀/],['뒷걸음질',/뒷걸음|물러선|물러난/],['움찔 놀라기',/움찔|흠칫|깜짝 놀/],['손 뻗어 붙잡기',/붙잡|움켜|손목을 잡|팔을 잡|잡아챈/],
+  ['미끄러지며 착지',/미끄러지며/],['착지',/착지|내려선/],['도약 준비',/몸을 낮|자세를 잡|뛰어오를 준비/],['점프',/뛰어오른|점프|뛰어내/],['계단 오르기',/계단을 (오르|올라)/],['걷기',/들어온|들어선|들어간|걸어 들어|문을 열고 (들어|나)/],['손 내밀기',/문을 (연다|열며|민다|밀고|당긴)/],['달리기',/달린|달려|뛰어간|뛰어온|뛴다|도망|쫓아|질주|뛰쳐|내달/],['걷기',/걷는|걸어|걸음|걷다/],
   ['쓰러짐',/쓰러|넘어진|드러누|기절|엎어/],['주저앉기',/주저앉|털썩/],['무릎 꿇기',/무릎을 꿇|무릎 꿇/],['앉기',/앉아|앉는|앉은|걸터앉/],['머리 감싸기',/머리를 감싸|머리를 쥐어|머리를 움켜/],
   ['얼굴 가리기',/얼굴을 가리|손으로 얼굴|흐느|얼굴을 묻/],['하늘 보기',/하늘을 올려|하늘을 본|하늘을 보|올려다본/],['팔 벌리기',/팔을 벌|양팔을 벌|두 팔을/],['외치기',/외친|소리친|고함|절규|소리 지른/],
-  ['가리키기',/가리킨|손가락으로|가리키며/],['손 내밀기',/손을 내밀|건넨|내민다|내밀며/],['손 흔들기',/손을 흔|손 흔들/],['엄지 척',/엄지/],['뒤돌아보기',/돌아본|뒤돌아|돌아보며/],['기대기',/기댄|기대어|기대 선|기대고/],
+  ['가리키기',/가리킨|손가락으로|가리키며/],['휴대폰 보기',/(휴대폰|핸드폰|폰|화면|문자)을? ?(본|보며|보고|들여다|확인|읽)/],['삿대질',/삿대질|손가락질/],['머리 긁기',/머리를 긁/],['울며 눈 닦기',/눈물을 닦|눈가를 닦/],['손 내밀기',/손을 내밀|건넨|내민다|내밀며/],['손 흔들기',/손을 흔|손 흔들/],['엄지 척',/엄지/],['뒤돌아보기',/돌아본|뒤돌아|돌아보며/],['기대기',/기댄|기대어|기대 선|기대고/],
   ['팔짱',/팔짱/],['주머니에 손',/주머니에 손|손을 주머니/],['뒷짐',/뒷짐/],['무언가 안음',/안는다|안고|끌어안|품에 안/],['고개 기울임',/갸웃|고개를 기울/],['구부정',/구부정|웅크|어깨를 움츠/],['곧은',/꼿꼿|차렷|똑바로 선/]];
 var POSE_HINT={'움직이는 몸':'달리기','걷거나 뛰는 몸':'걷기','부딪친다':'주먹 지르기','몸이 먼저 움직인다':'돌진','맞선 두 사람':'막아서기','노려본다':'팔짱','숨을 고르는 인물':'구부정','혼자 남은 인물':'주저앉기',
   '망설인다':'고개 기울임','결심하는 얼굴':'곧은','가장 큰 한 컷':'외치기','상대가 받아친다':'가리키기','따라가는 뒷모습':'걷기','결과를 넓게 보여 준다':'곧은','일이 정리되는 듯하다':'주머니에 손'};
@@ -16683,8 +16824,9 @@ function cutData(cv,c){
   try{ if(c.n && B && B.cuts){ var sg=stgData(c, wl); if(sg) cv.dataset.stg=JSON.stringify(sg); } }catch(e){}   // 3D: 장면 인물 모두 세우기
   var pz=autoPoses(c, wl); if(pz.some(Boolean)) cv.dataset.pz=pz.join('|');   // 정하지 않은 사람의 자세(화면 글에서)
   if(wl.length && wl.every(function(w){ return w.x!=null; })) cv.dataset.pos=JSON.stringify(wl.map(function(w){ return w.x; }));
+  if(!c.s3 && /^(cu|ecu|bs|insert)$/.test(c.k||'')){ var part=d3Find(D3_PART_RX, c.scr); if(part) cv.dataset.part=part; }   // 3D 클로즈업: 글에 적힌 부위·소품을 잡는다
   var C3E=c.s3 && typeof C3_BY==='object' && C3_BY && C3_BY[c.s3];
-  if(C3E){ cv.dataset.scene3=c3Data(C3E); cv.dataset.style='3d'; cv.dataset.set=c.set||((C3E.o&&C3E.o.length)?'none':'auto'); if(c.s3m) cv.dataset.mir='1'; ['ang','stg','pos','hs','shock'].forEach(function(q){ delete cv.dataset[q]; }); }   // 3D 구도 도감 장면
+  if(C3E){ cv.dataset.scene3=c3Data(C3E); cv.dataset.style='3d'; cv.dataset.set=c.set||((C3E.o&&C3E.o.length)?'none':'auto'); if(c.s3m) cv.dataset.mir='1'; ['ang','stg','pos','hs','shock','part'].forEach(function(q){ delete cv.dataset[q]; }); }   // 3D 구도 도감 장면
   return cv;
 }
 
@@ -17547,6 +17689,12 @@ function cutFill(f,c){
   cb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
   cb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); ct3dOpen(f); });
   f.appendChild(cb);
+  var pb=document.createElement('button'), on=!!c.s3lock; pb.type='button'; pb.className='ct-pin3'+(on?' on':''); pb.textContent=on?'📌 고정됨':'📌 고정'; pb.setAttribute('aria-pressed', String(on)); pb.title='고정하면 AI 쓰기·다시 쓰기·3D 구도 넣기·장면 글 지우기가 이 컷을 바꾸지 않는다';
+  var place2=function(){ if(cv0.isConnected) pb.style.top=(cv0.offsetTop+8)+'px'; }; requestAnimationFrame(place2); setTimeout(place2, 400);
+  pb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+  pb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); var q=B&&B.cuts[c.n-1]; if(!q) return; if(q.s3lock) delete q.s3lock; else q.s3lock=1; save(); refreshCut(q.n);
+    stat(q.s3lock?q.n+'번 컷을 고정했다. AI와 자동 넣기가 바꾸지 않는다(직접 고치는 것은 된다).':q.n+'번 컷 고정을 풀었다.'); });
+  f.appendChild(pb);
 }
 function ct3dOpen(f){ if(!B||!f) return; if(!f.querySelector('.ct-ed')) openEdit(f, true);
   var ed=f.querySelector('.ct-ed'), cm=ed&&ed.querySelector('.ct-camb'), lv=ed&&ed.querySelector('.ct-camv'); if(cm && lv && lv.hidden) cm.click();
@@ -17561,6 +17709,7 @@ function renderBoard(){
   var box=document.getElementById('ct-board'); if(!box) return; try{ loneMap(); }catch(e){}
   if(ro) root.querySelectorAll('#ct-board canvas').forEach(function(x){ ro.unobserve(x); });
   box.innerHTML='';
+  var dk=document.getElementById('sv-dck'); if(dk && dk.__b!==B){ dk.innerHTML=''; dk.__ai=null; dk.__b=B; }   // 다른 콘티를 열면 지난 점검 결과를 비운다
   if(!B || !B.cuts || !B.cuts.length){ box.innerHTML='<p class="small">콘티 칸이 여기에 깔린다.</p>'; return; }
   [{a:1, b:B.cuts.length}].forEach(function(b){   // 구간 제목(도입·전개…)은 보이지 않는다 — 한 판으로 잇고 장면 구분선만 둔다
     var sec=document.createElement('div'); sec.className='ct-sec';
@@ -17852,7 +18001,7 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.closest ||
     dlgAi().then(function(a){ t.disabled=false; dlgRender(dlgCheck(), a); stat('대사 배정 점검 끝'); }); return; }
   var fx=t.closest('[data-dfix]'); if(fx){ var q=fx.dataset.dfix.split('|'), c=B.cuts[+q[0]-1], ai=(document.getElementById('sv-dck')||{}).__ai||[], hit=ai.filter(function(x){ return +x.n===+q[0] && +x.i===+q[1]; })[0];
     if(!c||!hit) return; var L=String(c.line||'').split('\n'); L[+q[1]]=String(hit.fix); c.line=L.join('\n'); save(); hit.done=1;
-    var rest=ai.filter(function(x){ return !x.done; }); renderScenes(); dlgRender(dlgCheck(), rest); stat(q[0]+'번 컷 대사를 바꿨다'); }
+    var rest=ai.filter(function(x){ return !x.done; }); refreshCut(+q[0]); dlgRender(dlgCheck(), rest); stat(q[0]+'번 컷 대사를 바꿨다'); }
 });
 // ===== 단계 진행 (2026-11-21): 구체화 → 캐릭터 시트 → 대사 배정 → 콘티 → 장면·배경 → 다듬기 → 주요 컷 =====
 var STEPS=[[1,'이야기'],[2,'캐릭터'],[3,'대사 배정'],[4,'콘티'],[5,'장면·배경'],[6,'컷 제작·다듬기'],[7,'GPT 일괄 제작'],[8,'완성 콘티'],[9,'Grok 애니메이션']];
@@ -19881,6 +20030,7 @@ function applyLines(t, ch){
     var r=lineParse(line); if(!r) return;
     var n=r.n; if(n<ch.a || n>ch.b) return;
     var c=B.cuts[n-1]; if(!c) return;
+    if(c.s3lock){ got++; return; }   // 📌 고정한 컷은 AI 글로 덮지 않는다
     if(c.comicArt){
       if(r.scr) c.scr=r.scr;
       got++;return;
@@ -20445,7 +20595,7 @@ function sceneUndo(S, label, msg){
 }
 function sceneClear(x){
   var S=sceneSnap(x);
-  S.keep.forEach(function(c){ c.scr=''; c.line=''; delete c.nar; delete c.narPos; delete c.who; delete c.wp; });
+  S.keep.forEach(function(c){ if(c.s3lock) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; delete c.who; delete c.wp; });
   if(x.src==='flow' && B.flow && B.flow.scenes && B.flow.scenes[x._i]) B.flow.scenes[x._i].sig='';
   save(); renderBoard(); stat('장면 '+x.a+'–'+x.b+'번 컷의 글을 비웠다. 구도는 그대로다.');
   sceneUndo(S, '글 지우기 되돌리기', x.a+'–'+x.b+'번 컷의 글을 되돌렸다.');
@@ -20455,6 +20605,7 @@ function sceneReset(x){
   if(x.src==='sk' && B.skScenes && B.skScenes[x._i]) S.sk={i:x._i, o:{type:B.skScenes[x._i].type, name:B.skScenes[x._i].name, desc:B.skScenes[x._i].desc}};
   var r=(cur==='cl') ? null : skRegen(x.a, x.b, null, cur);
   S.keep.forEach(function(c,i){
+    if(c.s3lock) return;
     var n0=c.n, cl=c.cl, nw;
     if(r) nw=r.cuts[i];
     else { var C=(B.cl||[]).filter(function(q){ return q.name===cl; })[0]; nw=C?Object.assign({}, toolSeq(C.tools, C.b-C.a+1, C.cost, C.name, C.fn)[n0-C.a]||{k:'ms'}):{k:'ms'}; }
@@ -24185,6 +24336,7 @@ async function flowApplyAI(issues,btn){
     var deleted=new Set(result.delete);
     if(deleted.size>Math.floor(cuts.length*.2) || Array.from(deleted).some(function(n){return !Number.isInteger(n)||n<=1||n>=cuts.length;}) ||
       scenes.some(function(s){return !cuts.some(function(c){return c.n>=s.a&&c.n<=s.b&&!deleted.has(c.n);});})) throw Error('AI가 삭제할 수 없는 컷을 선택했습니다.');
+    cuts.forEach(function(c){ if(c.s3lock) deleted.delete(c.n); });   // 고정한 컷은 지우지 않는다
     var kept=cuts.filter(function(c){return !deleted.has(c.n);});
     var order=result.order.length?result.order:kept.map(function(c){return c.n;});
     var byNumber=new Map(kept.map(function(c){return [c.n,c];}));
@@ -24193,6 +24345,7 @@ async function flowApplyAI(issues,btn){
     result.edits.forEach(function(edit){
       if(!edit || !byNumber.has(edit.n) || edits.has(edit.n)) throw Error('AI가 수정할 컷 번호를 중복하거나 잘못 지정했습니다.');
       var c=byNumber.get(edit.n), patch={};
+      if(c.s3lock) return;
       ['scr','line','nar'].forEach(function(key){
         if(typeof edit[key]!=='string' || (key==='scr'&&!edit.scr.trim())) return;
         var value=edit[key].slice(0,800);
