@@ -735,3 +735,6 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - (2026-12-02, Codex 검토 반영) three.js에 `integrity`(버전을 바꾸면 해시도 다시 계산) · 요청은 하나만, 그림 교체·설계도 불러오기·적용 때 취소, 2분 시간 제한, 읽는 중 고쳤으면 덮기 전에 확인 · 해 조명·재질 재사용/해제 · 설계도 검사(`has`·`ok`, 부품 160개 한도) · 고치던 JSON 글은 자동 저장이 덮지 않음(`DIRTY`, 「고친 글 버리기」) · 그림은 긴 변 600~1600px로 같은 비율
 - 남은 한계(정확도, 아직 안 고침): 아랫부분 가린 물건의 거리, 카메라 기울기 없음, 옆벽·상판 위 배치 어긋남, `cabinet`을 「다른 것 위」로 해도 바닥. 제미나이 `responseSchema`도 아직 안 씀
 - (2026-12-02) 「임시 시험판」 표시를 달고 사이트에 올림. 3D 화면 마우스 조작: 물건 끌어 옮기기(`item.move=[x,y,z]` 미터, 참고 그림의 네모는 그대로, 상판 위 물건은 받침을 따라감) · 빈 곳 끌어 돌리기 · 휠 확대 · 「보기 처음으로」「고른 물건 제자리로」
+- (2026-12-02) 배경 제작툴 부품 대량 추가: 기본 39 + 묶음 352 = 391개(16분류). `assets/bgparts/` `common.js`(도구 `BGH`, `BGH.pack(분류)`) → `indoor.js`·`town.js`·`world.js`·`build.js`. 부품 형식 `{n, where, desc, size:[w,h,d], build(k,w,h,d)}`, 좌표는 바닥 가운데 원점·앞이 +z, `k.box/cyl/sphere/torus/poly/surf/light/rand`. `bg_maker.html`의 `extra()`가 자리에 옮기고 벽에 맞춰 돌림. 새 파일을 만들면 `bg_maker.html`의 script 목록에 추가. 부품 키는 저장한 설계도에 남으므로 바꾸지 않는다
+- 함께: 크기 배율 `item.s`(「크게」「작게」·Shift+휠), 방 한도 깊이 60·좌우 40·높이 30m, 부품 검색·분류, 제미나이에 분류별 목록 전달(요청 글 약 1만6천 자)
+- Codex로 만들려 했으나 사용 한도가 다 되어 Claude가 직접 제작
