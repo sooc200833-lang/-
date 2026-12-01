@@ -30,23 +30,29 @@ textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--
 <main>
 <h1>3D 배경 제작툴 <span class="badge">임시 시험판</span></h1>
 <p class="notice">🚧 임시로 올린 시험판이에요. 배치가 어긋날 수 있고, 화면과 저장 방식이 바뀔 수 있어요.</p>
-<p class="small">참고 그림을 올리면 제미나이가 「무엇이 어디에 있는지」를 읽고, 이 페이지가 부품을 3D로 놓는다. 어긋난 것은 그림 위의 네모를 끌어 고친다.</p>
+<p class="small">참고 그림을 올리거나 설명을 적으면 제미나이가 「무엇이 어디에 있는지」를 읽고, 이 페이지가 부품을 3D로 놓는다. 어긋난 것은 그림 위의 네모를 끌어 고친다.</p>
 
 <div class="card">
   <div class="row">
     <label class="filebtn">📷 참고 그림 올리기<input id="img" type="file" accept="image/*" hidden></label>
     <select id="model" aria-label="모델"></select>
-    <button id="read" class="go" type="button" disabled>✨ 제미나이로 배치 읽기</button>
+    <button id="read" class="go" type="button" disabled>✨ 제미나이로 배치 만들기</button>
+    <button id="copy" type="button">📋 요청문 복사</button>
     <label class="filebtn">설계도 불러오기<input id="load" type="file" accept=".json,application/json" hidden></label>
     <button id="save" type="button">설계도 저장</button>
   </div>
   <div class="row" id="keyrow" hidden><label>제미나이 API 키 <input id="key" type="password" autocomplete="off" placeholder="AIza..." size="40"></label><span class="small">이 창에서만 쓰고 저장하지 않는다.</span></div>
   <p class="small" id="keyinfo"></p>
+  <label class="small" for="desc">간단한 설명 — 그림 없이 설명만으로도 되고, 그림에 덧붙여도 된다</label>
+  <textarea id="desc" rows="2" maxlength="600" placeholder="예: 눈 오는 밤의 한옥 마당, 가운데에 모닥불"></textarea>
+  <div class="row" id="ex"></div>
+  <label class="sl"><input id="aigen" type="checkbox" checked> <b>자연물·목록에 없는 사물은 AI가 폴리곤으로 직접 만들기</b> <span class="small">(책상·의자·건물 같은 것은 준비된 부품 사용)</span></label>
+  <details><summary class="small">API 없이 쓰기 — 다른 AI에게 받은 답 붙여 넣기</summary><p class="small">「요청문 복사」 → ChatGPT나 제미나이 화면에 붙여 넣기(참고 그림이 있으면 함께 첨부) → 받은 답을 아래에 붙이고 적용.</p><textarea id="paste" rows="4" placeholder="받은 답 전체를 그대로 붙여 넣는다"></textarea><button id="usepaste" type="button">붙인 답 적용</button></details>
   <p id="msg" role="status"></p>
 </div>
 
 <h2>① 참고 그림 <span class="small">네모를 끌면 옮기고, 오른쪽 아래 모서리를 끌면 크기를 바꾼다</span></h2>
-<div class="stage"><canvas id="ref" width="1200" height="400"></canvas><canvas id="over" width="1200" height="400"></canvas></div>
+<div class="stage"><canvas id="ref" width="1200" height="675"></canvas><canvas id="over" width="1200" height="675"></canvas></div>
 <div class="row" style="margin-top:6px">
   <select id="sel" aria-label="부품 고르기"></select>
   <input id="find" type="search" placeholder="🔍 부품 찾기" size="10"><select id="part" aria-label="부품 종류"></select>
@@ -56,13 +62,16 @@ textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--
 </div>
 
 <h2>② 3D 배경 <span class="small" id="count"></span></h2>
-<div class="stage"><canvas id="out" width="1200" height="400"></canvas></div>
+<div class="stage"><canvas id="out" width="1200" height="675"></canvas></div>
 <p class="small">🖱 물건을 끌면 옮기기 (바닥 물건은 위로 끌면 멀어짐) · 빈 곳을 끌면 돌려 보기 · 휠은 가까이·멀리 · Shift+휠은 고른 물건 크기</p>
 <div class="card" style="margin-top:6px">
   <div class="row">
     <button id="gray" type="button">회색(콘티) / 색</button>
     <label class="sl">돌려 보기 <input id="orbit" type="range" min="-60" max="60" value="0"></label>
     <label class="sl">위에서 <input id="lift" type="range" min="0" max="60" value="0"></label>
+    <label class="sl"><input id="poly" type="checkbox" checked> 자연물 폴리곤 스타일</label>
+    <label class="sl">울퉁불퉁 <input id="rough" type="range" min="0" max="2" step="0.1" value="1"></label>
+    <button id="shuffle" type="button">고른 물건 모양 바꾸기</button>
     <button id="view" type="button">보기 처음으로</button>
     <button id="big" type="button">고른 물건 크게</button><button id="tiny" type="button">작게</button>
     <button id="home" type="button">처음대로</button>
@@ -73,8 +82,13 @@ textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--
     <label class="sl">카메라 높이 <input data-cam="eye" type="range" min="0.3" max="20" step="0.1"></label>
     <label class="sl">시야각 <input data-cam="fov" type="range" min="30" max="110" step="1"></label>
   </div>
+  <div class="row" id="envrow" hidden>
+    <label class="sl">바닥 <select data-env="ground"><option value="stone">돌바닥</option><option value="grass">풀밭</option><option value="road">도로</option><option value="dirt">흙길</option><option value="sand">모래</option><option value="snow">눈밭</option><option value="water">물</option><option value="deck">나무 데크</option></select></label>
+    <label class="sl">하늘 <select data-env="sky"><option value="day">낮</option><option value="cloudy">흐림</option><option value="sunset">노을</option><option value="night">밤</option><option value="snowing">눈 오는 날</option><option value="rain">비 오는 날</option></select></label>
+    <label class="sl">먼 풍경 <select data-env="far"><option value="none">없음</option><option value="mountain">산</option><option value="city">도시</option><option value="village">마을</option><option value="forest">숲</option><option value="sea">바다</option></select></label>
+  </div>
   <div class="row">
-    <label class="sl"><input data-room="indoor" type="checkbox"> 실내</label>
+    <label class="sl"><input data-room="indoor" type="checkbox"> 실내 <span class="small">(끄면 야외)</span></label>
     <label class="sl">뒤 벽 거리 <input data-room="back" type="range" min="3" max="60" step="0.1"></label>
     <label class="sl">왼쪽 벽 <input data-room="left" type="range" min="-40" max="-1" step="0.1"></label>
     <label class="sl">오른쪽 벽 <input data-room="right" type="range" min="1" max="40" step="0.1"></label>
@@ -91,6 +105,11 @@ textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--
 <script src="assets/bgparts/town.js"></script>
 <script src="assets/bgparts/world.js"></script>
 <script src="assets/bgparts/build.js"></script>
+<script src="assets/bgparts/poly.js"></script>
+<script src="assets/bgparts/nature_trees.js"></script>
+<script src="assets/bgparts/nature_rocks.js"></script>
+<script src="assets/bgparts/nature_plants.js"></script>
+<script src="assets/bgparts/nature_water.js"></script>
 <script>
 (function(){
 "use strict";
@@ -105,8 +124,9 @@ var PARTS={ // 키: [이름, 기본 붙는 곳, AI에게 주는 설명]
  window:['창문','back','window'], door:['문','left','door or doorway'], post:['기둥','floor','vertical post or pillar'], beam:['들보','air','ceiling beam (box covers the beam)'], stairs:['계단','floor','staircase'], rug:['깔개','floor','rug on the floor'],
  tree:['나무','floor','tree'], bush:['덤불·화분','floor','bush or potted plant'], rock:['바위','floor','rock'], fence:['울타리·난간','floor','fence or railing'], building:['건물','floor','building (outdoor)'], box:['기타 덩어리','floor','anything else, as a block']
 };
-var DEF={ camera:{horizon:360, eye:1.6, fov:75}, room:{indoor:true, back:9, left:-5, right:5, height:3.3}, items:[] };
-var PLAN=JSON.parse(JSON.stringify(DEF)), REF=null, W=1200, H=400, SEL=-1, GRAY=true, THEME={};
+var DEF={ camera:{horizon:360, eye:1.6, fov:75}, room:{indoor:true, back:9, left:-5, right:5, height:3.3, ground:'stone', sky:'day', far:'none'}, items:[], poly:true, rough:1 };
+var ENV={ground:['stone','grass','road','dirt','sand','snow','water','deck'], sky:['day','cloudy','sunset','night','snowing','rain'], far:['none','mountain','city','village','forest','sea']};
+var PLAN=JSON.parse(JSON.stringify(DEF)), REF=null, W=1200, H=675, SEL=-1, GRAY=true, THEME={};
 function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
 function ok(v){ return (typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&isFinite(+v); }
 function num(v,d){ return ok(v)?+v:d; }
@@ -115,13 +135,31 @@ function has(k){ return typeof k==='string' && Object.prototype.hasOwnProperty.c
 var EXTRA={}, CATS={'기본':Object.keys(PARTS)};
 (window.BG_PACKS||[]).forEach(function(pk){ var cat=pk[0], o=pk[1]||{}; Object.keys(o).forEach(function(key){ var q=o[key]; if(!/^[a-z]+_[a-z0-9_]+$/.test(key)||has(key)||!q||typeof q.build!=='function'||!Array.isArray(q.size)||!q.size.every(function(v){ return v>0; })) return;
   var wh=['floor','surface','back','left','right','air'].indexOf(q.where)>-1?q.where:'floor'; PARTS[key]=[String(q.n||key).replace(/[<>&"]/g,''), wh, String(q.desc||key)]; EXTRA[key]=q; (CATS[cat]=CATS[cat]||[]).push(key); }); });
+// AI가 만든 폴리곤 사물: 크기 1×1×1 상자 안(x -0.5~0.5, y 0~1, z -0.5~0.5, 앞 +z)의 도형들
+function vec(a,n,lo,hi){ return Array.isArray(a)&&a.length===n&&a.every(ok)?a.map(function(v){ return clamp(+v,lo,hi); }):null; }
+function unpack(a){ if(!Array.isArray(a)) return a; var t={b:'blob',x:'box',c:'cyl',m:'mesh',p:'prism'}[a[0]];
+  if(t==='mesh'){ var V=[], Fc=[], i, v=a[2]||[], f=a[3]||[]; for(i=0;i+2<v.length;i+=3) V.push(v.slice(i,i+3)); for(i=0;i+2<f.length;i+=3) Fc.push(f.slice(i,i+3)); return {t:t,c:a[1],v:V,f:Fc}; }
+  if(t==='prism'){ var P=[]; for(var j=4;j+1<a.length;j+=2) P.push([a[j],a[j+1]]); return {t:t,c:a[1],z:a[2],d:a[3],pts:P}; }
+  if(!t) return null; var o={t:t,p:a.slice(1,4),s:a.slice(4,7),c:a[7]}, k=8; if(t==='cyl'){ o.top=a[8]; o.sides=a[9]; k=10; } if(a.length>=k+3) o.r=a.slice(k,k+3); return o; }
+function cleanShapes(list){ return (Array.isArray(list)?list:[]).slice(0,60).map(unpack).map(function(q){ if(!q) return null; var t=q.t, c=/^#[0-9a-fA-F]{6}$/.test(q.c)?q.c:'#8b877f';
+  if(t==='mesh'){ var V=(Array.isArray(q.v)?q.v:[]).slice(0,120).map(function(v){ return vec(v,3,-1.5,1.5); }); if(V.length<3||V.some(function(v){ return !v; })) return null;
+    var Fc=(Array.isArray(q.f)?q.f:[]).slice(0,200).filter(function(f){ return Array.isArray(f)&&f.length===3&&f.every(function(i){ return Number.isInteger(i)&&i>=0&&i<V.length; }); }); return Fc.length?{t:t,v:V,f:Fc,c:c}:null; }
+  if(t==='prism'){ var P=(Array.isArray(q.pts)?q.pts:[]).slice(0,32).map(function(v){ return vec(v,2,-1.5,1.5); }); if(P.length<3||P.some(function(v){ return !v; })) return null; return {t:t,pts:P,z:clamp(num(q.z,0),-1,1),d:clamp(num(q.d,.2),.005,2),c:c}; }
+  if(t!=='blob'&&t!=='box'&&t!=='cyl') return null; var pos=vec(q.p,3,-1.5,1.5), size=vec(q.s,3,-2,2); if(!pos||!size) return null;
+  var o={t:t,p:pos,s:size.map(function(v){ return Math.max(.005,Math.abs(v)); }),c:c}, rot=vec(q.r,3,-360,360); if(rot) o.r=rot; if(t==='cyl'){ o.top=clamp(num(q.top,1),0,2); o.sides=Math.round(clamp(num(q.sides,6),3,12)); } return o; }).filter(Boolean); }
+function label(it){ return it.part==='custom'?(it.name||'AI 사물'):PARTS[it.part][0]; }
 function clean(p){ var o=JSON.parse(JSON.stringify(DEF)), c=(p&&p.camera)||{}, r=(p&&p.room)||{};
   o.camera={horizon:clamp(num(c.horizon,360),0,1000), eye:clamp(num(c.eye,1.6),.3,20), fov:clamp(num(c.fov,75),30,110)};
   o.room={indoor:r.indoor!==false, back:clamp(num(r.back,9),3,60), left:clamp(num(r.left,-5),-40,-1), right:clamp(num(r.right,5),1,40), height:clamp(num(r.height,3.3),2.2,30)};
-  o.items=(Array.isArray(p&&p.items)?p.items:[]).slice(0,1000).map(function(it){ if(!it||!has(it.part)) return null; var b=it.box||it.box_2d; if(!Array.isArray(b)||b.length!==4||!b.every(ok)) return null; b=b.map(function(v){ return clamp(+v,0,1000); });
+  o.poly=!p||p.poly!==false; o.rough=clamp(num(p&&p.rough,1),0,2);
+  Object.keys(ENV).forEach(function(k){ o.room[k]=ENV[k].indexOf(r[k])>-1?r[k]:ENV[k][0]; });
+  var seen=Object.create(null);
+  o.items=(Array.isArray(p&&p.items)?p.items:[]).slice(0,1000).map(function(it){ if(!it||!has(it.part)) return null; var shapes=null; if(it.part==='custom'){ var nm=String(it.name||''); shapes=cleanShapes(it.shapes); if(shapes.length) seen[nm]=seen[nm]||shapes; else if(seen[nm]) shapes=JSON.parse(JSON.stringify(seen[nm])); } if(shapes&&!shapes.length) return null; var b=it.box||it.box_2d; if(!Array.isArray(b)||b.length!==4||!b.every(ok)) return null; b=b.map(function(v){ return clamp(+v,0,1000); });
     var y0=Math.min(b[0],b[2]), y1=Math.max(b[0],b[2]), x0=Math.min(b[1],b[3]), x1=Math.max(b[1],b[3]); if(x1-x0<3||y1-y0<3) return null;
-    var w=['floor','surface','back','left','right','air'].indexOf(it.where)>-1?it.where:PARTS[it.part][1]; var q={part:it.part, where:w, box:[y0,x0,y1,x1]}; if(ok(it.depth) && +it.depth>0) q.depth=clamp(+it.depth,.5,80); var mv=it.move; if(Array.isArray(mv)&&mv.length===3&&mv.every(ok)) q.move=mv.map(function(v){ return clamp(+v,-60,60); }); if(ok(it.s)&&+it.s>0&&+it.s!==1) q.s=clamp(+it.s,.2,8); return q; }).filter(Boolean).slice(0,MAX);
+    var w=['floor','surface','back','left','right','air'].indexOf(it.where)>-1?it.where:PARTS[it.part][1]; var q={part:it.part, where:w, box:[y0,x0,y1,x1]}; if(shapes){ q.shapes=shapes; q.name=String(it.name||'AI 사물').replace(/[<>&"]/g,'').slice(0,30); q.dr=clamp(num(it.dr,.7),.03,3); } if(ok(it.depth) && +it.depth>0) q.depth=clamp(+it.depth,.5,80); var mv=it.move; if(Array.isArray(mv)&&mv.length===3&&mv.every(ok)) q.move=mv.map(function(v){ return clamp(+v,-60,60); }); if(ok(it.s)&&+it.s>0&&+it.s!==1) q.s=clamp(+it.s,.2,8); if(ok(it.v)&&+it.v>0) q.v=Math.floor(+it.v)%100000; return q; }).filter(Boolean).slice(0,MAX);
   return o; }
+
+PARTS.custom=['AI 폴리곤','floor','custom polygon object'];
 
 // ───── 카메라 계산: 그림 픽셀 ↔ 미터
 function cam(){ var c=PLAN.camera; return {HY:c.horizon/1000*H, E:c.eye, F:(W/2)/Math.tan(c.fov*Math.PI/360)}; }
@@ -151,7 +189,15 @@ function lineMat(c,top){ var id=c+(top?'^':''); return LM[id]||(LM[id]=new T.Lin
 var COL={wood:0x6b4426,woodD:0x44291a,woodL:0x94673a,floor:0x4a3120,wall:0x9a8260,trim:0x5c4330,metal:0x8a857d,brass:0xa8853c,glass:0x41553a,pale:0xcdbf96,cloth:0xbcb096,red:0x7a3320,night:0x1c2738,light:0xffc766,clay:0x9a672c,dark:0x1a130d,green:0x54683a,stone:0x8b877f,paper:0xd8cfb4};
 function mat(k,glow){ var id=k+(glow?'*':'')+GRAY; if(MC[id]) return MC[id]; var hex=COL[k]!=null?COL[k]:(/^#[0-9a-fA-F]{6}$/.test(k)?k:COL.wood), c=new T.Color(hex); if(GRAY){ var l=c.r*.3+c.g*.59+c.b*.11; l=.46+l*.78; c.setRGB(l,l*.99,l*.96); if(k==='night'||k==='dark') c.setRGB(.36,.37,.39); }
   return MC[id]=glow?new T.MeshBasicMaterial({color:GRAY?0xffffff:hex}):(GRAY?new T.MeshToonMaterial({color:c}):new T.MeshLambertMaterial({color:c})); }
-function mesh(geo,k,x,y,z,glow,edge){ var m=new T.Mesh(geo,mat(k,glow)); m.position.set(x,y,z); if(!glow){ m.castShadow=m.receiveShadow=true; } if(edge!==false&&!glow) m.add(new T.LineSegments(new T.EdgesGeometry(geo,30), lineMat(GRAY?0x3a3a38:0x160d07))); G.add(m); return m; }
+var LOW=false, PSEED=1;
+function isNature(key){ return /^(nat|tree|rock|plant|water|poly)_/.test(key)||key==='tree'||key==='bush'||key==='rock'; }
+function prand(){ PSEED=(PSEED*16807)%2147483647; return PSEED/2147483647; }
+function jitter(geo,amp,flatY){ var a=geo.attributes.position, seen={}; for(var i=0;i<a.count;i++){ var x=a.getX(i), y=a.getY(i), z=a.getZ(i), id=x.toFixed(4)+','+y.toFixed(4)+','+z.toFixed(4), f=seen[id]||(seen[id]=1+(prand()-.5)*2*amp); a.setXYZ(i,x*f,flatY?y:y*f,z*f); } a.needsUpdate=true; geo.computeVertexNormals(); }
+function lowpoly(geo){ var q=geo.parameters||{}, amp=.17*PLAN.rough, g;
+  if(geo.type==='SphereGeometry'){ g=new T.IcosahedronGeometry(q.radius,q.radius>.3?1:0); jitter(g,amp); return g; }
+  if(geo.type==='CylinderGeometry'){ var c=new T.CylinderGeometry(q.radiusTop,q.radiusBottom,q.height,Math.min(q.radialSegments,7),1); g=c.toNonIndexed(); c.dispose(); jitter(g,Math.max(q.radiusTop,q.radiusBottom)>.07?amp*.7:0,true); return g; }
+  return geo; }
+function mesh(geo,k,x,y,z,glow,edge){ var low=LOW&&!glow&&(geo.type==='SphereGeometry'||geo.type==='CylinderGeometry'); if(low){ var old=geo; geo=lowpoly(geo); old.dispose(); if(edge!==true) edge=edge===false&&old.type==='SphereGeometry'?undefined:edge; } var m=new T.Mesh(geo,mat(k,glow)); m.position.set(x,y,z); if(!glow){ m.castShadow=m.receiveShadow=true; } if(edge!==false&&(!glow||GRAY)) m.add(new T.LineSegments(new T.EdgesGeometry(geo,low?24:30), lineMat(GRAY?0x3a3a38:0x160d07))); G.add(m); return m; }
 function B(w,h,d,x,y,z,k){ return mesh(new T.BoxGeometry(Math.max(.005,w),Math.max(.005,h),Math.max(.005,d)),k,x,y,z); }
 function C_(r1,r2,h,x,y,z,k,seg,glow){ return mesh(new T.CylinderGeometry(Math.max(0,r1),Math.max(.003,r2),Math.max(.005,h),seg||14),k,x,y,z,glow); }
 function S_(r,x,y,z,k,sy){ var m=mesh(new T.SphereGeometry(Math.max(.005,r),12,9),k,x,y,z,false,false); m.scale.y=sy||1; return m; }
@@ -205,8 +251,40 @@ var BUILD={
  box:function(p,it){ var dp=Math.min(.8,p.w); B(p.w,p.h,dp,p.x,p.y0+p.h/2,-(it.where==='floor'?p.d+dp/2:p.d),'stone'); }
 };
 function bottleAt(x,y,z,h){ C_(h*.16,h*.16,h*.62,x,y+h*.31,z,'glass',10); C_(h*.06,h*.09,h*.38,x,y+h*.81,z,'glass',8); C_(h*.165,h*.165,h*.2,x,y+h*.28,z,'pale',10); }
+var SKY={day:['#a9cdea','#f6f5f1'], cloudy:['#aab4bc','#e6e5e1'], sunset:['#e89a6a','#e4ded6'], night:['#141b30','#8b8d94'], snowing:['#b8c4cc','#e9ebec'], rain:['#6c7884','#c4c6c8']};
+function outdoor(R){
+  var seed=11; function r(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
+  function flat(w,h,d,x,y,z,c,o){ o=o||{}; var m=mesh(new T.BoxGeometry(w,h,d),c,x,y,z,!!o.glow,o.edge===true); m.castShadow=false; if(o.ry) m.rotation.y=o.ry; return m; }
+  function ball(rad,x,y,z,c,sx,sy,sz,glow){ var m=mesh(new T.SphereGeometry(rad,9,7),c,x,y,z,glow,false); m.castShadow=false; m.scale.set(sx||1,sy||1,sz||1); return m; }
+  function shape(pts,x,y,z,c){ var s=new T.Shape(); pts.forEach(function(q,i){ if(i) s.lineTo(q[0],q[1]); else s.moveTo(q[0],q[1]); }); var m=mesh(new T.ExtrudeGeometry(s,{depth:.4,bevelEnabled:false}),c,x,y,z); m.castShadow=false; return m; }
+  var g=R.ground, base={stone:'stone',grass:'#6f9a4a',road:'#b4b0a6',dirt:'#9a7650',sand:'#d8c690',snow:'#eef2f6',water:'#4f7fa0',deck:'wood'}[g], i, x, z;
+  flat(240,.1,170,0,-.05,-65,base);
+  function scatter(n,f){ for(var k=0;k<n;k++){ var zz=-(1+Math.pow(r(),1.6)*40), xx=(r()-.5)*(10-zz*1.3); f(xx,zz); } }
+  if(g==='stone'){ for(z=-1;z>-40;z-=1.6) flat(80,.004,.03,0,.003,z,'#6a665e'); for(x=-20;x<=20;x+=1.6) flat(.03,.004,40,x,.003,-20,'#6a665e'); }
+  if(g==='grass') scatter(260,function(xx,zz){ for(var b=-1;b<2;b++){ var m=mesh(new T.CylinderGeometry(0,.025,.12+r()*.12,4),'#4f7a32',xx+b*.06,.08,zz,false,false); m.rotation.z=-b*.35; } });
+  if(g==='road'){ flat(7,.012,160,0,.006,-65,'#55575c'); for(z=0;z>-90;z-=4) flat(.16,.004,2,0,.016,z-1,'#f0ece0'); [-1,1].forEach(function(s){ flat(.14,.004,160,s*3.25,.016,-65,'#f0ece0'); flat(.25,.16,160,s*3.65,.08,-65,'#8b877f',{edge:true}); for(z=0;z>-50;z-=1.5) flat(5,.004,.03,s*6.3,.004,z,'#8b877f'); }); }
+  if(g==='dirt'){ [-1,1].forEach(function(s){ flat(14,.012,160,s*9.2,.006,-65,'#7f8a52'); }); [-1,1].forEach(function(s){ flat(.35,.004,160,s*.8,.003,-65,'#7a5a3a'); }); scatter(160,function(xx,zz){ ball(.04+r()*.08,xx,.02,zz,'#8b7a66',1,.5,1); }); }
+  if(g==='sand') scatter(130,function(xx,zz){ flat(.5+r()*1.4,.006,.05,xx,.004,zz,'#b8a470',{ry:(r()-.5)*.4}); });
+  if(g==='snow') scatter(90,function(xx,zz){ ball(.2+r()*.55,xx,0,zz,'#f8fbff',1.4,.28,1); });
+  if(g==='water') scatter(220,function(xx,zz){ flat(.3+r()*1.1,.004,.035,xx,.004,zz,'#c4dce8'); });
+  if(g==='deck'){ for(x=-30;x<=30;x+=.35) flat(.016,.004,45,x,.003,-22,'woodD'); for(i=0;i<90;i++) flat(.33,.004,.02,(Math.floor(r()*80)-40)*.35+.17,.004,-r()*30,'woodD'); }
+  // 먼 풍경
+  var f=R.far, Z=-110;
+  if(f==='mountain'){ for(i=0;i<9;i++){ var mw=34+r()*30, mh=9+r()*17; shape([[-mw/2,0],[-mw*.14,mh*.72],[0,mh],[mw*.18,mh*.66],[mw/2,0]],-104+i*26+r()*8,0,Z-(i%2)*8,i%2?'#7f93a8':'#99aabc'); } }
+  if(f==='city'){ for(x=-110;x<110;){ var bw=5+r()*8, bh=6+r()*24, bz=Z+r()*14; flat(bw,bh,3,x+bw/2,bh/2,bz,r()<.5?'#6a7486':'#8a94a4',{edge:true}); for(var wy=2;wy<bh-1;wy+=2.4) for(var wx=1.2;wx<bw-.8;wx+=2) if(r()<.65) flat(.9,1.1,.1,x+wx,wy,bz+1.56,R.sky==='night'?'#ffd878':'#44506a',{glow:R.sky==='night'}); x+=bw+r()*2; } }
+  if(f==='village'){ for(x=-90;x<90;){ var hw=5+r()*4, hh=2.4+r()*2.2, hz=-70+r()*14; flat(hw,hh,3,x+hw/2,hh/2,hz,r()<.5?'#d8cfb4':'#b49a7a',{edge:true}); shape([[-hw*.58,0],[hw*.58,0],[0,1.4+r()*1.4]],x+hw/2,hh,hz+1.2,r()<.5?'#7a3a2a':'#454c56'); flat(.9,1.3,.1,x+hw*.3,.65,hz+1.56,'#44291a'); x+=hw+1+r()*4; } }
+  if(f==='forest'){ for(i=0;i<110;i++){ var th=4+r()*7, tx=-100+r()*200, tz=-55-r()*45; shape([[-th*.28,0],[-th*.1,th*.34],[-th*.21,th*.34],[0,th],[th*.21,th*.34],[th*.1,th*.34],[th*.28,0]],tx,.4,tz,i%3?'#3f6a3a':'#5a8448'); } }
+  if(f==='sea'){ flat(240,.06,70,0,.04,-95,'#3f739a',{edge:true}); for(i=0;i<130;i++) flat(1+r()*4,.01,.1,(r()-.5)*140,.08,-61-r()*55,'#d4e8f0'); shape([[-11,0],[-5,3.4],[2,2],[8,4.2],[14,0]],-38,0,-122,'#7f93a8'); }
+  // 하늘
+  var sky=R.sky;
+  if(sky==='day'||sky==='sunset'||sky==='cloudy'){ var n=sky==='cloudy'?22:7; for(i=0;i<n;i++){ var cx=-95+r()*190, cy=20+r()*24, cz=-118-r()*10, cs=2+r()*3; [[0,0,1],[-1.1,-.25,.7],[1.2,-.2,.75],[.4,.45,.65]].forEach(function(q){ ball(cs*q[2],cx+q[0]*cs,cy+q[1]*cs,cz,sky==='cloudy'?'#d4d8dc':(sky==='sunset'?'#ffd0b0':'#ffffff'),1.5,.7,.4,!GRAY); }); } }
+  if(sky==='sunset') ball(5,-24,11,-128,'#ffd27a',1,1,.2,true);
+  if(sky==='night'){ ball(3.2,28,31,-125,'#f4f0d8',1,1,.2,true); for(i=0;i<150;i++) ball(.09+r()*.14,(r()-.5)*200,10+r()*50,-126,GRAY?'#55575c':'#ffffff',1,1,1,!GRAY); }
+  if(sky==='snowing') for(i=0;i<340;i++) ball(.012+r()*.022,(r()-.5)*16,r()*7,-1.5-r()*14,'#ffffff',1,1,1,true);
+  if(sky==='rain') for(i=0;i<300;i++){ var m=flat(.008,.25+r()*.25,.008,(r()-.5)*16,r()*7,-1.5-r()*14,'#7f93a8'); m.rotation.z=.18; }
+}
 function room(){ var R=PLAN.room, L=R.left, Rt=R.right, Bk=R.back, h=R.height;
-  if(!R.indoor){ B(200,.1,160,0,-.05,-60,'stone'); return; }
+  if(!R.indoor){ outdoor(R); return; }
   B(Rt-L,.1,Bk+1,(L+Rt)/2,-.05,-(Bk+1)/2+.8,'floor'); for(var st=Math.max(.4,(Rt-L)/40), x=L+st;x<Rt;x+=st) B(.012,.004,Bk,x,.003,-Bk/2,'dark');
   [[L,1],[Rt,-1]].forEach(function(w){ B(.2,h,Bk,w[0]-w[1]*.1,h/2,-Bk/2,'wall'); B(.05,1,Bk,w[0]+w[1]*.02,.5,-Bk/2,'trim'); });
   B(Rt-L,h,.2,(L+Rt)/2,h/2,-Bk-.1,'wall'); B(Rt-L,1,.06,(L+Rt)/2,.5,-Bk+.02,'trim'); }
@@ -226,9 +304,19 @@ function extra(q,p,it){ var R=PLAN.room, wl=it.where, w=p.w, h=p.h, s=clamp(Math
   if(wl==='left'||wl==='right'){ x=R[wl]+(wl==='left'?1:-1)*(D/2+.02); ry=(wl==='left'?1:-1)*Math.PI/2; }
   else if(wl==='back'){ if(R.indoor) z=-R.back+D/2+.02; }
   else if(wl==='floor'){ var c=p.d+D/2; if(R.indoor) c=Math.max(.8,Math.min(c,R.back-D/2-.02)); y=0; z=-c; }
-  var first=G.children.length, surfs=[]; q.build(kit(surfs, 7+Math.round(it.box[1]*31+it.box[0])), w, h, D);
+  var first=G.children.length, surfs=[]; q.build(kit(surfs, 7+Math.round(it.box[1]*31+it.box[0])+(it.v||0)*7919), w, h, D);
   var M=new T.Matrix4().makeRotationY(ry).setPosition(x,y,z); for(var i=first;i<G.children.length;i++) G.children[i].applyMatrix4(M);
   surfs.forEach(function(v){ var o=new T.Vector3(v[0],v[1],v[2]).applyMatrix4(M); surf(o.x,o.y,-o.z, ry?v[4]:v[3], ry?v[3]:v[4]); }); }
+function customPart(it,p){ return {size:[p.w,p.h,Math.max(.02,p.w*(it.dr||.7))], build:function(k,w,h,d){
+  var S=[w,h,d], amp=.14*PLAN.rough;
+  it.shapes.forEach(function(q){ var g, m;
+    if(q.t==='mesh'){ var a=[]; q.f.forEach(function(f){ [[0,1,2],[0,2,1]].forEach(function(o){ o.forEach(function(j){ var v=q.v[f[j]]; a.push(v[0]*w,v[1]*h,v[2]*d); }); }); }); g=new T.BufferGeometry(); g.setAttribute('position',new T.Float32BufferAttribute(a,3)); g.computeVertexNormals(); mesh(g,q.c,0,0,0); return; }
+    if(q.t==='prism'){ var s=new T.Shape(); q.pts.forEach(function(v,i){ if(i) s.lineTo(v[0]*w,v[1]*h); else s.moveTo(v[0]*w,v[1]*h); }); g=new T.ExtrudeGeometry(s,{depth:q.d*d,bevelEnabled:false}); g.translate(0,0,(q.z-q.d/2)*d); mesh(g,q.c,0,0,0); return; }
+    if(q.t==='blob'){ g=new T.IcosahedronGeometry(.5,Math.max(q.s[0]*w,q.s[1]*h)>.6?1:0); jitter(g,amp); }
+    else if(q.t==='cyl'){ var c=new T.CylinderGeometry(.5*q.top,.5,1,q.sides,1); g=c.toNonIndexed(); c.dispose(); }
+    else g=new T.BoxGeometry(1,1,1);
+    g.scale(q.s[0]*w,q.s[1]*h,q.s[2]*d); g.computeVertexNormals();
+    m=mesh(g,q.c,q.p[0]*w,q.p[1]*h,q.p[2]*d); if(q.r) m.rotation.set(q.r[0]*Math.PI/180,q.r[1]*Math.PI/180,q.r[2]*Math.PI/180); }); }}; }
 var renderer=null;
 function render(){
   if(!window.THREE){ msg('3D 도구를 불러오지 못했다. 인터넷 연결을 확인하고 새로고침한다.'); return; }
@@ -236,12 +324,13 @@ function render(){
   if(!renderer){ renderer=new T.WebGLRenderer({canvas:$('out'),antialias:true,preserveDrawingBuffer:true}); renderer.shadowMap.enabled=true; }
   renderer.setPixelRatio(1); renderer.setSize(W,H,false);
   if(G){ G.traverse(function(o){ if(o.geometry) o.geometry.dispose(); }); }
-  var sc=new T.Scene(); sc.background=new T.Color(GRAY?0xf3f1ec:(PLAN.room.indoor?0x0d0a08:0x9fb4c8)); G=new T.Group(); sc.add(G); SURF=[];
-  sc.add(new T.HemisphereLight(GRAY?0xffffff:0xffe2bd, GRAY?0x777066:0x24180e, GRAY?.75:.7));
+  var sc=new T.Scene(); sc.background=new T.Color(PLAN.room.indoor?(GRAY?'#f3f1ec':'#0d0a08'):SKY[PLAN.room.sky][GRAY?1:0]); G=new T.Group(); sc.add(G); SURF=[];
+  var OUT=!PLAN.room.indoor, SK=PLAN.room.sky, tint={day:['#ffffff','#6a7a5a',.85],cloudy:['#e4e8ec','#6a6e72',.8],sunset:['#ffc49a','#4a3430',.75],night:['#7a8ac4','#14182a',.5],snowing:['#eef4fa','#7a828c',.85],rain:['#b4c0cc','#3a424c',.7]}[SK];
+  sc.add(GRAY?new T.HemisphereLight(0xffffff,0x777066,OUT?.56:.75):OUT?new T.HemisphereLight(tint[0],tint[1],tint[2]):new T.HemisphereLight(0xffe2bd,0x24180e,.7));
   if(!SUN){ SUN=new T.DirectionalLight(0xffffff,1); SUN.position.set(-3,8,4); SUN.castShadow=true; SUN.shadow.mapSize.set(1024,1024); var s=SUN.shadow.camera; s.left=-14;s.right=14;s.top=14;s.bottom=-14; s.far=40; }
-  SUN.intensity=GRAY?.55:.35; var big=Math.max(14,PLAN.room.back,PLAN.room.right,-PLAN.room.left), k0=SUN.shadow.camera; k0.left=-big; k0.right=big; k0.top=big; k0.bottom=-big; k0.far=40+big*3; k0.updateProjectionMatrix(); SUN.position.set(-3,Math.max(8,PLAN.room.height*1.6),4); sc.add(SUN);
-  LIGHTS=0; room(); var errs=0;
-  PLAN.items.map(function(it,i){ return it; }).sort(function(a,b){ return (a.where==='surface'?1:0)-(b.where==='surface'?1:0); }).forEach(function(it){ try{ var first=G.children.length, p=place(it), a=it.move||[0,0,0], b=p.off||[0,0,0]; CUR=[a[0]+b[0],a[1]+b[1],a[2]+b[2]]; if(it.s){ p.w*=it.s; p.h*=it.s; } if(EXTRA[it.part]) extra(EXTRA[it.part],p,it); else BUILD[it.part](p, it); for(var k=first;k<G.children.length;k++){ var m=G.children[k]; m.position.x+=CUR[0]; m.position.y+=CUR[1]; m.position.z+=CUR[2]; m.userData.it=it; if(PLAN.items[SEL]===it && m.isMesh) m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry,30), lineMat(0xff2a2a,true))); } }catch(e){ errs++; console.warn(it.part,e); } });
+  SUN.intensity=GRAY?(OUT?.4:.55):OUT?({day:.55,cloudy:.2,sunset:.45,night:.12,snowing:.25,rain:.15})[SK]:.35; var big=Math.max(14,PLAN.room.back,PLAN.room.right,-PLAN.room.left), k0=SUN.shadow.camera; k0.left=-big; k0.right=big; k0.top=big; k0.bottom=-big; k0.far=40+big*3; k0.updateProjectionMatrix(); SUN.position.set(-3,Math.max(8,PLAN.room.height*1.6),4); sc.add(SUN);
+  LIGHTS=0; LOW=PLAN.poly&&!PLAN.room.indoor; PSEED=5; room(); LOW=false; var errs=0;
+  PLAN.items.map(function(it,i){ return it; }).sort(function(a,b){ return (a.where==='surface'?1:0)-(b.where==='surface'?1:0); }).forEach(function(it){ try{ var first=G.children.length, p=place(it), a=it.move||[0,0,0], b=p.off||[0,0,0]; CUR=[a[0]+b[0],a[1]+b[1],a[2]+b[2]]; LOW=PLAN.poly&&isNature(it.part); PSEED=1+Math.round(it.box[1]*31+it.box[0])+(it.v||0)*7919; if(it.s){ p.w*=it.s; p.h*=it.s; } if(it.part==='custom') extra(customPart(it,p),p,it); else if(EXTRA[it.part]) extra(EXTRA[it.part],p,it); else BUILD[it.part](p, it); for(var k=first;k<G.children.length;k++){ var m=G.children[k]; m.position.x+=CUR[0]; m.position.y+=CUR[1]; m.position.z+=CUR[2]; m.userData.it=it; if(PLAN.items[SEL]===it && m.isMesh) m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry,30), lineMat(0xff2a2a,true))); } }catch(e){ errs++; console.warn(it.part,e); } LOW=false; });
   var fullH=2*Math.max(C.HY, H-C.HY, 1), off=fullH/2-C.HY, cm=new T.PerspectiveCamera(2*Math.atan(fullH/2/C.F)*180/Math.PI, W/fullH, .05, 250); cm.setViewOffset(W,fullH,0,off,W,H); cm.position.set(0,C.E,0);
   var yaw=+$('orbit').value, up=+$('lift').value;
   if(yaw||up){ var piv=new T.Vector3(0,C.E*.7,-Math.max(2,PLAN.room.back*.65)); cm.rotation.set(-up*Math.PI/180, yaw*Math.PI/180, 0, 'YXZ'); cm.position.sub(piv).applyQuaternion(cm.quaternion).add(piv); }
@@ -253,13 +342,13 @@ function render(){
 function drawRef(){ var g=$('ref').getContext('2d'); g.clearRect(0,0,W,H); if(REF) g.drawImage(REF,0,0,W,H); else { g.fillStyle='#ddd8cf'; g.fillRect(0,0,W,H); g.fillStyle='#555'; g.font='24px sans-serif'; g.textAlign='center'; g.fillText('참고 그림을 올려 주세요',W/2,H/2); } drawBoxes(); }
 function drawBoxes(){ var g=$('over').getContext('2d'); g.clearRect(0,0,W,H); if(!$('boxes').checked) return;
   var hy=PLAN.camera.horizon/1000*H; g.setLineDash([8,6]); g.strokeStyle='#39d0ff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,hy); g.lineTo(W,hy); g.stroke(); g.setLineDash([]);
-  PLAN.items.forEach(function(it,i){ var b=it.box, x=b[1]/1000*W, y=b[0]/1000*H, w=(b[3]-b[1])/1000*W, h=(b[2]-b[0])/1000*H, on=i===SEL; g.strokeStyle=on?'#ff3b30':'rgba(255,235,120,.75)'; g.lineWidth=on?3:1; g.strokeRect(x,y,w,h); if(on){ g.fillStyle='#ff3b30'; g.fillRect(x+w-8,y+h-8,16,16); var t=PARTS[it.part][0]; g.font='bold 16px sans-serif'; g.textAlign='left'; g.fillRect(x,y-22,g.measureText(t).width+12,22); g.fillStyle='#fff'; g.fillText(t,x+6,y-6); } }); }
+  PLAN.items.forEach(function(it,i){ var b=it.box, x=b[1]/1000*W, y=b[0]/1000*H, w=(b[3]-b[1])/1000*W, h=(b[2]-b[0])/1000*H, on=i===SEL; g.strokeStyle=on?'#ff3b30':'rgba(255,235,120,.75)'; g.lineWidth=on?3:1; g.strokeRect(x,y,w,h); if(on){ g.fillStyle='#ff3b30'; g.fillRect(x+w-8,y+h-8,16,16); var t=label(it); g.font='bold 16px sans-serif'; g.textAlign='left'; g.fillRect(x,y-22,g.measureText(t).width+12,22); g.fillStyle='#fff'; g.fillText(t,x+6,y-6); } }); }
 var raf=0, saveT=0, DIRTY=false;
 function showJson(){ if(!DIRTY) $('json').value=JSON.stringify(PLAN,null,1); $('revert').hidden=!DIRTY; }
 function later(){ if(!raf) raf=requestAnimationFrame(function(){ raf=0; render(); }); clearTimeout(saveT); saveT=setTimeout(function(){ try{ localStorage.setItem('bgMakerPlan', JSON.stringify(PLAN)); }catch(e){} showJson(); },300); }
-function list(){ $('sel').innerHTML='<option value="-1">부품 고르기</option>'+PLAN.items.map(function(it,i){ return '<option value="'+i+'">'+(i+1)+'. '+PARTS[it.part][0]+'</option>'; }).join(''); $('sel').value=String(SEL); var it=PLAN.items[SEL]; if(it){ $('part').value=it.part; if($('part').value!==it.part){ $('find').value=''; fill(''); $('part').value=it.part; } $('where').value=it.where; } }
+function list(){ $('sel').innerHTML='<option value="-1">부품 고르기</option>'+PLAN.items.map(function(it,i){ return '<option value="'+i+'">'+(i+1)+'. '+label(it)+'</option>'; }).join(''); $('sel').value=String(SEL); var it=PLAN.items[SEL]; if(it&&it.part==='custom') $('where').value=it.where; else if(it){ $('part').value=it.part; if($('part').value!==it.part){ $('find').value=''; fill(''); $('part').value=it.part; } $('where').value=it.where; } }
 function fill(t){ t=t.trim().toLowerCase(); var cur=$('part').value; $('part').innerHTML=Object.keys(CATS).map(function(c){ var L=CATS[c].filter(function(k){ return !t || (PARTS[k][0]+' '+PARTS[k][2]+' '+c+' '+k).toLowerCase().indexOf(t)>-1; }); return L.length?'<optgroup label="'+c+' ('+L.length+')">'+L.map(function(k){ return '<option value="'+k+'">'+PARTS[k][0]+'</option>'; }).join('')+'</optgroup>':''; }).join(''); $('part').value=cur; if($('part').selectedIndex<0) $('part').selectedIndex=0; }
-function sync(){ [].forEach.call(document.querySelectorAll('[data-cam]'),function(e){ e.value=PLAN.camera[e.dataset.cam]; }); [].forEach.call(document.querySelectorAll('[data-room]'),function(e){ if(e.type==='checkbox') e.checked=PLAN.room[e.dataset.room]; else e.value=PLAN.room[e.dataset.room]; }); }
+function sync(){ $('poly').checked=PLAN.poly; $('rough').value=PLAN.rough; $('envrow').hidden=PLAN.room.indoor; [].forEach.call(document.querySelectorAll('[data-env]'),function(e){ e.value=PLAN.room[e.dataset.env]; }); [].forEach.call(document.querySelectorAll('[data-cam]'),function(e){ e.value=PLAN.camera[e.dataset.cam]; }); [].forEach.call(document.querySelectorAll('[data-room]'),function(e){ if(e.type==='checkbox') e.checked=PLAN.room[e.dataset.room]; else e.value=PLAN.room[e.dataset.room]; }); }
 function setPlan(p){ PLAN=clean(p); SEL=-1; sync(); list(); drawBoxes(); later(); }
 function pick(i){ SEL=i; list(); drawBoxes(); later(); }
 var drag=null;
@@ -295,6 +384,9 @@ $('out').addEventListener('wheel',function(e){ e.preventDefault(); if(e.shiftKey
 $('view').addEventListener('click',function(){ $('orbit').value=0; $('lift').value=0; ZOOM=0; later(); });
 $('home').addEventListener('click',function(){ var it=PLAN.items[SEL]; if(!it) return msg('제자리로 돌릴 물건을 먼저 고른다.'); delete it.move; delete it.s; later(); });
 function resize(f){ var it=PLAN.items[SEL]; if(!it) return msg('크기를 바꿀 물건을 먼저 고른다.'); var s=Math.round(clamp((it.s||1)*f,.2,8)*100)/100; if(s===1) delete it.s; else it.s=s; msg('크기 '+Math.round(s*100)+'%'); later(); }
+$('poly').addEventListener('change',function(){ PLAN.poly=this.checked; later(); });
+$('rough').addEventListener('input',function(){ PLAN.rough=+this.value; later(); });
+$('shuffle').addEventListener('click',function(){ var it=PLAN.items[SEL]; if(!it) return msg('모양을 바꿀 물건을 먼저 고른다.'); it.v=(it.v||0)+1; msg(isNature(it.part)||it.part==='custom'?'다른 모양 '+it.v+'번':'모양이 바뀌는 것은 주로 자연물이다.'); later(); });
 $('big').addEventListener('click',function(){ resize(1.15); }); $('tiny').addEventListener('click',function(){ resize(1/1.15); });
 
 // ───── 그림
@@ -308,8 +400,9 @@ $('img').addEventListener('change',function(){ var f=this.files[0]; if(!f) retur
 var BASE='https://generativelanguage.googleapis.com/v1beta/';
 function ls(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
 function key(){ return ls('gmKey')||$('key').value.trim(); }
-var REQ=null, LABEL='✨ 제미나이로 배치 읽기';
-function ready(){ $('read').disabled=!!REQ || !(REF && key() && $('model').value); }
+var REQ=null, LABEL='✨ 제미나이로 배치 만들기';
+function desc(){ return $('desc').value.trim(); }
+function ready(){ $('read').disabled=!!REQ || !((REF||desc()) && key() && $('model').value); }
 function disarm(){ delete $('read').dataset.arm; $('read').textContent=LABEL; }
 function cancel(){ if(!REQ) return; var q=REQ; REQ=null; clearTimeout(q.timer); q.ctl.abort(); msg('읽던 요청을 취소했다.'); ready(); }
 function models(){ var k=key(), m=ls('gmModel'); if(/^(oa|cl):/.test(m)) m='';
@@ -318,14 +411,20 @@ function models(){ var k=key(), m=ls('gmModel'); if(/^(oa|cl):/.test(m)) m='';
   fetch(BASE+'models?pageSize=1000',{headers:{'x-goog-api-key':k}}).then(function(r){ if(!r.ok) throw new Error(r.status===400||r.status===403?'키가 올바르지 않다.':'오류 '+r.status); return r.json(); }).then(function(j){
     var L=(j.models||[]).map(function(x){ return {id:String(x.name).replace(/^models\//,''), m:x.supportedGenerationMethods||[]}; }).filter(function(x){ return /^gemini-/.test(x.id) && x.m.indexOf('generateContent')>-1 && !/image|tts|audio|live|embed|robotics|computer/.test(x.id); }).map(function(x){ return x.id; });
     $('model').innerHTML='<option value="">모델을 고른다</option>'+L.map(function(id){ return '<option>'+id+'</option>'; }).join(''); if(L.indexOf(m)>-1) $('model').value=m; ready(); }).catch(function(e){ msg('모델 목록을 받지 못했다. '+e.message); }); }
-function prompt(){ return 'You are a layout reader. Look at the reference picture of a place and describe where each object is, so a program can rebuild it with simple 3D parts. Do NOT output 3D coordinates.\n'+
-  'All positions are image coordinates normalized to 0-1000: box = [ymin, xmin, ymax, xmax] tightly around the visible object. For objects standing on the floor, ymax must be the point where it touches the floor.\n'+
-  'where: "floor" (stands on floor), "surface" (rests on a table/counter/shelf/barrel), "back" (on or against the back wall, including wall shelves and what faces the viewer), "left"/"right" (on a side wall), "air" (hanging).\n'+
-  'camera.horizon = y (0-1000) of the horizon / eye-level line. camera.eye = camera height in meters (usually 1.5-1.8). camera.fov = horizontal field of view in degrees.\n'+
-  'room.indoor, room.back = distance in meters to the back wall, room.left (negative) and room.right = side wall positions in meters, room.height = ceiling height. Make them consistent with the floor contact line of the walls.\n'+
-  'Part keys (use only these exact keys; pick the most specific one; if nothing matches use the closest shape, or "box"):\n'+Object.keys(CATS).map(function(c){ return '['+c+']\n'+CATS[c].map(function(k){ return k+': '+PARTS[k][2]; }).join('\n'); }).join('\n')+'\n'+
-  'List the large structures first (counter, shelves, tables, doors, windows, posts, beams), then smaller objects. A row of bottles or jars is ONE item. At most 90 items. Each distinct object once.\n'+
-  'Answer with JSON only: {"camera":{"horizon":0,"eye":1.6,"fov":75},"room":{"indoor":true,"back":8,"left":-5,"right":5,"height":3.2},"items":[{"part":"counter","where":"floor","box":[520,180,860,640]}]}\n(The numbers above are only an example of the format. Use values measured from the picture.)'; }
+function aiOn(){ return $('aigen').checked; }
+function catalog(){ return Object.keys(CATS).map(function(c){ return CATS[c].filter(function(k){ return k!=='custom' && !(aiOn()&&isNature(k)); }).join(' '); }).filter(Boolean).join('\n'); }
+function polyRules(){ return !aiOn()?'':'CUSTOM: library keys only for clear man-made things (furniture, appliances, buildings, vehicles, doors, windows). Model natural/irregular things (trees, rocks, mountains, plants, water, clouds, statues) and anything without a key yourself: {"part":"custom","name":"short Korean","where":..,"box":[..],"dr":depth/width,"shapes":[..]}. Repeats of the same thing: same name, omit shapes.\n'+
+  'Unit space filling the box: x -0.5..0.5, y 0..1 (up), z -0.5..0.5 (front +z). p=center, s=full size, color #rrggbb. Shapes are arrays:\n'+
+  '["b",px,py,pz,sx,sy,sz,c] faceted lump\n["c",px,py,pz,sx,sy,sz,c,topRatio(0=cone),sides] optional rx,ry,rz degrees\n["x",px,py,pz,sx,sy,sz,c] box, optional rx,ry,rz\n["m",c,[x,y,z,...],[i,j,k,...]] triangle mesh\n["p",c,zCenter,depth,x1,y1,x2,y2,...] extruded outline\n'+
+  'Low-poly, 3-10 shapes per object, numbers with at most 2 decimals, no spaces.\n'; }
+function prompt(){ var d=desc();
+  return (REF?'Describe the layout of this picture so a program can rebuild it with 3D parts. No 3D coordinates.'+(d?' User notes: '+d:'')
+    :'No picture. Imagine one '+W+'x'+H+' eye-level comic background frame of: '+d+'. List where things appear (foreground to distance, center open for characters), horizon about 420, fov 70.')+'\n'+
+  'box=[ymin,xmin,ymax,xmax] 0-1000 around each visible object; floor objects: ymax = floor contact. where: floor|surface(on furniture)|back(back wall)|left|right(side wall)|air.\n'+
+  'camera: horizon(y of eye level 0-1000), eye(m), fov. room: indoor, back(m to far wall), left(negative m), right(m), height(m)'+'; outdoor: indoor=false, ground '+ENV.ground.join('|')+', sky '+ENV.sky.join('|')+', far '+ENV.far.join('|')+'.\n'+
+  'At most 30 items, important first; a row of small things is one item.\n'+
+  (aiOn()?'Library keys:\n':'Use only these keys ("box" if nothing fits):\n')+catalog()+'\n'+polyRules()+
+  'Reply with minified JSON only, e.g. {"camera":{"horizon":400,"eye":1.6,"fov":70},"room":{"indoor":false,"ground":"grass","sky":"day","far":"none"},"items":[{"part":"st_bench","where":"floor","box":[600,200,800,450]}'+(aiOn()?',{"part":"custom","name":"바위","where":"floor","box":[620,700,800,880],"dr":0.8,"shapes":[["b",0,0.45,0,0.9,0.9,0.8,"#8b877f"],["b",0.28,0.2,0.2,0.4,0.4,0.4,"#77736b"]]}':'')+']}'; }
 function addUsage(model,d){ try{ var m=d.usageMetadata; if(!m) return ''; var i=m.promptTokenCount||0, o=(m.candidatesTokenCount||0)+(m.thoughtsTokenCount||0), now=new Date(), day=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
     var all=JSON.parse(ls('gmUsage')||'{}'), x=all[day]=all[day]||{}, r=x[model]=x[model]||{n:0,i:0,o:0,w:0,c:0,u:0}; r.n++; r.i+=i; r.o+=o; r.u++; localStorage.setItem('gmUsage',JSON.stringify(all)); return ' · 토큰 입력 '+i.toLocaleString()+' / 출력 '+o.toLocaleString(); }catch(e){ return ''; } }
 function answer(d){   // 제미나이 응답 → 설계도. 안 되는 까닭을 나눠 알린다
@@ -337,25 +436,38 @@ function answer(d){   // 제미나이 응답 → 설계도. 안 되는 까닭을
   var txt=((cand.content||{}).parts||[]).filter(function(p){ return p.text&&!p.thought; }).map(function(p){ return p.text; }).join(''), j;
   try{ j=JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1)); }catch(e){ throw new Error('답의 글 형식이 깨졌다. 다시 누른다.'); }
   var p=clean(j); if(!p.items.length) throw new Error('답에 쓸 수 있는 부품이 없었다. 다시 누른다.'); p.cut=Math.max(0,j.items.length-p.items.length); return p; }
-function read(){ var model=$('model').value, k=key(); if(REQ||!REF||!model||!k) return;
+function gen(model){ var g={responseMimeType:'application/json',maxOutputTokens:16000}; if(/^gemini-2\.5-flash/.test(model)) g.thinkingConfig={thinkingBudget:0}; return g; }
+function read(){ var model=$('model').value, k=key(); if(REQ||!(REF||desc())||!model||!k) return;
   if(PLAN.items.length && $('read').dataset.arm!=='1'){ $('read').dataset.arm='1'; $('read').textContent='지금 배치가 바뀌어요 — 한 번 더'; return; }
   disarm();
-  var c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(REF,0,0,W,H); var data=c.toDataURL('image/jpeg',.88).split(',')[1];
-  if(!data) return msg('그림을 보낼 형식으로 바꾸지 못했다. 더 작은 그림으로 해 본다.');
+  var send=[];
+  if(REF){ var c=document.createElement('canvas'), sk=Math.min(1,1024/Math.max(W,H)); c.width=Math.max(1,Math.round(W*sk)); c.height=Math.max(1,Math.round(H*sk)); c.getContext('2d').drawImage(REF,0,0,c.width,c.height); var data=c.toDataURL('image/jpeg',.88).split(',')[1];
+    if(!data) return msg('그림을 보낼 형식으로 바꾸지 못했다. 더 작은 그림으로 해 본다.'); send.push({inline_data:{mime_type:'image/jpeg',data:data}}); }
+  send.push({text:prompt()});
   var q=REQ={ctl:new AbortController(), before:JSON.stringify(PLAN), late:false};
   q.timer=setTimeout(function(){ q.late=true; q.ctl.abort(); },120000);
-  ready(); msg('제미나이가 그림을 읽는 중… (30초쯤)');
+  ready(); msg(REF?'제미나이가 그림을 읽는 중… (30초쯤)':'제미나이가 장면을 짜는 중… (30초쯤)');
   fetch(BASE+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:q.ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':k},
-    body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:data}},{text:prompt()}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:16000}})})
-  .then(function(r){ return r.json().catch(function(e){ if(e.name==='AbortError') throw e; return null; }).then(function(j){ if(!r.ok) throw new Error(r.status===429?'한도에 걸렸다. 잠시 뒤 다시 하거나 다른 모델을 고른다.':((j&&j.error&&j.error.message)||('오류 '+r.status)).slice(0,160)); if(!j) throw new Error('답을 읽지 못했다. 다시 누른다.'); return j; }); })
+    body:JSON.stringify({contents:[{role:'user',parts:send}],generationConfig:gen(model)})})
+  .then(function(r){ return r.json().catch(function(e){ if(e.name==='AbortError') throw e; return null; }).then(function(j){ if(!r.ok) throw new Error(r.status===429&&!/prepayment|depleted/i.test((j&&j.error&&j.error.message)||'')?'한도에 걸렸다. 잠시 뒤 다시 하거나 다른 모델을 고른다.':((j&&j.error&&j.error.message)||('오류 '+r.status)).slice(0,160)); if(!j) throw new Error('답을 읽지 못했다. 다시 누른다.'); return j; }); })
   .then(function(d){ if(REQ!==q) return; var used=addUsage(model,d), p=answer(d);
     if(JSON.stringify(PLAN)!==q.before && !window.confirm('읽는 동안 배치를 고쳤어요. 제미나이 결과로 바꿀까요?')) return msg('고친 배치를 그대로 두었다'+used+'.');
     setPlan(p); msg('부품 '+p.items.length+'개를 놓았다'+(p.cut?' (쓸 수 없어 뺀 것 '+p.cut+'개)':'')+used+'. 어긋난 것은 네모를 끌고, 전체가 어긋나면 눈높이 선과 벽을 조절한다.'); })
-  .catch(function(e){ if(REQ!==q) return; msg(q.late?'2분 동안 답이 없어 멈췄다. 다시 누르거나 다른 모델을 고른다.':/Failed to fetch/.test(e.message)?'구글 주소에 연결하지 못했다. 네트워크를 확인한다.':e.message); })
+  .catch(function(e){ if(REQ!==q) return; if(/credits? (are|is) depleted|prepayment/i.test(e.message)) return msg('제미나이 충전금이 다 떨어졌다. AI Studio에서 확인하거나 「요청문 복사」로 쓴다.'); msg(q.late?'2분 동안 답이 없어 멈췄다. 다시 누르거나 다른 모델을 고른다.':/Failed to fetch/.test(e.message)?'구글 주소에 연결하지 못했다. 네트워크를 확인한다.':e.message); })
   .then(function(){ clearTimeout(q.timer); if(REQ===q){ REQ=null; ready(); } }); }
 
 // ───── 단추
 $('read').addEventListener('click',read);
+$('aigen').checked=ls('bgMakerAiGen')!=='0';
+$('aigen').addEventListener('change',function(){ try{ localStorage.setItem('bgMakerAiGen',this.checked?'1':'0'); }catch(e){} });
+$('desc').addEventListener('input',function(){ disarm(); ready(); try{ localStorage.setItem('bgMakerDesc',this.value); }catch(e){} });
+$('desc').value=ls('bgMakerDesc');
+['학교 운동장, 낮, 축구 골대와 벤치','눈 오는 밤의 한옥 마당, 가운데 모닥불','노을 지는 바닷가, 파라솔과 선베드','판타지 길드 접수대와 의뢰 게시판','비 오는 도시 골목, 자판기와 전봇대'].forEach(function(t){ var b=document.createElement('button'); b.type='button'; b.className='small'; b.textContent=t; b.addEventListener('click',function(){ $('desc').value=t; $('desc').dispatchEvent(new Event('input')); }); $('ex').appendChild(b); });
+function copyText(t){ function old(){ var a=document.createElement('textarea'); a.value=t; document.body.appendChild(a); a.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(e){} a.remove(); return ok?Promise.resolve():Promise.reject(); }
+  return navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(t).catch(old):old(); }
+$('copy').addEventListener('click',function(){ if(!REF&&!desc()) return msg('참고 그림을 올리거나 설명을 먼저 적는다.');
+  copyText(prompt()).then(function(){ msg(REF?'요청문을 복사했다. AI 화면에 붙이고 참고 그림도 함께 첨부한다. 받은 답은 「API 없이 쓰기」 칸에 붙인다.':'요청문을 복사했다. AI 화면에 붙이고, 받은 답은 「API 없이 쓰기」 칸에 붙인다.'); },function(){ msg('복사하지 못했다. 브라우저의 복사 권한을 확인한다.'); }); });
+$('usepaste').addEventListener('click',function(){ var t=$('paste').value; try{ msg('붙인 답을 적용했다.'+takePlan(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1))); }catch(e){ msg('답을 읽지 못했다. 받은 답을 처음부터 끝까지 복사했는지 확인한다.'); } });
 $('model').addEventListener('change',ready);
 $('key').addEventListener('change',models);
 $('sel').addEventListener('change',function(){ pick(+this.value); });
@@ -368,7 +480,8 @@ $('dup').addEventListener('click',function(){ var it=PLAN.items[SEL]; if(!it) re
 $('del').addEventListener('click',function(){ if(!PLAN.items[SEL]) return msg('지울 부품을 먼저 고른다.'); PLAN.items.splice(SEL,1); pick(-1); });
 $('boxes').addEventListener('change',drawBoxes);
 [].forEach.call(document.querySelectorAll('[data-cam]'),function(e){ e.addEventListener('input',function(){ PLAN.camera[e.dataset.cam]=+e.value; drawBoxes(); later(); }); });
-[].forEach.call(document.querySelectorAll('[data-room]'),function(e){ e.addEventListener('input',function(){ PLAN.room[e.dataset.room]=e.type==='checkbox'?e.checked:+e.value; later(); }); });
+[].forEach.call(document.querySelectorAll('[data-room]'),function(e){ e.addEventListener('input',function(){ PLAN.room[e.dataset.room]=e.type==='checkbox'?e.checked:+e.value; if(e.type==='checkbox') sync(); later(); }); });
+[].forEach.call(document.querySelectorAll('[data-env]'),function(e){ e.addEventListener('change',function(){ PLAN.room[e.dataset.env]=e.value; later(); }); });
 $('orbit').addEventListener('input',later); $('lift').addEventListener('input',later);
 $('gray').addEventListener('click',function(){ GRAY=!GRAY; Object.keys(MC).forEach(function(k){ MC[k].dispose(); }); MC={}; later(); });
 function dl(name,url){ var a=document.createElement('a'); a.download=name; a.href=url; document.body.appendChild(a); a.click(); a.remove(); }
@@ -381,7 +494,7 @@ $('apply').addEventListener('click',function(){ try{ msg('적용했다.'+takePla
 $('revert').addEventListener('click',function(){ DIRTY=false; showJson(); msg('고친 글을 버렸다.'); });
 
 var saved=null; try{ saved=JSON.parse(ls('bgMakerPlan')||'null'); }catch(e){}
-window.bgMaker={build:function(k){ T=window.THREE; var q=EXTRA[k], keep=G, ks=SURF, out=new T.Group(); G=out; SURF=[]; CUR=[0,0,0]; LIGHTS=0; try{ if(q) q.build(kit([],7),q.size[0],q.size[1],q.size[2]); }finally{ G=keep; SURF=ks; } return out; }, parts:function(){ return {all:PARTS, cats:CATS, extra:EXTRA}; }, set:setPlan, get:function(){ return PLAN; }, image:useImage};
+window.bgMaker={build:function(k){ T=window.THREE; var q=EXTRA[k], keep=G, ks=SURF, out=new T.Group(); G=out; SURF=[]; CUR=[0,0,0]; LIGHTS=0; LOW=PLAN.poly&&isNature(k); PSEED=7; try{ if(q) q.build(kit([],7),q.size[0],q.size[1],q.size[2]); }finally{ G=keep; SURF=ks; LOW=false; } return out; }, parts:function(){ return {all:PARTS, cats:CATS, extra:EXTRA}; }, set:setPlan, get:function(){ return PLAN; }, image:useImage};
 drawRef(); setPlan(saved||DEF); models();
 })();
 </script>

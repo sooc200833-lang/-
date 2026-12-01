@@ -738,3 +738,8 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - (2026-12-02) 배경 제작툴 부품 대량 추가: 기본 39 + 묶음 352 = 391개(16분류). `assets/bgparts/` `common.js`(도구 `BGH`, `BGH.pack(분류)`) → `indoor.js`·`town.js`·`world.js`·`build.js`. 부품 형식 `{n, where, desc, size:[w,h,d], build(k,w,h,d)}`, 좌표는 바닥 가운데 원점·앞이 +z, `k.box/cyl/sphere/torus/poly/surf/light/rand`. `bg_maker.html`의 `extra()`가 자리에 옮기고 벽에 맞춰 돌림. 새 파일을 만들면 `bg_maker.html`의 script 목록에 추가. 부품 키는 저장한 설계도에 남으므로 바꾸지 않는다
 - 함께: 크기 배율 `item.s`(「크게」「작게」·Shift+휠), 방 한도 깊이 60·좌우 40·높이 30m, 부품 검색·분류, 제미나이에 분류별 목록 전달(요청 글 약 1만6천 자)
 - Codex로 만들려 했으나 사용 한도가 다 되어 Claude가 직접 제작
+- (2026-12-02) 배경 제작툴 야외: 실내를 끄면 `room.ground`(8종)·`room.sky`(6종)·`room.far`(6종)를 `outdoor()`가 그림. 「간단한 설명」(`#desc`, `bgMakerDesc`)만으로 장면 생성 가능, 「요청문 복사」→「API 없이 쓰기」 칸에 답 붙여 적용. 충전금 소진 안내. 기본 화면 1200×675
+- (2026-12-02) 폴리곤 스타일: 자연물(`isNature`: nat_·tree_·rock_·plant_·water_·poly_ 와 tree/bush/rock)만 `mesh()`의 `lowpoly()`가 공·원기둥을 각지게 바꿈. 책상·의자 같은 인공물은 그대로(사용자 결정). `PLAN.poly`·`PLAN.rough`, 부품별 모양 번호 `item.v`(「모양 바꾸기」). `assets/bgparts/poly.js` 덩어리 부품 10개
+- (2026-12-02) 자연 부품 413개 추가(`nature_trees/rocks/plants/water.js`, 에이전트 4개 제작) → 라이브러리 총 814개
+- (2026-12-02) AI 폴리곤 생성(`#aigen`, `bgMakerAiGen`, 기본 켬): 자연물·없는 사물은 제미나이가 `part:'custom'` + `shapes`(짧은 배열 b/c/x/m/p, `unpack`)로 만듦. 같은 이름은 도형 생략·복사. 사용자 결정: 책상·의자처럼 분명한 물건은 라이브러리, 토큰은 적게
+- 토큰 절약: 부품 목록은 키만(설명 없음), AI 생성이 켜지면 자연 부품 제외, 부품 30개 이하, 보내는 그림 긴 변 1024, 출력 한도 16000, 2.5 flash 는 thinkingBudget 0. 요청문 약 7천 자
