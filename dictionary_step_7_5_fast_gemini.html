@@ -27732,7 +27732,8 @@ function render(){
   root.innerHTML='<p class="small as-intro">배경·사물 그림을 모아 두고, 선화로 뽑거나 배경을 지워 PNG·ZIP으로 내려받는다. 콘티 구성기의 장면 배경으로도 바로 쓴다. 그림은 이 브라우저에만 저장되니 중요한 건 내려받아 둔다.</p>'+
     '<div class="filterbar as-bar"><label class="chip sv-up">📥 그림 올리기<input type="file" accept="image/*" multiple hidden id="as-up"></label><button class="chip" type="button" id="as-imp">🔄 콘티 구성기에서 가져오기</button><button class="chip" type="button" id="as-zip">⬇ 지금 목록 ZIP</button></div>'+
     '<div class="filterbar">'+['전체'].concat(KINDS).map(function(k){ return '<button class="chip" type="button" data-fil="'+k+'" aria-pressed="'+(FIL===k)+'">'+k+(k==='전체'?'':' '+LIB.items.filter(function(x){ return x.kind===k; }).length)+'</button>'; }).join('')+'<input type="search" id="as-q" placeholder="이름 검색" value="'+esc(Q)+'"></div>'+
-    catBar()+'<p class="small" id="as-msg">'+esc(MSG)+'</p><div id="as-ed"></div>'+packHTML()+'<h3 class="as-h">내 에셋</h3>'+
+    catBar()+'<p class="small" id="as-msg" role="status">'+esc(MSG)+'</p><div id="as-ed"></div>'+packHTML()+'<h3 class="as-h">내 에셋</h3>'+
+    (LIB.items.length?'<div class="filterbar"><button class="chip" type="button" id="as-clear">내 2D 에셋 전체 삭제 ('+LIB.items.length+')</button></div>':'')+
     (L.length?'<div class="as-grid">'+L.map(function(x){ var u=best(x); return '<div class="as-card'+(E&&E.id===x.id?' on':'')+'" data-id="'+x.id+'"><div class="as-th">'+(u?'<img alt="'+esc(x.name)+'" src="'+u+'">':'<span class="small st-warn">이 브라우저에 그림 없음</span>')+'</div>'+
       '<input class="as-nm" data-f="name" value="'+esc(x.name)+'" aria-label="이름"><select data-f="kind" aria-label="종류">'+KINDS.map(function(k){ return '<option'+(k===x.kind?' selected':'')+'>'+k+'</option>'; }).join('')+'</select>'+
       '<div class="small as-bd">'+(x.cat?esc(x.cat)+' · ':'')+(x.orig?'원본 ':'')+(x.line?'· 선화 ':'')+(x.cut?'· 컷아웃':'')+'</div>'+
@@ -27791,6 +27792,15 @@ document.addEventListener('change', function(e){ var t=e.target; if(!root.contai
   var c=t.closest&&t.closest('.as-card'); if(c&&t.dataset.f){ var x=find(c.dataset.id); if(x){ x[t.dataset.f]=t.value; save(); if(t.dataset.f==='kind') render(); } return; }
   if(t.dataset.e&&E){ E[t.dataset.e]=t.type==='checkbox'?t.checked:t.value; if(t.type!=='color') preview(); } });
 document.addEventListener('click', function(e){ var t=e.target; if(!t.closest||!root.contains(t)) return;
+  if(t.id==='as-clear'){
+    var current=load(), count=current.items.length;
+    if(!count || !window.confirm('검색·분류와 관계없이 내 에셋 목록에서 2D 그림 '+count+'개를 모두 지울까요? 내려받은 파일은 기기에 남습니다.')) return;
+    var empty=Object.assign({}, current, {items:[]});
+    try{ localStorage.setItem(KEY, JSON.stringify(empty)); }
+    catch(err){ msg('내 에셋 목록을 비우지 못했습니다.'); return; }
+    LIB=empty; E=null; FIL='전체'; CAT='전체'; Q='';
+    MSG='내 2D 에셋 목록에서 '+count+'개를 지웠습니다.'; render(); return;
+  }
   var fb=t.closest('[data-fil]'); if(fb){ FIL=fb.dataset.fil; CAT='전체'; PKN=60; render(); return; }
   var cb=t.closest('[data-cat]'); if(cb){ CAT=cb.dataset.cat; PKN=60; render(); return; }
   if(t.closest('#as-imp')){ importProj(); return; } if(t.closest('#as-zip')){ dlZip(list()); return; }
