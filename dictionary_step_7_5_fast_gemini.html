@@ -16616,27 +16616,12 @@ function panelAI(){ var P=window.__panel; if(!P||!B||!B.cuts||!aiReady()) return
     var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(e){ return; }
     var n=0; (Array.isArray(j)?j:[]).forEach(function(x){ var c=x&&B.cuts[+x.n-1]; if(!c || T.indexOf(c)<0 || !P.name(x.pic)) return; c.pic=x.pic; c.picAi=1; n++; });
     if(n){ save(); renderAll(); stat('인물이 없는 칸 '+n+'개의 종류도 골랐다. 어색한 칸은 눌러서 「칸 그림」에서 바꾼다.'); } }); }
-// 에셋 배경(2026-12-01): c.bga = ''(장소 이름으로 자동) · 'none' · 에셋 id. 자동은 장소 이름의 낱말(교실·카페…)이 에셋 이름에 있을 때, 눈높이 컷에만(부감은 「위」 그림만)
-var BG_GENERIC=/^(배경|내부|외부|풍경|정면|측면|그림|장면|위에서|본|쪽|안|밖|배치|뒤쪽)$/;
-function bgAsset(c, pl){ var A=window.__bgAssets; if(!A||!c||c.bga==='none') return null; A.load(); var L=A.list();
-  if(c.bga) return L.filter(function(x){ return x.id===c.bga; })[0]||null;
-  if(c.k==='insert') return null; var x0=null; try{ x0=sceneOfCut(c.n); }catch(e){}
-  var where=[pl&&pl.place, x0&&x0.place, x0&&x0.name].filter(Boolean).join(' '), scr=String(c.scr||''); if(!where && c.k==='empty') where=scr; if(!where) return null;
-  var up=/^(high|bird)$/.test(c.ang||'')||c.k==='bird', low=c.ang==='low', best=null, bs=0;
-  L.forEach(function(x){ var core=x.name.replace(/[(（][^)）]*[)）]/g,' '), hit=core.split(/[\s·,_\-0-9]+/).filter(function(w){ return w.length>=2 && !BG_GENERIC.test(w) && where.indexOf(w)>-1; }); if(!hit.length) return;
-    var top=/위에서|부감|top/i.test(x.name); if(top!==up || low) return;
-    var s=10+hit.join('').length+(x.mine?20:0);
-    if(/창/.test(x.name) && /창가|창문|창밖/.test(scr)) s+=8; else if(/창/.test(x.name)) s-=2;
-    if(/교탁|뒤/.test(x.name)) s+=/교탁|뒷자리|뒤쪽/.test(scr)?8:-3;
-    if(/45/.test(x.name)) s+=/^(two|ots|ms)$/.test(c.k||'')?3:0;
-    if(/정면/.test(x.name)) s+=2;
-    if(s>bs){ bs=s; best=x; } });
-  return best; }
+// 배경은 기본이 늘 3D(2026-12-01 사용자 결정). 컷 편집창에서 내 에셋을 직접 고른 컷(c.bga)만 그 그림을 쓴다
+function bgAsset(c){ var A=window.__bgAssets; if(!A||!c||!c.bga) return null; return A.list().filter(function(x){ return x.id===c.bga; })[0]||null; }
 var BGIMG={};
 function bgImg(id, cv){ var A=window.__bgAssets; if(!A) return null; var x=A.list().filter(function(q){ return q.id===id; })[0]; if(!x) return null; var u=x.url(); if(!u) return null; var I=BGIMG[u];
   if(!I){ I=BGIMG[u]={im:new Image(), ok:0, wait:[]}; I.im.onload=function(){ I.ok=1; I.wait.forEach(function(q){ if(q.isConnected) queue(q); }); I.wait=[]; }; I.im.onerror=function(){ I.ok=-1; }; I.im.src=u; }
   if(I.ok===1) return I.im; if(!I.ok && I.wait.indexOf(cv)<0) I.wait.push(cv); return null; }
-document.addEventListener('bg-assets-ready', function(){ try{ if(B&&B.cuts&&B.cuts.length) renderAll(); }catch(e){} });
 // 컷 → 그림 칸 data-* (콘티 칸·베스트컷이 같이 쓴다). 인물마다 자리 x가 다 있으면 data-pos
 // 화면 글(없으면 컷 역할)에서 자세 짐작 — 앞의 것이 먼저. 이름 뒤 12자 안에 있으면 그 사람의 자세
 var POSE_RULES=[['날아가며 맞음',/날아가|튕겨 나|나가떨어|날려 간/],['날아차기',/날아차|날라차|공중 발차기/],['점프 베기',/뛰어올라 베|뛰어올라.{0,4}내려 벤/],['회전 베기',/돌며 베|회전.{0,3}베/],['내려찍기',/내려찍|내리찍|내려친/],
@@ -16692,9 +16677,8 @@ function cutData(cv,c){
     cv.dataset.bph='1';
   }
   var wl=whoOf(c); if(wl.length) cv.dataset.who=JSON.stringify(wl);
-  var pic=picOf(c), bg=bgAsset(c, pp);
-  if(bg && pic && !c.pic && pic==='room') pic='';   // 맞는 에셋 배경이 있으면 선으로 그린 공간 대신
-  if(bg && (!pic || c.bga)) cv.dataset.bgid=bg.id;
+  var pic=picOf(c), bg=bgAsset(c);
+  if(bg) cv.dataset.bgid=bg.id;
   if(pic){ cv.dataset.panel=pic; cv.dataset.panelt=String(c.scr||''); delete cv.dataset.who; }
   try{ if(c.n && B && B.cuts){ var sg=stgData(c, wl); if(sg) cv.dataset.stg=JSON.stringify(sg); } }catch(e){}   // 3D: 장면 인물 모두 세우기
   var pz=autoPoses(c, wl); if(pz.some(Boolean)) cv.dataset.pz=pz.join('|');   // 정하지 않은 사람의 자세(화면 글에서)
@@ -18954,7 +18938,7 @@ function openEdit(f,show3d){
     '<label>위치 <select class="ct-np"><option value="top">위</option><option value="bottom">아래</option><option value="between">컷 사이</option></select></label></div>'+
     '<div class="ct-c3"><label>3D 구도 <select class="ct-s3">'+c3Opts(c.s3||'')+'</select></label><label><input type="checkbox" class="ct-s3m"'+(c.s3m?' checked':'')+'>좌우 반전</label><button class="chip ct-s3rec" type="button">화면 글로 추천</button><a class="small" href="#poses">그림으로 고르기</a><div class="ct-s3list"></div></div>'+
     '<div class="ct-cdfx"><label>칸 그림 (인물 말고 사물·공간·연출) <select class="ct-pic"><option value="">자동 (화면 글에서)</option><option value="people"'+(c.pic==='people'?' selected':'')+'>인물 칸</option>'+(window.__panel?['부분','사물','공간','연출'].map(function(g){ return '<optgroup label="'+g+'">'+window.__panel.list.filter(function(p){ return p.group===g; }).map(function(p){ return '<option value="'+p.id+'"'+(c.pic===p.id?' selected':'')+'>'+p.name+'</option>'; }).join('')+'</optgroup>'; }).join(''):'')+'</select></label></div>'+
-    '<div class="ct-cdfx"><label>에셋 배경 <select class="ct-bga"><option value="">자동 (장소 이름이 맞으면)</option><option value="none"'+(c.bga==='none'?' selected':'')+'>쓰지 않음</option>'+(window.__bgAssets?window.__bgAssets.list().map(function(x){ return '<option value="'+cesc(x.id)+'"'+(c.bga===x.id?' selected':'')+'>'+cesc(x.name)+(x.mine?' (내 에셋)':'')+'</option>'; }).join(''):'')+'</select></label><p class="small">「저장소 → 에셋 모음」에 배경을 담고 이름에 장소(카페, 옥상…)를 넣으면 자동으로 쓴다.</p></div>'+
+    '<div class="ct-cdfx"><label>내 에셋 배경 <select class="ct-bga"><option value="">3D 배경 (기본)</option>'+(window.__bgAssets?window.__bgAssets.list().map(function(x){ return '<option value="'+cesc(x.id)+'"'+(c.bga===x.id?' selected':'')+'>'+cesc(x.name)+'</option>'; }).join(''):'')+'</select></label><p class="small">「저장소 → 에셋 모음」에 담은 내 배경을 이 컷에만 3D 대신 쓸 수 있다.</p></div>'+
     '<div class="ct-cdfx"><label>한 칸 연출 (효과선·기호·빛·말풍선) <select class="ct-cd">'+cdfxOpts(c.cdfx||'')+'</select></label><canvas class="cd-cv" role="img" aria-label="한 칸 연출 그림" hidden></canvas><p class="small ct-cdt"></p></div>'+
     (enable3d?'<div class="ct-3d"><label>3D 배경 <select class="ct-set"><option value="">자동 (장소에서)</option><option value="none">없음</option>'+D3_SETS.map(function(x){ return '<option value="'+x[0]+'"'+(c.set===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></label>'+
       '<label>대화 컷 <select class="ct-ots"><option value="">자동</option><option value="1">어깨 너머로</option><option value="0">일반</option></select></label>'+
@@ -27807,10 +27791,8 @@ function render(){
 // ---- 기본 에셋 팩 (assets/pack/index.json — 블렌더로 만든 3D 배경을 선화·색 PNG로 찍어 둔 것, 만든 곳 assets/3d/)
 var PK=null, PKLOAD=0, PKOPEN=false, PKN=60;
 function packLoad(){ if(PK||PKLOAD) return; PKLOAD=1; fetch('assets/pack/index.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ PK=j; render(); }).catch(function(){ PK=[]; PKLOAD=0; render(); }); }
-// 콘티 배경으로 쓸 그림(2026-12-01): 내 에셋의 「배경」 + 기본 팩. 선화가 있으면 선화
-window.__bgAssets={load:function(){ if(!PK && !PKLOAD){ PKLOAD=1; fetch('assets/pack/index.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ PK=j; try{ render(); }catch(e){} document.dispatchEvent(new Event('bg-assets-ready')); }).catch(function(){ PKLOAD=0; }); } },
-  list:function(){ var A=window.__ppArt, mine=((load()||{}).items||[]).filter(function(x){ return x.kind==='배경'; }).map(function(x){ return {id:'my:'+x.id, name:x.name||'', mine:1, url:function(){ return A?(A.get(x.line)||A.get(x.orig)||''):''; }}; });
-    return mine.concat((PK||[]).filter(function(x){ return x.kind==='배경'; }).map(function(x){ return {id:'pk:'+x.id, name:x.name||'', url:function(){ return 'assets/pack/'+(x.line||x.orig); }}; })); }};
+// 콘티에서 직접 골라 쓸 수 있는 배경(2026-12-01): 내 에셋의 「배경」 원본만. 기본 팩의 선화는 콘티에 쓰지 않는다(사용자 결정)
+window.__bgAssets={list:function(){ var A=window.__ppArt; return ((load()||{}).items||[]).filter(function(x){ return x.kind==='배경'; }).map(function(x){ return {id:'my:'+x.id, name:x.name||'', url:function(){ return A?(A.get(x.orig)||''):''; }}; }); }};
 function pkList(){ return (PK||[]).filter(function(x){ return (FIL==='전체'||x.kind===FIL) && (CAT==='전체'||x.cat===CAT) && (!Q || (x.name+' '+(x.tags||'')).toLowerCase().indexOf(Q.toLowerCase())>-1); }); }
 function catBar(){ var cs={}; (PK||[]).concat(LIB.items).forEach(function(x){ if(FIL!=='전체'&&x.kind!==FIL) return; var c=x.cat||'기타'; cs[c]=(cs[c]||0)+1; }); var ks=Object.keys(cs); if(ks.length<2) return '';
   return '<div class="filterbar as-cats"><span class="small">분류</span>'+['전체'].concat(ks).map(function(k){ return '<button class="chip" type="button" data-cat="'+esc(k)+'" aria-pressed="'+(CAT===k)+'">'+esc(k)+(k==='전체'?'':' '+cs[k])+'</button>'; }).join('')+'</div>'; }
