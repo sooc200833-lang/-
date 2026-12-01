@@ -1,9 +1,6 @@
-# 기본 에셋 팩 출처·라이선스
+# 기본 3D 에셋 팩 출처·라이선스
 
-이 사전에서 블렌더로 직접 만든 3D 배경을 여러 각도로 찍은 것입니다. 선화(_l)는 블렌더 Freestyle 선으로 렌더했고, 원본(_o)은 같은 각도의 색 버전입니다. 외부 사진·클립아트는 쓰지 않았습니다.
+교실은 이 사전에서 블렌더로 직접 제작한 3D 모델입니다.
 
-| 이름 | 종류 | 라이선스 | 만든 곳 |
-|---|---|---|---|
-| 교실 (정면·45도·창가 쪽·교탁에서 본 뒤쪽·위에서 본 배치) | 배경 | 직접 제작 | `assets/3d/classroom/` (classroom.blend, classroom.glb, build_classroom.py, render_classroom.py) |
-
-2026-11-28 이전의 팩(위키미디어 커먼즈 사진 배경 119장, Openclipart 사물 109장)은 사용자 요청으로 지웠습니다. 깃 기록에 남아 있습니다.
+- 모델 파일은 `assets/3d/classroom/classroom.glb`입니다.
+- 블렌더 원본은 `assets/3d/classroom/classroom.blend`입니다.
