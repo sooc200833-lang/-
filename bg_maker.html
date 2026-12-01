@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D 배경 제작툴 (임시)</title>
+<style>
+:root{--bg:#f4f2ee;--ink:#222;--line:#c9c4ba;--card:#fff;--accent:#8a3b2a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans KR",system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:14px 16px 60px}
+h1{font-size:22px;margin:.2em 0} h2{font-size:15px;margin:18px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input,.filebtn{font:inherit;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:5px 10px;color:var(--ink)}
+button,.filebtn{cursor:pointer} button.go{background:var(--ink);color:#fff;border-color:var(--ink)} button:disabled{opacity:.5;cursor:default}
+input[type=range]{padding:0;vertical-align:middle} .small{font-size:12px;color:#666}
+.stage{position:relative;line-height:0;background:#ddd;border:1px solid var(--line)}
+.stage canvas{width:100%;height:auto;display:block}
+#over{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sl{display:flex;align-items:center;gap:6px;font-size:12px}
+.badge{font-size:12px;background:var(--accent);color:#fff;border-radius:99px;padding:2px 10px;vertical-align:middle}
+.notice{background:#fff3cd;border:1px dashed #c99a2e;border-radius:8px;padding:8px 12px;font-weight:700}
+#out{touch-action:none;cursor:grab}
+#msg{min-height:1.4em;font-weight:700;color:var(--accent)}
+textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;padding:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>3D 배경 제작툴 <span class="badge">임시 시험판</span></h1>
+<p class="notice">🚧 임시로 올린 시험판이에요. 배치가 어긋날 수 있고, 화면과 저장 방식이 바뀔 수 있어요.</p>
+<p class="small">참고 그림을 올리면 제미나이가 「무엇이 어디에 있는지」를 읽고, 이 페이지가 부품을 3D로 놓는다. 어긋난 것은 그림 위의 네모를 끌어 고친다.</p>
+
+<div class="card">
+  <div class="row">
+    <label class="filebtn">📷 참고 그림 올리기<input id="img" type="file" accept="image/*" hidden></label>
+    <select id="model" aria-label="모델"></select>
+    <button id="read" class="go" type="button" disabled>✨ 제미나이로 배치 읽기</button>
+    <label class="filebtn">설계도 불러오기<input id="load" type="file" accept=".json,application/json" hidden></label>
+    <button id="save" type="button">설계도 저장</button>
+  </div>
+  <div class="row" id="keyrow" hidden><label>제미나이 API 키 <input id="key" type="password" autocomplete="off" placeholder="AIza..." size="40"></label><span class="small">이 창에서만 쓰고 저장하지 않는다.</span></div>
+  <p class="small" id="keyinfo"></p>
+  <p id="msg" role="status"></p>
+</div>
+
+<h2>① 참고 그림 <span class="small">네모를 끌면 옮기고, 오른쪽 아래 모서리를 끌면 크기를 바꾼다</span></h2>
+<div class="stage"><canvas id="ref" width="1200" height="400"></canvas><canvas id="over" width="1200" height="400"></canvas></div>
+<div class="row" style="margin-top:6px">
+  <select id="sel" aria-label="부품 고르기"></select>
+  <select id="part" aria-label="부품 종류"></select>
+  <select id="where" aria-label="붙는 곳"><option value="floor">바닥</option><option value="surface">다른 것 위</option><option value="back">뒤 벽</option><option value="left">왼쪽 벽</option><option value="right">오른쪽 벽</option><option value="air">공중</option></select>
+  <button id="add" type="button">＋ 추가</button><button id="dup" type="button">복제</button><button id="del" type="button">지우기</button>
+  <label class="sl"><input id="boxes" type="checkbox" checked> 네모 보기</label>
+</div>
+
+<h2>② 3D 배경 <span class="small" id="count"></span></h2>
+<div class="stage"><canvas id="out" width="1200" height="400"></canvas></div>
+<p class="small">🖱 물건을 끌면 옮기기 (바닥 물건은 위로 끌면 멀어짐) · 빈 곳을 끌면 돌려 보기 · 휠은 가까이·멀리</p>
+<div class="card" style="margin-top:6px">
+  <div class="row">
+    <button id="gray" type="button">회색(콘티) / 색</button>
+    <label class="sl">돌려 보기 <input id="orbit" type="range" min="-60" max="60" value="0"></label>
+    <label class="sl">위에서 <input id="lift" type="range" min="0" max="60" value="0"></label>
+    <button id="view" type="button">보기 처음으로</button>
+    <button id="home" type="button">고른 물건 제자리로</button>
+    <button id="png" type="button">그림 저장</button>
+  </div>
+  <div class="row">
+    <label class="sl">눈높이 선 <input data-cam="horizon" type="range" min="0" max="1000" step="2"></label>
+    <label class="sl">카메라 높이 <input data-cam="eye" type="range" min="0.5" max="6" step="0.1"></label>
+    <label class="sl">시야각 <input data-cam="fov" type="range" min="30" max="110" step="1"></label>
+  </div>
+  <div class="row">
+    <label class="sl"><input data-room="indoor" type="checkbox"> 실내</label>
+    <label class="sl">뒤 벽 거리 <input data-room="back" type="range" min="3" max="20" step="0.1"></label>
+    <label class="sl">왼쪽 벽 <input data-room="left" type="range" min="-12" max="-1" step="0.1"></label>
+    <label class="sl">오른쪽 벽 <input data-room="right" type="range" min="1" max="12" step="0.1"></label>
+    <label class="sl">천장 <input data-room="height" type="range" min="2.2" max="8" step="0.1"></label>
+  </div>
+</div>
+<details style="margin-top:14px"><summary>설계도 글(JSON) 보기·고치기</summary><textarea id="json" rows="14"></textarea><button id="apply" type="button">고친 글 적용</button> <button id="revert" type="button" hidden>고친 글 버리기</button></details>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" integrity="sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C" crossorigin="anonymous"></script>
+<script>
+(function(){
+"use strict";
+var $=function(id){ return document.getElementById(id); };
+function msg(t){ $('msg').textContent=t||''; }
+// ───── 설계도: 그림 속 위치는 0~1000 비율의 box=[위,왼,아래,오른] (제미나이의 box_2d 형식)
+var PARTS={ // 키: [이름, 기본 붙는 곳, AI에게 주는 설명]
+ counter:['카운터','floor','bar counter / reception desk'], table:['둥근 탁자','floor','round table'], desk:['네모 책상','floor','rectangular desk or table'], stool:['스툴','floor','stool'], chair:['의자','floor','chair with a back'],
+ bed:['침대','floor','bed'], sofa:['소파','floor','sofa or bench with cushions'], cabinet:['장·서랍장','floor','cabinet, chest, wardrobe'], crate:['상자','floor','wooden crate or box'], barrel:['선 술통','floor','upright barrel'], shelf:['선반장','back','shelving unit with boards'],
+ keg:['눕힌 술통','back','barrel seen from its round end'], bottles:['병 한 줄','surface','row of bottles'], jars:['단지 한 줄','surface','row of jars'], bottle:['병','surface','single bottle'], mug:['머그컵','surface','mug or tankard'], plate:['접시','surface','plate or bowl'], jug:['물병·항아리','surface','jug or vase'], book:['책 더미','surface','books'], cloth:['걸친 천','surface','cloth hanging over an edge'],
+ candle:['촛불','surface','candle'], lantern:['작은 등','air','small lantern'], hang_lamp:['매단 등','air','lamp hanging from the ceiling'], hanging:['매단 것','air','hanging herbs, garlic, meat or tools'], banner:['걸개 천','air','banner, flag, tapestry'], frame:['액자·게시판','back','picture frame, notice board, mirror'], coats:['옷걸이','left','coat rack with clothes'],
+ window:['창문','back','window'], door:['문','left','door or doorway'], post:['기둥','floor','vertical post or pillar'], beam:['들보','air','ceiling beam (box covers the beam)'], stairs:['계단','floor','staircase'], rug:['깔개','floor','rug on the floor'],
+ tree:['나무','floor','tree'], bush:['덤불·화분','floor','bush or potted plant'], rock:['바위','floor','rock'], fence:['울타리·난간','floor','fence or railing'], building:['건물','floor','building (outdoor)'], box:['기타 덩어리','floor','anything else, as a block']
+};
+var DEF={ camera:{horizon:360, eye:1.6, fov:75}, room:{indoor:true, back:9, left:-5, right:5, height:3.3}, items:[] };
+var PLAN=JSON.parse(JSON.stringify(DEF)), REF=null, W=1200, H=400, SEL=-1, GRAY=true, THEME={};
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function ok(v){ return (typeof v==='number'||(typeof v==='string'&&v.trim()!==''))&&isFinite(+v); }
+function num(v,d){ return ok(v)?+v:d; }
+var MAX=160;   // 부품 수 한도 (불러오기·추가·복제에 똑같이)
+function has(k){ return typeof k==='string' && Object.prototype.hasOwnProperty.call(PARTS,k); }
+function clean(p){ var o=JSON.parse(JSON.stringify(DEF)), c=(p&&p.camera)||{}, r=(p&&p.room)||{};
+  o.camera={horizon:clamp(num(c.horizon,360),0,1000), eye:clamp(num(c.eye,1.6),.5,6), fov:clamp(num(c.fov,75),30,110)};
+  o.room={indoor:r.indoor!==false, back:clamp(num(r.back,9),3,20), left:clamp(num(r.left,-5),-12,-1), right:clamp(num(r.right,5),1,12), height:clamp(num(r.height,3.3),2.2,8)};
+  o.items=(Array.isArray(p&&p.items)?p.items:[]).slice(0,1000).map(function(it){ if(!it||!has(it.part)) return null; var b=it.box||it.box_2d; if(!Array.isArray(b)||b.length!==4||!b.every(ok)) return null; b=b.map(function(v){ return clamp(+v,0,1000); });
+    var y0=Math.min(b[0],b[2]), y1=Math.max(b[0],b[2]), x0=Math.min(b[1],b[3]), x1=Math.max(b[1],b[3]); if(x1-x0<3||y1-y0<3) return null;
+    var w=['floor','surface','back','left','right','air'].indexOf(it.where)>-1?it.where:PARTS[it.part][1]; var q={part:it.part, where:w, box:[y0,x0,y1,x1]}; if(ok(it.depth) && +it.depth>0) q.depth=clamp(+it.depth,.5,25); var mv=it.move; if(Array.isArray(mv)&&mv.length===3&&mv.every(ok)) q.move=mv.map(function(v){ return clamp(+v,-30,30); }); return q; }).filter(Boolean).slice(0,MAX);
+  return o; }
+
+// ───── 카메라 계산: 그림 픽셀 ↔ 미터
+function cam(){ var c=PLAN.camera; return {HY:c.horizon/1000*H, E:c.eye, F:(W/2)/Math.tan(c.fov*Math.PI/360)}; }
+function place(it){ var C=cam(), R=PLAN.room, y0=it.box[0]/1000*H, x0=it.box[1]/1000*W, y1=it.box[2]/1000*H, x1=it.box[3]/1000*W, uc=(x0+x1)/2, d, x, where=it.where;
+  var far=R.indoor?R.back-.15:25;
+  if(it.depth) d=it.depth;
+  else if(where==='floor') d=C.F*C.E/Math.max(2, y1-C.HY);
+  else if(where==='back') d=R.back-.12;
+  else if(where==='left'||where==='right'){ var wxl=R[where], du=uc-W/2; d=(wxl<0?du<-4:du>4)?wxl*C.F/du:R.back*.8; }
+  else if(where==='air') d=R.indoor?R.back*.6:6;
+  else d=null;
+  if(d!=null) d=clamp(d,.8,far);
+  if(where==='surface'){ var s=surfaceAt(uc,y1,C); d=s.d; return {off:s.off, d:d, x:s.x, y0:s.y, w:(x1-x0)*d/C.F, h:(y1-y0)*d/C.F}; }
+  x=(uc-W/2)*d/C.F; var w=(x1-x0)*d/C.F, h=(y1-y0)*d/C.F, base=C.E-(y1-C.HY)*d/C.F;
+  if(where==='floor') base=0;
+  if(where==='left'||where==='right'){ x=R[where]+(where==='left'?.08:-.08); var da=clamp(Math.abs(R[where]*C.F/((x0-W/2)||1)),.8,far), db=clamp(Math.abs(R[where]*C.F/((x1-W/2)||1)),.8,far); w=Math.max(.2,Math.abs(da-db)); d=(da+db)/2; base=C.E-(y1-C.HY)*d/C.F; h=(y1-y0)*d/C.F; }
+  return {d:d, x:x, y0:base, w:Math.max(.04,w), h:Math.max(.04,h)}; }
+var SURF=[];
+function surfaceAt(u,v,C){ var best=null, bs=1e9;   // 그림 속에서 그 점이 가장 가까운 「올려놓을 면」(화면에 비친 모양으로 비교)
+  SURF.forEach(function(s){ var dn=Math.max(.5,s.d-s.rz), df=s.d+s.rz, ul=(s.x-s.rx)*C.F/s.d+W/2, ur=(s.x+s.rx)*C.F/s.d+W/2, v1=C.HY+C.F*(C.E-s.y)/dn, v2=C.HY+C.F*(C.E-s.y)/df, du=Math.max(0,ul-u,u-ur), dv=Math.max(0,Math.min(v1,v2)-v,v-Math.max(v1,v2)), sc=Math.hypot(du,dv)+s.d*.5;
+    if(sc<bs){ var d=s.d; if(Math.abs(v-C.HY)>4){ var q=C.F*(C.E-s.y)/(v-C.HY); if(q>0) d=clamp(q,dn,df); } bs=sc; best={x:(u-W/2)*d/C.F, y:s.y, d:d, gap:Math.hypot(du,dv), off:s.off}; } });
+  if(best && best.gap<H*.07) return best; var d2=PLAN.room.back*.6; return {x:(u-W/2)*d2/C.F, y:Math.max(0,C.E-(v-C.HY)*d2/C.F), d:d2}; }
+
+// ───── 부품 (p: x, y0=바닥 높이, d=거리, w, h)
+var T=null, G=null, MC={}, LM={}, SUN=null;
+function lineMat(c,top){ var id=c+(top?'^':''); return LM[id]||(LM[id]=new T.LineBasicMaterial({color:c, depthTest:!top})); }
+var COL={wood:0x6b4426,woodD:0x44291a,woodL:0x94673a,floor:0x4a3120,wall:0x9a8260,trim:0x5c4330,metal:0x8a857d,brass:0xa8853c,glass:0x41553a,pale:0xcdbf96,cloth:0xbcb096,red:0x7a3320,night:0x1c2738,light:0xffc766,clay:0x9a672c,dark:0x1a130d,green:0x54683a,stone:0x8b877f,paper:0xd8cfb4};
+function mat(k,glow){ var id=k+(glow?'*':'')+GRAY; if(MC[id]) return MC[id]; var c=new T.Color(COL[k]||COL.wood); if(GRAY){ var l=c.r*.3+c.g*.59+c.b*.11; l=.46+l*.78; c.setRGB(l,l*.99,l*.96); if(k==='night'||k==='dark') c.setRGB(.36,.37,.39); }
+  return MC[id]=glow?new T.MeshBasicMaterial({color:GRAY?0xffffff:COL[k]}):(GRAY?new T.MeshToonMaterial({color:c}):new T.MeshLambertMaterial({color:c})); }
+function mesh(geo,k,x,y,z,glow,edge){ var m=new T.Mesh(geo,mat(k,glow)); m.position.set(x,y,z); if(!glow){ m.castShadow=m.receiveShadow=true; } if(edge!==false&&!glow) m.add(new T.LineSegments(new T.EdgesGeometry(geo,30), lineMat(GRAY?0x3a3a38:0x160d07))); G.add(m); return m; }
+function B(w,h,d,x,y,z,k){ return mesh(new T.BoxGeometry(Math.max(.005,w),Math.max(.005,h),Math.max(.005,d)),k,x,y,z); }
+function C_(r1,r2,h,x,y,z,k,seg,glow){ return mesh(new T.CylinderGeometry(Math.max(0,r1),Math.max(.003,r2),Math.max(.005,h),seg||14),k,x,y,z,glow); }
+function S_(r,x,y,z,k,sy){ var m=mesh(new T.SphereGeometry(Math.max(.005,r),12,9),k,x,y,z,false,false); m.scale.y=sy||1; return m; }
+function lamp(x,y,z,p,dist){ if(GRAY) return; var l=new T.PointLight(0xffb45a,p,dist,2); l.position.set(x,y,z); G.add(l); }
+var CUR=[0,0,0], CM=null, ZOOM=0;
+function surf(x,y,d,rx,rz){ SURF.push({x:x,y:y,d:d,rx:rx,rz:rz,off:CUR}); }
+function legs(x,y0,z,w,dp,h,k){ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(q){ B(.06,h,.06,x+q[0]*(w/2-.05),y0+h/2,z+q[1]*(dp/2-.05),k); }); }
+function barrelAt(x,y0,z,r,h){ C_(r*.86,r,h/2,x,y0+h*.25,z,'wood',16); C_(r,r*.86,h/2,x,y0+h*.75,z,'wood',16); [.14,.4,.6,.86].forEach(function(t){ C_(r*1.02,r*1.02,h*.035,x,y0+h*t,z,'dark',16); }); }
+var BUILD={
+ counter:function(p){ var dp=Math.min(.8,p.w*.3), z=-(p.d+dp/2); B(p.w,p.h-.08,dp,p.x,(p.h-.08)/2,z,'woodD'); B(p.w+.18,.09,dp+.14,p.x,p.h-.035,z,'woodL'); var n=clamp(Math.round(p.w/.7),1,10); for(var i=0;i<n;i++) B(p.w/n-.14,p.h*.6,.04,p.x-p.w/2+p.w*(i+.5)/n,p.h*.45,-p.d+.03,'wood'); surf(p.x,p.h+.01,p.d+dp/2,p.w/2,dp/2); },
+ table:function(p){ var r=p.w/2, h=Math.min(p.h,1.1), d=p.d+r*.5; C_(r,r,.07,p.x,h,-d,'woodL',28); C_(r*.12,r*.16,h,p.x,h/2,-d,'woodD'); C_(r*.5,r*.55,.05,p.x,.03,-d,'woodD'); surf(p.x,h+.04,d,r,r); },
+ desk:function(p){ var dp=Math.min(.8,p.w*.5), h=Math.min(p.h,1.1), d=p.d+dp/2; B(p.w,.07,dp,p.x,h,-d,'woodL'); legs(p.x,0,-d,p.w,dp,h,'woodD'); surf(p.x,h+.04,d,p.w/2,dp/2); },
+ stool:function(p){ var r=p.w/2; C_(r,r,.06,p.x,p.h,-p.d,'wood',18); legs(p.x,0,-p.d,r*1.5,r*1.5,p.h,'woodD'); },
+ chair:function(p){ var s=p.w, sh=p.h*.5; B(s,.07,s*.9,p.x,sh,-p.d,'wood'); legs(p.x,0,-p.d,s,s*.9,sh,'woodD'); B(s,p.h-sh,.06,p.x,sh+(p.h-sh)/2,-p.d-s*.42,'wood'); },
+ bed:function(p){ var dp=Math.min(2.1,Math.max(1,p.w*.55)), d=p.d+dp/2, h=Math.min(p.h,.9); B(p.w,h*.5,dp,p.x,h*.25,-d,'woodD'); B(p.w*.96,h*.25,dp*.96,p.x,h*.62,-d,'cloth'); B(p.w*.24,h*.18,dp*.7,p.x-p.w*.34,h*.8,-d,'paper'); B(.1,h*1.4,dp,p.x-p.w/2,h*.7,-d,'wood'); surf(p.x,h*.75,d,p.w/2,dp/2); },
+ sofa:function(p){ var dp=Math.min(.95,p.w*.45), d=p.d+dp/2; B(p.w,p.h*.45,dp,p.x,p.h*.22,-d,'red'); B(p.w,p.h*.6,.2,p.x,p.h*.68,-d-dp*.4,'red'); [-1,1].forEach(function(s){ B(.18,p.h*.62,dp,p.x+s*(p.w/2),p.h*.31,-d,'red'); }); },
+ cabinet:function(p){ var dp=Math.min(.6,p.w*.5), d=p.d+dp/2; B(p.w,p.h,dp,p.x,p.h/2,-d,'wood'); for(var i=1;i<3;i++) B(p.w*.92,.03,.03,p.x,p.h*i/3,-p.d+.02,'dark'); B(.03,p.h*.9,.03,p.x,p.h/2,-p.d+.02,'dark'); surf(p.x,p.h+.01,d,p.w/2,dp/2); },
+ crate:function(p){ var d=p.d+p.w/2; B(p.w,p.h,p.w*.9,p.x,p.h/2,-d,'wood'); B(p.w*1.02,.05,p.w*.92,p.x,p.h*.5,-d,'woodD'); surf(p.x,p.h+.01,d,p.w/2,p.w/2); },
+ barrel:function(p){ var r=p.w/2, d=p.d+r; barrelAt(p.x,0,-d,r,p.h); surf(p.x,p.h+.01,d,r,r); },
+ shelf:function(p){ var n=clamp(Math.round(p.h/.45),2,7); B(p.w,p.h,.05,p.x,p.y0+p.h/2,-p.d-.2,'woodD'); for(var i=0;i<=n;i++){ var y=p.y0+p.h*i/n; B(p.w+.08,.06,.4,p.x,y,-p.d,'wood'); surf(p.x,y+.04,p.d,p.w/2,.2); } var m=clamp(Math.round(p.w/1.2),1,6); for(var j=0;j<=m;j++) B(.09,p.h+.06,.44,p.x-p.w/2+p.w*j/m,p.y0+p.h/2,-p.d,'wood'); },
+ keg:function(p){ var r=Math.min(p.w,p.h)/2, y=p.y0+r; var m=C_(r,r,.45,p.x,y,-p.d+.1,'wood',24); m.rotation.x=Math.PI/2; [1,.7].forEach(function(s){ mesh(new T.TorusGeometry(r*s,r*.05,6,26),'dark',p.x,y,-p.d+.34,false,false); }); C_(r*.07,r*.07,r*.35,p.x,y-r*.6,-p.d+.42,'brass',8); },
+ bottles:function(p){ var n=clamp(Math.round(p.w/(p.h*.45)),2,14); for(var i=0;i<n;i++) bottleAt(p.x-p.w/2+p.w*(i+.5)/n,p.y0,-p.d,p.h*(.88+((i*7)%3)*.06)); },
+ jars:function(p){ var n=clamp(Math.round(p.w/(p.h*.8)),2,12); for(var i=0;i<n;i++){ var x=p.x-p.w/2+p.w*(i+.5)/n, h=p.h*(.85+((i*5)%3)*.07); C_(h*.3,h*.3,h*.8,x,p.y0+h*.4,-p.d,'pale'); C_(h*.22,h*.22,h*.14,x,p.y0+h*.87,-p.d,'metal'); } },
+ bottle:function(p){ bottleAt(p.x,p.y0,-p.d,p.h); },
+ mug:function(p){ var h=p.h, r=Math.min(p.w*.4,h*.45); C_(r*.9,r,h,p.x,p.y0+h/2,-p.d,'metal'); mesh(new T.TorusGeometry(h*.27,h*.06,6,14),'metal',p.x+r+h*.12,p.y0+h*.52,-p.d,false,false); },
+ plate:function(p){ var r=p.w/2; C_(r,r*.7,r*.22,p.x,p.y0+r*.11,-p.d,'pale',24); },
+ jug:function(p){ var h=p.h, r=Math.min(p.w/2,h*.4); S_(r,p.x,p.y0+r*1.05,-p.d,'clay',1.1); C_(r*.45,r*.35,h*.35,p.x,p.y0+h*.82,-p.d,'clay'); },
+ book:function(p){ for(var i=0;i<3;i++) B(p.w*(1-i*.08),p.h/3.3,p.w*.7,p.x+(i%2?.02:-.02),p.y0+p.h/3*(i+.5),-p.d,['red','green','paper'][i]); },
+ cloth:function(p){ B(p.w,.03,p.w*.4,p.x,p.y0+.02,-p.d,'cloth'); B(p.w*.75,p.h*.85,.03,p.x,p.y0-p.h*.4,-p.d+p.w*.22+.04,'cloth'); },
+ candle:function(p){ var h=p.h; C_(h*.28,h*.32,h*.1,p.x,p.y0+h*.05,-p.d,'brass'); C_(h*.11,h*.12,h*.65,p.x,p.y0+h*.4,-p.d,'pale',10); C_(0,h*.07,h*.24,p.x,p.y0+h*.85,-p.d,'light',8,true); lamp(p.x,p.y0+h,-p.d+.1,.55,3); },
+ lantern:function(p){ var h=p.h; C_(h*.22,h*.26,h*.5,p.x,p.y0+h*.4,-p.d,'light',10,true); C_(h*.3,h*.3,h*.12,p.x,p.y0+h*.09,-p.d,'dark',10); C_(h*.07,h*.3,h*.25,p.x,p.y0+h*.78,-p.d,'dark',10); lamp(p.x,p.y0+h*.5,-p.d+.2,.7,3.8); },
+ hang_lamp:function(p){ var r=p.w/2, y=p.y0+p.h*.55; C_(r*.3,r*1.02,r*.45,p.x,y+r*.45,-p.d,'brass',24); C_(r*.42,r*.34,r*.95,p.x,y-r*.25,-p.d,'light',18,true); C_(r*.4,r*.28,r*.28,p.x,y-r*.86,-p.d,'brass',18); var top=PLAN.room.height; if(top>y+r) C_(.012,.012,top-y-r*.6,p.x,(top+y+r*.6)/2,-p.d,'dark',6); lamp(p.x,y-r*.3,-p.d+.2,1.1,7); },
+ hanging:function(p){ var n=6; C_(.006,.006,p.h*.25,p.x,p.y0+p.h*.9,-p.d,'dark',5); for(var i=0;i<n;i++) S_(p.w*.3,p.x+(i%2?1:-1)*p.w*.15,p.y0+p.h*.75-i*p.h*.13,-p.d,'green',1.2); },
+ banner:function(p,it){ B(p.w,p.h,.04,p.x,p.y0+p.h/2,-p.d,'red'); B(p.w*1.08,.05,.06,p.x,p.y0+p.h,-p.d,'woodD'); },
+ frame:function(p,it){ if(it.where==='left'||it.where==='right'){ B(.06,p.h,p.w,p.x,p.y0+p.h/2,-p.d,'wood'); B(.08,p.h*.8,p.w*.82,p.x,p.y0+p.h/2,-p.d,'paper'); } else { B(p.w,p.h,.06,p.x,p.y0+p.h/2,-p.d,'wood'); B(p.w*.84,p.h*.82,.08,p.x,p.y0+p.h/2,-p.d,'paper'); } },
+ coats:function(p,it){ var side=it.where==='left'||it.where==='right'; if(side){ B(.08,.1,p.w,p.x,p.y0+p.h,-p.d,'woodD'); [-.22,.22].forEach(function(o){ B(.12,p.h*.85,p.w*.3,p.x,p.y0+p.h*.52,-p.d+o*p.w,'green'); }); } else { B(p.w,.1,.08,p.x,p.y0+p.h,-p.d,'woodD'); [-.22,.22].forEach(function(o){ B(p.w*.3,p.h*.85,.12,p.x+o*p.w,p.y0+p.h*.52,-p.d,'green'); }); } },
+ window:function(p,it){ var side=it.where==='left'||it.where==='right', y=p.y0+p.h/2, nx=clamp(Math.round(p.w/.38),1,6), ny=clamp(Math.round(p.h/.38),1,6);
+   if(side){ B(.04,p.h,p.w,p.x,y,-p.d,'night'); for(var i=0;i<=nx;i++) B(.09,p.h+.07,.06,p.x,y,-p.d-p.w/2+p.w*i/nx,'woodD'); for(var j=0;j<=ny;j++) B(.09,.06,p.w,p.x,p.y0+p.h*j/ny,-p.d,'woodD'); }
+   else { B(p.w,p.h,.04,p.x,y,-p.d,'night'); for(var k=0;k<=nx;k++) B(.06,p.h+.07,.08,p.x-p.w/2+p.w*k/nx,y,-p.d+.02,'woodD'); for(var m=0;m<=ny;m++) B(p.w+.07,.06,.08,p.x,p.y0+p.h*m/ny,-p.d+.02,'woodD'); } },
+ door:function(p,it){ var side=it.where==='left'||it.where==='right', h=p.y0+p.h; if(side){ B(.05,h,p.w,p.x,h/2,-p.d,'night'); [-1,1].forEach(function(s){ B(.18,h+.1,.14,p.x,h/2,-p.d+s*p.w/2,'wood'); }); B(.18,.16,p.w+.14,p.x,h,-p.d,'wood'); } else { B(p.w,h,.05,p.x,h/2,-p.d,'night'); [-1,1].forEach(function(s){ B(.14,h+.1,.18,p.x+s*p.w/2,h/2,-p.d,'wood'); }); B(p.w+.14,.16,.18,p.x,h,-p.d,'wood'); } },
+ post:function(p){ var h=Math.max(p.h,PLAN.room.indoor?PLAN.room.height:p.h); B(p.w,h,p.w,p.x,h/2,-p.d,'woodD'); },
+ beam:function(p){ B(p.w,Math.min(p.h,.45),.24,p.x,p.y0+p.h/2,-p.d,'woodD'); },
+ stairs:function(p){ var n=7; for(var i=0;i<n;i++) B(p.w,p.h*(i+1)/n,.32,p.x,p.h*(i+1)/n/2,-p.d-i*.32,'stone'); },
+ rug:function(p){ B(p.w,.012,Math.min(2.2,p.w*.6),p.x,.008,-p.d,'red'); },
+ tree:function(p){ var r=p.w/2; C_(r*.12,r*.18,p.h*.5,p.x,p.h*.25,-p.d,'woodD',10); S_(r,p.x,p.h-r,-p.d,'green',Math.min(1.5,(p.h*.65)/p.w)); S_(r*.7,p.x+r*.35,p.h*.6,-p.d+.1,'green'); },
+ bush:function(p){ S_(p.w/2,p.x,p.h*.55,-p.d,'green',p.h/p.w); C_(p.w*.22,p.w*.18,p.h*.3,p.x,p.h*.15,-p.d,'clay'); },
+ rock:function(p){ var m=mesh(new T.DodecahedronGeometry(p.w/2,0),'stone',p.x,p.h*.4,-p.d); m.scale.y=p.h/p.w; },
+ fence:function(p){ var n=clamp(Math.round(p.w/.35),2,24); for(var i=0;i<=n;i++) B(.06,p.h,.06,p.x-p.w/2+p.w*i/n,p.h/2,-p.d,'woodD'); B(p.w+.1,.07,.09,p.x,p.h,-p.d,'wood'); },
+ building:function(p){ var dp=Math.min(4,p.w*.6), d=p.d+dp/2; B(p.w,p.h,dp,p.x,p.h/2,-d,'wall'); var nx=clamp(Math.round(p.w/1.1),1,7), ny=clamp(Math.round(p.h/1.2),1,6); for(var i=0;i<nx;i++) for(var j=0;j<ny;j++) B(p.w/nx*.45,p.h/ny*.45,.05,p.x-p.w/2+p.w*(i+.5)/nx,p.h*(j+.55)/ny,-p.d+.03,'night'); B(p.w*1.05,.18,dp*1.05,p.x,p.h,-d,'trim'); },
+ box:function(p,it){ var dp=Math.min(.8,p.w); B(p.w,p.h,dp,p.x,p.y0+p.h/2,-(it.where==='floor'?p.d+dp/2:p.d),'stone'); }
+};
+function bottleAt(x,y,z,h){ C_(h*.16,h*.16,h*.62,x,y+h*.31,z,'glass',10); C_(h*.06,h*.09,h*.38,x,y+h*.81,z,'glass',8); C_(h*.165,h*.165,h*.2,x,y+h*.28,z,'pale',10); }
+function room(){ var R=PLAN.room, L=R.left, Rt=R.right, Bk=R.back, h=R.height;
+  if(!R.indoor){ B(60,.1,50,0,-.05,-18,'stone'); return; }
+  B(Rt-L,.1,Bk+1,(L+Rt)/2,-.05,-(Bk+1)/2+.8,'floor'); for(var x=L+.4;x<Rt;x+=.4) B(.012,.004,Bk,x,.003,-Bk/2,'dark');
+  [[L,1],[Rt,-1]].forEach(function(w){ B(.2,h,Bk,w[0]-w[1]*.1,h/2,-Bk/2,'wall'); B(.05,1,Bk,w[0]+w[1]*.02,.5,-Bk/2,'trim'); });
+  B(Rt-L,h,.2,(L+Rt)/2,h/2,-Bk-.1,'wall'); B(Rt-L,1,.06,(L+Rt)/2,.5,-Bk+.02,'trim'); }
+var renderer=null, ORDER={counter:0,table:0,desk:0,cabinet:0,crate:0,barrel:0,shelf:0,bed:0};
+function render(){
+  if(!window.THREE){ msg('3D 도구를 불러오지 못했다. 인터넷 연결을 확인하고 새로고침한다.'); return; }
+  T=window.THREE; var C=cam();
+  if(!renderer){ renderer=new T.WebGLRenderer({canvas:$('out'),antialias:true,preserveDrawingBuffer:true}); renderer.shadowMap.enabled=true; }
+  renderer.setPixelRatio(1); renderer.setSize(W,H,false);
+  if(G){ G.traverse(function(o){ if(o.geometry) o.geometry.dispose(); }); }
+  var sc=new T.Scene(); sc.background=new T.Color(GRAY?0xf3f1ec:(PLAN.room.indoor?0x0d0a08:0x9fb4c8)); G=new T.Group(); sc.add(G); SURF=[];
+  sc.add(new T.HemisphereLight(GRAY?0xffffff:0xffe2bd, GRAY?0x777066:0x24180e, GRAY?.75:.7));
+  if(!SUN){ SUN=new T.DirectionalLight(0xffffff,1); SUN.position.set(-3,8,4); SUN.castShadow=true; SUN.shadow.mapSize.set(1024,1024); var s=SUN.shadow.camera; s.left=-14;s.right=14;s.top=14;s.bottom=-14; s.far=40; }
+  SUN.intensity=GRAY?.55:.35; sc.add(SUN);
+  room(); var errs=0;
+  PLAN.items.map(function(it,i){ return it; }).sort(function(a,b){ return (a.part in ORDER?0:1)-(b.part in ORDER?0:1); }).forEach(function(it){ try{ var first=G.children.length, p=place(it), a=it.move||[0,0,0], b=p.off||[0,0,0]; CUR=[a[0]+b[0],a[1]+b[1],a[2]+b[2]]; BUILD[it.part](p, it); for(var k=first;k<G.children.length;k++){ var m=G.children[k]; m.position.x+=CUR[0]; m.position.y+=CUR[1]; m.position.z+=CUR[2]; m.userData.it=it; if(PLAN.items[SEL]===it && m.isMesh) m.add(new T.LineSegments(new T.EdgesGeometry(m.geometry,30), lineMat(0xff2a2a,true))); } }catch(e){ errs++; console.warn(it.part,e); } });
+  var fullH=2*Math.max(C.HY, H-C.HY, 1), off=fullH/2-C.HY, cm=new T.PerspectiveCamera(2*Math.atan(fullH/2/C.F)*180/Math.PI, W/fullH, .05, 80); cm.setViewOffset(W,fullH,0,off,W,H); cm.position.set(0,C.E,0);
+  var yaw=+$('orbit').value, up=+$('lift').value;
+  if(yaw||up){ var piv=new T.Vector3(0,C.E*.7,-Math.max(2,PLAN.room.back*.65)); cm.rotation.set(-up*Math.PI/180, yaw*Math.PI/180, 0, 'YXZ'); cm.position.sub(piv).applyQuaternion(cm.quaternion).add(piv); }
+  cm.translateZ(-ZOOM); cm.updateMatrixWorld(); CM=cm;
+  renderer.render(sc,cm);
+  $('count').textContent='부품 '+PLAN.items.length+'개'+(errs?' · 못 그린 것 '+errs:'');
+}
+// ───── 참고 그림과 네모
+function drawRef(){ var g=$('ref').getContext('2d'); g.clearRect(0,0,W,H); if(REF) g.drawImage(REF,0,0,W,H); else { g.fillStyle='#ddd8cf'; g.fillRect(0,0,W,H); g.fillStyle='#555'; g.font='24px sans-serif'; g.textAlign='center'; g.fillText('참고 그림을 올려 주세요',W/2,H/2); } drawBoxes(); }
+function drawBoxes(){ var g=$('over').getContext('2d'); g.clearRect(0,0,W,H); if(!$('boxes').checked) return;
+  var hy=PLAN.camera.horizon/1000*H; g.setLineDash([8,6]); g.strokeStyle='#39d0ff'; g.lineWidth=2; g.beginPath(); g.moveTo(0,hy); g.lineTo(W,hy); g.stroke(); g.setLineDash([]);
+  PLAN.items.forEach(function(it,i){ var b=it.box, x=b[1]/1000*W, y=b[0]/1000*H, w=(b[3]-b[1])/1000*W, h=(b[2]-b[0])/1000*H, on=i===SEL; g.strokeStyle=on?'#ff3b30':'rgba(255,235,120,.75)'; g.lineWidth=on?3:1; g.strokeRect(x,y,w,h); if(on){ g.fillStyle='#ff3b30'; g.fillRect(x+w-8,y+h-8,16,16); var t=PARTS[it.part][0]; g.font='bold 16px sans-serif'; g.textAlign='left'; g.fillRect(x,y-22,g.measureText(t).width+12,22); g.fillStyle='#fff'; g.fillText(t,x+6,y-6); } }); }
+var raf=0, saveT=0, DIRTY=false;
+function showJson(){ if(!DIRTY) $('json').value=JSON.stringify(PLAN,null,1); $('revert').hidden=!DIRTY; }
+function later(){ if(!raf) raf=requestAnimationFrame(function(){ raf=0; render(); }); clearTimeout(saveT); saveT=setTimeout(function(){ try{ localStorage.setItem('bgMakerPlan', JSON.stringify(PLAN)); }catch(e){} showJson(); },300); }
+function list(){ $('sel').innerHTML='<option value="-1">부품 고르기</option>'+PLAN.items.map(function(it,i){ return '<option value="'+i+'">'+(i+1)+'. '+PARTS[it.part][0]+'</option>'; }).join(''); $('sel').value=String(SEL); var it=PLAN.items[SEL]; if(it){ $('part').value=it.part; $('where').value=it.where; } }
+function sync(){ [].forEach.call(document.querySelectorAll('[data-cam]'),function(e){ e.value=PLAN.camera[e.dataset.cam]; }); [].forEach.call(document.querySelectorAll('[data-room]'),function(e){ if(e.type==='checkbox') e.checked=PLAN.room[e.dataset.room]; else e.value=PLAN.room[e.dataset.room]; }); }
+function setPlan(p){ PLAN=clean(p); SEL=-1; sync(); list(); drawBoxes(); later(); }
+function pick(i){ SEL=i; list(); drawBoxes(); later(); }
+var drag=null;
+function pos(e){ var r=$('over').getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*1000, y:(e.clientY-r.top)/r.height*1000}; }
+$('over').addEventListener('pointerdown',function(e){ if(!$('boxes').checked) return; var p=pos(e), cur=PLAN.items[SEL], hit=-1, size=false;
+  if(cur && Math.abs(p.x-cur.box[3])<14 && Math.abs(p.y-cur.box[2])<24){ hit=SEL; size=true; }
+  else { var best=1e12; PLAN.items.forEach(function(it,i){ var b=it.box; if(p.x>=b[1]&&p.x<=b[3]&&p.y>=b[0]&&p.y<=b[2]){ var a=(b[3]-b[1])*(b[2]-b[0]); if(i===SEL) a*=.3; if(a<best){ best=a; hit=i; } } }); }
+  if(hit<0){ pick(-1); return; } e.preventDefault(); pick(hit); drag={p:p, b:PLAN.items[hit].box.slice(), size:size}; try{ $('over').setPointerCapture(e.pointerId); }catch(er){} });
+$('over').addEventListener('pointermove',function(e){ if(!drag||!PLAN.items[SEL]) return; var p=pos(e), dx=p.x-drag.p.x, dy=p.y-drag.p.y, b=drag.b, n;
+  if(drag.size) n=[b[0], b[1], clamp(b[2]+dy,b[0]+5,1000), clamp(b[3]+dx,b[1]+5,1000)];
+  else { dx=clamp(dx,-b[1],1000-b[3]); dy=clamp(dy,-b[0],1000-b[2]); n=[b[0]+dy,b[1]+dx,b[2]+dy,b[3]+dx]; }
+  PLAN.items[SEL].box=n; drawBoxes(); later(); });
+['pointerup','pointercancel'].forEach(function(t){ $('over').addEventListener(t,function(){ drag=null; }); });
+
+// ───── 3D 화면 마우스 조작
+var grab=null, RAY=null;
+function ray(e){ var r=$('out').getBoundingClientRect(); RAY=RAY||new T.Raycaster(); RAY.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2), CM); return RAY; }
+$('out').addEventListener('pointerdown',function(e){ if(!CM||!G||e.button!==0) return; e.preventDefault(); CM.updateMatrixWorld(); G.updateMatrixWorld(true);
+  var hit=ray(e).intersectObjects(G.children,false).filter(function(h){ return h.object.userData.it; })[0], i=hit?PLAN.items.indexOf(hit.object.userData.it):-1;
+  grab={x:e.clientX, y:e.clientY, it:null, yaw:+$('orbit').value, up:+$('lift').value};
+  if(i>-1){ var it=PLAN.items[i], wl=it.where, n=(wl==='left'||wl==='right')?new T.Vector3(1,0,0):(wl==='back'||wl==='air')?new T.Vector3(0,0,1):null;
+    grab.it=it; grab.m=(it.move||[0,0,0]).slice(); grab.at=hit.point.clone(); grab.dist=hit.distance; grab.cm=CM; grab.plane=n&&new T.Plane().setFromNormalAndCoplanarPoint(n,hit.point); pick(i); }
+  else if(SEL>-1) pick(-1);
+  try{ $('out').setPointerCapture(e.pointerId); }catch(er){} $('out').style.cursor='grabbing'; });
+$('out').addEventListener('pointermove',function(e){ if(!grab) return; var dx=e.clientX-grab.x, dy=e.clientY-grab.y; if(!grab.moved && Math.hypot(dx,dy)<4) return; grab.moved=true;
+  if(!grab.it){ $('orbit').value=clamp(grab.yaw-dx*.25,-60,60); $('lift').value=clamp(grab.up+dy*.25,0,60); return later(); }
+  var m=grab.m.slice();
+  if(grab.plane){ var to=ray(e).ray.intersectPlane(grab.plane,new T.Vector3()); if(!to) return; to.sub(grab.at); m[0]+=to.x; m[1]+=to.y; m[2]+=to.z; }
+  else { var k=grab.dist/cam().F*(W/$('out').getBoundingClientRect().width), rt=new T.Vector3(1,0,0).applyQuaternion(grab.cm.quaternion); rt.y=0; rt.normalize(); var fx=rt.z, fz=-rt.x; m[0]+=(rt.x*dx - fx*dy*2)*k; m[2]+=(rt.z*dx - fz*dy*2)*k; }
+  grab.it.move=m.map(function(v){ return Math.round(clamp(v,-30,30)*1000)/1000; }); later(); });
+['pointerup','pointercancel','lostpointercapture'].forEach(function(t){ $('out').addEventListener(t,function(){ grab=null; $('out').style.cursor=''; }); });
+$('out').addEventListener('wheel',function(e){ e.preventDefault(); ZOOM=clamp(ZOOM-Math.sign(e.deltaY)*.4, -8, Math.max(1,PLAN.room.back-1.5)); later(); },{passive:false});
+$('view').addEventListener('click',function(){ $('orbit').value=0; $('lift').value=0; ZOOM=0; later(); });
+$('home').addEventListener('click',function(){ var it=PLAN.items[SEL]; if(!it) return msg('제자리로 돌릴 물건을 먼저 고른다.'); delete it.move; later(); });
+
+// ───── 그림
+function useImage(im){ cancel(); disarm(); REF=im; var iw=im.naturalWidth||im.width||1200, ih=im.naturalHeight||im.height||400, k=Math.min(1,1600/Math.max(iw,ih)); if(Math.max(iw,ih)*k<600) k=600/Math.max(iw,ih);
+  W=Math.max(1,Math.round(iw*k)); H=Math.max(1,Math.round(ih*k)); ['ref','over'].forEach(function(id){ $(id).width=W; $(id).height=H; }); drawRef(); later(); ready(); }
+var IMGSEQ=0;
+$('img').addEventListener('change',function(){ var f=this.files[0]; if(!f) return; var n=++IMGSEQ, u=URL.createObjectURL(f), im=new Image(); cancel();
+  im.onload=function(){ if(n===IMGSEQ){ useImage(im); msg('그림을 올렸다. 「제미나이로 배치 읽기」를 누른다.'); } URL.revokeObjectURL(u); }; im.onerror=function(){ URL.revokeObjectURL(u); if(n===IMGSEQ) msg('그림을 읽지 못했다.'); }; im.src=u; this.value=''; });
+
+// ───── 제미나이
+var BASE='https://generativelanguage.googleapis.com/v1beta/';
+function ls(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
+function key(){ return ls('gmKey')||$('key').value.trim(); }
+var REQ=null, LABEL='✨ 제미나이로 배치 읽기';
+function ready(){ $('read').disabled=!!REQ || !(REF && key() && $('model').value); }
+function disarm(){ delete $('read').dataset.arm; $('read').textContent=LABEL; }
+function cancel(){ if(!REQ) return; var q=REQ; REQ=null; clearTimeout(q.timer); q.ctl.abort(); msg('읽던 요청을 취소했다.'); ready(); }
+function models(){ var k=key(), m=ls('gmModel'); if(/^(oa|cl):/.test(m)) m='';
+  $('keyrow').hidden=!!ls('gmKey'); $('keyinfo').textContent=ls('gmKey')?'사전의 「AI 연결」에 저장한 키를 쓴다. 요금(또는 무료 한도)이 그 키에서 나간다.':'';
+  if(!k){ $('model').innerHTML='<option value="">키를 넣으면 모델 목록</option>'; ready(); return; }
+  fetch(BASE+'models?pageSize=1000',{headers:{'x-goog-api-key':k}}).then(function(r){ if(!r.ok) throw new Error(r.status===400||r.status===403?'키가 올바르지 않다.':'오류 '+r.status); return r.json(); }).then(function(j){
+    var L=(j.models||[]).map(function(x){ return {id:String(x.name).replace(/^models\//,''), m:x.supportedGenerationMethods||[]}; }).filter(function(x){ return /^gemini-/.test(x.id) && x.m.indexOf('generateContent')>-1 && !/image|tts|audio|live|embed|robotics|computer/.test(x.id); }).map(function(x){ return x.id; });
+    $('model').innerHTML='<option value="">모델을 고른다</option>'+L.map(function(id){ return '<option>'+id+'</option>'; }).join(''); if(L.indexOf(m)>-1) $('model').value=m; ready(); }).catch(function(e){ msg('모델 목록을 받지 못했다. '+e.message); }); }
+function prompt(){ return 'You are a layout reader. Look at the reference picture of a place and describe where each object is, so a program can rebuild it with simple 3D parts. Do NOT output 3D coordinates.\n'+
+  'All positions are image coordinates normalized to 0-1000: box = [ymin, xmin, ymax, xmax] tightly around the visible object. For objects standing on the floor, ymax must be the point where it touches the floor.\n'+
+  'where: "floor" (stands on floor), "surface" (rests on a table/counter/shelf/barrel), "back" (on or against the back wall, including wall shelves and what faces the viewer), "left"/"right" (on a side wall), "air" (hanging).\n'+
+  'camera.horizon = y (0-1000) of the horizon / eye-level line. camera.eye = camera height in meters (usually 1.5-1.8). camera.fov = horizontal field of view in degrees.\n'+
+  'room.indoor, room.back = distance in meters to the back wall, room.left (negative) and room.right = side wall positions in meters, room.height = ceiling height. Make them consistent with the floor contact line of the walls.\n'+
+  'Part keys (use only these):\n'+Object.keys(PARTS).map(function(k){ return '- '+k+': '+PARTS[k][2]; }).join('\n')+'\n'+
+  'List the large structures first (counter, shelves, tables, doors, windows, posts, beams), then smaller objects. A row of bottles or jars is ONE item. At most 90 items. Each distinct object once.\n'+
+  'Answer with JSON only: {"camera":{"horizon":0,"eye":1.6,"fov":75},"room":{"indoor":true,"back":8,"left":-5,"right":5,"height":3.2},"items":[{"part":"counter","where":"floor","box":[520,180,860,640]}]}\n(The numbers above are only an example of the format. Use values measured from the picture.)'; }
+function addUsage(model,d){ try{ var m=d.usageMetadata; if(!m) return ''; var i=m.promptTokenCount||0, o=(m.candidatesTokenCount||0)+(m.thoughtsTokenCount||0), now=new Date(), day=now.getFullYear()+'-'+('0'+(now.getMonth()+1)).slice(-2)+'-'+('0'+now.getDate()).slice(-2);
+    var all=JSON.parse(ls('gmUsage')||'{}'), x=all[day]=all[day]||{}, r=x[model]=x[model]||{n:0,i:0,o:0,w:0,c:0,u:0}; r.n++; r.i+=i; r.o+=o; r.u++; localStorage.setItem('gmUsage',JSON.stringify(all)); return ' · 토큰 입력 '+i.toLocaleString()+' / 출력 '+o.toLocaleString(); }catch(e){ return ''; } }
+function answer(d){   // 제미나이 응답 → 설계도. 안 되는 까닭을 나눠 알린다
+  var block=d.promptFeedback&&d.promptFeedback.blockReason; if(block) throw new Error('구글이 이 요청을 막았다 ('+block+'). 다른 그림으로 해 본다.');
+  var cand=(d.candidates||[])[0]; if(!cand) throw new Error('제미나이가 답을 주지 않았다. 다시 누른다.');
+  var why=cand.finishReason||'';
+  if(why==='MAX_TOKENS') throw new Error('답이 길어서 잘렸다. 다시 누르거나 다른 모델을 고른다.');
+  if(why && why!=='STOP') throw new Error('제미나이가 답을 중간에 멈췄다 ('+why+'). 다시 누르거나 다른 그림으로 해 본다.');
+  var txt=((cand.content||{}).parts||[]).filter(function(p){ return p.text&&!p.thought; }).map(function(p){ return p.text; }).join(''), j;
+  try{ j=JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1)); }catch(e){ throw new Error('답의 글 형식이 깨졌다. 다시 누른다.'); }
+  var p=clean(j); if(!p.items.length) throw new Error('답에 쓸 수 있는 부품이 없었다. 다시 누른다.'); return p; }
+function read(){ var model=$('model').value, k=key(); if(REQ||!REF||!model||!k) return;
+  if(PLAN.items.length && $('read').dataset.arm!=='1'){ $('read').dataset.arm='1'; $('read').textContent='지금 배치가 바뀌어요 — 한 번 더'; return; }
+  disarm();
+  var c=document.createElement('canvas'); c.width=W; c.height=H; c.getContext('2d').drawImage(REF,0,0,W,H); var data=c.toDataURL('image/jpeg',.88).split(',')[1];
+  if(!data) return msg('그림을 보낼 형식으로 바꾸지 못했다. 더 작은 그림으로 해 본다.');
+  var q=REQ={ctl:new AbortController(), before:JSON.stringify(PLAN), late:false};
+  q.timer=setTimeout(function(){ q.late=true; q.ctl.abort(); },120000);
+  ready(); msg('제미나이가 그림을 읽는 중… (30초쯤)');
+  fetch(BASE+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',signal:q.ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':k},
+    body:JSON.stringify({contents:[{role:'user',parts:[{inline_data:{mime_type:'image/jpeg',data:data}},{text:prompt()}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:16000}})})
+  .then(function(r){ return r.json().catch(function(e){ if(e.name==='AbortError') throw e; return null; }).then(function(j){ if(!r.ok) throw new Error(r.status===429?'한도에 걸렸다. 잠시 뒤 다시 하거나 다른 모델을 고른다.':((j&&j.error&&j.error.message)||('오류 '+r.status)).slice(0,160)); if(!j) throw new Error('답을 읽지 못했다. 다시 누른다.'); return j; }); })
+  .then(function(d){ if(REQ!==q) return; var used=addUsage(model,d), p=answer(d);
+    if(JSON.stringify(PLAN)!==q.before && !window.confirm('읽는 동안 배치를 고쳤어요. 제미나이 결과로 바꿀까요?')) return msg('고친 배치를 그대로 두었다'+used+'.');
+    setPlan(p); msg('부품 '+p.items.length+'개를 놓았다'+used+'. 어긋난 것은 네모를 끌고, 전체가 어긋나면 눈높이 선과 벽을 조절한다.'); })
+  .catch(function(e){ if(REQ!==q) return; msg(q.late?'2분 동안 답이 없어 멈췄다. 다시 누르거나 다른 모델을 고른다.':/Failed to fetch/.test(e.message)?'구글 주소에 연결하지 못했다. 네트워크를 확인한다.':e.message); })
+  .then(function(){ clearTimeout(q.timer); if(REQ===q){ REQ=null; ready(); } }); }
+
+// ───── 단추
+$('read').addEventListener('click',read);
+$('model').addEventListener('change',ready);
+$('key').addEventListener('change',models);
+$('sel').addEventListener('change',function(){ pick(+this.value); });
+$('part').innerHTML=Object.keys(PARTS).map(function(k){ return '<option value="'+k+'">'+PARTS[k][0]+'</option>'; }).join('');
+$('part').addEventListener('change',function(){ var it=PLAN.items[SEL]; if(it){ it.part=this.value; list(); drawBoxes(); later(); } else $('where').value=PARTS[this.value][1]; });
+$('where').addEventListener('change',function(){ var it=PLAN.items[SEL]; if(it){ it.where=this.value; delete it.depth; delete it.move; later(); } });
+function full(){ if(PLAN.items.length<MAX) return false; msg('부품은 '+MAX+'개까지다. 안 쓰는 것을 지운다.'); return true; }
+$('add').addEventListener('click',function(){ if(full()) return; var k=$('part').value; PLAN.items.push({part:k, where:SEL<0?$('where').value:PARTS[k][1], box:[550,450,800,550]}); pick(PLAN.items.length-1); });
+$('dup').addEventListener('click',function(){ var it=PLAN.items[SEL]; if(!it) return msg('복제할 부품을 먼저 고른다.'); if(full()) return; var q=JSON.parse(JSON.stringify(it)), dx=Math.min(40,1000-q.box[3]); q.box[1]+=dx; q.box[3]+=dx; PLAN.items.push(q); pick(PLAN.items.length-1); });
+$('del').addEventListener('click',function(){ if(!PLAN.items[SEL]) return msg('지울 부품을 먼저 고른다.'); PLAN.items.splice(SEL,1); pick(-1); });
+$('boxes').addEventListener('change',drawBoxes);
+[].forEach.call(document.querySelectorAll('[data-cam]'),function(e){ e.addEventListener('input',function(){ PLAN.camera[e.dataset.cam]=+e.value; drawBoxes(); later(); }); });
+[].forEach.call(document.querySelectorAll('[data-room]'),function(e){ e.addEventListener('input',function(){ PLAN.room[e.dataset.room]=e.type==='checkbox'?e.checked:+e.value; later(); }); });
+$('orbit').addEventListener('input',later); $('lift').addEventListener('input',later);
+$('gray').addEventListener('click',function(){ GRAY=!GRAY; Object.keys(MC).forEach(function(k){ MC[k].dispose(); }); MC={}; later(); });
+function dl(name,url){ var a=document.createElement('a'); a.download=name; a.href=url; document.body.appendChild(a); a.click(); a.remove(); }
+$('png').addEventListener('click',function(){ if(SEL>-1) pick(-1); render(); dl('배경.png',$('out').toDataURL('image/png')); });
+$('save').addEventListener('click',function(){ var u=URL.createObjectURL(new Blob([JSON.stringify(PLAN,null,1)],{type:'application/json'})); dl('배경-설계도.json',u); setTimeout(function(){ URL.revokeObjectURL(u); },2000); });
+function takePlan(t){ var j=JSON.parse(t); if(!j||!Array.isArray(j.items)) throw new Error('items 목록이 없다'); var p=clean(j); if(j.items.length&&!p.items.length) throw new Error('쓸 수 있는 부품이 하나도 없다'); cancel(); disarm(); DIRTY=false; setPlan(p); var cut=j.items.length-p.items.length; return cut>0?' 쓸 수 없는 부품 '+cut+'개는 뺐다.':''; }
+$('load').addEventListener('change',function(){ var f=this.files[0]; this.value=''; if(!f) return; if(f.size>1e6) return msg('설계도 파일이 너무 크다.'); f.text().then(function(t){ try{ msg('설계도를 불러왔다.'+takePlan(t)); }catch(e){ msg('설계도 파일이 아니다: '+e.message); } }); });
+$('json').addEventListener('input',function(){ DIRTY=true; $('revert').hidden=false; });
+$('apply').addEventListener('click',function(){ try{ msg('적용했다.'+takePlan($('json').value)); }catch(e){ msg('글 형식이 맞지 않는다: '+e.message); } });
+$('revert').addEventListener('click',function(){ DIRTY=false; showJson(); msg('고친 글을 버렸다.'); });
+
+var saved=null; try{ saved=JSON.parse(ls('bgMakerPlan')||'null'); }catch(e){}
+window.bgMaker={set:setPlan, get:function(){ return PLAN; }, image:useImage};
+drawRef(); setPlan(saved||DEF); models();
+})();
+</script>
+</body>
+</html>
