@@ -15493,6 +15493,16 @@ function c3AutoRules(note){
   setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
   save(); renderAll(); stat((note||'')+'3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. 어색한 컷은 눌러서 바꾼다.');
 }
+// AI가 고른 배경·자리 순서·자세·표정을 컷에 넣는다. 목록에 없는 값은 버린다. 직접 고른 배경(setAi 없는 c.set)은 그대로
+function c3Stage(c, x){
+  var sk=String(x.set||''); if(sk && (!c.set || c.setAi) && (sk==='none' || D3_SETS.some(function(q){ return q[0]===sk; }))){ c.set=sk; c.setAi=1; }
+  var have=ctWho(c).concat(c.who||[]).filter(function(n,i,a){ return n && n!=='?' && a.indexOf(n)===i; }), got=(Array.isArray(x.who)?x.who:[]).filter(function(w,i,a){ return w && have.indexOf(w.name)>-1 && a.findIndex(function(q){ return q&&q.name===w.name; })===i; });
+  if(!got.length) return;
+  c.who=got.map(function(w){ return w.name; }).concat(have.filter(function(n){ return !got.some(function(w){ return w.name===n; }); }));
+  c.wp=Object.assign({}, c.wp||{});
+  got.forEach(function(w){ var o=Object.assign({}, c.wp[w.name]||{}); delete o.pose; delete o.emo; delete o.face; delete o.pa;
+    if(w.pose && POSE3[w.pose]) o.pose=w.pose; if(w.emo && D3_EMO_KO.some(function(q){ return q[0]===w.emo; })) o.emo=w.emo; c.wp[w.name]=o; });
+}
 function c3AutoApply(redo){
   if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
   if(window.__c3Busy) return stat('AI가 3D 구도를 고르는 중이다. 끝난 뒤 다시 누른다.');
@@ -15512,7 +15522,7 @@ function c3AutoApply(redo){
     return stat('넣을 컷이 없다 — '+(rs.join(' · ')||'컷이 없다')+'.'+(why.s3&&!redo?' 구도가 있는 컷을 바꾸려면 「🔁 구도 다시 고르기」를 누른다.':'')+(why.scr||why.who?' (화면 글과 인물이 있는 컷에만 넣는다)':'')); }
   window.__c3Busy=1; var btns=['ct-c3auto'].map(function(i){ return document.getElementById(i); }).filter(Boolean), btxt=btns.map(function(b){ return b.textContent; }), lastErr='';
   var bset=function(t){ btns.forEach(function(b){ b.disabled=true; b.textContent=t; }); }; bset('⏳ AI가 고르는 중… (0/'+T.length+'컷)');
-  var SYS3='당신은 웹툰 콘티 연출가다. 컷마다 후보 3D 구도 중 그 컷의 화면 글·대사·인물 수에 가장 어울리는 하나를 고른다. 줄거리·장면(장소·분위기)·앞뒤 컷의 사건과 감정의 흐름, 컷에 나오는 인물을 모두 고려하고, 앞뒤 컷과 시선·거리의 흐름이 이어지게 하고, 가까운 컷에서 같은 구도를 되풀이하지 않는다. 글에 없는 무기·마법·소품이 든 구도는 고르지 않는다. JSON만 답한다.';
+  var SYS3='당신은 웹툰 콘티 연출가다. 컷마다 후보 3D 구도 하나, 배경, 구도의 자리마다 설 인물, 인물마다의 자세와 표정을 주어진 목록 안에서 고른다. 화면 글·대사에 적힌 상황과 다르면 안 된다. 줄거리·장면(장소·분위기)·앞뒤 컷의 사건과 감정의 흐름, 컷에 나오는 인물을 모두 고려하고, 앞뒤 컷과 시선·거리의 흐름이 이어지게 하고, 가까운 컷에서 같은 구도를 되풀이하지 않는다. 글에 없는 무기·마법·소품이 든 구도는 고르지 않는다. JSON만 답한다.';
   var finish=function(){ window.__c3Busy=0; btns.forEach(function(b,i){ b.disabled=false; b.textContent=btxt[i]; }); if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
     if(!done) return stat('넣을 컷이 없다.');
     setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
@@ -15522,21 +15532,23 @@ function c3AutoApply(redo){
     var part=T.slice(i,i+CH); stat('AI가 3D 구도를 고르는 중… ('+Math.min(i+CH,T.length)+'/'+T.length+'컷)'); bset('⏳ AI가 고르는 중… ('+i+'/'+T.length+'컷 끝남)');
     var txt=part.map(function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', ');
       var sc0=null; try{ sc0=scenesFor(c.n,c.n)[0]; }catch(er){} var pv=B.cuts[c.n-2], nx=B.cuts[c.n];
-      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):''); }).join('\n'); }).join('\n');
+      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):'')+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); }).join('\n');
+    var VOC='[배경 키]\nnone(없음), '+D3_SETS.map(function(x){ return x[0]+'('+x[1]+')'; }).join(', ')+'\n[표정 키]\n'+D3_EMO_KO.map(function(x){ return (x[0]||'""')+'('+x[1]+')'; }).join(', ')+'\n[자세 이름 — 이 안에서만]\n'+Object.keys(POSE3).filter(function(k){ return !/^모캡/.test(k); }).join(', ');
     var prevTxt=T.slice(Math.max(0,i-3),i).map(function(t){ return t.c.n+'번 → '+(t.c.s3||''); }).join(', ');
-    return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n[컷과 후보]\n'+txt+'\n\n컷마다 후보 번호 하나를 고른다. 형식: [{"n":컷번호,"pick":후보번호}] — 위 컷 번호를 빠짐없이.', 1500, {json:true, temperature:0.3}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
+    return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 같은 장면의 이어지는 컷에서는 두 사람의 화면 왼쪽·오른쪽 자리를 뒤집지 않는다(바로 앞 컷의 순서를 따른다).\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
       var j=[]; if(aiIsErr(r)) lastErr=String(r).slice(0,70); else { try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){ lastErr='응답을 읽지 못했다'; } }
-      var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=+x.pick; });
-      part.forEach(function(t){ var pk=by[t.c.n], ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); });
+      var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
+      part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok) c3Stage(t.c, x); });
       return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
   run(0);
 }
 document.addEventListener('click', function(e){ var pn=e.target.closest&&e.target.closest('[data-pin3]'); if(pn){ var pc=B&&B.cuts&&B.cuts[+pn.dataset.pin3-1]; if(pc){ if(pc.s3lock) delete pc.s3lock; else pc.s3lock=1; save(); try{ renderScenes(); }catch(er){ renderAll(); } stat(pc.s3lock?(pc.n||pn.dataset.pin3)+'번 컷 구도를 고정했다. 자동으로 바뀌지 않는다.':(pc.n||pn.dataset.pin3)+'번 컷 고정을 풀었다.'); } return; }
   var t=e.target.closest&&e.target.closest('#ct-c3auto'); if(!t) return;
+  var after=function(){ var n=0; (function wait(){ if(window.__c3Busy && n++<600) return setTimeout(wait,500); try{ panelAI(); }catch(er){} })(); };
   var has=(B&&B.cuts||[]).filter(function(c){ return c.s3 && !c.s3lock && !c.art && !c.comicArt; }).length;
-  if(!has) return c3AutoApply(true);
+  if(!has){ c3AutoApply(true); return after(); }
   if(t.dataset.arm!=='1'){ t.dataset.arm='1'; t.dataset.txt=t.dataset.txt||t.textContent; t.textContent='구도가 있는 컷 '+has+'개도 새로 골라요(📌 고정한 컷은 그대로) — 한 번 더'; setTimeout(function(){ if(t.dataset.arm){ delete t.dataset.arm; t.textContent=t.dataset.txt; } }, 6000); return; }
-  delete t.dataset.arm; t.textContent=t.dataset.txt||t.textContent; c3AutoApply(true); });
+  delete t.dataset.arm; t.textContent=t.dataset.txt||t.textContent; c3AutoApply(true); after(); });
 // ----- 3D 장면 -----
 function c3Objects(sc, list){
   var M=D3.M, box=function(par,w,h,d,x,y,z,m){ return d3Box(par, m||M.bg, w,h,d, x, y+h/2, z, true); };
@@ -16194,13 +16206,13 @@ function draw3d(D, kind){
   if(!d3Ready() || !d3Want(D.cv)) return false;
   var T=window.THREE, R=D3.R, w=D.w, h=D.h, o=D.opt, k=o.k||'ms', S=D3_SHOT[k]||D3_SHOT.ms, cast=D.cast||[];
   var dpr=Math.min(D.dpr||1, 1.6), W=Math.max(2,Math.round(w*dpr)), H=Math.max(2,Math.round(h*dpr)); if(W>1500){ H=Math.round(H*1500/W); W=1500; }
-  var setK=d3SetOf(o), md=d3Mood(o), seed=+o.seed||1, stage=o.stage3d?JSON.parse(o.stage3d):[];
-  var sc=new T.Scene(); sc.background=new T.Color(md.night?0x575652:(D.c.paper||'#f6f3ec'));
+  var setK=D.bgOn?'':d3SetOf(o), md=d3Mood(o), seed=+o.seed||1, stage=o.stage3d?JSON.parse(o.stage3d):[];
+  var sc=new T.Scene(); sc.background=D.bgOn?null:new T.Color(md.night?0x575652:(D.c.paper||'#f6f3ec'));
   var L=D3.L; L.hemi.intensity=md.night?.75:1.5; L.sun.intensity=md.night?.95:(md.rain?1.7:2.4); sc.add(L.hemi); sc.add(L.sun); sc.add(L.sun.target);
   var fov=30, cam=new T.PerspectiveCamera(fov, w/h, .02, 300), d=S.vh/(2*Math.tan(fov*D3_DEG/2)), cy=S.cy, aspect=w/h, vw=S.vh*aspect;
   var ang=o.ang||'', pz=o.pz?String(o.pz).split('|'):[], wide=/^(els|ls|fs|stand|crowd|frame|empty|bird|high|low)$/.test(kind)||/^(els|ls|fs|stand|crowd|frame|empty)$/.test(k);
   if(setK) d3Set(sc, setK, seed, wide);
-  else if(!o.nolabel || o.scene3){ d3Floor(sc, D3.M.bg, 60, 60, 0, -10); if(wide && !o.scene3) d3Grid(sc, 'plain', 40, 40, 1, .003, 0, -10); }   // 장소를 모르면 바닥만(그림자 받기) — 초상화(nolabel)는 빈 종이
+  else if(!D.bgOn && (!o.nolabel || o.scene3)){ d3Floor(sc, D3.M.bg, 60, 60, 0, -10); if(wide && !o.scene3) d3Grid(sc, 'plain', 40, 40, 1, .003, 0, -10); }   // 장소를 모르면 바닥만(그림자 받기) — 초상화(nolabel)는 빈 종이
   var figs=[], who=function(i){ return cast[i]||null; };
   function add(i, x, z, yaw, poseDef){ return addC(who(i), i, x, z, yaw, poseDef); }
   function addC(c, i, x, z, yaw, poseDef, staged){
@@ -16245,7 +16257,7 @@ function draw3d(D, kind){
   else { if(cast.length>=2 && /^(ms|fs|ls|bs)$/.test(k)){ add(0, xf(0,.32), 0, 35); add(1, xf(1,.68), 0, -35); }
     else { var x0=o.x!=null?+o.x:.5, F1=add(0, (x0-.5)*vw*.9, 0, x0<.45?22:(x0>.55?-22:0)), P1=POSE3[(F1.c&&F1.c.pose)||((F1.c&&F1.c.look)||{}).pose||pz[0]||'']; if(P1 && P1.dy && /^(fs|ls|ms)$/.test(k)) dyS=P1.dy*(k==='ms'?.6:.8); } }
   if(k==='frame' && !SC){ [-1,1].forEach(function(s){ d3Mesh(D3.G.box, D3.M.bg, .14, 2.3, .14, sc, s*.75, 1.15, .9); }); d3Mesh(D3.G.box, D3.M.bg, 1.64, .14, .14, sc, 0, 2.3, .9); }
-  if(!setK && !SC && (k==='els' || k==='empty' || (k==='ls' && !cast.length))){ for(var b=0;b<7;b++){ var bh=1.5+((b*29)%5)*1.1; d3Box(sc, D3.M.bg, 1.6+((b*13)%3)*.6, bh, 1.4, (b-3)*3.2, bh/2, -9-((b*17)%3)*3); } }
+  if(!setK && !D.bgOn && !SC && (k==='els' || k==='empty' || (k==='ls' && !cast.length))){ for(var b=0;b<7;b++){ var bh=1.5+((b*29)%5)*1.1; d3Box(sc, D3.M.bg, 1.6+((b*13)%3)*.6, bh, 1.4, (b-3)*3.2, bh/2, -9-((b*17)%3)*3); } }
   if(stage.length) d3StageObjects(sc,stage);
   // 카메라: 샷·앵글이 정한 자리 → 돌림(c.cam: 좌우 y°, 위아래 p°, 거리 배수 d)
   var tgt=new T.Vector3();
@@ -16542,10 +16554,14 @@ function drawCv(cv){
   if(o.ang==='low' && /^(fs|ls|els)$/.test(k)) kind='low';
   D.tagQ=[];   // 이름표는 말풍선을 놓은 뒤에
   var did3=false;
-  if(d3Want(cv)){ if(!D3.st) d3Load();
+  var bgIm=o.bgid?bgImg(o.bgid, cv):null; D.bgOn=!!bgIm;
+  if(bgIm){ var kk=Math.max(w/bgIm.naturalWidth, D.h/bgIm.naturalHeight), bw=bgIm.naturalWidth*kk, bh=bgIm.naturalHeight*kk; ctx.save(); ctx.globalAlpha=.85; ctx.drawImage(bgIm, (w-bw)/2, (D.h-bh)/2, bw, bh); ctx.restore(); }
+  var isPanel=false; if(o.panel && window.__panel){ try{ isPanel=window.__panel.draw(D, o.panel, o.panelt); }catch(e){ window.__ctErr=(window.__ctErr||[]).concat('panel '+String(e&&e.stack||e).slice(0,300)).slice(-20); } }
+  if(!isPanel && d3Want(cv)){ if(!D3.st) d3Load();
     if(d3Ready()){ try{ did3=draw3d(D, kind); D3.err=0; }catch(e){ did3=false; D3.err++; window.__ctErr=(window.__ctErr||[]).concat('3d '+String(e&&e.stack||e).slice(0,300)).slice(-20);
       if(D3.err>4){ D3.st=-1; try{ stat('3D 인형 그림에 오류가 계속 나서 선 그림으로 돌아간다.'); }catch(er){} } } } }
-  if(!did3 && o.scene3) label(D, w/2, h/2, D3.st<0?'3D 그림을 쓸 수 없다':'3D 불러오는 중…', D.c.note, 'center');
+  if(isPanel){}
+  else if(!did3 && o.scene3) label(D, w/2, h/2, D3.st<0?'3D 그림을 쓸 수 없다':'3D 불러오는 중…', D.c.note, 'center');
   else if(!did3) try{ (K[kind]||K.ms).draw(D); }catch(e){ window.__ctErr=(window.__ctErr||[]).concat(String(e&&e.stack||e).slice(0,300)).slice(-20); }   // 그림 오류는 숨기되 시험에서 볼 수 있게
   if(o.focus) focusLines(D);
   if(o.flash){ ctx.save(); ctx.globalAlpha=.09; ctx.fillStyle=D.c.ink; ctx.fillRect(0,0,w,h); ctx.restore(); }
@@ -16582,6 +16598,45 @@ function cvFor(c){
   if(ro) ro.observe(cv); else setTimeout(function(){ queue(cv); },0);
   return cv;
 }
+// 칸 종류(2026-12-01): c.pic = ''(자동) · 'people'(인물 칸) · __panel 키. 자동은 3D 구도가 없는 인서트·빈 컷·인물 없는 컷에서 화면 글로 고른다
+function picOf(c){ var P=window.__panel; if(!P||!c) return ''; if(c.pic) return (c.pic!=='people'&&P.name(c.pic))?c.pic:''; if(c.s3 || (c.stage3d&&c.stage3d.length)) return '';
+  var t=String(c.scr||''); if(!t) return '';
+  if(c.k==='insert') return P.detect(t,['부분','사물','연출'])||P.detect(t)||'hand';
+  if(c.k==='empty') return P.detect(t);   // 못 찾으면 장소 배경 그대로
+  var w=[]; try{ w=whoOf(c); }catch(e){} return w.length?'':P.detect(t,['사물','공간','연출']); }
+function panelPrompt(c){ var k=picOf(c); return k?'이 칸은 인물 얼굴·전신 없이 「'+window.__panel.name(k)+'」만 크게 그린다(화면 글의 내용을 따른다)':''; }
+// AI가 인서트·빈 컷·인물 없는 컷의 칸 종류를 고른다. 직접 고른 것(picAi 없는 c.pic)·📌 고정 컷은 그대로
+function panelAI(){ var P=window.__panel; if(!P||!B||!B.cuts||!aiReady()) return; var bid=B;
+  var T=B.cuts.filter(function(c){ if(c.s3lock||c.art||c.comicArt||(c.pic&&!c.picAi)||!String(c.scr||'').trim()) return false; if(c.k==='insert'||c.k==='empty') return true; var w=[]; try{ w=whoOf(c); }catch(e){} return !w.length; }).slice(0,60);
+  if(!T.length) return;
+  stat('인물이 없는 칸 '+T.length+'개의 종류를 AI가 고르는 중…');
+  aiAsk('당신은 만화 콘티 연출가다. 인물 얼굴·전신이 중심이 아닌 칸마다, 화면 글에서 독자에게 보여 줄 것에 가장 맞는 칸 종류 키를 목록에서 고른다. 맞는 것이 없으면 ""(장소 배경). JSON만 답한다.',
+    '[칸 종류 키]\n'+P.list.map(function(p){ return p.id+'('+p.name+')'; }).join(', ')+'\n\n[컷]\n'+T.map(function(c){ return c.n+'번 | '+(c.k||'')+' | '+String(c.scr).slice(0,100); }).join('\n')+'\n\n형식: [{"n":컷번호,"pic":"키"}]', 3000, {json:true, temperature:0.2}).then(function(r){
+    if(B!==bid) return; if(aiIsErr(r)) return stat('칸 종류는 화면 글로 자동 선택했다. AI 오류: '+String(r).slice(0,60));
+    var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(e){ return; }
+    var n=0; (Array.isArray(j)?j:[]).forEach(function(x){ var c=x&&B.cuts[+x.n-1]; if(!c || T.indexOf(c)<0 || !P.name(x.pic)) return; c.pic=x.pic; c.picAi=1; n++; });
+    if(n){ save(); renderAll(); stat('인물이 없는 칸 '+n+'개의 종류도 골랐다. 어색한 칸은 눌러서 「칸 그림」에서 바꾼다.'); } }); }
+// 에셋 배경(2026-12-01): c.bga = ''(장소 이름으로 자동) · 'none' · 에셋 id. 자동은 장소 이름의 낱말(교실·카페…)이 에셋 이름에 있을 때, 눈높이 컷에만(부감은 「위」 그림만)
+var BG_GENERIC=/^(배경|내부|외부|풍경|정면|측면|그림|장면|위에서|본|쪽|안|밖|배치|뒤쪽)$/;
+function bgAsset(c, pl){ var A=window.__bgAssets; if(!A||!c||c.bga==='none') return null; A.load(); var L=A.list();
+  if(c.bga) return L.filter(function(x){ return x.id===c.bga; })[0]||null;
+  if(c.k==='insert') return null; var x0=null; try{ x0=sceneOfCut(c.n); }catch(e){}
+  var where=[pl&&pl.place, x0&&x0.place, x0&&x0.name].filter(Boolean).join(' '), scr=String(c.scr||''); if(!where && c.k==='empty') where=scr; if(!where) return null;
+  var up=/^(high|bird)$/.test(c.ang||'')||c.k==='bird', low=c.ang==='low', best=null, bs=0;
+  L.forEach(function(x){ var core=x.name.replace(/[(（][^)）]*[)）]/g,' '), hit=core.split(/[\s·,_\-0-9]+/).filter(function(w){ return w.length>=2 && !BG_GENERIC.test(w) && where.indexOf(w)>-1; }); if(!hit.length) return;
+    var top=/위에서|부감|top/i.test(x.name); if(top!==up || low) return;
+    var s=10+hit.join('').length+(x.mine?20:0);
+    if(/창/.test(x.name) && /창가|창문|창밖/.test(scr)) s+=8; else if(/창/.test(x.name)) s-=2;
+    if(/교탁|뒤/.test(x.name)) s+=/교탁|뒷자리|뒤쪽/.test(scr)?8:-3;
+    if(/45/.test(x.name)) s+=/^(two|ots|ms)$/.test(c.k||'')?3:0;
+    if(/정면/.test(x.name)) s+=2;
+    if(s>bs){ bs=s; best=x; } });
+  return best; }
+var BGIMG={};
+function bgImg(id, cv){ var A=window.__bgAssets; if(!A) return null; var x=A.list().filter(function(q){ return q.id===id; })[0]; if(!x) return null; var u=x.url(); if(!u) return null; var I=BGIMG[u];
+  if(!I){ I=BGIMG[u]={im:new Image(), ok:0, wait:[]}; I.im.onload=function(){ I.ok=1; I.wait.forEach(function(q){ if(q.isConnected) queue(q); }); I.wait=[]; }; I.im.onerror=function(){ I.ok=-1; }; I.im.src=u; }
+  if(I.ok===1) return I.im; if(!I.ok && I.wait.indexOf(cv)<0) I.wait.push(cv); return null; }
+document.addEventListener('bg-assets-ready', function(){ try{ if(B&&B.cuts&&B.cuts.length) renderAll(); }catch(e){} });
 // 컷 → 그림 칸 data-* (콘티 칸·베스트컷이 같이 쓴다). 인물마다 자리 x가 다 있으면 data-pos
 // 화면 글(없으면 컷 역할)에서 자세 짐작 — 앞의 것이 먼저. 이름 뒤 12자 안에 있으면 그 사람의 자세
 var POSE_RULES=[['날아가며 맞음',/날아가|튕겨 나|나가떨어|날려 간/],['날아차기',/날아차|날라차|공중 발차기/],['점프 베기',/뛰어올라 베|뛰어올라.{0,4}내려 벤/],['회전 베기',/돌며 베|회전.{0,3}베/],['내려찍기',/내려찍|내리찍|내려친/],
@@ -16637,11 +16692,15 @@ function cutData(cv,c){
     cv.dataset.bph='1';
   }
   var wl=whoOf(c); if(wl.length) cv.dataset.who=JSON.stringify(wl);
+  var pic=picOf(c), bg=bgAsset(c, pp);
+  if(bg && pic && !c.pic && pic==='room') pic='';   // 맞는 에셋 배경이 있으면 선으로 그린 공간 대신
+  if(bg && (!pic || c.bga)) cv.dataset.bgid=bg.id;
+  if(pic){ cv.dataset.panel=pic; cv.dataset.panelt=String(c.scr||''); delete cv.dataset.who; }
   try{ if(c.n && B && B.cuts){ var sg=stgData(c, wl); if(sg) cv.dataset.stg=JSON.stringify(sg); } }catch(e){}   // 3D: 장면 인물 모두 세우기
   var pz=autoPoses(c, wl); if(pz.some(Boolean)) cv.dataset.pz=pz.join('|');   // 정하지 않은 사람의 자세(화면 글에서)
   if(wl.length && wl.every(function(w){ return w.x!=null; })) cv.dataset.pos=JSON.stringify(wl.map(function(w){ return w.x; }));
   var C3E=c.s3 && typeof C3_BY==='object' && C3_BY && C3_BY[c.s3];
-  if(C3E){ cv.dataset.scene3=c3Data(C3E); cv.dataset.style='3d'; cv.dataset.set=c.set||'none'; if(c.s3m) cv.dataset.mir='1'; ['ang','stg','pos','hs','shock'].forEach(function(q){ delete cv.dataset[q]; }); }   // 3D 구도 도감 장면
+  if(C3E && !pic){ cv.dataset.scene3=c3Data(C3E); cv.dataset.style='3d'; cv.dataset.set=c.set||((C3E.o&&C3E.o.length)?'none':'auto'); if(c.s3m) cv.dataset.mir='1'; ['ang','stg','pos','hs','shock'].forEach(function(q){ delete cv.dataset[q]; }); }   // 3D 구도 도감 장면
   return cv;
 }
 
@@ -17752,9 +17811,9 @@ function ctPagePrompt(x, idx, tot){
     (bgOf(x)?bgLine(x):'')+(AIP?(bgOf(x)?'':'Setting: '+(AIP.setting||'')+'\n')+'Lighting & mood: '+(AIP.light||'')+'\n':'')+
     '\nPANELS:\n'+cuts.map(function(c,i){ var ap=AIP&&(AIP.panels||[]).filter(function(q){ return +q.n===c.n; })[0];
       if(ap){ var sh2=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an2=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], fc=ap.faces||{};
-        return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh2?sh2[1]:'medium shot')+(an2&&an2[0]?', '+an2[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(ap.see||'')+(ap.staging&&!c.s3?' | Staging: '+ap.staging:'')+
+        return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+(panelPrompt(c)?'['+panelPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh2?sh2[1]:'medium shot')+(an2&&an2[0]?', '+an2[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(ap.see||'')+(ap.staging&&!c.s3?' | Staging: '+ap.staging:'')+
           (Object.keys(fc).length?' | Faces: '+Object.keys(fc).map(function(k){ return k+' '+fc[k]; }).join('; '):'')+(ap.emph?' | Emphasis: '+ap.emph:''); } var sh=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], w=ctWho(c);
-      return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(c.scr||c.hint)+
+      return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+(panelPrompt(c)?'['+panelPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(c.scr||c.hint)+
         (w.length?' ['+w.join(', ')+']':'')+(c.line?' (mood: '+String(c.line).replace(/\n/g,' / ')+')':''); }).join('\n');
 }
 function ctAllPages(){ var L=sceneList(); if(!L.length && B && B.cuts.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -18894,6 +18953,8 @@ function openEdit(f,show3d){
     '<div class="ct-nrow"><label>나레이션 <textarea class="ct-ni" rows="1" placeholder="예: 그날 이후, 우리는 말을 하지 않았다."></textarea></label>'+
     '<label>위치 <select class="ct-np"><option value="top">위</option><option value="bottom">아래</option><option value="between">컷 사이</option></select></label></div>'+
     '<div class="ct-c3"><label>3D 구도 <select class="ct-s3">'+c3Opts(c.s3||'')+'</select></label><label><input type="checkbox" class="ct-s3m"'+(c.s3m?' checked':'')+'>좌우 반전</label><button class="chip ct-s3rec" type="button">화면 글로 추천</button><a class="small" href="#poses">그림으로 고르기</a><div class="ct-s3list"></div></div>'+
+    '<div class="ct-cdfx"><label>칸 그림 (인물 말고 사물·공간·연출) <select class="ct-pic"><option value="">자동 (화면 글에서)</option><option value="people"'+(c.pic==='people'?' selected':'')+'>인물 칸</option>'+(window.__panel?['부분','사물','공간','연출'].map(function(g){ return '<optgroup label="'+g+'">'+window.__panel.list.filter(function(p){ return p.group===g; }).map(function(p){ return '<option value="'+p.id+'"'+(c.pic===p.id?' selected':'')+'>'+p.name+'</option>'; }).join('')+'</optgroup>'; }).join(''):'')+'</select></label></div>'+
+    '<div class="ct-cdfx"><label>에셋 배경 <select class="ct-bga"><option value="">자동 (장소 이름이 맞으면)</option><option value="none"'+(c.bga==='none'?' selected':'')+'>쓰지 않음</option>'+(window.__bgAssets?window.__bgAssets.list().map(function(x){ return '<option value="'+cesc(x.id)+'"'+(c.bga===x.id?' selected':'')+'>'+cesc(x.name)+(x.mine?' (내 에셋)':'')+'</option>'; }).join(''):'')+'</select></label><p class="small">「저장소 → 에셋 모음」에 배경을 담고 이름에 장소(카페, 옥상…)를 넣으면 자동으로 쓴다.</p></div>'+
     '<div class="ct-cdfx"><label>한 칸 연출 (효과선·기호·빛·말풍선) <select class="ct-cd">'+cdfxOpts(c.cdfx||'')+'</select></label><canvas class="cd-cv" role="img" aria-label="한 칸 연출 그림" hidden></canvas><p class="small ct-cdt"></p></div>'+
     (enable3d?'<div class="ct-3d"><label>3D 배경 <select class="ct-set"><option value="">자동 (장소에서)</option><option value="none">없음</option>'+D3_SETS.map(function(x){ return '<option value="'+x[0]+'"'+(c.set===x[0]?' selected':'')+'>'+x[1]+'</option>'; }).join('')+'</select></label>'+
       '<label>대화 컷 <select class="ct-ots"><option value="">자동</option><option value="1">어깨 너머로</option><option value="0">일반</option></select></label>'+
@@ -18993,6 +19054,8 @@ function openEdit(f,show3d){
     if(Object.keys(wp).length) c.wp=wp; else delete c.wp;
     var dy=+ed.querySelector('.ct-dyn').value||0; if(dy) c.dyn=dy; else delete c.dyn;
     var cdv=ed.querySelector('.ct-cd').value; if(cdv) c.cdfx=cdv; else delete c.cdfx;
+    var pv=ed.querySelector('.ct-pic'); if(pv && pv.value!==(c.pic||'')){ if(pv.value) c.pic=pv.value; else delete c.pic; delete c.picAi; }
+    var bv=ed.querySelector('.ct-bga'); if(bv){ if(bv.value) c.bga=bv.value; else delete c.bga; }
     var s3v=ed.querySelector('.ct-s3').value; if(s3v){ c.s3=s3v; c.use3d=1; if(ed.querySelector('.ct-s3m').checked) c.s3m=1; else delete c.s3m; } else { delete c.s3; delete c.s3m; }
     var sz=ed.querySelector('.ct-sz').value, uu=ed.querySelector('.ct-use').value; if(sz) c.size=sz; else delete c.size;
     var gq=ed.querySelector('.ct-gap'); if(gq){ if(gq.value==='') delete c.gap; else c.gap=+gq.value; }
@@ -26594,6 +26657,54 @@ var CUT_LAYOUT=[
    D.rc.line(x,y+h*.95,x+w,y+h*.95,D.ink()); fig(D,x+w*.5,y+h*.89,h*.06,{back:true}); }]], post:function(D,A){ arrowDown(D,A.x+A.w+8,A.y+A.h*.1,A.y+A.h*.85,''); }}}
 ];
 
+/* ---------- 칸 종류(2026-12-01): 인물이 아닌 칸 — 부분·사물·공간·연출. 콘티 그림(drawCv)이 부른다. [키, 이름, 갈래, 화면 글에서 찾는 말, 그림] ---------- */
+function pkQuote(t){ var m=String(t||'').match(/[「『"“'‘]([^」』"”'’]{1,24})[」』"”'’]/); return m?m[1]:''; }
+function pkBox(D,R){ return {cx:R.x+R.w*.5, cy:R.y+R.h*.52, s:Math.min(R.w,R.h)*.5}; }
+function pkDark(D,R){ fillR(D,R.x,R.y,R.w,R.h,D.c.ink); }
+function pkTable(D,R,y){ D.rc.line(R.x,R.y+R.h*y,R.x+R.w,R.y+R.h*y,D.thin()); }
+var PANELS=[
+ ['phone','휴대폰 화면','사물',/휴대폰|핸드폰|스마트폰|폰 화면|문자|메시지|알림|카톡|통화 화면|부재중/,function(D,R,t){ var b=pkBox(D,R), s=b.s*1.5, q=pkQuote(t); D.rc.rectangle(b.cx-s*.3,b.cy-s*.55,s*.6,s*1.1,S(D,{strokeWidth:2*D.sw})); D.rc.rectangle(b.cx-s*.25,b.cy-s*.46,s*.5,s*.86,D.thin()); if(q){ D.rc.rectangle(b.cx-s*.22,b.cy-s*.16,s*.44,s*.22,D.thin({fill:D.c.paper2,fillStyle:'solid'})); txt(D,b.cx,b.cy-s*.05,q.slice(0,10),{size:Math.max(9,Math.round(s*.07))}); } else { for(var i=0;i<3;i++) D.rc.line(b.cx-s*.18,b.cy-s*.2+i*s*.14,b.cx+s*(i===2?.02:.18),b.cy-s*.2+i*s*.14,D.thin()); } hand(D,b.cx+s*.3,b.cy+s*.28,s*.5,1); }],
+ ['letter','편지·쪽지·서류','사물',/편지|쪽지|메모지|봉투|서류|문서|계약서|성적표|고지서|초대장/,function(D,R,t){ var b=pkBox(D,R), s=b.s*1.6, q=pkQuote(t); D.rc.rectangle(b.cx-s*.42,b.cy-s*.5,s*.84,s,S(D,{strokeWidth:1.6*D.sw})); for(var i=0;i<6;i++) D.rc.line(b.cx-s*.32,b.cy-s*.32+i*s*.12,b.cx+s*(i===5?0:.32),b.cy-s*.32+i*s*.12,D.thin({stroke:D.c.ink3})); if(q){ D.rc.rectangle(b.cx-s*.36,b.cy-s*.08,s*.72,s*.16,D.ink({fill:D.c.paper,fillStyle:'solid',stroke:'none'})); txt(D,b.cx,b.cy,q,{size:Math.max(10,Math.round(s*.08)),serif:true}); } hand(D,b.cx+s*.42,b.cy+s*.38,s*.45,1); }],
+ ['eye','눈 클로즈업','부분',/눈동자|눈빛|두 눈|눈을 (크게|번쩍|부릅|가늘)|동공|눈 클로즈/,function(D,R){ CT.eye({lv:1})(D,R); }],
+ ['mouth','입 클로즈업','부분',/입술|입가|입꼬리|이를 악|입을 (벌|다문|달싹)/,function(D,R,t){ var b=pkBox(D,R), s=b.s*1.4, grin=/웃|입꼬리/.test(t); D.rc.path('M '+(b.cx-s*.5)+' '+b.cy+' Q '+(b.cx-s*.2)+' '+(b.cy-s*.18)+' '+b.cx+' '+(b.cy-s*.08)+' Q '+(b.cx+s*.2)+' '+(b.cy-s*.18)+' '+(b.cx+s*.5)+' '+(b.cy-(grin?s*.12:0))+' Q '+b.cx+' '+(b.cy+s*.3)+' '+(b.cx-s*.5)+' '+b.cy+' Z',S(D,{strokeWidth:2*D.sw})); D.rc.line(b.cx-s*.45,b.cy,b.cx+s*.45,b.cy-(grin?s*.08:0),D.thin()); D.rc.arc(b.cx,b.cy-s*.42,s*.18,s*.12,.2,Math.PI-.2,false,D.thin()); }],
+ ['fist','주먹','부분',/주먹/,function(D,R,t){ CT.ob('fist',{shake:/떨/.test(t)?1:0})(D,R); }],
+ ['hand','손','부분',/손끝|손가락|손바닥|손을|손이|손에|손 클로즈|악수/,function(D,R){ var b=pkBox(D,R); hand(D,b.cx-b.s*.2,b.cy,b.s*1.3,1); }],
+ ['foot','발·발걸음','부분',/발끝|발걸음|발밑|발목|신발|구두|운동화|발을|발이/,function(D,R){ CT.ob('foot')(D,R); }],
+ ['clock','시계','사물',/시계|시각|[0-9]{1,2}시\b|[0-9]{1,2}:[0-9]{2}|초침|자정|알람/,function(D,R,t){ var b=pkBox(D,R), r=b.s*.75, m=String(t).match(/([0-9]{1,2})\s*(?::|시)\s*([0-9]{1,2})?/), hh=m?+m[1]:11, mm=m&&m[2]?+m[2]:55, a=(hh%12+mm/60)/12*Math.PI*2-Math.PI/2, a2=mm/60*Math.PI*2-Math.PI/2; D.rc.circle(b.cx,b.cy,r*2,S(D,{strokeWidth:2.4*D.sw})); for(var i=0;i<12;i++){ var q=i/12*Math.PI*2; D.rc.line(b.cx+Math.cos(q)*r*.82,b.cy+Math.sin(q)*r*.82,b.cx+Math.cos(q)*r*.92,b.cy+Math.sin(q)*r*.92,D.thin()); } D.rc.line(b.cx,b.cy,b.cx+Math.cos(a)*r*.5,b.cy+Math.sin(a)*r*.5,D.ink({strokeWidth:3*D.sw})); D.rc.line(b.cx,b.cy,b.cx+Math.cos(a2)*r*.75,b.cy+Math.sin(a2)*r*.75,D.ink({strokeWidth:1.8*D.sw})); }],
+ ['cup','컵·음료','사물',/컵|찻잔|머그|커피|음료|술잔|유리잔|찻물/,function(D,R,t){ var b=pkBox(D,R), s=b.s; pkTable(D,R,.78); D.rc.polygon([[b.cx-s*.35,b.cy-s*.25],[b.cx+s*.35,b.cy-s*.25],[b.cx+s*.27,b.cy+s*.5],[b.cx-s*.27,b.cy+s*.5]],S(D,{strokeWidth:1.8*D.sw})); D.rc.ellipse(b.cx,b.cy-s*.25,s*.7,s*.16,S(D)); D.rc.arc(b.cx+s*.38,b.cy+s*.05,s*.34,s*.36,-Math.PI/2,Math.PI/2,false,D.ink()); if(!/식은|얼음|차가/.test(t)) [-.15,.1].forEach(function(d){ wavy(D,b.cx+d*s,b.cy-s*.4,b.cx+d*s,b.cy-s*.9,s*.07,1.5,{taper:true}); }); }],
+ ['food','음식·식탁','사물',/음식|밥상|식탁|도시락|밥그릇|국그릇|라면(?=[을이 ])|케이크|빵|반찬|접시/,function(D,R){ var b=pkBox(D,R), s=b.s; pkTable(D,R,.8); D.rc.ellipse(b.cx,b.cy+s*.28,s*1.5,s*.45,S(D,{strokeWidth:1.6*D.sw})); D.rc.arc(b.cx,b.cy+s*.2,s*.8,s*.75,Math.PI,Math.PI*2,true,S(D)); [-.15,.12].forEach(function(d){ wavy(D,b.cx+d*s,b.cy-s*.25,b.cx+d*s,b.cy-s*.75,s*.07,1.5,{taper:true}); }); D.rc.line(b.cx+s*.62,b.cy-s*.2,b.cx+s*.95,b.cy+s*.5,D.ink()); D.rc.line(b.cx+s*.74,b.cy-s*.24,b.cx+s*1.02,b.cy+s*.46,D.ink()); }],
+ ['door','문·문손잡이','사물',/문손잡이|문고리|현관문|문이 (열|닫)|문을 (열|닫|두드)|문틈|노크/,function(D,R){ CT.ob('door')(D,R); }],
+ ['book','책·공책','사물',/공책|교과서|일기장|노트(?!북)|(?<![산대정])책(?!상|임|가방)/,function(D,R){ var b=pkBox(D,R), s=b.s*1.2; pkTable(D,R,.82); [-1,1].forEach(function(d){ D.rc.polygon([[b.cx,b.cy-s*.3],[b.cx+d*s*.7,b.cy-s*.45],[b.cx+d*s*.75,b.cy+s*.38],[b.cx,b.cy+s*.5]],S(D,{strokeWidth:1.5*D.sw})); for(var i=0;i<5;i++) D.rc.line(b.cx+d*s*.1,b.cy-s*.2+i*s*.13,b.cx+d*s*.6,b.cy-s*.27+i*s*.13,D.thin({stroke:D.c.ink3})); }); }],
+ ['sword','칼·무기','사물',/칼|단검|검(?=[을이날끝])|무기|권총|총(?=[을이구부])|창끝/,function(D,R,t){ var b=pkBox(D,R), s=b.s*1.4; speedL(D,R.x,R.y,R.w,R.h,10,'h'); if(/총/.test(t)){ D.rc.polygon([[b.cx-s*.55,b.cy-s*.2],[b.cx+s*.5,b.cy-s*.2],[b.cx+s*.5,b.cy+s*.02],[b.cx-s*.12,b.cy+s*.02],[b.cx-s*.28,b.cy+s*.45],[b.cx-s*.52,b.cy+s*.4],[b.cx-s*.42,b.cy+s*.02],[b.cx-s*.55,b.cy+s*.02]],D.ink({fill:D.c.ink2,fillStyle:'solid'})); D.rc.circle(b.cx+s*.56,b.cy-s*.09,s*.07,D.thin()); } else { D.rc.polygon([[b.cx-s*.35,b.cy+s*.15],[b.cx+s*.6,b.cy-s*.55],[b.cx+s*.72,b.cy-s*.6],[b.cx+s*.66,b.cy-s*.44],[b.cx-s*.24,b.cy+s*.3]],S(D,{strokeWidth:1.8*D.sw})); D.rc.line(b.cx-s*.5,b.cy+s*.02,b.cx-s*.12,b.cy+s*.46,D.ink({strokeWidth:4*D.sw})); D.rc.line(b.cx-s*.32,b.cy+s*.24,b.cx-s*.6,b.cy+s*.48,D.ink({strokeWidth:5*D.sw})); star4(D,b.cx+s*.45,b.cy-s*.42,s*.12); } }],
+ ['bag','가방·짐','사물',/가방|책가방|캐리어|보따리|상자|택배/,function(D,R,t){ var b=pkBox(D,R), s=b.s; pkTable(D,R,.82); D.rc.rectangle(b.cx-s*.55,b.cy-s*.25,s*1.1,s*.85,S(D,{strokeWidth:1.8*D.sw})); if(/상자|택배/.test(t)){ D.rc.line(b.cx-s*.55,b.cy-s*.02,b.cx+s*.55,b.cy-s*.02,D.thin()); D.rc.line(b.cx,b.cy-s*.25,b.cx,b.cy+s*.15,D.ink({strokeWidth:4*D.sw})); } else { D.rc.arc(b.cx,b.cy-s*.25,s*.6,s*.55,Math.PI,Math.PI*2,false,D.ink({strokeWidth:3*D.sw})); D.rc.rectangle(b.cx-s*.3,b.cy+s*.12,s*.6,s*.3,D.thin()); } }],
+ ['flower','꽃','사물',/꽃다발|꽃잎|꽃송이|꽃 한|벚꽃|장미|화분/,function(D,R){ var b=pkBox(D,R), s=b.s; [[-.35,-.25],[.05,-.45],[.38,-.18]].forEach(function(p){ D.rc.line(b.cx,b.cy+s*.7,b.cx+p[0]*s,b.cy+p[1]*s,D.ink()); flowerAt(D,b.cx+p[0]*s,b.cy+p[1]*s,s*.24); }); }],
+ ['sky','하늘','공간',/하늘|구름|노을|석양|햇살|태양|해가 (지|뜨)/,function(D,R){ var w=R.w,h=R.h,x=R.x,y=R.y; D.rc.circle(x+w*.78,y+h*.24,Math.min(w,h)*.2,S(D)); [[.25,.42,.34],[.62,.64,.42],[.12,.76,.22]].forEach(function(c){ [-.28,0,.28].forEach(function(d,i){ D.rc.arc(x+w*(c[0]+d*c[2]),y+h*c[1],w*c[2]*.42,h*(i===1?.2:.13),Math.PI,Math.PI*2,false,D.ink()); }); D.rc.line(x+w*(c[0]-c[2]*.49),y+h*c[1],x+w*(c[0]+c[2]*.49),y+h*c[1],D.thin()); }); }],
+ ['night','밤하늘·달','공간',/밤하늘|달빛|별빛|보름달|초승달|별이/,function(D,R){ pkDark(D,R); D.rc.circle(R.x+R.w*.7,R.y+R.h*.3,Math.min(R.w,R.h)*.28,D.ink({fill:D.c.paper,fillStyle:'solid',stroke:D.c.paper})); for(var i=0;i<40;i++) fillR(D,R.x+D.rnd()*R.w,R.y+D.rnd()*R.h*.85,2,2,D.c.paper); var pts=[[R.x,R.y+R.h]]; for(var j=0;j<=10;j++) pts.push([R.x+R.w*j/10,R.y+R.h*(.82+D.rnd()*.1)]); pts.push([R.x+R.w,R.y+R.h]); D.rc.polygon(pts,D.ink({fill:D.c.ink2,fillStyle:'solid'})); }],
+ ['city','도시 전경','공간',/도시|전경|시내 풍경|빌딩 숲|야경|마을 전체/,function(D,R,t){ CT.scene('city',{night:/밤|야경|새벽/.test(t)})(D,R); }],
+ ['building','건물 외관','공간',/건물|학교 외관|교문|아파트|회사 앞|병원 외관|저택|성의 외관|외관/,function(D,R,t){ CT.scene('building',{night:/밤|새벽/.test(t),lit:/불 켜|불빛|창문 하나/.test(t)?[2,1]:null})(D,R); }],
+ ['window','창문·창밖','공간',/창문|창밖|창가|커튼|유리창/,function(D,R,t){ var x=R.x+R.w*.14,y=R.y+R.h*.12,w=R.w*.72,h=R.h*.7, dark=/밤|새벽|어두/.test(t); D.rc.rectangle(x,y,w,h,D.ink({fill:dark?D.c.ink:D.c.paper,fillStyle:'solid',strokeWidth:3*D.sw})); D.rc.line(x+w/2,y,x+w/2,y+h,D.ink({strokeWidth:2*D.sw,stroke:dark?D.c.paper:D.c.ink})); D.rc.line(x,y+h*.45,x+w,y+h*.45,D.ink({strokeWidth:2*D.sw,stroke:dark?D.c.paper:D.c.ink})); if(/비|빗/.test(t)) for(var i=0;i<40;i++){ var px=x+D.rnd()*w, py=y+D.rnd()*h*.9; D.rc.line(px,py,px-4,py+12,D.thin({stroke:dark?D.c.paper:D.c.ink3})); } D.rc.rectangle(x-w*.04,y+h,w*1.08,R.h*.04,S(D)); [0,1].forEach(function(s){ D.rc.path('M '+(x+(s?w:0))+' '+y+' Q '+(x+(s?w*.7:w*.3))+' '+(y+h*.5)+' '+(x+(s?w*1.02:-w*.02))+' '+(y+h),D.ink()); }); }],
+ ['ceiling','천장·전등','공간',/천장|전등|형광등|샹들리에/,function(D,R){ var x=R.x,y=R.y,w=R.w,h=R.h; [[0,0],[1,0],[0,1],[1,1]].forEach(function(p){ D.rc.line(x+w*p[0],y+h*p[1],x+w*(.25+p[0]*.5),y+h*(.25+p[1]*.5),D.thin()); }); D.rc.rectangle(x+w*.25,y+h*.25,w*.5,h*.5,D.thin()); D.rc.circle(x+w*.5,y+h*.5,Math.min(w,h)*.2,S(D,{strokeWidth:1.8*D.sw})); radOut(D,x+w*.5,y+h*.5,Math.min(w,h)*.14,Math.min(w,h)*.26,18,{}); }],
+ ['room','방 안 풍경','공간',/빈 방|방 안|책상|침대|거실/,function(D,R){ CT.scene('room')(D,R); }],
+ ['street','거리·길','공간',/거리|골목|길 위|도로|복도|통로|계단/,function(D,R,t){ CT.scene(/복도|통로/.test(t)?'corridor':'street')(D,R); }],
+ ['tree','나무·계절','공간',/나무|숲|낙엽|가로수|단풍/,function(D,R,t){ CT.scene('tree',{season:/겨울|눈/.test(t)?'winter':/가을|낙엽|단풍/.test(t)?'autumn':/여름|매미/.test(t)?'summer':'spring'})(D,R); }],
+ ['ruins','폐허·전장','공간',/폐허|잔해|무너진|전장|불타/,function(D,R){ CT.scene('ruins')(D,R); }],
+ ['rain','비·눈 오는 풍경','공간',/빗줄기|빗방울|비가|폭우|눈발|눈이 내|함박눈/,function(D,R,t){ var snow=/눈/.test(t)&&!/비/.test(t); pkTable(D,R,.86); for(var i=0;i<70;i++){ var px=R.x+D.rnd()*R.w, py=R.y+D.rnd()*R.h*.84; if(snow) D.rc.circle(px,py,2+D.rnd()*5,D.thin()); else D.rc.line(px,py,px-6,py+20,D.thin()); } if(!snow) for(var j=0;j<6;j++) D.rc.ellipse(R.x+D.rnd()*R.w,R.y+R.h*(.88+D.rnd()*.08),18+D.rnd()*16,5,D.thin()); }],
+ ['sfx','효과음 칸','연출',/효과음|쾅|쿵|콰광|드르륵|딩동|삐빅|철컥|와장창|두근|똑똑/,function(D,R,t){ var m=String(t).match(/콰광|와장창|드르륵|딩동|삐빅|철컥|두근두근|두근|똑똑|쾅|쿵/), s=pkQuote(t)||(m?m[0]:'쾅'), fs=Math.round(Math.min(R.h*.45, R.w/(Math.max(2,s.length))*.9)); radOut(D,R.x+R.w*.5,R.y+R.h*.5,Math.min(R.w,R.h)*.38,Math.max(R.w,R.h)*.7,40,{}); txt(D,R.x+R.w*.5,R.y+R.h*.52,s.slice(0,8),{size:fs,weight:900,rot:-.12,outline:Math.max(4,fs*.14)}); }],
+ ['impact','충돌·폭발','연출',/폭발|충돌|부딪히는 순간|터지는|섬광|파편/,function(D,R){ var cx=R.x+R.w*.5, cy=R.y+R.h*.5, r=Math.min(R.w,R.h)*.3; focusL(D,cx,cy,r*1.1,90); var pts=[]; for(var i=0;i<22;i++){ var a=i/22*Math.PI*2, rr=i%2?r*.55:r*(1+D.rnd()*.35); pts.push([cx+Math.cos(a)*rr*1.25,cy+Math.sin(a)*rr]); } D.rc.polygon(pts,S(D,{strokeWidth:2.4*D.sw})); for(var j=0;j<14;j++) D.rc.rectangle(cx+(D.rnd()-.5)*R.w*.85,cy+(D.rnd()-.5)*R.h*.85,4+D.rnd()*9,3+D.rnd()*6,D.ink({fill:D.c.ink,fillStyle:'solid',strokeWidth:.6})); }],
+ ['focus','집중선만','연출',/집중선/,function(D,R){ focusL(D,R.x+R.w*.5,R.y+R.h*.5,Math.min(R.w,R.h)*.28,110); }],
+ ['speed','속도선만','연출',/속도선|바람을 가르|스쳐 지나/,function(D,R){ speedL(D,R.x,R.y,R.w,R.h,40,'h'); }],
+ ['black','검은 칸 (암전)','연출',/암전|검은 (칸|화면)|깜깜해|정전|눈앞이 (캄캄|깜깜)/,function(D,R){ pkDark(D,R); }],
+ ['white','흰 칸 (여백)','연출',/흰 (칸|화면|여백)|하얗게|새하얀 화면/,function(){}]
+];
+function panelGet(k){ for(var i=0;i<PANELS.length;i++) if(PANELS[i][0]===k) return PANELS[i]; return null; }
+// 화면 글에서 가장 먼저 나오는 말의 칸 종류
+function panelDetect(t, only){ t=String(t||''); var best='', at=1e9; PANELS.forEach(function(p){ if(only && only.indexOf(p[2])<0) return; var m=t.match(p[3]); if(m && m.index<at){ at=m.index; best=p[0]; } }); return best; }
+function panelDraw(D, k, t){ var p=panelGet(k); if(!p) return false; var seed=(+(D.cv&&D.cv.dataset.seed||0))*37+11, E2=Object.create(D);
+  E2.thin=function(e){ return D.ink(Object.assign({strokeWidth:.8, roughness:.6, bowing:.4}, e||{})); };
+  E2.rnd=function(){ seed=(seed*9301+49297)%233280; return seed/233280; };
+  p[4](E2, {x:0, y:0, w:D.w, h:D.h}, String(t||'')); return true; }
+window.__panel={list:PANELS.map(function(p){ return {id:p[0], name:p[1], group:p[2]}; }), detect:panelDetect, draw:panelDraw, name:function(k){ var p=panelGet(k); return p?p[1]:''; }};
+
 /* ---------- 콘티에서 부르는 창구 ---------- */
 function get(kind,id){ var L=kind==='lay'?CUT_LAYOUT:CUT_DICT; for(var i=0;i<L.length;i++) if(L[i].id===id) return L[i]; return null; }
 function draw(cv,kind,id){
@@ -27696,6 +27807,10 @@ function render(){
 // ---- 기본 에셋 팩 (assets/pack/index.json — 블렌더로 만든 3D 배경을 선화·색 PNG로 찍어 둔 것, 만든 곳 assets/3d/)
 var PK=null, PKLOAD=0, PKOPEN=false, PKN=60;
 function packLoad(){ if(PK||PKLOAD) return; PKLOAD=1; fetch('assets/pack/index.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ PK=j; render(); }).catch(function(){ PK=[]; PKLOAD=0; render(); }); }
+// 콘티 배경으로 쓸 그림(2026-12-01): 내 에셋의 「배경」 + 기본 팩. 선화가 있으면 선화
+window.__bgAssets={load:function(){ if(!PK && !PKLOAD){ PKLOAD=1; fetch('assets/pack/index.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ PK=j; try{ render(); }catch(e){} document.dispatchEvent(new Event('bg-assets-ready')); }).catch(function(){ PKLOAD=0; }); } },
+  list:function(){ var A=window.__ppArt, mine=((load()||{}).items||[]).filter(function(x){ return x.kind==='배경'; }).map(function(x){ return {id:'my:'+x.id, name:x.name||'', mine:1, url:function(){ return A?(A.get(x.line)||A.get(x.orig)||''):''; }}; });
+    return mine.concat((PK||[]).filter(function(x){ return x.kind==='배경'; }).map(function(x){ return {id:'pk:'+x.id, name:x.name||'', url:function(){ return 'assets/pack/'+(x.line||x.orig); }}; })); }};
 function pkList(){ return (PK||[]).filter(function(x){ return (FIL==='전체'||x.kind===FIL) && (CAT==='전체'||x.cat===CAT) && (!Q || (x.name+' '+(x.tags||'')).toLowerCase().indexOf(Q.toLowerCase())>-1); }); }
 function catBar(){ var cs={}; (PK||[]).concat(LIB.items).forEach(function(x){ if(FIL!=='전체'&&x.kind!==FIL) return; var c=x.cat||'기타'; cs[c]=(cs[c]||0)+1; }); var ks=Object.keys(cs); if(ks.length<2) return '';
   return '<div class="filterbar as-cats"><span class="small">분류</span>'+['전체'].concat(ks).map(function(k){ return '<button class="chip" type="button" data-cat="'+esc(k)+'" aria-pressed="'+(CAT===k)+'">'+esc(k)+(k==='전체'?'':' '+cs[k])+'</button>'; }).join('')+'</div>'; }
