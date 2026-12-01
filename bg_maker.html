@@ -22,6 +22,7 @@ input[type=range]{padding:0;vertical-align:middle} .small{font-size:12px;color:#
 .badge{font-size:12px;background:var(--accent);color:#fff;border-radius:99px;padding:2px 10px;vertical-align:middle}
 .notice{background:#fff3cd;border:1px dashed #c99a2e;border-radius:8px;padding:8px 12px;font-weight:700}
 #out{touch-action:none;cursor:grab}
+.cat{width:100%}details.cat>summary{width:100%;cursor:pointer}.catn{width:3.6em;font-weight:700;font-size:12px}.cat button{padding:3px 8px}
 #msg{min-height:1.4em;font-weight:700;color:var(--accent)}
 textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:6px;padding:8px}
 </style>
@@ -49,6 +50,17 @@ textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--
   <label class="sl"><input id="aigen" type="checkbox" checked> <b>자연물·목록에 없는 사물은 AI가 폴리곤으로 직접 만들기</b> <span class="small">(책상·의자·건물 같은 것은 준비된 부품 사용)</span></label>
   <details><summary class="small">API 없이 쓰기 — 다른 AI에게 받은 답 붙여 넣기</summary><p class="small">「요청문 복사」 → ChatGPT나 제미나이 화면에 붙여 넣기(참고 그림이 있으면 함께 첨부) → 받은 답을 아래에 붙이고 적용.</p><textarea id="paste" rows="4" placeholder="받은 답 전체를 그대로 붙여 넣는다"></textarea><button id="usepaste" type="button">붙인 답 적용</button></details>
   <p id="msg" role="status"></p>
+</div>
+
+<div class="card" style="margin-top:10px" id="free">
+  <div class="row"><b>🆓 AI 없이 만들기</b> <span class="small">요금이 들지 않는다</span></div>
+  <div class="row" id="scenes" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="again" type="button">🔀 다시 섞기</button>
+    <button id="bytext" type="button">🔎 위 설명대로 만들기</button>
+    <button id="undo" type="button" disabled>↩ 되돌리기</button>
+  </div>
+  <div class="row" style="margin-top:8px"><label class="sl">흩뿌리기 <select id="sck"></select></label><input id="scn" type="number" min="1" max="40" value="8" style="width:5em" aria-label="개수"><button id="scatter" type="button">뿌리기</button></div>
 </div>
 
 <h2>① 참고 그림 <span class="small">네모를 끌면 옮기고, 오른쪽 아래 모서리를 끌면 크기를 바꾼다</span></h2>
@@ -105,6 +117,12 @@ textarea{width:100%;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--
 <script src="assets/bgparts/town.js"></script>
 <script src="assets/bgparts/world.js"></script>
 <script src="assets/bgparts/build.js"></script>
+<script src="assets/bgparts/scenes.js"></script>
+<script src="assets/bgparts/scenes_more.js"></script>
+<script src="assets/bgparts/set_a.js"></script>
+<script src="assets/bgparts/set_b.js"></script>
+<script src="assets/bgparts/set_c.js"></script>
+<script src="assets/bgparts/set_d.js"></script>
 <script src="assets/bgparts/poly.js"></script>
 <script src="assets/bgparts/nature_trees.js"></script>
 <script src="assets/bgparts/nature_rocks.js"></script>
@@ -458,6 +476,30 @@ function read(){ var model=$('model').value, k=key(); if(REQ||!(REF||desc())||!m
 
 // ───── 단추
 $('read').addEventListener('click',read);
+// ───── AI 없이 만들기
+var PREV=null, LAST=null, SHUF=0, SB=window.bgScenes;
+function keep(){ PREV=JSON.stringify(PLAN); $('undo').disabled=false; }
+function sizes(key){ var q=EXTRA[key]; if(q) return {size:q.size, where:PARTS[key][1]}; var B0={bed:[2,.8,1.2],table:[1,.75,1],barrel:[.7,1,.7],crate:[.7,.7,.7],mug:[.12,.14,.1]}; return B0[key]?{size:B0[key], where:PARTS[key][1]}:null; }
+function genOpt(){ return {W:W, H:H, seed:SHUF, info:sizes, names:Object.keys(EXTRA).map(function(k){ return [PARTS[k][0],k]; }).sort(function(a,b){ return b[0].length-a[0].length; })}; }
+function apply(p){ p.poly=PLAN.poly; p.rough=PLAN.rough; cancel(); disarm(); keep(); setPlan(p); }
+function makeScene(){ if(!LAST) return msg('먼저 장면을 고르거나 설명을 적어 만든다.');
+  if(LAST.id){ apply(SB.build(LAST.id,genOpt())); return msg('「'+LAST.n+'」 장면을 만들었다'+(SHUF?' (섞기 '+SHUF+'번)':'')+'. 끌어서 옮기거나 「다시 섞기」를 누른다.'); }
+  var r=SB.fromText(LAST.text,genOpt()); if(!r||(!r.plan.items.length&&r.plan.room.indoor)) return msg('알아듣는 낱말이 없었다. 장소(교실·카페·숲·해변…)나 물건 이름을 적는다.');
+  apply(r.plan); msg('알아들은 낱말: '+r.got.join(', ')+' → 부품 '+r.plan.items.length+'개'); }
+if(SB){ var more=document.createElement('details'); more.className='cat'; more.innerHTML='<summary class="small">그 밖의 장면</summary>';
+  var MAIN=['현대 학원물','판타지·이세계'], numbered=SB.list.some(function(s){ return s.no; });
+  MAIN.concat(['학교','집','가게','일터','도시','자연','동양','판타지','놀이','SF','']).forEach(function(c){ var L=SB.list.filter(function(s){ return s.cat===c; }).sort(function(a,b){ return (a.no||0)-(b.no||0); }); if(!L.length) return; var main=MAIN.indexOf(c)>-1, d=document.createElement(main?'details':'div'); d.className='row cat'; if(main){ d.open=c===MAIN[0]; d.innerHTML='<summary><b>'+c+'</b> <span class="small">'+L.length+'개</span></summary>'; } else d.innerHTML='<span class="catn">'+(c||'기타')+'</span>';
+    L.forEach(function(s){ var b=document.createElement('button'); b.type='button'; b.textContent=(s.no?s.no+'. ':'')+s.n; b.dataset.scene=s.id; b.addEventListener('click',function(){ openScene(s); $('out').scrollIntoView({behavior:'smooth',block:'center'}); }); d.appendChild(b); }); (main||!numbered?$('scenes'):more).appendChild(d); }); if(numbered) $('scenes').appendChild(more);
+  $('sck').innerHTML=Object.keys(SB.groups).map(function(g){ return '<option value="g:'+g+'">'+g+'</option>'; }).join('')+'<option value="sel">지금 고른 부품 종류</option>';
+} else $('free').hidden=true;
+function openScene(s){ LAST=s; SHUF=0; makeScene(); }
+$('again').addEventListener('click',function(){ SHUF++; makeScene(); });
+$('bytext').addEventListener('click',function(){ if(!desc()) return msg('설명을 먼저 적는다. 예: 눈 오는 밤 숲, 모닥불, 나무 5그루'); LAST={text:desc()}; SHUF=0; makeScene(); });
+$('undo').addEventListener('click',function(){ if(!PREV) return; var p=PREV; PREV=null; this.disabled=true; setPlan(JSON.parse(p)); msg('바로 전 배치로 되돌렸다.'); });
+$('scatter').addEventListener('click',function(){ var v=$('sck').value, keys;
+  if(v==='sel'){ var k=PLAN.items[SEL]&&PLAN.items[SEL].part!=='custom'?PLAN.items[SEL].part:$('part').value; if(!EXTRA[k]) return msg('흩뿌릴 부품을 위 목록에서 고른다. (기본 부품 몇 가지는 흩뿌릴 수 없다)'); keys=[k]; } else keys=SB.groups[v.slice(2)];
+  var n=Math.round(clamp(num($('scn').value,8),1,40)); n=Math.min(n,MAX-PLAN.items.length); if(n<1) return msg('부품은 '+MAX+'개까지다.');
+  var o=genOpt(); o.room=PLAN.room; o.seed=1+PLAN.items.length*31+(++SHUF); var add=SB.scatter(keys,n,o); keep(); PLAN.items=PLAN.items.concat(add); SEL=-1; list(); drawBoxes(); later(); msg(add.length+'개를 뿌렸다. 「되돌리기」로 취소한다.'); });
 $('aigen').checked=ls('bgMakerAiGen')!=='0';
 $('aigen').addEventListener('change',function(){ try{ localStorage.setItem('bgMakerAiGen',this.checked?'1':'0'); }catch(e){} });
 $('desc').addEventListener('input',function(){ disarm(); ready(); try{ localStorage.setItem('bgMakerDesc',this.value); }catch(e){} });
@@ -494,8 +536,9 @@ $('apply').addEventListener('click',function(){ try{ msg('적용했다.'+takePla
 $('revert').addEventListener('click',function(){ DIRTY=false; showJson(); msg('고친 글을 버렸다.'); });
 
 var saved=null; try{ saved=JSON.parse(ls('bgMakerPlan')||'null'); }catch(e){}
-window.bgMaker={build:function(k){ T=window.THREE; var q=EXTRA[k], keep=G, ks=SURF, out=new T.Group(); G=out; SURF=[]; CUR=[0,0,0]; LIGHTS=0; LOW=PLAN.poly&&isNature(k); PSEED=7; try{ if(q) q.build(kit([],7),q.size[0],q.size[1],q.size[2]); }finally{ G=keep; SURF=ks; LOW=false; } return out; }, parts:function(){ return {all:PARTS, cats:CATS, extra:EXTRA}; }, set:setPlan, get:function(){ return PLAN; }, image:useImage};
+window.bgMaker={group:function(){ render(); return G; }, open:function(id){ var s=SB&&SB.list.filter(function(x){ return x.id===id; })[0]; if(s) openScene(s); return !!s; }, build:function(k){ T=window.THREE; var q=EXTRA[k], keep=G, ks=SURF, out=new T.Group(); G=out; SURF=[]; CUR=[0,0,0]; LIGHTS=0; LOW=PLAN.poly&&isNature(k); PSEED=7; try{ if(q) q.build(kit([],7),q.size[0],q.size[1],q.size[2]); }finally{ G=keep; SURF=ks; LOW=false; } return out; }, parts:function(){ return {all:PARTS, cats:CATS, extra:EXTRA}; }, set:setPlan, get:function(){ return PLAN; }, image:useImage};
 drawRef(); setPlan(saved||DEF); models();
+var want=/[?&]scene=([\w-]+)/.exec(location.search); if(want) setTimeout(function(){ if(window.bgMaker.open(want[1])) $('out').scrollIntoView({block:'center'}); },0);
 })();
 </script>
 </body>
