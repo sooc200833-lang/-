@@ -743,3 +743,5 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - (2026-12-02) 자연 부품 413개 추가(`nature_trees/rocks/plants/water.js`, 에이전트 4개 제작) → 라이브러리 총 814개
 - (2026-12-02) AI 폴리곤 생성(`#aigen`, `bgMakerAiGen`, 기본 켬): 자연물·없는 사물은 제미나이가 `part:'custom'` + `shapes`(짧은 배열 b/c/x/m/p, `unpack`)로 만듦. 같은 이름은 도형 생략·복사. 사용자 결정: 책상·의자처럼 분명한 물건은 라이브러리, 토큰은 적게
 - 토큰 절약: 부품 목록은 키만(설명 없음), AI 생성이 켜지면 자연 부품 제외, 부품 30개 이하, 보내는 그림 긴 변 1024, 출력 한도 16000, 2.5 flash 는 thinkingBudget 0. 요청문 약 7천 자
+- (2026-12-02) 배경 제작툴 「AI 없이 만들기」(`assets/bgparts/scenes.js`, `window.bgScenes`): 장면 틀 19개(미터 좌표 → box 변환), 다시 섞기, 설명 낱말 인식(장소·날씨·바닥·원경·부품 이름·개수), 흩뿌리기, 되돌리기. 요금 때문에 사용자 요청. 장면에 새 부품 키를 쓰면 존재 여부 확인
+- (2026-12-02) 장면 100개(현대 학원물 1~50, 판타지·이세계 51~100): `assets/bgparts/set_a~d.js`(새 부품 237개, 에이전트 4개). 에셋 모음 「기본 3D 에셋 팩」에 `assets/pack/bg/sNNN.glb`+`thumb/` 등록(index.json의 `thumb`·`scene`), `bg_maker.html?scene=sNNN`으로 열림. GLB는 색상별로 합친 메시(위치만, 외곽선 없음)라 장면을 고치면 다시 내보내야 한다. 콘티 구성기 3D 배경과는 아직 연결 안 함
