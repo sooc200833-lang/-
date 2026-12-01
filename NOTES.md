@@ -711,3 +711,4 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - `PANELS` 30여 종(부분·사물·공간·연출), 화면 글 정규식으로 자동 판별. `c.pic`(''=자동, 'people', 키), 컷 편집 창 「칸 그림」, 「AI로 3D 구도 넣기」 뒤에 `panelAI`가 고름(`picAi`). 3D·선 그림 모두 2D 만화 선으로 그리고 그림 요청문에 `panelPrompt`
 - 새 종류는 `PANELS`에 한 줄. 키는 저장값이라 바꾸지 않는다
 - (2026-12-01) 에셋 배경: `window.__bgAssets`(내 에셋 「배경」 + 기본 팩) → 콘티 `bgAsset`이 장소 낱말과 에셋 이름을 맞춰 칸 배경으로(`c.bga`: 자동/none/id). 눈높이 컷만, 부감은 「위」 그림만. 쓰는 칸은 3D 배경 세트·바닥을 끄고 인물만 겹친다. 기본 팩은 교실 5장뿐
+- **(2026-12-01 사용자 결정) 콘티 배경은 무조건 3D가 기본. 기본 팩 선화 배경 자동 적용은 없앴다 — 다시 넣지 않는다.** 내 에셋은 컷에서 직접 고를 때만(`c.bga`), 원본 그림
