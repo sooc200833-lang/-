@@ -1547,6 +1547,11 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-undo[hidden]{display:none}
 .ct-ed .ct-mv{align-items:center}
 .ct-cam3{position:absolute; right:8px; top:8px; z-index:2; width:2.3rem; height:2.3rem; border-radius:50%; border:1.5px solid var(--ink); background:var(--paper); font-size:1.05rem; line-height:1; cursor:pointer; box-shadow:2px 2px 0 var(--shadow); padding:0}
+#ct-board .ct-col,#ct-board .ct-artimg,#ct-board [data-stage6-image]{display:none!important}
+#ct-flow .ct-stats,#ct-flow .ct-scenebar{display:none}
+.ct-ed .ct-cdfx,.ct-ed .ct-dynl,.ct-ed .ct-gpt,.ct-ed .ct-bc,.ct-ed .ct-bcbox{display:none!important}
+.a7-l{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.5rem;max-height:34rem;overflow:auto}.a7-l li{display:flex;gap:.6rem;align-items:flex-start;border-top:1px solid var(--rule-hard,#ccc);padding-top:.5rem}
+.a7-l img,.a7-no{width:96px;height:96px;flex:none;object-fit:contain;border:1px solid var(--rule-hard,#ccc);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--ink-3)}.a7-l li>div{min-width:0;flex:1}
 .ct-cam3:hover,.ct-cam3:focus-visible{background:var(--high)}
 .g3-h{margin-top:2rem}
 #gram3d h4{margin:1.1rem 0 .4rem}
@@ -3118,21 +3123,20 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 
   <div class="ct-step" data-st="6">
   <h3>6. 컷 제작·다듬기</h3>
-  <p class="small">배경과 캐릭터 시트를 바탕으로 <b>대사 배정 점검</b>, 장면별 <b>연출 짜기</b>를 하고, ✎로 컷을 고친다.</p>
+  <p class="small">컷 그림은 모두 <b>3D 인형</b>이다. 컷의 <b>🎥</b>로 카메라·배치를 바꾸고, 컷을 눌러 화면·대사·구도를 고친다. 그린 그림을 올리고 자르는 일은 <b>7단계</b>에서 한다.</p>
+  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button></div>
   <div id="ct-aiadd"></div>
-  <div id="ct-shchk"></div>
-  <div id="ct-gptq"></div>
-  <div class="filterbar ct-vwbar"><button class="chip on" id="ct-vw-s" type="button">장면별 보기</button><button class="chip" id="ct-vw-b" type="button">컷 그림판</button><button class="chip" id="ct-c3auto" type="button" title="줄거리·장면·앞뒤 컷·인물을 보고 AI가 컷마다 3D 구도를 고른다. 📌 고정한 컷은 그대로. 되돌릴 수 있다">🧍 AI로 3D 구도 넣기</button><label class="small"><input type="checkbox" id="ct-colon" checked> GPT 배경·인물로 보기</label></div>
   <p class="small" id="ct-stage6-upload-status" role="status" hidden></p>
   <input id="ct-stage6-image-file" type="file" accept="image/*,.heic,.heif" hidden>
-  <div id="ct-sv"></div>
   <div id="ct-board"></div>
-  <p class="small ct-bhelp">컷을 누르면 구도·앵글·화면·대사를 고칠 수 있다. 순서는 컷을 끌어 옮긴다(폰은 길게 눌러 끌기, 키보드는 Alt+화살표). 그림은 Rough.js(MIT)로 그린다.</p>
+  <p class="small ct-bhelp">순서는 컷을 끌어 옮긴다(폰은 길게 눌러 끌기, 키보드는 Alt+화살표).</p>
   </div>
 
   <div class="ct-step" data-st="7">
   <h3>7. GPT 일괄 컷 제작</h3>
   <p class="small">AI가 고른 <b>주요 컷</b>(훅·큰 컷·감정 정점·장면 끝)을 확인하고 GPT로 한 번에 그린다. 받은 그림은 컷마다 올린다.</p>
+  <div id="ct-s7art"></div>
+  <div id="ct-shchk"></div>
   <div id="ct-batch-panel">
     <p class="small" id="ct-batch-source" hidden>가져온 그림이 있는 컷은 원본 그림을 GPT 참고 격자에 넣습니다.</p>
     <div class="filterbar"><button type="button" class="chip ct-go" id="ct-batch-all" data-batch="send-all" hidden>전체 묶음 GPT로 보내기</button><span id="ct-batch-all-status" class="small"></span></div>
@@ -15486,7 +15490,7 @@ function c3AutoRules(note){
   var snap=JSON.stringify(B), used={}, done=0, kept=0, none=0;
   B.cuts.forEach(function(c){ if(c.s3) used[c.s3]=(used[c.s3]||0)+1; });
   B.cuts.forEach(function(c){
-    if(c.s3||c.art||c.comicArt||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
+    if(c.s3||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
     var e=c3AutoPick(c, used); if(!e){ none++; return; }
     used[e.id]=(used[e.id]||0)+1; c.s3=e.id; c.use3d=1; c.k=c3Shot(e); c.ang=c3Ang(e); delete c.cam; delete c.s3m; done++; });
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
@@ -15513,7 +15517,6 @@ function c3AutoApply(redo){
   B.cuts.forEach(function(c){
     if(c.s3lock){ why.lock++; kept++; return; }
     if(!redo&&c.s3){ why.s3++; kept++; return; }
-    if(c.art||c.comicArt){ why.art++; kept++; return; }
     if((!c.s3&&/^(insert|empty|pov)$/.test(c.k||''))||(c.s3&&/^empty$/.test(c.k||''))){ why.sp++; kept++; return; }
     if(!String(c.scr||'').trim()){ why.scr++; none++; return; }
     if(!(ctWho(c).filter(function(x){ return x && x!=='?'; }).length || (c.who||[]).length)){ why.who++; none++; return; }
@@ -15544,8 +15547,8 @@ function c3AutoApply(redo){
 }
 document.addEventListener('click', function(e){ var pn=e.target.closest&&e.target.closest('[data-pin3]'); if(pn){ var pc=B&&B.cuts&&B.cuts[+pn.dataset.pin3-1]; if(pc){ if(pc.s3lock) delete pc.s3lock; else pc.s3lock=1; save(); try{ renderScenes(); }catch(er){ renderAll(); } stat(pc.s3lock?(pc.n||pn.dataset.pin3)+'번 컷 구도를 고정했다. 자동으로 바뀌지 않는다.':(pc.n||pn.dataset.pin3)+'번 컷 고정을 풀었다.'); } return; }
   var t=e.target.closest&&e.target.closest('#ct-c3auto'); if(!t) return;
-  var after=function(){ var n=0; (function wait(){ if(window.__c3Busy && n++<600) return setTimeout(wait,500); try{ panelAI(); }catch(er){} })(); };
-  var has=(B&&B.cuts||[]).filter(function(c){ return c.s3 && !c.s3lock && !c.art && !c.comicArt; }).length;
+  var after=function(){ var n=0; (function wait(){ if(window.__c3Busy && n++<600) return setTimeout(wait,500); })(); };
+  var has=(B&&B.cuts||[]).filter(function(c){ return c.s3 && !c.s3lock; }).length;
   if(!has){ c3AutoApply(true); return after(); }
   if(t.dataset.arm!=='1'){ t.dataset.arm='1'; t.dataset.txt=t.dataset.txt||t.textContent; t.textContent='구도가 있는 컷 '+has+'개도 새로 골라요(📌 고정한 컷은 그대로) — 한 번 더'; setTimeout(function(){ if(t.dataset.arm){ delete t.dataset.arm; t.textContent=t.dataset.txt; } }, 6000); return; }
   delete t.dataset.arm; t.textContent=t.dataset.txt||t.textContent; c3AutoApply(true); after(); });
@@ -16677,14 +16680,11 @@ function cutData(cv,c){
     cv.dataset.bph='1';
   }
   var wl=whoOf(c); if(wl.length) cv.dataset.who=JSON.stringify(wl);
-  var pic=picOf(c), bg=bgAsset(c);
-  if(bg) cv.dataset.bgid=bg.id;
-  if(pic){ cv.dataset.panel=pic; cv.dataset.panelt=String(c.scr||''); delete cv.dataset.who; }
   try{ if(c.n && B && B.cuts){ var sg=stgData(c, wl); if(sg) cv.dataset.stg=JSON.stringify(sg); } }catch(e){}   // 3D: 장면 인물 모두 세우기
   var pz=autoPoses(c, wl); if(pz.some(Boolean)) cv.dataset.pz=pz.join('|');   // 정하지 않은 사람의 자세(화면 글에서)
   if(wl.length && wl.every(function(w){ return w.x!=null; })) cv.dataset.pos=JSON.stringify(wl.map(function(w){ return w.x; }));
   var C3E=c.s3 && typeof C3_BY==='object' && C3_BY && C3_BY[c.s3];
-  if(C3E && !pic){ cv.dataset.scene3=c3Data(C3E); cv.dataset.style='3d'; cv.dataset.set=c.set||((C3E.o&&C3E.o.length)?'none':'auto'); if(c.s3m) cv.dataset.mir='1'; ['ang','stg','pos','hs','shock'].forEach(function(q){ delete cv.dataset[q]; }); }   // 3D 구도 도감 장면
+  if(C3E){ cv.dataset.scene3=c3Data(C3E); cv.dataset.style='3d'; cv.dataset.set=c.set||((C3E.o&&C3E.o.length)?'none':'auto'); if(c.s3m) cv.dataset.mir='1'; ['ang','stg','pos','hs','shock'].forEach(function(q){ delete cv.dataset[q]; }); }   // 3D 구도 도감 장면
   return cv;
 }
 
@@ -16889,7 +16889,9 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
   ceOpen(c.n); }, true);
 // 컷 구성 창
 var CE=null;
-function ceOpen(n){ var c=B.cuts[n-1]; if(!c) return; if(CE) ceClose(); if(!c.comp) c.comp=JSON.parse(JSON.stringify(compAuto(c)));
+function ceOpen(n){ var c=B.cuts[n-1]; if(!c) return;
+  if(CSTEP!==6) goStep(6,true); try{ renderBoard(); }catch(e){} setTimeout(function(){ ct3dOpen(root.querySelector('.ct-cut[data-n="'+n+'"]')); },60); return;   // 2026-12-02 사용자: 시트 합성·터치 편집 삭제
+  if(CE) ceClose(); if(!c.comp) c.comp=JSON.parse(JSON.stringify(compAuto(c)));
   var z=''; try{ z=cutSize(c); }catch(e){} var ar=z==='wide'?'2/1':z==='tall'?'9/16':z==='half'?'3/4':'4/3';
   var m=document.createElement('div'); m.className='se-modal'; m.innerHTML='<div class="se-box ce-box" role="dialog" aria-modal="true" aria-label="'+n+'번 컷 구성"><div class="se-head"><b>🎛 '+n+'번 컷 구성</b><button type="button" class="se-x" aria-label="닫기">✕</button></div>'+
     '<p class="small ce-scr">'+cesc(c.scr||'')+'</p>'+
@@ -17100,9 +17102,8 @@ function sendGpt0(text, list, note){
 function cutRatio(c){ var z=''; try{ z=cutSize(c); }catch(e){} return z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75; }
 function cutImg(c, W){ var H=Math.round(W*(c.comicArt===c.art&&c.art?fxRatio(c):cutRatio(c))), A=window.__ppArt;
   if(c.art && A && A.get(c.art)) return loadImg(A.get(c.art)).then(function(im){ var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); if(im){ var k=Math.max(W/im.width,H/im.height), w=im.width*k, h=im.height*k; g.drawImage(im,(W-w)/2,(H-h)/2,w,h); } return cv; });
-  if(!c.use3d && (bgUrlOf(c) || compOf(c).ppl.some(function(p){ return srcUrl(p.nm,p.src); }))) return compPng(c, W);
   var bc=null, cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H);
-  try{ if(window.rough){ var tc=document.createElement('canvas'); cutData(tc,c); tc.dataset.nob='1'; tc.dataset.nolabel='1'; delete tc.dataset.bempty; tc.style.cssText='position:fixed;left:-99999px;top:0;width:'+W/2+'px;height:'+H/2+'px'; document.body.appendChild(tc); drawCv(tc); bc=tc; setTimeout(function(){ tc.remove(); },0); } }catch(e){ bc=null; }   // 말풍선·이름표 없는 깨끗한 그림
+  try{ if(window.rough){ var tc=document.createElement('canvas'); cutData(tc,c); tc.dataset.style='3d'; tc.dataset.nob='1'; tc.dataset.nolabel='1'; delete tc.dataset.bempty; tc.style.cssText='position:fixed;left:-99999px;top:0;width:'+W/2+'px;height:'+H/2+'px'; document.body.appendChild(tc); drawCv(tc); bc=tc; setTimeout(function(){ tc.remove(); },0); } }catch(e){ bc=null; }   // 말풍선·이름표 없는 깨끗한 그림
   if(!bc) bc=root.querySelector('.ct-cut[data-n="'+c.n+'"] canvas');
   if(bc && bc.width>10){ try{ g.drawImage(bc,0,0,W,H); }catch(e){} }
   g.fillStyle='rgba(255,255,255,.75)'; g.fillRect(0,H-74,W,74); g.fillStyle='#555'; g.font='20px sans-serif'; wrapText(g, '['+c.n+'] '+(c.scr||'').slice(0,90), 16, H-46, W-32, 26); return Promise.resolve(cv); }
@@ -17492,7 +17493,7 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
   if(k==='srtja'||k==='srtko'){ var lg=k==='srtja'?'ja':'ko'; if(!subLines(lg).length) return stat(lg==='ja'?'일본어 대사가 없다 — 먼저 「일본어로 옮기기」':'대사가 없다'); dlFile(new File([subSrt(lg)], 'subtitles-'+lg+'.srt', {type:'text/plain'})); stat('자막 파일을 저장했다 (클립마다 15초씩 이어 붙인 시간)'); } });
 function renderS8(){ var box=document.getElementById('ct-s8'); if(!box) return; if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var C=animClips(), tot=C.reduce(function(a,c){ return a+c.sec; },0), drawn=B.cuts.filter(function(c){ return c.art; }).length, n=B.cuts.filter(function(c){ return c.scr; }).length;
-  box.innerHTML='<div class="sv-all"><b>📜 완성 콘티</b> <span class="small">모든 컷을 일렬로 놓고 그 위에 말풍선·나레이션을 얹는다</span><p class="small">'+n+'컷 중 GPT 완성 그림 '+drawn+'컷 · 나머지는 시트 합성 → 3D·선 그림 순으로 쓴다.</p><div class="sv-act"><button class="chip" type="button" id="ct-fxopen">'+(FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)')+'</button><button class="chip ct-go" type="button" id="ct-strip">완성 콘티 만들기 (대사 있는 판 + 대사 없는 판)</button></div><div id="ct-sp"></div><div id="ct-fx"'+(FX.on?'':' hidden')+'></div></div>'+
+  box.innerHTML='<div class="sv-all"><b>📜 완성 콘티</b> <span class="small">모든 컷을 일렬로 놓고 그 위에 말풍선·나레이션을 얹는다</span><p class="small">'+n+'컷 중 GPT 완성 그림 '+drawn+'컷 · 나머지는 3D 콘티 그림을 쓴다. 그림 올리기·자르기는 7단계에서.</p><div class="sv-act"><button class="chip" type="button" id="ct-fxopen">'+(FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)')+'</button><button class="chip ct-go" type="button" id="ct-strip">완성 콘티 만들기 (대사 있는 판 + 대사 없는 판)</button></div><div id="ct-sp"></div><div id="ct-fx"'+(FX.on?'':' hidden')+'></div></div>'+
     '<details class="sv-all"><summary>기존 15초 클립·자막 도구</summary><div class="sv-all"><b>🎬 Grok 애니메이션 프롬프트</b> <span class="small">한 클립 = 15초 · '+C.length+'개 클립</span><p class="small">Grok은 <b>클립 하나씩</b> 만든다. 「📤 Grok으로」는 그 클립의 <b>최종 컷 그림을 컷마다 따로</b>(shot1, shot2…)와, 샷마다 <b>구도·상황·대사</b>가 담긴 요청문을 준다. 7단계에서 올린 GPT 완성 컷이 있으면 그 그림을 쓴다.</p><div class="sv-act"><button class="chip" type="button" data-an="list">📋 클립마다 나열해서 복사</button></div>'+subBox()+
     '<ol class="an-l">'+C.map(function(cl,i){ var t=0; return '<li><b>클립 '+(i+1)+'</b> <span class="small">'+cl.cuts.length+'컷 · '+cl.sec.toFixed(1)+'초'+(cl.scene?' · '+cesc(dispNm(cl.scene.name||'')):'')+(cl.cutWhy?' · 다음 클립으로 끊음: '+cl.cutWhy:'')+'</span>'+
       (cl.warn.length?'<p class="an-w">⚠ '+cl.warn.map(cesc).join(' / ')+'</p>':'')+'<div class="an-t">'+cl.cuts.map(function(o){ var a=t; t+=o.sec; return '<div class="an-r"><span class="an-tm">'+a.toFixed(1)+'–'+t.toFixed(1)+'초 · '+o.c.n+'번</span> '+cesc(shotName(o.c.k))+' · '+cesc(o.c.scr||'')+(o.c.line?'<span class="an-d">'+cesc(String(o.c.line).replace(/\n/g,' / '))+'</span>':'')+(o.c.nar?'<span class="an-d an-n">▸ '+cesc(o.c.nar)+'</span>':'')+((o.c.ja||[]).filter(Boolean).length||o.c.narJa?'<span class="ja">'+cesc((o.c.ja||[]).filter(Boolean).join(' / ')+(o.c.narJa?' ('+o.c.narJa+')':''))+'</span>':'')+'</div>'; }).join('')+'</div>'+
@@ -17540,42 +17541,16 @@ function ctCutArtUploadButton(c){
 function colOn(){ try{ return localStorage.getItem('ctCol')!=='0'; }catch(e){ return true; } }
 function cutFill(f,c){
   if(c.nar && c.narPos==='between' && balloonsOn()){ var nb=document.createElement('p'); nb.className='ct-narb'; nb.innerHTML=cesc(c.nar).replace(/\n/g,'<br>'); nb.title='컷 사이 나레이션 — 앞 컷과 이 컷 사이'; f.appendChild(nb); }
-  f.appendChild(cvFor(c)); f.insertAdjacentHTML('beforeend', cardHTML(c));
-  var cl;
-  if(colOn()) try{cl=collage(c);}catch(e){}
-  if(!cl){
-    cl=document.createElement('div');
-    cl.className='ct-col ct-colx';
-    var tools=colBar(c);
-    tools.querySelector('[data-cmp="gpt"]').remove();
-    cl.appendChild(tools);
-  }
-  f.appendChild(cl);
-  requestAnimationFrame(function(){placeCol(f);});
-  setTimeout(function(){placeCol(f);},350);
-  if(window.ResizeObserver){
-    var canvas=f.querySelector('canvas');
-    var observer=new ResizeObserver(function(){
-      if(f.isConnected && cl.isConnected) placeCol(f);
-      else observer.disconnect();
-    });
-    if(canvas) observer.observe(canvas);
-  }
-  var cutArt=c.art&&window.__ppArt?.get(c.art), imported=ctImportedCutImage(c);
-  if(cutArt||imported){
-    var ai=document.createElement('img');
-    ai.className='ct-artimg'+(!cutArt||c.comicArt===c.art?' ct-comic-art':'');ai.alt=c.n+'번 컷 그림';
-    ai.onload=function(){placeCol(f);};ai.src=cutArt||imported;
-    f.querySelector('canvas').insertAdjacentElement('afterend',ai);
-  }
-  if(drawMode()==='3d' && !c.art && !f.querySelector('.ct-col:not(.ct-colx)')){ var cb=document.createElement('button'); cb.type='button'; cb.className='ct-cam3'; cb.textContent='🎥'; cb.title=c.n+'번 컷 배경·카메라 바꾸기'; cb.setAttribute('aria-label', c.n+'번 컷 배경·카메라 바꾸기');
-    var cvx=f.querySelector('canvas'), place=function(){ if(cvx && cvx.isConnected) cb.style.top=(cvx.offsetTop+8)+'px'; }; requestAnimationFrame(place); setTimeout(place, 400);
-    cb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
-    cb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); if(!B) return; if(!f.querySelector('.ct-ed')) openEdit(f);
-      var ed=f.querySelector('.ct-ed'), cm=ed&&ed.querySelector('.ct-camb'), lv=ed&&ed.querySelector('.ct-camv'); if(cm && lv && lv.hidden) cm.click();
-      var tg=ed&&(ed.querySelector('.ct-3d')||ed); if(tg) try{ window.scrollTo({top:tg.getBoundingClientRect().top+window.scrollY-110, behavior:'smooth'}); }catch(er){} });
-    f.appendChild(cb); }
+  var cv0=cvFor(c); cv0.dataset.style='3d'; f.appendChild(cv0); f.insertAdjacentHTML('beforeend', cardHTML(c));
+  var cb=document.createElement('button'); cb.type='button'; cb.className='ct-cam3'; cb.textContent='🎥'; cb.title=c.n+'번 컷 3D 카메라·배치'; cb.setAttribute('aria-label', c.n+'번 컷 3D 카메라·배치');
+  var place=function(){ if(cv0.isConnected) cb.style.top=(cv0.offsetTop+8)+'px'; }; requestAnimationFrame(place); setTimeout(place, 400);
+  cb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
+  cb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); ct3dOpen(f); });
+  f.appendChild(cb);
 }
+function ct3dOpen(f){ if(!B||!f) return; if(!f.querySelector('.ct-ed')) openEdit(f, true);
+  var ed=f.querySelector('.ct-ed'), cm=ed&&ed.querySelector('.ct-camb'), lv=ed&&ed.querySelector('.ct-camv'); if(cm && lv && lv.hidden) cm.click();
+  var tg=ed&&(ed.querySelector('.ct-3d')||ed); if(tg) try{ window.scrollTo({top:tg.getBoundingClientRect().top+window.scrollY-110, behavior:'smooth'}); }catch(er){} }
 // 판 맨 위: 그림 방식 단추와 3D 쓰는 법 한 줄
 function drawBar(){ var d=document.createElement('div'), m=drawMode(); d.className='ct-drawbar'; d.setAttribute('role','group'); d.setAttribute('aria-label','그림 방식');
   d.innerHTML='<span class="ct-dbk">그림</span><button type="button" class="chip'+(m==='3d'?' on':'')+'" data-draw="3d" aria-pressed="'+(m==='3d')+'">🧍 3D 인형</button><button type="button" class="chip'+(m==='line'?' on':'')+'" data-draw="line" aria-pressed="'+(m==='line')+'">✏️ 선 그림</button>'+
@@ -17595,7 +17570,7 @@ function renderBoard(){
       f.setAttribute('aria-keyshortcuts','Alt+ArrowLeft Alt+ArrowRight'); f.setAttribute('aria-roledescription','옮길 수 있는 컷');
       cutFill(f,c); g.appendChild(f);
     });
-    sec.appendChild(g); box.appendChild(drawBar()); box.appendChild(sec);
+    sec.appendChild(g); box.appendChild(sec);
   });
   var done=B.cuts.filter(function(c){ return c.scr; }).length;
   if(!document.getElementById('ct-stat').textContent) stat(done?done+'/'+B.cuts.length+'컷 작성됨':'');
@@ -17765,8 +17740,8 @@ function ctGptPrompt(cuts){
 }
 
 // 장면별 보기 + 장면마다 GPT 컷 프롬프트 (2026-11-21)
-var CTV=(function(){ try{ return localStorage.getItem('ctView')||'s'; }catch(e){ return 's'; } })();
-function ctView(v){ if(v) { CTV=v; try{ localStorage.setItem('ctView',v); }catch(e){} }
+var CTV='b';   // 2026-12-02 사용자: 6단계는 3D 컷 그림판 하나만(장면별 보기·겹쳐 보기·선 그림 없음)
+function ctView(v){
   var sec=document.getElementById('conti'); if(!sec) return; sec.classList.toggle('v-s',CTV==='s'); sec.classList.toggle('v-b',CTV==='b');
   var a=document.getElementById('ct-vw-s'), b=document.getElementById('ct-vw-b'); if(a) a.classList.toggle('on',CTV==='s'); if(b) b.classList.toggle('on',CTV==='b'); }
 function ctScenePrompt(x){
@@ -18432,7 +18407,18 @@ function ctKeyPrompt(c, k, n){ var x=sceneOfCut(c.n)||{a:1,b:B.cuts.length,name:
     (w.length?'Characters:\n'+w.map(function(nm){ return '- '+nm+': '+(ctLookSafe(nm)||'')+(fc[nm]?'; expression: '+fc[nm]:''); }).join('\n')+'\n':'')+
     (c.line?'Mood from dialogue (do NOT draw text): '+String(c.line).replace(/\n/g,' / ')+'\n':'')+(pp&&pp.emph?'Emphasis: '+pp.emph+'\n':''); }
 function keyCuts(){ return (B&&B.cuts||[]).filter(function(c){ return c.scr && autoKey(c); }); }
-function renderKey(){ var box=document.getElementById('ct-s7'); if(!box) return;
+// 컷마다 그림 올리기·자르기·편집·빼기 (2026-12-02: 6단계에서 옮김)
+function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
+  if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
+  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary><ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);
+    return '<li>'+(u?'<img data-zoom="1" alt="'+c.n+'번 컷 그림" src="'+u+'">':'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+'</div></div></li>'; }).join('')+'</ul></details>';
+  var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
+document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
+  window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board) return; c.art=id; delete B.exported; save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
+document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('[data-a7ed],[data-a7rm]'); if(!t||!B) return; var n=+(t.dataset.a7ed||t.dataset.a7rm), c=B.cuts[n-1]; if(!c) return;
+  if(t.dataset.a7rm!=null){ if(t.dataset.arm!=='1'){ t.dataset.arm='1'; t.textContent='한 번 더 누르면 뺀다'; return; } delete c.art; delete B.exported; save(); renderKey(); stepNav(); return; }
+  var u=window.__ppArt&&window.__ppArt.get(c.art); if(u) openBatchImage(c, u, null, t); });
+function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
   box.innerHTML='<div class="sv-all"><b>주요 컷 '+K.length+'개</b> <span class="small">눌러서 넣고 뺀다</span><div class="kc-pick">'+L.map(function(x){ var h='<div class="kc-sc"><span class="small">'+cesc(dispNm(x.name||''))+'</span>'; for(var n=x.a;n<=x.b;n++){ var c=B.cuts[n-1]; if(!c||!c.scr) continue; h+='<button type="button" class="kc'+(autoKey(c)?' on':'')+'" data-kc="'+n+'" title="'+cesc(c.scr)+'" aria-pressed="'+autoKey(c)+'">'+n+'</button>'; } return h+'</div>'; }).join('')+'</div>'+
@@ -18922,7 +18908,7 @@ document.addEventListener('click', function(e){ var t=e.target;
   if(t.id==='ct-faces'){ if(window.__ppFix) window.__ppFix.openFaces((B&&B.chars&&B.chars[0]&&B.chars[0].name)||''); } });
 function openEdit(f,show3d){
   var n=+f.dataset.n, c=B.cuts[n-1]; if(!c || f.querySelector('.ct-ed')) return;
-  var ed=document.createElement('div'), P=wpPoses(), enable3d=show3d||drawMode()==='3d'||c.use3d; ed.className='ct-ed';
+  var ed=document.createElement('div'), P=wpPoses(), enable3d=true; ed.className='ct-ed';
   ed.innerHTML='<label>구도 <select class="ct-k">'+SHOTS.map(function(s){ return '<option value="'+s[0]+'"'+(s[0]===c.k?' selected':'')+'>'+s[2]+'</option>'; }).join('')+'</select></label>'+
     '<label>앵글 <select class="ct-a">'+ANGS.map(function(a){ return '<option value="'+a[0]+'"'+(a[0]===(c.ang||'')?' selected':'')+'>'+a[2]+'</option>'; }).join('')+'</select></label>'+
     '<div class="ct-chk"><label><input type="checkbox" class="ct-f"'+(c.focus?' checked':'')+'>집중선</label><label><input type="checkbox" class="ct-fl"'+(c.flash?' checked':'')+'>회상 테두리</label></div>'+
@@ -24023,7 +24009,7 @@ async function saveBatchArt(board,targets,images){
       var id='batch_'+recId();await art.put(id,image,true);ids.push(id);
     }
     if(B!==board || window.__stale || old.some(function(item){
-      return batchTileTarget(board,item.id)!==item.cut || item.cut.art!==item.art;
+      return (item.id?batchTileTarget(board,item.id)!==item.cut:board.cuts.indexOf(item.cut)<0) || item.cut.art!==item.art;
     })) throw Error('원본 컷이 변경되었습니다. 현재 그림을 다시 열어 주세요.');
     targets.forEach(function(c,i){updates.set(c,{art:ids[i],batchArt:ids[i],key:1});});
     next={...board,at:Date.now(),cuts:board.cuts.map(function(c){return updates.has(c)?{...c,...updates.get(c)}:c;})};
@@ -24042,7 +24028,7 @@ async function saveBatchArt(board,targets,images){
 }
 var batchImageModal=null;
 function openBatchImage(id,source,result,trigger){
-  var board=B, cut=batchTileTarget(board,id);
+  var byCut=id&&typeof id==='object', board=B, cut=byCut?id:batchTileTarget(board,id);
   if(!cut || batchBusy || batchImageModal) return;
   var modal=document.createElement('div');
   batchImageModal=modal;
@@ -24145,14 +24131,14 @@ function openBatchImage(id,source,result,trigger){
       setRectangle(null);status.textContent=cv.width+' × '+cv.height+' 픽셀';
     }else if(action==='apply'){
       if(rect&&rect.w>=2&&rect.h>=2){status.textContent='선택 영역을 먼저 자르거나 다른 도구로 바꿔 주세요.';return;}
-      if(B!==board||batchTileTarget(board,id)!==cut||(result&&batchPreview!==result)){status.textContent='원본 컷이 변경되었습니다.';return;}
+      if(B!==board||(byCut?board.cuts.indexOf(cut)<0:batchTileTarget(board,id)!==cut)||(result&&batchPreview!==result)){status.textContent='원본 컷이 변경되었습니다.';return;}
       applying=true;batchBusy=true;applyButton.disabled=true;status.textContent='컷 그림 저장 중…';
       try{
         var url=cv.toDataURL('image/png');
         await saveBatchArt(board,[cut],[url]);
         if(result) result.parts[result.layout.ids.indexOf(id)]=url;
         batchStatus.textContent=cut.n+'번 컷에 편집한 그림을 적용했습니다.';
-        applying=false;close();renderBatchImages();
+        applying=false;close();renderBatchImages();if(byCut) renderKey();
         var updated=batchPanel.querySelector('[aria-label="'+trigger.getAttribute('aria-label')+'"]');
         updated?.focus({preventScroll:true});
       }catch(err){status.textContent=err.message;}
