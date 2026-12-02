@@ -3757,6 +3757,8 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
     </div>
     <label class="small" style="display:block; margin:.2rem 0 .4rem"><input type="checkbox" id="gd-keys"> <b>AI 키도 함께 동기화</b> — 한 기기에서 넣은 제미나이 키가 다른 기기에도 들어간다. 내 드라이브의 숨겨진 앱 폴더에만 저장된다. 공용 기기를 쓴다면 끈다.</label>
     <p class="small" id="gd-msg">연결되어 있지 않다.</p>
+    <p class="small">그림은 자동 동기화하지 않아요. 예전에 올린 그림은 아래에서 내보내거나 삭제할 수 있어요.</p>
+    <div class="filterbar"><button type="button" class="chip" data-gd-art="export">기존 드라이브 그림 백업 받기</button><button type="button" class="chip" data-gd-art="delete">기존 드라이브 그림 백업 삭제</button></div>
     <p id="gd-art-status" class="small" aria-live="polite"></p>
     <p id="gd-storage" class="small" aria-live="polite"></p>
     <div id="gd-choice"></div>
@@ -7481,39 +7483,52 @@ async function gdUpdateStorage(artBytes){
   try{sessionStorage.setItem('gdStorageInfo',JSON.stringify(info));}catch(e){}
   gdPaintStorage(info);
 }
-async function gdSyncArt(data){
-  var name='manga-conti-images-v1.gz', art=window.__ppArt;
-  var refs=gdArtRefs(data);
-
-  if(refs.size) await art?.ready?.();
-  if(refs.size&&!art?.ok()) throw Error('이 기기의 콘티 그림 저장소를 열 수 없어요.');
-  var api='https://www.googleapis.com/drive/v3/files', up='https://www.googleapis.com/upload/drive/v3/files';
-  var list=await gdArtFetch(api+'?spaces=appDataFolder&fields=files(id,size)&q='+encodeURIComponent("trashed=false and name='"+name+"'")).then(function(r){return r.json();});
-  var file=list.files?.[0], id=file?.id, bytes=Number(file?.size)||0, remote=Object.create(null), changed=false, restored=0;
-  if(!refs.size) return {restored:0,bytes:bytes};
-  if(id){
-    var response=await gdArtFetch(api+'/'+id+'?alt=media');
-    var body=response.body.pipeThrough(new DecompressionStream('gzip'));
-    var entries=await new Response(body).json();
-    if(!entries||typeof entries!=='object'||Array.isArray(entries)) throw Error('드라이브 그림 백업을 읽을 수 없어요.');
-    Object.assign(remote,entries);
-  }
-  for(var key of refs){
-    var local=art.get(key), saved=remote[key];
-    if(!local&&typeof saved==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(saved)){await art.put(key,saved,true);restored++;}
-    else if(typeof local==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(local)&&!Object.hasOwn(remote,key)){remote[key]=local;changed=true;}
-  }
-  if(!changed) return {restored:restored,bytes:bytes};
-  var gzip=await new Response(new Blob([JSON.stringify(remote)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
-  if(id){
-    await gdArtFetch(up+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/gzip'},body:gzip});
-  }else{
-    var boundary='mangaart'+Date.now(), meta=JSON.stringify({name:name,parents:['appDataFolder'],mimeType:'application/gzip'});
-    var parts=['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: application/gzip\r\n\r\n',gzip,'\r\n--'+boundary+'--'];
-    await gdArtFetch(up+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:new Blob(parts)});
-  }
-  return {restored:restored,bytes:gzip.size};
+async function gdArtFiles(){
+  var query=new URLSearchParams({spaces:'appDataFolder',fields:'nextPageToken,files(id,size)',q:"trashed=false and name='manga-conti-images-v1.gz'"});
+  var files=[], page;
+  do{
+    if(page) query.set('pageToken',page);
+    var list=await gdArtFetch('https://www.googleapis.com/drive/v3/files?'+query).then(function(r){return r.json();});
+    files.push(...(list.files||[]));page=list.nextPageToken;
+  }while(page);
+  return files;
 }
+document.querySelectorAll('[data-gd-art]').forEach(function(button){
+  button.addEventListener('click',async function(){
+    if(GD.busy) return gdArtStatus('동기화가 끝나면 다시 눌러 주세요.');
+    var deleting=button.dataset.gdArt==='delete';
+    if(deleting&&!window.confirm('드라이브의 기존 콘티 그림 백업을 영구 삭제할까요? 필요한 그림은 먼저 백업 파일로 받아 두세요.')) return;
+    GD.busy=true;button.disabled=true;
+    try{
+      await gdAuth();
+      var files=await gdArtFiles(), api='https://www.googleapis.com/drive/v3/files/';
+      if(!files.length){gdArtStatus('드라이브에 기존 그림 백업이 없어요.');return;}
+      if(deleting){
+        for(var file of files) await gdArtFetch(api+encodeURIComponent(file.id),{method:'DELETE'});
+        await gdUpdateStorage(0);
+        gdArtStatus('드라이브의 그림 백업을 삭제했어요.');
+      }else{
+        var images=Object.create(null);
+        for(var file of files){
+          var response=await gdArtFetch(api+encodeURIComponent(file.id)+'?alt=media');
+          var entries=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+          Object.entries(entries).forEach(function(pair){if(gdImageURL(pair[1])) images[pair[0]]=pair[1];});
+        }
+        await gdFind();
+        var pack=await gdDownload(), backup=JSON.parse(bkDump());
+        BK_KEYS.forEach(function(key){
+          var value=pack?.current?.data?.[key];
+          if(typeof value==='string') backup.data[key]=value;
+        });
+        backup.v=2;backup.images=images;
+        var archive=await new Response(new Blob([JSON.stringify(backup)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+        if(!saveFile('manga-drive-backup-'+stampName()+'.json.gz',archive,'application/gzip')) throw Error('다운로드를 열 수 없어요.');
+        gdArtStatus('그림 백업을 받았어요. 백업과 복원에서 열 수 있어요.');
+      }
+    }catch(error){gdArtStatus(error.message);}
+    finally{GD.busy=false;button.disabled=false;if(GD.pending){GD.pending=false;gdSync();}}
+  });
+});
 function gdApply(data){
   GD.applying=true;
   gdKeyList().forEach(function(k){ try{ if(data[k]===undefined){ if(GD_AIKEYS.indexOf(k)>-1) return; localStorage.removeItem(k); } else localStorage.setItem(k,data[k]); }catch(e){} });
@@ -7557,24 +7572,13 @@ function gdSync(opts){
       hist=hist.slice(0,10);
       p=gdUpload({app:'manga-cliche-dictionary', current:entry, history:hist});
     }
-    var restored=0, artError='';
     return p.then(function(){
-      gdArtStatus('콘티 그림 백업을 확인하는 중…');
-      return gdSyncArt(merged).then(function(result){
-        restored=result.restored;
-        gdArtStatus(restored?'콘티 그림 '+restored+'장을 복원했어요.':'콘티 그림 백업을 확인했어요.');
-        return gdUpdateStorage(result.bytes);
-      }).catch(function(error){
-        artError=error.name==='TimeoutError'?'드라이브 응답 시간이 길어졌어요.':error.message;
-        gdArtStatus('콘티 데이터는 동기화됐지만 그림 백업을 완료하지 못했어요. '+artError);
-      });
-    }).then(function(){
       if(!gdSame(gdLocal(), local)){ GD.busy=false; GD.pending=true; gdStatus('동기화','busy','올리는 동안 바뀐 내용이 있어 한 번 더 맞춘다.'); return; }
       try{ localStorage.setItem('gdBase', JSON.stringify(merged)); localStorage.setItem('gdLast', new Date().toISOString()); }catch(e){}
       GD.busy=false;
       var t=new Date(), s=t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
-      gdStatus(artError?'그림 확인':'✓ '+s,artError?'warn':'ok',artError?'콘티 데이터 동기화 완료 · 그림 백업 오류 '+artError:'마지막 동기화 '+s+' · 이 기기 '+gdDevice());
-      if(restored&&!changedLocal) document.dispatchEvent(new Event('pp-art-ready'));
+      gdStatus('✓ '+s,'ok','마지막 동기화 '+s+' · 이 기기 '+gdDevice());
+      if(!changedLocal) gdArtFiles().then(function(files){return gdUpdateStorage(files.reduce(function(sum,file){return sum+(+file.size||0);},0));}).catch(function(){});
       if(changedLocal){ var gotKey=GD_AIKEYS.some(function(k){ return /Key$/.test(k) && !local[k] && merged[k]; });
         gdApply(merged); window.__stale=true; gdStatus('✓ '+s,'ok', gotKey?'드라이브에서 AI 키를 받았다. 새로고침하면 바로 쓸 수 있다.':'다른 기기의 변경을 받았다. 새로고침한다.'); setTimeout(function(){ location.reload(); },700); }
     });
