@@ -3757,6 +3757,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
     </div>
     <label class="small" style="display:block; margin:.2rem 0 .4rem"><input type="checkbox" id="gd-keys"> <b>AI 키도 함께 동기화</b> — 한 기기에서 넣은 제미나이 키가 다른 기기에도 들어간다. 내 드라이브의 숨겨진 앱 폴더에만 저장된다. 공용 기기를 쓴다면 끈다.</label>
     <p class="small" id="gd-msg">연결되어 있지 않다.</p>
+    <p id="gd-art-status" class="small" aria-live="polite"></p>
     <p id="gd-storage" class="small" aria-live="polite"></p>
     <div id="gd-choice"></div>
     <div id="gd-list"></div>
@@ -7445,6 +7446,14 @@ function gdArtRefs(data){
   ['contiBoard','contiSaved'].forEach(function(key){visit(data?.[key]);});
   return refs;
 }
+function gdArtStatus(message){
+  var el=document.getElementById('gd-art-status');
+  if(el) el.textContent=message;
+  try{sessionStorage.setItem('gdArtStatus',message);}catch(e){}
+}
+function gdArtFetch(url,options){
+  return gdFetch(url,{...options,signal:AbortSignal.timeout(45000)});
+}
 function gdStorageText(info){
   function size(n){
     if(!n) return '0 B';
@@ -7463,7 +7472,7 @@ async function gdUpdateStorage(artBytes){
   var info={artBytes:artBytes};
   try{
     var url='https://www.googleapis.com/drive/v3/about?fields=storageQuota(usage,limit)';
-    var quota=await gdFetch(url).then(function(r){return r.json();});
+    var quota=await gdFetch(url,{signal:AbortSignal.timeout(6000)}).then(function(r){return r.json();});
     ['usage','limit'].forEach(function(k){
       var value=quota.storageQuota?.[k];
       if(typeof value==='string'&&/^\d+$/.test(value)&&Number.isFinite(+value)) info[k]=+value;
@@ -7479,11 +7488,11 @@ async function gdSyncArt(data){
   if(refs.size) await art?.ready?.();
   if(refs.size&&!art?.ok()) throw Error('이 기기의 콘티 그림 저장소를 열 수 없어요.');
   var api='https://www.googleapis.com/drive/v3/files', up='https://www.googleapis.com/upload/drive/v3/files';
-  var list=await gdFetch(api+'?spaces=appDataFolder&fields=files(id,size)&q='+encodeURIComponent("trashed=false and name='"+name+"'")).then(function(r){return r.json();});
+  var list=await gdArtFetch(api+'?spaces=appDataFolder&fields=files(id,size)&q='+encodeURIComponent("trashed=false and name='"+name+"'")).then(function(r){return r.json();});
   var file=list.files?.[0], id=file?.id, bytes=Number(file?.size)||0, remote=Object.create(null), changed=false, restored=0;
   if(!refs.size) return {restored:0,bytes:bytes};
   if(id){
-    var response=await gdFetch(api+'/'+id+'?alt=media');
+    var response=await gdArtFetch(api+'/'+id+'?alt=media');
     var body=response.body.pipeThrough(new DecompressionStream('gzip'));
     var entries=await new Response(body).json();
     if(!entries||typeof entries!=='object'||Array.isArray(entries)) throw Error('드라이브 그림 백업을 읽을 수 없어요.');
@@ -7497,11 +7506,11 @@ async function gdSyncArt(data){
   if(!changed) return {restored:restored,bytes:bytes};
   var gzip=await new Response(new Blob([JSON.stringify(remote)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
   if(id){
-    await gdFetch(up+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/gzip'},body:gzip});
+    await gdArtFetch(up+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/gzip'},body:gzip});
   }else{
     var boundary='mangaart'+Date.now(), meta=JSON.stringify({name:name,parents:['appDataFolder'],mimeType:'application/gzip'});
     var parts=['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: application/gzip\r\n\r\n',gzip,'\r\n--'+boundary+'--'];
-    await gdFetch(up+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:new Blob(parts)});
+    await gdArtFetch(up+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:new Blob(parts)});
   }
   return {restored:restored,bytes:gzip.size};
 }
@@ -7541,19 +7550,30 @@ function gdSync(opts){
         GD.busy=false; gdGuard(a,b,merged); gdStatus('확인','warn','올릴 내용이 드라이브보다 크게 줄었다. 확인이 필요하다.'); return;
       }
     }
-    var restored=0, artBytes=0, p=gdSyncArt(merged).then(function(result){restored=result.restored;artBytes=result.bytes;});
+    var p=Promise.resolve();
     if(needUp){
       var entry={at:new Date().toISOString(), device:gdDevice(), dataVer:(typeof DATA_VER!=='undefined'?DATA_VER:1), data:merged};
       if(pack&&pack.current) hist.unshift(pack.current);
       hist=hist.slice(0,10);
-      p=p.then(function(){return gdUpload({app:'manga-cliche-dictionary', current:entry, history:hist});});
+      p=gdUpload({app:'manga-cliche-dictionary', current:entry, history:hist});
     }
-    return p.then(function(){return gdUpdateStorage(artBytes);}).then(function(){
+    var restored=0, artError='';
+    return p.then(function(){
+      gdArtStatus('콘티 그림 백업을 확인하는 중…');
+      return gdSyncArt(merged).then(function(result){
+        restored=result.restored;
+        gdArtStatus(restored?'콘티 그림 '+restored+'장을 복원했어요.':'콘티 그림 백업을 확인했어요.');
+        return gdUpdateStorage(result.bytes);
+      }).catch(function(error){
+        artError=error.name==='TimeoutError'?'드라이브 응답 시간이 길어졌어요.':error.message;
+        gdArtStatus('콘티 데이터는 동기화됐지만 그림 백업을 완료하지 못했어요. '+artError);
+      });
+    }).then(function(){
       if(!gdSame(gdLocal(), local)){ GD.busy=false; GD.pending=true; gdStatus('동기화','busy','올리는 동안 바뀐 내용이 있어 한 번 더 맞춘다.'); return; }
       try{ localStorage.setItem('gdBase', JSON.stringify(merged)); localStorage.setItem('gdLast', new Date().toISOString()); }catch(e){}
       GD.busy=false;
       var t=new Date(), s=t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
-      gdStatus('✓ '+s,'ok','마지막 동기화 '+s+' · 이 기기 '+gdDevice());
+      gdStatus(artError?'그림 확인':'✓ '+s,artError?'warn':'ok',artError?'콘티 데이터 동기화 완료 · 그림 백업 오류 '+artError:'마지막 동기화 '+s+' · 이 기기 '+gdDevice());
       if(restored&&!changedLocal) document.dispatchEvent(new Event('pp-art-ready'));
       if(changedLocal){ var gotKey=GD_AIKEYS.some(function(k){ return /Key$/.test(k) && !local[k] && merged[k]; });
         gdApply(merged); window.__stale=true; gdStatus('✓ '+s,'ok', gotKey?'드라이브에서 AI 키를 받았다. 새로고침하면 바로 쓸 수 있다.':'다른 기기의 변경을 받았다. 새로고침한다.'); setTimeout(function(){ location.reload(); },700); }
@@ -7621,7 +7641,7 @@ function gdHistory(){
     if(GD.token && window.google && google.accounts && google.accounts.oauth2) try{ google.accounts.oauth2.revoke(GD.token,function(){}); }catch(e){}
     GD.token=null; gdStatus('꺼짐','','연결을 끊었다. 드라이브의 데이터는 그대로 남아 있다.'); });
   if(gdLinked()){
-    try{gdPaintStorage(JSON.parse(sessionStorage.getItem('gdStorageInfo')));}catch(e){}
+    try{gdPaintStorage(JSON.parse(sessionStorage.getItem('gdStorageInfo')));gdArtStatus(sessionStorage.getItem('gdArtStatus')||'');}catch(e){}
     var last=localStorage.getItem('gdLast');
     gdStatus('연결됨','', '연결되어 있다.'+(last?' 마지막 동기화 '+new Date(last).toLocaleString():''));
     var tries=0; (function wait(){ if(window.google&&google.accounts&&google.accounts.oauth2){ gdSync(); } else if(tries++<20){ setTimeout(wait,300); } })();
