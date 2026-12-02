@@ -27896,7 +27896,41 @@ var PK=null, PKLOAD=0, PKOPEN=false;
 function packLoad(){ if(PK||PKLOAD) return; PKLOAD=1; fetch('assets/pack/index.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(j){ PK=j; render(); }).catch(function(){ PK=[]; PKLOAD=0; render(); }); }
 // 콘티에서 직접 골라 쓸 수 있는 배경(2026-12-01): 내 에셋의 「배경」 원본만. 기본 팩의 선화는 콘티에 쓰지 않는다(사용자 결정)
 window.__bgAssets={list:function(){ var A=window.__ppArt; return ((load()||{}).items||[]).filter(function(x){ return x.kind==='배경'; }).map(function(x){ return {id:'my:'+x.id, name:x.name||'', url:function(){ return A?(A.get(x.orig)||''):''; }}; }); }};
-var PKZ=false;
+var PKZ=false, TV=null, PV=null;
+function pvThree(){ if(TV) return Promise.resolve(TV); if(window.THREE&&window.THREE.WebGLRenderer){ TV=window.THREE; return Promise.resolve(TV); }
+  var imp; try{ imp=new Function('u','return import(u)'); }catch(e){ return Promise.reject(); }
+  return imp('https://cdn.jsdelivr.net/npm/three@0.186.1/+esm').then(function(ns){ TV=ns; return ns; }); }
+function pvParse(T, buf){ var dv=new DataView(buf), jl=dv.getUint32(12,true), js=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,jl))), bo=20+jl+8, out=[];
+  var acc=function(i){ var a=js.accessors[i], v=js.bufferViews[a.bufferView], n={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type]*a.count, off=bo+(v.byteOffset||0)+(a.byteOffset||0), A=a.componentType===5126?Float32Array:a.componentType===5125?Uint32Array:a.componentType===5123?Uint16Array:Uint8Array; return new A(buf.slice(off, off+n*A.BYTES_PER_ELEMENT)); };
+  (js.nodes||[]).filter(function(n){ return n.mesh!=null; }).forEach(function(nd){ var M=new T.Matrix4().compose(new T.Vector3().fromArray(nd.translation||[0,0,0]), new T.Quaternion().fromArray(nd.rotation||[0,0,0,1]), new T.Vector3().fromArray(nd.scale||[1,1,1]));
+    js.meshes[nd.mesh].primitives.forEach(function(p){ var g=new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(acc(p.attributes.POSITION),3)); if(p.indices!=null) g.setIndex(new T.BufferAttribute(acc(p.indices),1));
+      if(g.index){ var f=g.toNonIndexed(); g.dispose(); g=f; } g.applyMatrix4(M); g.computeVertexNormals();
+      var m=(js.materials||[])[p.material]||{}, c=(m.pbrMetallicRoughness||{}).baseColorFactor||[.8,.78,.74,1]; out.push({geo:g, col:c}); }); });
+  return out; }
+function pvClose(){ if(!PV) return; try{ PV.R.dispose(); if(PV.R.forceContextLoss) PV.R.forceContextLoss(); }catch(e){} PV.host.innerHTML=''; PV=null; }
+function pvOpen(id){ var host=document.querySelector('.pk-view[data-for="'+id+'"]'), x=(PK||[]).filter(function(q){ return q.id===id; })[0]; if(!host||!x) return; if(PV&&PV.id===id){ pvClose(); return; } pvClose();
+  host.innerHTML='<p class="small">3D 파일을 불러오는 중…</p>';
+  Promise.all([pvThree(), fetch(x.model).then(function(r){ if(!r.ok) throw 0; return r.arrayBuffer(); })]).then(function(v){ var T=v[0], parts=pvParse(T, v[1]); if(!host.isConnected) return;
+    host.innerHTML='<canvas style="width:100%;max-width:760px;aspect-ratio:16/9;touch-action:none;background:#f1eee6;border:1px solid #ccc;border-radius:8px;display:block;cursor:grab"></canvas><div class="filterbar"><button type="button" class="chip" data-pvm="in">안에서 둘러보기</button><button type="button" class="chip" data-pvm="out">밖에서 돌려보기</button><label class="small"><input type="checkbox" data-pvm="edge" checked> 윤곽선</label><button type="button" class="chip" data-pvm="x">닫기</button><span class="small">끌면 돌리고, 휠·두 손가락으로 가까이·멀리</span></div>';
+    var cv=host.querySelector('canvas'), R=new T.WebGLRenderer({canvas:cv, antialias:true, powerPreference:'low-power'}); R.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); R.setClearColor(0xf1eee6);
+    var sc=new T.Scene(), grp=new T.Group(), edges=[], box=new T.Box3(); sc.add(new T.HemisphereLight(0xffffff,0x8a867c,1.6)); var sun=new T.DirectionalLight(0xffffff,1.4); sun.position.set(-3,8,5); sc.add(sun); sc.add(grp);
+    parts.forEach(function(p){ var col=new T.Color().setRGB(p.col[0],p.col[1],p.col[2],T.LinearSRGBColorSpace); grp.add(new T.Mesh(p.geo, new T.MeshLambertMaterial({color:col}))); var e=new T.LineSegments(new T.EdgesGeometry(p.geo,30), new T.LineBasicMaterial({color:0x222222})); edges.push(e); grp.add(e); });
+    box.setFromObject(grp); var ctr=box.getCenter(new T.Vector3()), size=box.getSize(new T.Vector3()), rad=Math.max(.5,size.length()/2), cam=new T.PerspectiveCamera(60,16/9,.05,Math.max(300,rad*8));
+    var st={mode:x.scene?'in':'out', yaw:0, pitch:-.02, fov:70, oy:.6, op:.3, dist:rad*1.5};
+    function draw(){ var w=cv.clientWidth||600, hh=Math.round(w*9/16); if(cv.width!==Math.round(w*R.getPixelRatio())) R.setSize(w,hh,false);
+      cam.aspect=16/9;
+      if(st.mode==='in'){ cam.fov=st.fov; cam.position.set(0,1.5,0); cam.rotation.set(st.pitch,st.yaw,0,'YXZ'); }
+      else { cam.fov=50; var d=st.dist; cam.position.set(ctr.x+Math.sin(st.oy)*Math.cos(st.op)*d, ctr.y+Math.sin(st.op)*d, ctr.z+Math.cos(st.oy)*Math.cos(st.op)*d); cam.lookAt(ctr); }
+      cam.updateProjectionMatrix(); R.render(sc,cam); }
+    var drag=null; cv.addEventListener('pointerdown',function(e){ drag={x:e.clientX,y:e.clientY}; try{ cv.setPointerCapture(e.pointerId); }catch(er){} cv.style.cursor='grabbing'; });
+    cv.addEventListener('pointermove',function(e){ if(!drag) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag={x:e.clientX,y:e.clientY};
+      if(st.mode==='in'){ st.yaw-=dx*.005*(st.fov/70); st.pitch=Math.max(-1.2,Math.min(1.2,st.pitch-dy*.005*(st.fov/70))); } else { st.oy-=dx*.006; st.op=Math.max(-1.2,Math.min(1.4,st.op+dy*.006)); } draw(); });
+    ['pointerup','pointercancel'].forEach(function(t){ cv.addEventListener(t,function(){ drag=null; cv.style.cursor='grab'; }); });
+    cv.addEventListener('wheel',function(e){ e.preventDefault(); var f=e.deltaY>0?1.1:1/1.1; if(st.mode==='in') st.fov=Math.max(20,Math.min(100,st.fov*f)); else st.dist=Math.max(rad*.2,Math.min(rad*5,st.dist*f)); draw(); },{passive:false});
+    host.addEventListener('click',function(e){ var b=e.target.closest('[data-pvm]'); if(!b) return; var m=b.dataset.pvm; if(m==='x'){ pvClose(); return; } if(m==='in'||m==='out'){ st.mode=m; if(m==='out') st.dist=rad*1.5; draw(); } });
+    host.addEventListener('change',function(e){ if(e.target.dataset.pvm==='edge'){ edges.forEach(function(l){ l.visible=e.target.checked; }); draw(); } });
+    PV={id:id, host:host, R:R, draw:draw}; draw(); window.addEventListener('resize',function(){ if(PV&&PV.host===host) draw(); }); host.scrollIntoView({block:'nearest'});
+  }).catch(function(){ host.innerHTML='<p class="small st-warn">3D로 보지 못했다. 인터넷 연결을 확인하거나 파일을 내려받아 연다.</p>'; }); }
 function dlPack(){ if(PKZ) return; var L=pkList(); if(!L.length) return msg('내려받을 3D 파일이 없다'); PKZ=true; var done=0, bad=0;
   msg('3D 파일 '+L.length+'개를 모으는 중… 0/'+L.length);
   var jobs=L.map(function(x){ return fetch(x.model).then(function(r){ if(!r.ok) throw 0; return r.arrayBuffer(); }).then(function(b){ done++; msg('3D 파일을 모으는 중… '+done+'/'+L.length); return {name:fname(x.cat||'기타')+'/'+fname(x.name)+'.glb', data:new Uint8Array(b)}; }).catch(function(){ bad++; return null; }); });
@@ -27907,7 +27941,7 @@ function catBar(){ var cs={}; (PK||[]).concat(LIB.items).forEach(function(x){ if
 function packHTML(){ packLoad(); var models=pkList();
   return '<details class="as-pack" id="as-pack"'+(PKOPEN?' open':'')+'><summary><b>기본 3D 에셋 팩</b> <span class="small">'+(PK?PK.length+'개 · GLB':'불러오는 중…')+'</span></summary>'+
     (models.length?'<div class="filterbar"><button class="chip" type="button" id="as-pkzip">⬇ 지금 목록 '+models.length+'개 한 번에 ZIP</button><span class="small">분류·검색으로 고른 것만 묶인다 · 3D 파일이라 크면 시간이 걸린다</span></div><ul>'+models.map(function(x){
-      return '<li>'+(x.thumb?'<img loading="lazy" alt="" src="'+esc(x.thumb)+'" style="width:160px;max-width:40%;vertical-align:middle;border:1px solid #ccc;border-radius:6px;margin:0 8px 6px 0">':'')+'<a href="'+esc(x.model)+'" download="'+esc(x.name)+'.glb">'+esc(x.name)+' GLB 내려받기</a>'+(x.scene?' · <a href="bg_maker.html?scene='+esc(x.scene)+'" target="_blank" rel="noopener">제작툴에서 열기</a>':'')+'</li>';
+      return '<li>'+(x.thumb?'<img loading="lazy" alt="" data-pkview="'+esc(x.id)+'" title="눌러서 3D로 보기" src="'+esc(x.thumb)+'" style="width:160px;max-width:40%;vertical-align:middle;border:1px solid #ccc;border-radius:6px;margin:0 8px 6px 0;cursor:pointer">':'')+'<button type="button" class="chip" data-pkview="'+esc(x.id)+'">🔍 3D로 보기</button> <a href="'+esc(x.model)+'" download="'+esc(x.name)+'.glb">'+esc(x.name)+' GLB 내려받기</a>'+(x.scene?' · <a href="bg_maker.html?scene='+esc(x.scene)+'" target="_blank" rel="noopener">제작툴에서 열기</a>':'')+'<div class="pk-view" data-for="'+esc(x.id)+'"></div></li>';
     }).join('')+'</ul>':'<p class="small">'+(PK?'표시할 3D 모델이 없습니다.':'3D 모델 목록을 불러오는 중입니다.')+'</p>')+'</details>';
 }
 // 편집기
@@ -27950,7 +27984,7 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.closest||!
   }
   var fb=t.closest('[data-fil]'); if(fb){ FIL=fb.dataset.fil; CAT='전체'; PKN=60; render(); return; }
   var cb=t.closest('[data-cat]'); if(cb){ CAT=cb.dataset.cat; PKN=60; render(); return; }
-  if(t.closest('#as-pkzip')){ dlPack(); return; } if(t.closest('#as-imp')){ importProj(); return; } if(t.closest('#as-zip')){ dlZip(list()); return; }
+  if(t.closest('#as-pkzip')){ dlPack(); return; } var pvb=t.closest('[data-pkview]'); if(pvb){ pvOpen(pvb.dataset.pkview); return; } if(t.closest('#as-imp')){ importProj(); return; } if(t.closest('#as-zip')){ dlZip(list()); return; }
   var a=t.closest('[data-a]'); if(!a) return; var card=a.closest('.as-card'), act=a.dataset.a, x=card?find(card.dataset.id):(E&&find(E.id));
   if(act==='edit'&&x){ E={id:x.id, mode:'edge', auto:true, dens:11, sens:82, sm:1, thick:0, ink:'#222222', base:'transparent', rm:false, tol:34, orig:false}; render(); try{ document.getElementById('as-ed').scrollIntoView({block:'nearest'}); }catch(er){} return; }
   if(act==='close'){ E=null; render(); return; }
