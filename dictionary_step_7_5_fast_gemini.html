@@ -17496,9 +17496,18 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.dataset||!
   if(t.id==='ct-fxopen'){ FX.on=!FX.on; var box=document.getElementById('ct-fx'); box.hidden=!FX.on; t.textContent=FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)'; if(FX.on) fxRender(); } });
 // 최종 편집 기준으로 완성 콘티 그리기 — 편집 화면과 같은 bubDraw
 function drawFx(g, c, W, H, y0, fz){ bubDrawAll(g, fxBubbles(c), W, H, y0, fz); }
+// 완성 콘티 내려받기에서 잘리던 곳(2026-12-02): 편집 화면은 컷 위아래로 넉넉한 덮개를 쓰는데(fxPaint, 컷 높이의 0.6배) 내려받는 그림은 맨 위·맨 아래 여백이 40px뿐이라
+// 첫 컷 위로 올린 풍선·나레이션과 꼬리가 그림판 밖으로 나가 잘렸다. 첫 컷과 마지막 컷의 풍선을 미리 한 번 그려 보고 삐져나온 만큼 맨 위·맨 아래 여백을 늘린다.
+function fxEdgePad(cuts, hs, W, fz){
+  var top=40, bot=40; if(!cuts.length) return {top:top, bot:bot};
+  try{ [[0,0],[cuts.length-1,1]].forEach(function(q){ var c=cuts[q[0]], Hc=hs[q[0]], cap=Math.round(Hc*.65), cv=document.createElement('canvas'); cv.width=W; cv.height=Hc+cap*2; var g=cv.getContext('2d'), L=bubDrawAll(g, fxBubbles(c), W, Hc, cap, fz);
+      L.forEach(function(it){ var bx=it.box||{}, y1=bx.y, y2=bx.y+(bx.h||0); if(bx.tip){ y1=Math.min(y1,bx.tip[1]); y2=Math.max(y2,bx.tip[1]); }
+        if(isFinite(y1) && y1<cap) top=Math.max(top, Math.min(cap, Math.ceil(cap-y1)+18)); if(isFinite(y2) && y2>cap+Hc) bot=Math.max(bot, Math.min(cap, Math.ceil(y2-cap-Hc)+18)); });
+      cv.width=cv.height=0; }); }catch(e){}
+  return {top:top, bot:bot}; }
 function buildStrip(withText){ var W=800, cuts=B.cuts.filter(function(c){ return c.scr || c.art; }), fz=(B.fz||100)/100;
-  return Promise.all(cuts.map(function(c){ return cutImg(c, W); })).then(function(cs){ var hs=cuts.map(function(c){ return Math.round(W*fxRatio(c)); }), gaps=cuts.map(function(c,i){ return fxGap(c, cuts[i-1]); });
-    var H=hs.reduce(function(a,h,i){ return a+h+gaps[i]; },0)+80, out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0, ys=[];
+  return Promise.all(cuts.map(function(c){ return cutImg(c, W); })).then(function(cs){ var hs=cuts.map(function(c){ return Math.round(W*fxRatio(c)); }), gaps=cuts.map(function(c,i){ return fxGap(c, cuts[i-1]); }), ep=fxEdgePad(cuts, hs, W, fz); gaps[0]=Math.max(gaps[0]||0, ep.top);
+    var H=hs.reduce(function(a,h,i){ return a+h+gaps[i]; },0)+Math.max(80, ep.bot+40), out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0, ys=[];
     cs.forEach(function(cv,i){ y+=gaps[i]; ys.push(y); var h=hs[i], k=Math.max(W/cv.width, h/cv.height), w2=cv.width*k, h2=cv.height*k; g.save(); g.beginPath(); g.rect(0,y,W,h); g.clip(); g.drawImage(cv,(W-w2)/2,y+(h-h2)/2,w2,h2); g.restore(); g.strokeStyle='#111'; g.lineWidth=3; g.strokeRect(1.5,y,W-3,h); y+=h; });
     if(withText) cuts.forEach(function(c,i){ drawFx(g, c, W, hs[i], ys[i], fz); });
     return out; }); }
@@ -17516,11 +17525,11 @@ function spPlan(){ var cuts=spCuts(), parts=[], cur=null, h=0;
   cuts.forEach(function(c,i){ var ch=Math.round(SP_W*fxRatio(c)), gp=fxGap(c, cuts[i-1]), ns=i>0 && spScene(c)!==spScene(cuts[i-1]);
     if(!cur || h+gp+ch+40>SP_MAXH || (ns && h>SP_MAXH*.45)){ cur={cuts:[]}; parts.push(cur); h=40; }   // 반을 넘겼으면 장면이 바뀌는 곳에서 끊는다
     else h+=gp; cur.cuts.push(c); h+=ch; });
-  parts.forEach(function(p){ p.key=spHash(JSON.stringify([B.fz||100, p.cuts])); p.a=p.cuts[0].n; p.b=p.cuts[p.cuts.length-1].n; });
+  parts.forEach(function(p){ p.key=spHash(JSON.stringify([B.fz||100, p.cuts, 'pad2'])); p.a=p.cuts[0].n; p.b=p.cuts[p.cuts.length-1].n; });
   return parts; }
 function spBlob(cv){ return new Promise(function(res, rej){ try{ cv.toBlob(function(b){ if(b) res(b); else rej(Error('그림이 너무 크거나 메모리가 모자라다')); }, 'image/png'); }catch(e){ rej(e); } }); }
-async function spRender(p, onCut){ var W=SP_W, fz=(B.fz||100)/100, hs=p.cuts.map(function(c){ return Math.round(W*fxRatio(c)); }), gaps=p.cuts.map(function(c,j){ return j?fxGap(c, p.cuts[j-1]):40; });
-  var H=hs.reduce(function(a,h,j){ return a+h+gaps[j]; },0)+40, out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); if(!g) throw Error('그림판을 만들지 못했다');
+async function spRender(p, onCut){ var W=SP_W, fz=(B.fz||100)/100, hs=p.cuts.map(function(c){ return Math.round(W*fxRatio(c)); }), ep=fxEdgePad(p.cuts, hs, W, fz), gaps=p.cuts.map(function(c,j){ return j?fxGap(c, p.cuts[j-1]):ep.top; });
+  var H=hs.reduce(function(a,h,j){ return a+h+gaps[j]; },0)+ep.bot, out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); if(!g) throw Error('그림판을 만들지 못했다');
   g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0, ys=[];
   for(var j=0;j<p.cuts.length;j++){ if(SP.stop) throw Error('멈춤'); y+=gaps[j]; ys.push(y); var h=hs[j], cv=await cutImg(p.cuts[j], W);
     var k=Math.max(W/cv.width, h/cv.height), w2=cv.width*k, h2=cv.height*k; g.save(); g.beginPath(); g.rect(0,y,W,h); g.clip(); g.drawImage(cv,(W-w2)/2,y+(h-h2)/2,w2,h2); g.restore(); g.strokeStyle='#111'; g.lineWidth=3; g.strokeRect(1.5,y,W-3,h);
