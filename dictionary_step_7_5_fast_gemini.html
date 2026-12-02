@@ -883,9 +883,7 @@ textarea.cast-in{resize:vertical; min-height:2.6em; overflow:hidden}
 .cf-act{display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-top:.6rem}
 .cf-act .cf-msg{font-size:.78rem; color:var(--ink-3)}
 .cf-example{margin:.7rem 0}
-.cf-example summary{cursor:pointer;font-weight:700}
-.cf-example figure{margin:.55rem 0 0}
-.cf-example img{display:block;width:100%;max-width:640px;height:auto;margin:0 auto}
+.cf-example img{display:block;width:100%;max-width:640px;height:auto;aspect-ratio:auto 2/3;margin:0 auto}
 .cf-src{margin-top:1.6rem; border-top:1px solid var(--rule); padding-top:.7rem; overflow-wrap:anywhere}
 .cf-src a{color:var(--note)}
 @media (max-width:640px){
@@ -25614,7 +25612,7 @@ function card(e){
   return '<article class="cf-card" data-id="'+esc(e.id)+'" data-group="'+esc(e.group)+'" data-media="'+esc(e.media)+'">'+
     '<h4>'+esc(e.name)+'</h4><div class="cf-tags"><span class="cf-tag">'+esc(e.group)+'</span><span class="cf-tag m">'+esc(CF_MEDIA[e.media]||'')+'</span><span class="cf-tag m">'+e.seq.length+'컷</span></div>'+
     '<p class="cf-desc">'+esc(e.desc)+'</p>'+
-    '<details class="cf-example"><summary>흑백 만화 예제 보기</summary><figure><img data-src="./assets/conti-examples/'+esc(e.id)+'.webp" decoding="async" alt="'+esc(e.name+' — '+e.seq.map(function(c,i){ return (i+1)+'컷 '+c.scr; }).join(' / '))+'"></figure></details>'+seqHTML(e)+
+    '<figure class="cf-example"><img src="./assets/conti-examples/'+esc(e.id)+'.webp" loading="lazy" decoding="async" alt="'+esc(e.name+' — '+e.seq.map(function(c,i){ return (i+1)+'컷 '+c.scr; }).join(' / '))+'"></figure>'+seqHTML(e)+
     '<dl class="cf-dl"><dt>언제</dt><dd>'+esc(e.use)+'</dd><dt>남용하면</dt><dd>'+esc(e.risk)+'</dd><dt>콘티 요령</dt><dd>'+esc(e.tip)+'</dd>'+
     (e.ex?'<dt>사례</dt><dd>'+esc(e.ex)+'</dd>':'')+
     (e.gram?'<dt>원리</dt><dd><a href="#grammar">만화 연출 문법 '+e.gram+'. '+esc(CF_GRAM[e.gram]||'')+'</a></dd>':'')+'</dl>'+
@@ -25636,12 +25634,6 @@ function build(){
   h+='<p class="cf-none small" hidden>맞는 연출이 없다.</p>';
   h+='<p class="small cf-src"><b>출처</b> — '+CF_SRC.map(function(s){ return '<a href="'+s[1]+'" target="_blank" rel="noopener">'+esc(s[0])+'</a>'; }).join(' · ')+'. 설명·요령·예시 컷은 이 자료들을 참고해 새로 썼다.</p>';
   root.innerHTML=h;
-  root.addEventListener('toggle', function(ev){
-    var example=ev.target;
-    if(!example.classList.contains('cf-example') || !example.open) return;
-    var img=example.querySelector('img[data-src]');
-    if(img){ img.src=img.dataset.src; delete img.dataset.src; }
-  }, true);
   root.addEventListener('click', function(ev){
     var b=ev.target.closest('button'); if(!b || !root.contains(b)) return;
     if(b.hasAttribute('data-cg')){ CF.grp=b.getAttribute('data-cg'); filter(); return; }
