@@ -3757,17 +3757,20 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
     </div>
     <label class="small" style="display:block; margin:.2rem 0 .4rem"><input type="checkbox" id="gd-keys"> <b>AI 키도 함께 동기화</b> — 한 기기에서 넣은 제미나이 키가 다른 기기에도 들어간다. 내 드라이브의 숨겨진 앱 폴더에만 저장된다. 공용 기기를 쓴다면 끈다.</label>
     <p class="small" id="gd-msg">연결되어 있지 않다.</p>
+    <p id="gd-storage" class="small" aria-live="polite"></p>
     <div id="gd-choice"></div>
     <div id="gd-list"></div>
   </details>
   <details class="aidet"><summary>백업과 복원</summary>
     <p class="small">즐겨찾기·폴더·모든 메모·아크 점검표·미정 체크를 파일 하나로 받는다. API 키는 넣지 않는다. 다른 기기나 캐시를 지운 뒤 이 파일을 불러오면 그대로 돌아온다.</p>
     <div class="filterbar">
+      <button class="chip" id="bk-images">그림 포함 압축 백업 받기</button>
       <button class="chip" id="bk-save">백업 파일 받기</button>
-      <label class="chip" style="cursor:pointer">백업 파일 불러오기<input type="file" id="bk-load" accept=".json,application/json" hidden></label>
+      <label class="chip" style="cursor:pointer">백업 파일 불러오기<input type="file" id="bk-load" accept=".json,.gz,application/json,application/gzip,application/x-gzip" hidden></label>
       <button class="chip" id="bk-copy">백업 내용 복사</button>
       <span class="count" id="bk-msg"></span>
     </div>
+    <p class="small">압축 백업에는 저장된 콘티와 그림이 들어갑니다. 공유 전에 작품과 메모가 포함되어 있는지 확인하세요.</p>
     <textarea id="bk-paste" rows="3" placeholder="파일 대신 복사한 백업 내용을 여기에 붙여 넣고 아래 버튼을 누른다"></textarea>
     <div class="filterbar"><button class="chip" id="bk-restore">붙여 넣은 내용으로 복원</button></div>
   </details>
@@ -7175,6 +7178,39 @@ function bkDump(){
   BK_KEYS.forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!==null) o.data[k]=v; }catch(e){} });
   return JSON.stringify(o,null,1);
 }
+async function bkImageArchive(){
+  var pack=JSON.parse(bkDump()), art=window.__ppArt;
+  await art?.ready?.();
+  if(!art?.ok()) throw Error('이 기기의 그림 저장소를 열 수 없어요.');
+  pack.v=2;pack.images=Object.create(null);
+  gdArtRefs(pack.data).forEach(function(id){
+    var url=art.get(id);
+    if(gdImageURL(url)) pack.images[id]=url;
+  });
+  var stream=new Blob([JSON.stringify(pack)]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Response(stream).blob();
+}
+async function bkReadImageArchive(file){
+  var stream=file.stream().pipeThrough(new DecompressionStream('gzip'));
+  var pack=await new Response(stream).json();
+  if(pack?.app!=='manga-cliche-dictionary'||pack.v!==2||!pack.data||!pack.images||
+      Array.isArray(pack.data)||Array.isArray(pack.images)||typeof pack.data!=='object'||typeof pack.images!=='object')
+    throw Error('그림 포함 콘티 백업 형식이 아니에요.');
+  if(Object.keys(pack.data).some(function(key){return BK_KEYS.includes(key)&&typeof pack.data[key]!=='string';}))
+    throw Error('백업의 콘티 데이터를 읽을 수 없어요.');
+  return pack;
+}
+async function bkRestoreImages(pack){
+  var art=window.__ppArt;
+  await art?.ready?.();
+  if(!art?.ok()) throw Error('이 기기의 그림 저장소를 열 수 없어요.');
+  var refs=gdArtRefs(pack.data);
+  for(var id of Object.keys(pack.images)){
+    var url=pack.images[id];
+    if(refs.has(id)&&gdImageURL(url)&&art.get(id)!==url) await art.put(id,url,true);
+  }
+  bkRestore(JSON.stringify({data:pack.data}));
+}
 function bkRestore(text){
   var o=JSON.parse(text);
   if(!o||!o.data) throw new Error('백업 형식이 아니다');
@@ -7187,12 +7223,32 @@ function bkRestore(text){
     var ok=saveFile('manga-backup-'+stampName()+'.json', bkDump(), 'application/json');
     say(ok?'받았다. 다운로드 폴더를 확인한다.':'이 화면에서는 파일 받기가 막혀 있다. 백업 내용 복사를 쓴다.');
   });
+  document.getElementById('bk-images').addEventListener('click',async function(e){
+    var button=e.currentTarget;button.disabled=true;
+    say('콘티 그림을 압축하는 중…');
+    try{
+      var archive=await bkImageArchive();
+      if(!saveFile('manga-backup-'+stampName()+'.json.gz',archive,'application/gzip')) throw Error('다운로드를 열 수 없어요.');
+      say('그림이 포함된 압축 백업을 받았어요.');
+    }catch(err){say('백업을 만들지 못했어요. '+err.message);}
+    finally{button.disabled=false;}
+  });
   document.getElementById('bk-copy').addEventListener('click',function(){
     var t=bkDump(); try{ navigator.clipboard.writeText(t); say('복사했다. 메모 앱에 붙여 두면 된다.'); }catch(e){ window.prompt('복사',t); } });
   function done(){ say('복원했다. 새로고침한다.'); setTimeout(function(){ location.reload(); },800); }
-  document.getElementById('bk-load').addEventListener('change',function(e){
-    var f=e.target.files&&e.target.files[0]; if(!f) return;
-    var r=new FileReader(); r.onload=function(){ try{ bkRestore(r.result); done(); }catch(err){ say('불러오지 못했다: '+err.message); } }; r.readAsText(f);
+  document.getElementById('bk-load').addEventListener('change',async function(e){
+    var input=e.currentTarget, f=input.files?.[0];if(!f) return;
+    input.value='';input.disabled=true;
+    try{
+      var sig=new Uint8Array(await f.slice(0,2).arrayBuffer());
+      if(sig[0]===31&&sig[1]===139){
+        var pack=await bkReadImageArchive(f);
+        if(!window.confirm('이 백업에 들어 있는 콘티·메모와 그림으로 이 기기의 해당 데이터를 덮어쓸까요?')) return;
+        await bkRestoreImages(pack);
+      }else bkRestore(await f.text());
+      done();
+    }catch(err){say('불러오지 못했어요. '+err.message);}
+    finally{input.disabled=false;}
   });
   document.getElementById('bk-restore').addEventListener('click',function(){
     var t=document.getElementById('bk-paste').value.trim(); if(!t){ say('붙여 넣은 내용이 없다.'); return; }
@@ -7375,6 +7431,80 @@ function gdUpload(pack){
   return gdFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:mp})
     .then(function(r){ return r.json(); }).then(function(j){ GD.fileId=j.id; });
 }
+function gdImageURL(value){return typeof value==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(value);}
+function gdArtRefs(data){
+  var refs=new Set(), seen=new Set();
+  function visit(value){
+    if(typeof value==='string'){
+      if(value[0]==='{'||value[0]==='['){try{visit(JSON.parse(value));}catch(e){}}
+      else if(/^[A-Za-z0-9_-]{1,160}$/.test(value)) refs.add(value);
+    }else if(value&&typeof value==='object'&&!seen.has(value)){
+      seen.add(value);Object.values(value).forEach(visit);
+    }
+  }
+  ['contiBoard','contiSaved'].forEach(function(key){visit(data?.[key]);});
+  return refs;
+}
+function gdStorageText(info){
+  function size(n){
+    if(!n) return '0 B';
+    var unit=Math.min(4,Math.floor(Math.log(n)/Math.log(1024)));
+    return new Intl.NumberFormat('ko-KR',{maximumFractionDigits:1}).format(n/1024**unit)+' '+['B','KiB','MiB','GiB','TiB'][unit];
+  }
+  var text='콘티 그림 백업 '+size(info.artBytes);
+  if(info.usage!=null) text+=' · 계정 '+size(info.usage)+' 사용'+(info.limit!=null?' / '+size(info.limit)+' · 남은 공간 '+size(Math.max(0,info.limit-info.usage)):'');
+  return text;
+}
+function gdPaintStorage(info){
+  var el=document.getElementById('gd-storage');
+  if(el) el.textContent=info?gdStorageText(info):'';
+}
+async function gdUpdateStorage(artBytes){
+  var info={artBytes:artBytes};
+  try{
+    var url='https://www.googleapis.com/drive/v3/about?fields=storageQuota(usage,limit)';
+    var quota=await gdFetch(url).then(function(r){return r.json();});
+    ['usage','limit'].forEach(function(k){
+      var value=quota.storageQuota?.[k];
+      if(typeof value==='string'&&/^\d+$/.test(value)&&Number.isFinite(+value)) info[k]=+value;
+    });
+  }catch(e){}
+  try{sessionStorage.setItem('gdStorageInfo',JSON.stringify(info));}catch(e){}
+  gdPaintStorage(info);
+}
+async function gdSyncArt(data){
+  var name='manga-conti-images-v1.gz', art=window.__ppArt;
+  var refs=gdArtRefs(data);
+
+  if(refs.size) await art?.ready?.();
+  if(refs.size&&!art?.ok()) throw Error('이 기기의 콘티 그림 저장소를 열 수 없어요.');
+  var api='https://www.googleapis.com/drive/v3/files', up='https://www.googleapis.com/upload/drive/v3/files';
+  var list=await gdFetch(api+'?spaces=appDataFolder&fields=files(id,size)&q='+encodeURIComponent("trashed=false and name='"+name+"'")).then(function(r){return r.json();});
+  var file=list.files?.[0], id=file?.id, bytes=Number(file?.size)||0, remote=Object.create(null), changed=false, restored=0;
+  if(!refs.size) return {restored:0,bytes:bytes};
+  if(id){
+    var response=await gdFetch(api+'/'+id+'?alt=media');
+    var body=response.body.pipeThrough(new DecompressionStream('gzip'));
+    var entries=await new Response(body).json();
+    if(!entries||typeof entries!=='object'||Array.isArray(entries)) throw Error('드라이브 그림 백업을 읽을 수 없어요.');
+    Object.assign(remote,entries);
+  }
+  for(var key of refs){
+    var local=art.get(key), saved=remote[key];
+    if(!local&&typeof saved==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(saved)){await art.put(key,saved,true);restored++;}
+    else if(typeof local==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(local)&&!Object.hasOwn(remote,key)){remote[key]=local;changed=true;}
+  }
+  if(!changed) return {restored:restored,bytes:bytes};
+  var gzip=await new Response(new Blob([JSON.stringify(remote)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  if(id){
+    await gdFetch(up+'/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/gzip'},body:gzip});
+  }else{
+    var boundary='mangaart'+Date.now(), meta=JSON.stringify({name:name,parents:['appDataFolder'],mimeType:'application/gzip'});
+    var parts=['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+meta+'\r\n--'+boundary+'\r\nContent-Type: application/gzip\r\n\r\n',gzip,'\r\n--'+boundary+'--'];
+    await gdFetch(up+'?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body:new Blob(parts)});
+  }
+  return {restored:restored,bytes:gzip.size};
+}
 function gdApply(data){
   GD.applying=true;
   gdKeyList().forEach(function(k){ try{ if(data[k]===undefined){ if(GD_AIKEYS.indexOf(k)>-1) return; localStorage.removeItem(k); } else localStorage.setItem(k,data[k]); }catch(e){} });
@@ -7411,19 +7541,20 @@ function gdSync(opts){
         GD.busy=false; gdGuard(a,b,merged); gdStatus('확인','warn','올릴 내용이 드라이브보다 크게 줄었다. 확인이 필요하다.'); return;
       }
     }
-    var p=Promise.resolve();
+    var restored=0, artBytes=0, p=gdSyncArt(merged).then(function(result){restored=result.restored;artBytes=result.bytes;});
     if(needUp){
       var entry={at:new Date().toISOString(), device:gdDevice(), dataVer:(typeof DATA_VER!=='undefined'?DATA_VER:1), data:merged};
       if(pack&&pack.current) hist.unshift(pack.current);
       hist=hist.slice(0,10);
-      p=gdUpload({app:'manga-cliche-dictionary', current:entry, history:hist});
+      p=p.then(function(){return gdUpload({app:'manga-cliche-dictionary', current:entry, history:hist});});
     }
-    return p.then(function(){
+    return p.then(function(){return gdUpdateStorage(artBytes);}).then(function(){
       if(!gdSame(gdLocal(), local)){ GD.busy=false; GD.pending=true; gdStatus('동기화','busy','올리는 동안 바뀐 내용이 있어 한 번 더 맞춘다.'); return; }
       try{ localStorage.setItem('gdBase', JSON.stringify(merged)); localStorage.setItem('gdLast', new Date().toISOString()); }catch(e){}
       GD.busy=false;
       var t=new Date(), s=t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
       gdStatus('✓ '+s,'ok','마지막 동기화 '+s+' · 이 기기 '+gdDevice());
+      if(restored&&!changedLocal) document.dispatchEvent(new Event('pp-art-ready'));
       if(changedLocal){ var gotKey=GD_AIKEYS.some(function(k){ return /Key$/.test(k) && !local[k] && merged[k]; });
         gdApply(merged); window.__stale=true; gdStatus('✓ '+s,'ok', gotKey?'드라이브에서 AI 키를 받았다. 새로고침하면 바로 쓸 수 있다.':'다른 기기의 변경을 받았다. 새로고침한다.'); setTimeout(function(){ location.reload(); },700); }
     });
@@ -7490,6 +7621,7 @@ function gdHistory(){
     if(GD.token && window.google && google.accounts && google.accounts.oauth2) try{ google.accounts.oauth2.revoke(GD.token,function(){}); }catch(e){}
     GD.token=null; gdStatus('꺼짐','','연결을 끊었다. 드라이브의 데이터는 그대로 남아 있다.'); });
   if(gdLinked()){
+    try{gdPaintStorage(JSON.parse(sessionStorage.getItem('gdStorageInfo')));}catch(e){}
     var last=localStorage.getItem('gdLast');
     gdStatus('연결됨','', '연결되어 있다.'+(last?' 마지막 동기화 '+new Date(last).toLocaleString():''));
     var tries=0; (function wait(){ if(window.google&&google.accounts&&google.accounts.oauth2){ gdSync(); } else if(tries++<20){ setTimeout(wait,300); } })();
@@ -22215,8 +22347,13 @@ function imageActorPalette(board,names){
 }
 async function imageOpenPoseSketch(board,cut){
   var names=Array.from(new Set((cut.who||[]).concat(board.chars.map(function(ch){return ch.name;}))));
-  if(!names.length) return stat('인물 정리에서 먼저 캐릭터 이름을 등록해 주세요.');
+  var extras=(board.props||[]).filter(function(item){return item.kind==='엑스트라'&&item.imageBrushId;});
   var palette=imageActorPalette(board,Array.from(new Set(board.chars.map(function(ch){return ch.name;}).concat(names))));
+  extras.forEach(function(item){
+    var made=item.arts?.some(Boolean)||item.faces?.some(Boolean);
+    var color=made?imageActorPalette(board,['extra:'+item.imageBrushId])[0].color:'#3d4046';
+    palette.push({name:item.name,color:color,key:item.imageBrushId});
+  });
   var key='pose:'+board.sid+':'+cut.batchId;
   try{
     var draft=await comicDraftTask('readonly',function(store){return store.get(key);});
@@ -22247,23 +22384,50 @@ function comicOpenSketch(index,overlay){
     canvas.style.backgroundSize='100% 100%';
   }
   var palette=overlay?.palette||(B?.imageComposer?imageActorPalette(B,(B.chars||[]).map(function(ch){return ch.name;})):[]);
-  if(palette.length){
+  var extraForm, extraInfo, extraName, extraLook, extraConfirm, selectedExtra, extraBrush={name:'새 엑스트라',color:'#3d4046',key:'new-extra'};
+  var brushButtons=new Map(), selectedLayer=null;
+  if(palette.length||overlay){
     var row=document.createElement('div');row.className='filterbar';row.setAttribute('aria-label','인물 브러시');
     function brush(label,entry){
       var button=document.createElement('button');button.type='button';button.className='chip';button.textContent=label;
       if(entry){button.style.borderInlineStart='8px solid '+entry.color;}
       button.setAttribute('aria-pressed',String(!entry));
+      var key=entry?.key||entry?.name||'';
+      brushButtons.set(key,button);
       button.onclick=function(){
-        actor=entry;row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-pressed',String(b===button));});
-        if(get('tool').value==='erase') get('tool').value='ink';
+        actor=entry;selectedLayer=key;
+        showExtra(entry?.key);
+row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-pressed',String(b===button));});
+        if(get('tool').value==='pick'||entry===extraBrush) get('tool').value='ink';
       };
-      row.append(button);
+      row.append(button);return button;
     }
     brush('기본 선',null);
     palette.forEach(function(entry){brush(entry.name,entry);});
+    if(overlay) brush('＋ 새 엑스트라',extraBrush);
     canvas.before(row);
   }
   if(overlay){
+    get('tool').add(new Option('스포이드 (그린 선만)','pick'));
+    extraForm=document.createElement('div');extraForm.className='filterbar';extraForm.hidden=true;
+    extraForm.innerHTML='<span data-extra-note></span><label>이름 <input data-extra-name maxlength="20"></label><label>외형·역할 <input data-extra-look maxlength="160"></label><button type="button" class="chip" data-extra-save>정보 저장</button><small>2단계 엑스트라 시트에서 GPT로 만들 수 있어요.</small>';
+    extraInfo=extraForm.querySelector('[data-extra-note]');extraName=extraForm.querySelector('[data-extra-name]');
+    extraLook=extraForm.querySelector('[data-extra-look]');extraConfirm=extraForm.querySelector('[data-extra-save]');
+    extraConfirm.onclick=function(){
+      if(!selectedExtra||closing||loadingBase||active||B!==overlay.board) return;
+      var name=extraName.value.trim();
+      if(!name||(B.chars||[]).concat(B.props||[]).some(function(item){return item!==selectedExtra&&item.name===name;})){
+        extraInfo.textContent='다른 인물과 겹치지 않는 이름을 입력해 주세요.';return;
+      }
+      selectedExtra.name=name;selectedExtra.look=extraLook.value.trim();selectedExtra.lookEn='';
+      B.exPlan=null;
+      var button=brushButtons.get(selectedExtra.imageBrushId);
+      if(button) button.textContent=name;
+      var entry=palette.find(function(item){return item.key===selectedExtra.imageBrushId;});
+      if(entry) entry.name=name;
+      save();persist();extraInfo.textContent='엑스트라 정보를 저장했어요.';
+    };
+    canvas.after(extraForm);
     dialog.dataset.actorSketch='1';dialog.querySelector('h3').textContent=overlay.cut.n+'번 컷 인물 브러시';
     get('next').hidden=true;get('ratio').closest('label').hidden=true;
     var settings=document.createElement('div');settings.className='filterbar';
@@ -22310,7 +22474,16 @@ function comicOpenSketch(index,overlay){
   }
   var strokes=(overlay?.draft?.strokes||original?.sketch.strokes||[]).slice(), redo=[], active=null, writes=Promise.resolve(), closing=false;
   get('ratio').value=String(original?.sketch.ratio||1);
-  function paint(stroke,start){
+  var layers=new Map();
+  function showExtra(key){
+    if(!extraForm) return;
+    selectedExtra=(overlay.board.props||[]).find(function(item){return key&&item.imageBrushId===key;});
+    extraForm.hidden=!selectedExtra;
+    if(selectedExtra){extraInfo.textContent='엑스트라 정보';extraName.value=selectedExtra.name;extraLook.value=selectedExtra.look||'';}
+  }
+  function strokeLayer(stroke){return stroke.layer??(stroke.tool==='erase'?null:stroke.actor||'');}
+  function paint(stroke,start,target){
+    var ctx=target;
     ctx.globalCompositeOperation=stroke.tool==='erase'?'destination-out':'source-over';
     ctx.strokeStyle=ctx.fillStyle=stroke.color||(stroke.tool==='pencil'?'#626262':'#171717');
     ctx.lineCap='round';
@@ -22321,13 +22494,29 @@ function comicOpenSketch(index,overlay){
       else {ctx.arc(pt[0],pt[1],ctx.lineWidth/2,0,2*Math.PI);ctx.fill();}
     }
   }
+  function paintLayer(stroke,start){
+    if(!overlay){paint(stroke,start,ctx);return;}
+    var key=strokeLayer(stroke);
+    if(key===null){layers.forEach(function(layer){paint(stroke,start,layer.getContext('2d'));});return;}
+    if(!layers.has(key)){
+      var layer=document.createElement('canvas');layer.width=canvas.width;layer.height=canvas.height;layers.set(key,layer);
+    }
+    var entry=palette.find(function(item){return (item.key||item.name)===key;});
+    paint(entry?{...stroke,color:entry.color}:stroke,start,layers.get(key).getContext('2d'));
+  }
+  function composite(){
+    if(!overlay) return;
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    layers.forEach(function(layer){ctx.drawImage(layer,0,0);});
+  }
   function redraw(){
     canvas.width=720;canvas.height=Math.round(720*(overlay?.draft?.ratio||(baseImage?baseImage.height/baseImage.width:Number(get('ratio').value))));
-    strokes.forEach(function(stroke){paint(stroke,0);});
+    layers.clear();strokes.forEach(function(stroke){paintLayer(stroke,0);});composite();
     get('undo').disabled=!strokes.length;get('redo').disabled=!redo.length;
     get('ratio').disabled=!!(strokes.length||redo.length||original);
   }
   function persist(){
+    var background=sceneBase, set=sceneSet;
     var snapshot=strokes.slice(), ratio=canvas.height/canvas.width;
     var out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;
     var flat=out.getContext('2d');flat.fillStyle='white';flat.fillRect(0,0,out.width,out.height);if(baseImage) flat.drawImage(baseImage,0,0,out.width,out.height);flat.drawImage(canvas,0,0);
@@ -22338,11 +22527,13 @@ function comicOpenSketch(index,overlay){
         var cut=overlay.cut, art=window.__ppArt;
         var url=out.toDataURL('image/png'), old=cut.imagePoseArt, id=snapshot.length?'pose_'+recId():'';
         if(id) await art.put(id,url,true);
-        try{await comicDraftTask('readwrite',function(store){return store.put({ratio:ratio,strokes:snapshot,background:sceneBase,set:sceneSet},overlay.key);});}
+        try{await comicDraftTask('readwrite',function(store){return store.put({ratio:ratio,strokes:snapshot,background:background,set:set},overlay.key);});}
         catch(err){if(id) await art.remove(id);throw err;}
         cut.imagePoseArt=id;
-        cut.imagePose3d=!!sceneBase;
-        cut.imagePoseLegend=Array.from(new Map(snapshot.filter(function(stroke){return stroke.actor;}).map(function(stroke){return [stroke.actor,{name:stroke.actor,color:stroke.color}];})).values());
+        cut.imagePose3d=!!background;
+        cut.imagePoseLegend=palette.filter(function(item){
+          return snapshot.some(function(stroke){return stroke.tool!=='erase'&&strokeLayer(stroke)===(item.key||item.name);});
+        }).map(function(item){return {name:item.name,color:item.color};});
         if(B===overlay.board) save();
         if(old) art.remove(old);
         dialog.querySelector('[role=status]').textContent='저장됨';
@@ -22370,15 +22561,34 @@ function comicOpenSketch(index,overlay){
   }
   canvas.onpointerdown=function(e){
     if(closing||loadingBase||active||e.button!==0) return;
-    active={id:e.pointerId,tool:get('tool').value,width:+get('width').value,points:[],actor:get('tool').value==='erase'?'':actor?.name,color:actor?.color};
-    canvas.setPointerCapture(e.pointerId);get('ratio').disabled=true;add(e);paint(active,0);
+    var tool=get('tool').value;
+    if(tool==='pick'){
+      var rect=canvas.getBoundingClientRect(), x=Math.floor((e.clientX-rect.left)*canvas.width/rect.width), y=Math.floor((e.clientY-rect.top)*canvas.height/rect.height);
+      var picked=Array.from(layers.entries()).reverse().find(function(pair){return pair[1].getContext('2d').getImageData(x,y,1,1).data[3]>0;});
+      if(picked) brushButtons.get(picked[0])?.click();
+      return;
+    }
+    if(tool==='erase'&&actor===extraBrush) return;
+    active={id:e.pointerId,tool:tool,width:+get('width').value,points:[],actor:tool==='erase'?'':actor?.name,color:actor?.color};
+    if(overlay) active.layer=selectedLayer||'';
+    canvas.setPointerCapture(e.pointerId);get('ratio').disabled=true;add(e);paintLayer(active,0);composite();
   };
   canvas.onpointermove=function(e){
     if(active?.id!==e.pointerId) return;
-    var start=active.points.length;add(e);paint(active,start);
+    var start=active.points.length;add(e);paintLayer(active,start);composite();
   };
   function finish(){
     if(!active) return;
+    if(overlay&&active.layer==='new-extra'&&B===overlay.board){
+      var board=overlay.board, list=board.props||(board.props=[]), ordinal=1;
+      while(list.concat(board.chars||[]).some(function(item){return item.name==='엑스트라 '+ordinal;})) ordinal++;
+      var item={kind:'엑스트라',name:'엑스트라 '+ordinal,look:'',imageBrushId:recId()};
+      list.push(item);board.exPlan=null;
+      var entry={name:item.name,color:extraBrush.color,key:item.imageBrushId};
+      palette.push(entry);active.layer=entry.key;active.actor=entry.name;
+      brush(entry.name,entry).click();showExtra(entry.key);
+      extraInfo.textContent='엑스트라가 추가됐어요.';save();
+    }
     strokes.push(active);active=null;redo=[];redraw();persist();
   }
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=function(e){if(active?.id===e.pointerId) finish();};
@@ -22398,6 +22608,10 @@ function comicOpenSketch(index,overlay){
   dialog.oncancel=function(e){e.preventDefault();close(false);};
   dialog.onclose=function(){dialog.remove();};
   document.body.append(dialog);dialog.showModal();redraw();
+  if(overlay&&strokes.some(function(stroke){var entry=palette.find(function(item){return item.key&&item.key===strokeLayer(stroke);});return entry&&stroke.tool!=='erase'&&(entry.color!==stroke.color||entry.name!==stroke.actor);})){
+    strokes=strokes.map(function(stroke){var entry=palette.find(function(item){return item.key&&item.key===strokeLayer(stroke);});return entry&&stroke.tool!=='erase'?{...stroke,color:entry.color,actor:entry.name}:stroke;});
+    persist();
+  }
 }
 comicImport.addEventListener('change',function(e){
   if(comicBusy||comicRestoring) return;
@@ -28204,7 +28418,7 @@ root.addEventListener('pointerdown', function(e){ var b=e.target.closest('.pp-bb
 root.addEventListener('pointermove', function(e){ if(!DR) return; var x=Math.max(5,Math.min(95,(e.clientX-DR.fr.left)/DR.fr.width*100)), y=Math.max(2,Math.min(92,(e.clientY-DR.fr.top)/DR.fr.height*100)); DR.b.style.left=x+'%'; DR.b.style.top=y+'%'; DR.x=x; DR.y=y; });
 root.addEventListener('pointerup', function(){ if(!DR) return; if(DR.x!=null){ var n=+DR.b.dataset.n, cs=cutSet(n), pos=Object.assign({},cs.pos||{}); pos[DR.b.dataset.i]={x:Math.round(DR.x),y:Math.round(DR.y)}; cutSave(n,{pos:pos}); } DR=null; });
 
-window.__ppArt={ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file){ return loadCanvas(file).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36), u=o.toDataURL('image/jpeg',.86); ART[id]=u; return put('art',{id:id,u:u}).then(function(){ return id; }); }); }};
+window.__ppArt={ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file){ return loadCanvas(file).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36), u=o.toDataURL('image/jpeg',.86); ART[id]=u; return put('art',{id:id,u:u}).then(function(){ return id; }); }); }};
 window.__ppDeco=function(){ try{ deco(); }catch(e){ console.error(e); } };
 
 // 캐릭터 시트 한 장(윗줄 전신 4 · 아랫줄 표정 6) → 전신·표정 자동 자르기 (2026-11-21)
@@ -28268,7 +28482,7 @@ function cropSheet(c, box, nobg){ var src=nobg?c:removeBg(c,34), w=src.width, x0
   var d=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,src.height).data, r=cropBox(src,d,w,x0,x1,y0,y1); return r?r.u:''; }
 function setFaces(name, m, head){ SPR[name]=Object.assign({}, m); sprHeadSet(name, head!==false); return put('spr',{id:name,m:SPR[name]}).then(function(){ try{ rerender(); }catch(e){} }); }
 window.__ppFix={isHead:function(n){ return !!SPRH[n]; }, sheetBoxes:sheetBoxes, cropSheet:cropSheet, setFaces:setFaces, importCharSheet:importCharSheet, EMN:EMN, allPrompt:allPrompt, manuscript:manuscript, cutPrompt:cutPrompt, sheetPrompt:sheetPrompt, slice:slice, removeBg:removeBg, openFaces:openFaces, spr:SPR};
-idb().then(function(){ return all('spr'); }).then(function(L){ L.forEach(function(r){ SPR[r.id]=r.m; }); return all('art'); }).then(function(L){ L.forEach(function(r){ ART[r.id]=r.u; }); rerender(); deco(); try{ document.dispatchEvent(new Event('pp-art-ready')); }catch(e){} });
+var artReady=idb().then(function(){ return all('spr'); }).then(function(L){ L.forEach(function(r){ SPR[r.id]=r.m; }); return all('art'); }).then(function(L){ L.forEach(function(r){ ART[r.id]=r.u; }); rerender(); deco(); try{ document.dispatchEvent(new Event('pp-art-ready')); }catch(e){} });
 deco();
 })();
 // [[/MOD:playplus]]
