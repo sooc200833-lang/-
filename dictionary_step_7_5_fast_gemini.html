@@ -1583,6 +1583,12 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-ed .ct-camv:not([hidden]){display:grid; gap:.3rem}
 .ct-ed .ct-camcv{display:block; width:100%; background:var(--paper); border:1.5px solid var(--ink); touch-action:none; cursor:grab}
 .ct-ed .ct-camcv:active{cursor:grabbing}
+.ct-cut > .ct-camcv{display:block;width:100%;touch-action:none;cursor:grab}
+.ct-cut > canvas[hidden],.ct-cut.ct-camera-active > .ct-artimg,.ct-cut.ct-camera-active > .ct-col{display:none!important}
+.ct-cut-tools{display:flex;gap:.35rem;flex-wrap:wrap;margin:.35rem 0}
+.ct-cut-tools button,.ct-ed summary{min-height:44px}
+.ct-ed .ct-fold{padding:.25rem;border:1px solid var(--rule);border-radius:.45rem}
+.ct-ed .ct-fold > summary{display:list-item;padding:.55rem;cursor:pointer;box-sizing:border-box}
 .ct-stage3d{border:1px solid var(--rule);border-radius:8px;padding:.5rem;margin:.5rem 0;min-width:0}
 .ct-stage3d .chip{min-height:38px}.ct-stage3d select{max-width:100%}
 .ct-stage3d [data-stage3d-controls]:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.4rem}
@@ -16623,7 +16629,18 @@ function draw3d(D, kind){
     figureDetails.forEach(function(group){group.visible=false;});
     objG.forEach(function(group){if(group.userData.stageKind==='crowd') group.visible=false;});
   }
+  var actorColors=o.actorColors?JSON.parse(o.actorColors):[], brushMaterials=[];
+  if(!o.hideActors&&actorColors.length){
+    figs.forEach(function(F){
+      var entry=actorColors.find(function(item){return item.name===F.c?.name;});
+      if(!entry) return;
+      var material=new T.MeshStandardMaterial({color:entry.color,roughness:.85});
+      brushMaterials.push(material);
+      F.root.traverse(function(node){if(node.isMesh) node.material=material;});
+    });
+  }
   R.setSize(W, H, false); R.render(sc, cam);
+  brushMaterials.forEach(function(material){material.dispose();});
   var mir=!!o.mir; if(mir){ D.ctx.save(); D.ctx.translate(w,0); D.ctx.scale(-1,1); }
   D.ctx.drawImage(R.domElement, 0, 0, w, h); if(mir) D.ctx.restore();
   d3Weather(D, md);
@@ -17419,7 +17436,7 @@ function compDesc(c){ if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Desc(c); var cp=
   var ko=shk+' · '+ank+' · '+({'wide lens, lots of environment':'넓게','normal lens':'보통','telephoto feel, background compressed':'당겨서'})[lens]+(bpk.none?' · 배경 없음':hasBg?' · 배경 '+(bpk.own?'이 컷 그림':(bpk.x&&(c.comp&&c.comp.bgSrc||'').indexOf('scene:')===0?dispNm(bpk.x.name||'')+' ':'')+(bg.x<30?'왼쪽':bg.x>70?'오른쪽':'가운데'))+(bg.blur?' 흐림':''):'')+
     (cp.ppl.length?' | '+cp.ppl.map(function(p,i){ return p.nm+'('+viewOf(p).ko+', '+posKo(p.x)+', '+cropOf(p).ko+(depth[i]?', '+dk[depth[i]]:'')+')'; }).join(' · '):'')+(bal?' | 말풍선 자리 '+({'top right':'오른쪽 위','top left':'왼쪽 위','top':'위'})[free]:'')+(fxAllHas(cp.all)?' | 색감 '+((FX_MOODS.filter(function(q){ return q[0]===cp.all.mood; })[0]||[])[1]||'필터'):'')+(cp.ppl.some(function(p){ return fxHas(p.f); })||(cp.bg.f&&fxHas(cp.bg.f))?' | 층별 필터 있음':'');
   return {en:en.join('\n'), ko:ko}; }
-function ctCompPrompt(c, k, n){ var kp=ctKeyPrompt(c,k,n); if(c.s3){ var t=c3Prompt(c); if(t) kp=kp.replace(t+'\n',''); } return kp+compDesc(c).en+'\n(A layout reference image for this panel may be attached — follow its placement.)\n'; }
+function ctCompPrompt(c, k, n){ var kp=ctKeyPrompt(c,k,n); if(c.imagePoseArt){var legend=(c.imagePoseLegend||[]).map(function(item){return item.color+' = '+item.name;}).join(', ');return kp+'\n첨부 컷의 배경과 프레이밍을 유지하고, 덧그린 선의 인물 위치·자세·표정·시선을 반영하세요. 선 색은 인물 식별용입니다. '+legend+'\n';} if(c.s3){ var t=c3Prompt(c); if(t) kp=kp.replace(t+'\n',''); } return kp+compDesc(c).en+'\n(A layout reference image for this panel may be attached — follow its placement.)\n'; }
 function gptMode(){ try{ return localStorage.getItem('gptMode')||'all'; }catch(e){ return 'all'; } }
 function gptHead(kind){ return (kind==='all' || (kind!=='cut' && gptMode()==='all'))?'Draw ALL of them now in this one reply — one separate image for each, in order, without waiting for me. ':'Draw ONLY the first now. Each time I reply "다음", draw the next one. '; }
 
@@ -17437,7 +17454,7 @@ function gptQText(list, part){ var Q=list||gptQ(); if(!Q.length) return ''; var 
     (att.length?'Attached reference images: '+att.join(', ')+'. Copy characters and backgrounds exactly from them.\n':'')+'\n'+Q.map(function(c,i){ return ctCompPrompt(c,i+1,Q.length); }).join('\n\n'); }
 // 구성 그림(PNG) — GPT에 첨부할 배치 참고 그림
 function loadImg(u){ return new Promise(function(res){ var im=new Image(); im.onload=function(){ res(im); }; im.onerror=function(){ res(null); }; im.src=u; }); }
-function compPng(c, W){ if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Png(c, W); var z=''; try{ z=cutSize(c); }catch(e){} var r=z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75, H=Math.round(W*r), cp=compOf(c), cv=document.createElement('canvas'); cv.width=W; cv.height=H; var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H);
+function compPng(c, W){ var painted=window.__ppArt?.get(c.imagePoseArt); if(painted) return loadImg(painted).then(function(image){ if(!image) throw Error('손그림 참고 컷을 열 수 없어요.'); var cv=document.createElement('canvas');cv.width=W;cv.height=Math.round(W*image.height/image.width);cv.getContext('2d').drawImage(image,0,0,cv.width,cv.height);return cv; }); if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Png(c, W); var z=''; try{ z=cutSize(c); }catch(e){} var r=z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75, H=Math.round(W*r), cp=compOf(c), cv=document.createElement('canvas'); cv.width=W; cv.height=H; var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H);
   var bu=bgUrlOf(c); return Promise.all([bu?loadImg(bu):null].concat(cp.ppl.map(function(p){ return loadImg(srcUrl(p.nm,p.src)); }))).then(function(ims){
     var bi=ims[0]; if(bi){ var sh=H*cp.bg.z/100, sw=bi.width*sh/bi.height; x.save(); var bf=[fxCss(cp.bg.f, W/400), cp.bg.blur?'blur('+cp.bg.blur*W/400+'px)':''].filter(Boolean).join(' '); if(bf) x.filter=bf; if(cp.bg.f && cp.bg.f.op!=null) x.globalAlpha=cp.bg.f.op/100; x.drawImage(bi,(W-sw)*cp.bg.x/100,(H-sh)*cp.bg.y/100,sw,sh); x.restore(); }
     cp.ppl.forEach(function(p,i){ var im=ims[i+1]; if(!im) return; var h=H*p.s/100, w=im.width*h/im.height; x.save(); var pf=fxCss(p.f, W/400); if(pf) x.filter=pf; if(p.f && p.f.op!=null) x.globalAlpha=p.f.op/100; x.translate(W*p.x/100, H*p.y/100); if(p.flip) x.scale(-1,1); x.drawImage(im,-w/2,-h/2,w,h); x.restore(); });
@@ -17951,7 +17968,8 @@ function ctCutArtUploadButton(c){
 function colOn(){ try{ return localStorage.getItem('ctCol')!=='0'; }catch(e){ return true; } }
 function cutFill(f,c){
   if(c.nar && c.narPos==='between' && balloonsOn()){ var nb=document.createElement('p'); nb.className='ct-narb'; nb.innerHTML=cesc(c.nar).replace(/\n/g,'<br>'); nb.title='컷 사이 나레이션 — 앞 컷과 이 컷 사이'; f.appendChild(nb); }
-  var cv0=cvFor(c); cv0.dataset.style='3d'; f.appendChild(cv0); f.insertAdjacentHTML('beforeend', cardHTML(c));
+  var cv0=cvFor(c); cv0.dataset.style='3d'; f.appendChild(cv0);
+  if(CSTEP===6) cv0.addEventListener('click',function(e){e.stopPropagation();ct3dOpen(f);}); f.insertAdjacentHTML('beforeend', cardHTML(c));
   var cb=document.createElement('button'); cb.type='button'; cb.className='ct-cam3'; cb.textContent='🎥'; cb.title=c.n+'번 컷 3D 카메라·배치'; cb.setAttribute('aria-label', c.n+'번 컷 3D 카메라·배치');
   var place=function(){ if(cv0.isConnected) cb.style.top=(cv0.offsetTop+8)+'px'; }; requestAnimationFrame(place); setTimeout(place, 400);
   cb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
@@ -17963,10 +17981,27 @@ function cutFill(f,c){
   pb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); var q=B&&B.cuts[c.n-1]; if(!q) return; if(q.s3lock) delete q.s3lock; else q.s3lock=1; save(); refreshCut(q.n);
     stat(q.s3lock?q.n+'번 컷을 고정했다. AI와 자동 넣기가 바꾸지 않는다(직접 고치는 것은 된다).':q.n+'번 컷 고정을 풀었다.'); });
   f.appendChild(pb);
+  if(CSTEP===6){
+    var tools=document.createElement('div');tools.className='ct-cut-tools';
+    var edit=document.createElement('button');edit.type='button';edit.className='chip';edit.textContent='컷 편집';
+    edit.onclick=function(e){e.stopPropagation();if(!f.querySelector('.ct-ed')) openEdit(f);};
+    tools.append(edit);
+    if(B.imageComposer){
+      var brush=document.createElement('button');brush.type='button';brush.className='chip';brush.textContent='✒ 인물 브러시';
+      brush.onclick=function(e){
+        e.stopPropagation();
+        var editor=f.querySelector('.ct-ed');
+        if(editor) editor.querySelector('.ct-ok').click();
+        imageOpenPoseSketch(B,c);
+      };
+      tools.append(brush);
+    }
+    f.append(tools);
+  }
 }
 function ct3dOpen(f){ if(!B||!f) return; if(!f.querySelector('.ct-ed')) openEdit(f, true);
   var ed=f.querySelector('.ct-ed'), cm=ed&&ed.querySelector('.ct-camb'), lv=ed&&ed.querySelector('.ct-camv'); if(cm && lv && lv.hidden) cm.click();
-  var tg=ed&&(ed.querySelector('.ct-3d')||ed); if(tg) try{ window.scrollTo({top:tg.getBoundingClientRect().top+window.scrollY-110, behavior:'smooth'}); }catch(er){} }
+  var tg=f.querySelector(':scope > canvas:not([hidden])')||ed; if(tg) try{ window.scrollTo({top:tg.getBoundingClientRect().top+window.scrollY-110, behavior:'smooth'}); }catch(er){} }
 // 판 맨 위: 그림 방식 단추와 3D 쓰는 법 한 줄
 function drawBar(){ var d=document.createElement('div'), m=drawMode(); d.className='ct-drawbar'; d.setAttribute('role','group'); d.setAttribute('aria-label','그림 방식');
   d.innerHTML='<span class="ct-dbk">그림</span><button type="button" class="chip'+(m==='3d'?' on':'')+'" data-draw="3d" aria-pressed="'+(m==='3d')+'">🧍 3D 인형</button><button type="button" class="chip'+(m==='line'?' on':'')+'" data-draw="line" aria-pressed="'+(m==='line')+'">✏️ 선 그림</button>'+
@@ -18090,14 +18125,20 @@ function stage3dEditor(host,canvas,items,draw){
 function camUI(ed, c, cur, setCam){
   var btn=ed.querySelector('.ct-camb'), box=ed.querySelector('.ct-camv'), txt=ed.querySelector('.ct-camt'); if(!btn || !box) return;
   var v=cur().cam?Object.assign({y:0,p:0,d:1}, cur().cam):{y:0,p:0,d:1}, lcv=null, rq=0;
+  var card=ed.parentElement, original=card.querySelector(':scope > canvas');
+  function preview(on){
+    if(!lcv||!original) return;
+    original.hidden=on;lcv.hidden=!on;card.draggable=!on;card.classList.toggle('ct-camera-active',on);
+  }
+  ed.querySelector('.ct-x').addEventListener('click',function(){preview(false);lcv?.remove();});
   function paintT(){ txt.textContent=camTxt(v); }
-  function draw(){ if(!lcv) return; var st=cur(), cc=Object.assign({}, c, {k:st.k,ang:st.ang,set:st.set,s3:st.s3,s3m:st.s3m,setAi:st.set===(c.set||'')?c.setAi:0,stage3d:st.stage3d,cam:(v.y||v.p||v.d!==1)?{y:v.y,p:v.p,d:v.d}:null, _pl:cutPlace(c)});
+  function draw(){ if(!lcv||lcv.hidden||!ed.isConnected) return; var st=cur(), cc=Object.assign({}, c, {k:st.k,ang:st.ang,set:st.set,s3:st.s3,s3m:st.s3m,setAi:st.set===(c.set||'')?c.setAi:0,stage3d:st.stage3d,cam:(v.y||v.p||v.d!==1)?{y:v.y,p:v.p,d:v.d}:null, _pl:cutPlace(c)});
     if(st.wp){ cc.wp=st.wp; cc.who=st.who; } if(st.ots3!==undefined){ if(st.ots3==null) delete cc.ots3; else cc.ots3=st.ots3; }
-    if(!cc.cam) delete cc.cam; if(!cc.set) delete cc.set; cutData(lcv, cc); lcv.dataset.style='3d'; lcv.dataset.narout='1'; lcv.stageCamera=null;needRough(function(){ if(lcv.isConnected) drawCv(lcv); }); }
+    if(!cc.cam) delete cc.cam; if(!cc.set) delete cc.set; cutData(lcv, cc); lcv.dataset.style='3d'; lcv.dataset.narout='1'; lcv.stageCamera=null;needRough(function(){ if(lcv.isConnected&&!lcv.hidden) drawCv(lcv); }); }
   function later(){ setCam((v.y||v.p||v.d!==1)?{y:v.y,p:v.p,d:v.d}:null); paintT(); if(rq) return; rq=requestAnimationFrame(function(){ rq=0; draw(); }); }
   box.__draw=draw; paintT();
   btn.addEventListener('click', function(){
-    var open=box.hidden; box.hidden=!open; btn.setAttribute('aria-expanded', String(open)); if(!open) return;
+    var open=box.hidden; box.hidden=!open; btn.setAttribute('aria-expanded', String(open)); if(!open){preview(false);return;}
     if(!lcv){ var src=ed.parentNode && ed.parentNode.querySelector('canvas'), r=src?src.getBoundingClientRect():{width:4,height:3}, ar=(r.width&&r.height)?r.width/r.height:4/3;
       box.innerHTML='<canvas class="ct-camcv" role="img" aria-label="3D 카메라와 배치 미리보기"></canvas>'+
         '<div class="filterbar ct-campre">'+[['정면',0,0,1],['오른쪽 45°',45,0,1],['왼쪽 45°',-45,0,1],['옆',90,0,1],['뒤',180,0,1],['위에서',0,35,1],['아래에서',0,-25,1],['멀리',null,null,1.6],['가까이',null,null,.65],['처음대로',0,0,1]]
@@ -18105,6 +18146,8 @@ function camUI(ed, c, cur, setCam){
         '<fieldset class="ct-stg"></fieldset><fieldset class="ct-stage3d"></fieldset><label><input type="checkbox" data-stage3d-move> 미리보기를 끌어 선택한 배치 옮기기</label>'+
         '<p class="ct-hint">미리보기를 끌어 카메라를 돌리고, 휠이나 두 손가락으로 확대합니다. 카메라와 배치를 컷에 남기려면 「저장」을 누르세요.</p>';
       lcv=box.querySelector('canvas'); lcv.style.aspectRatio=String(ar);
+      lcv.addEventListener('click',function(e){e.stopPropagation();});
+      if(original){original.after(lcv);preview(true);}
       var stageDrag=stage3dEditor(box.querySelector('.ct-stage3d'),lcv,cur().stage3d,later);
       stgUI(box.querySelector('.ct-stg'), c.n, function(){ draw(); });
       var pts={}, last=null, pinch=0, placement=null;
@@ -18123,9 +18166,17 @@ function camUI(ed, c, cur, setCam){
       lcv.addEventListener('wheel', function(e){ e.preventDefault(); v.d=clamp(v.d*Math.exp(e.deltaY*.0012), .3, 3); later(); }, {passive:false});
       box.querySelector('.ct-campre').addEventListener('click', function(e){ var q=e.target.closest('button'); if(!q) return;
         if(q.dataset.y!=='null') v.y=+q.dataset.y; if(q.dataset.p!=='null') v.p=+q.dataset.p; v.d=q.dataset.y==='null'?clamp(v.d*(+q.dataset.d),.3,3):+q.dataset.d; later(); });
+      var placementPanel=document.createElement('details');
+      placementPanel.className='ct-fold';
+      var placementTitle=document.createElement('summary');placementTitle.textContent='인물·사물·군중 배치';placementPanel.append(placementTitle);
+      var stage=box.querySelector('.ct-stg'), objects=box.querySelector('.ct-stage3d'), move=box.querySelector('[data-stage3d-move]').closest('label');
+      box.append(placementPanel);placementPanel.append(stage,objects,move);
+      var presets=box.querySelector('.ct-campre');
+      var angles=document.createElement('details');angles.className='ct-fold';angles.innerHTML='<summary>카메라 프리셋</summary>';
+      presets.before(angles);angles.append(presets);
       if(!D3.st) d3Load();
     }
-    draw();
+    preview(true);draw();
   });
 }
 // GPT 컷 그림 요청문 (2026-11-21)
@@ -19354,15 +19405,30 @@ function openEdit(f,show3d){
     (window.__bcPick?'<div class="filterbar ct-bc"><button class="chip ct-bcin" type="button">베스트컷에서 넣기</button><button class="chip ct-bcout" type="button">이 컷을 베스트컷으로 저장</button></div><div class="ct-bcbox"></div>':'');
   ed.querySelector('.ct-s').value=c.scr||''; ed.querySelector('.ct-l').value=c.line||''; ed.querySelector('.ct-ni').value=c.nar||''; ed.querySelector('.ct-np').value=(c.narPos==='bottom'||c.narPos==='between')?c.narPos:'top'; ed.querySelector('.ct-w').value=whoOf(c).map(function(x){ return x.name||'?'; }).join(', ');
   f.appendChild(ed);
+  function fold(title,nodes,open){
+    nodes=nodes.filter(Boolean);if(!nodes.length) return;
+    var details=document.createElement('details');details.className='ct-fold';details.open=!!open;
+    var summary=document.createElement('summary');summary.textContent=title;details.append(summary);
+    nodes[0].before(details);details.append(...nodes);return details;
+  }
+  function field(selector){return ed.querySelector(selector)?.closest('label');}
+  var camera=ed.querySelector('.ct-3d');
+  ed.prepend(camera,ed.querySelector('.ct-camv'));
+  var dialogue=field('.ct-l');
+  fold('장면 설명·대사',[field('.ct-s'),dialogue,dialogue?.nextElementSibling,ed.querySelector('.ct-nrow')],false);
+  fold('구도·인물·효과',[field('.ct-k'),field('.ct-a'),ed.querySelector('.ct-chk'),field('.ct-w'),ed.querySelector('.ct-wp'),field('.ct-dyn'),ed.querySelector('.ct-szrow'),ed.querySelector('.ct-used'),ed.querySelector('.ct-c3'),...ed.querySelectorAll('.ct-cdfx')],false);
+  fold('컷 관리',[ed.querySelector('.ct-add'),ed.querySelector('.ct-del'),ed.querySelector('.ct-mv'),ed.querySelector('.ct-redo-row'),ed.querySelector('.ct-bc'),ed.querySelector('.ct-bcbox')],false);
+  var manage=ed.querySelector('.ct-add').closest('details');
+  ed.append(manage);
   (function(){ var sl=ed.querySelector('.ct-cd'), cv=ed.querySelector('.ct-cdfx canvas'), tx=ed.querySelector('.ct-cdt');
     function paint(){ var D=window.__cutDict, e=D&&D.get('one',sl.value); cv.hidden=!e; tx.textContent=e?e.fx+' · 쓸 때: '+e.when+' — 콘티 칸 그림은 바뀌지 않고, 그림 요청문에 붙는다.':''; if(e) D.draw(cv,'one',e.id); }
     sl.addEventListener('change', paint); paint(); })();
   (function(){ var r=document.createElement('div'); r.className='filterbar ct-gpt';
     r.innerHTML='<button class="chip ct-go" type="button" data-cg="gpt">🖌 GPT로 이 컷 그리기</button><button class="chip" type="button" data-cg="copy">요청문만 복사</button>'+ctCutArtUploadButton(c)+''+(c.art?'<button class="chip" type="button" data-cg="x">그림 빼기</button>':'');
     r.insertAdjacentHTML('beforeend','<span class="small" data-stage6-upload-message aria-live="polite"></span>');
-    ed.insertBefore(r, ed.querySelector('.filterbar'));
+    ed.append(r);fold('그림 가져오기·GPT',[r],false);
     r.addEventListener('click', function(e){ var b=e.target.closest('[data-cg]'); if(!b) return; e.stopPropagation(); var a=b.dataset.cg;
-      if(a==='gpt'||a==='copy'){ var q=ctGptPrompt([c]); ctCopy(q); if(a==='gpt') setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); return; }
+      if(a==='gpt'||a==='copy'){ var painted=window.__ppArt?.get(c.imagePoseArt); var q=painted?ctCompPrompt(c,1,1):ctGptPrompt([c]); if(a==='gpt'&&painted){sendGpt(q,refImgs([c]).concat([{name:c.n+'번 컷 손그림 참고',u:painted}]));return;} ctCopy(q); if(a==='gpt') setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); return; }
       if(a==='x'){ delete c.art; delete B.exported; save(); refreshCut(n); return; }
     }); })();
   (function(){   // 가로·세로로 긴 한 컷: 쓰임을 고르면 어울리는 구도·앵글을 맞춰 준다(저장 전에 바꿀 수 있다)
@@ -22401,7 +22467,8 @@ function comicOpenSketch(index,overlay){
   var get=function(key){return dialog.querySelector('[data-'+key+']');};
   var canvas=dialog.querySelector('canvas'), ctx=canvas.getContext('2d');
   var actor=null, baseImage=overlay?.image, sceneBase=overlay?.draft?.background||'', sceneSet=overlay?.draft?.set;
-  var loadingBase=false, comparison=null, comparing=false;
+  var loadingBase=false, comparison=null, comparing=false, cameraDrag=null;
+  var sceneCam=overlay?.cut.cam??null;
   function showBase(){
     var url=comparing?comparison:baseImage?.src;
     canvas.style.backgroundImage=url?'url("'+url+'")':'none';
@@ -22422,7 +22489,7 @@ function comicOpenSketch(index,overlay){
         actor=entry;selectedLayer=key;
         showExtra(entry?.key);
 row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-pressed',String(b===button));});
-        if(get('tool').value==='pick'||entry===extraBrush) get('tool').value='ink';
+        if(/^(pick|hand)$/.test(get('tool').value)||entry===extraBrush){get('tool').value='ink';get('tool').dispatchEvent(new Event('change'));}
       };
       row.append(button);return button;
     }
@@ -22433,6 +22500,19 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
   }
   if(overlay){
     get('tool').add(new Option('스포이드 (그린 선만)','pick'));
+    get('tool').add(new Option('3D 카메라','hand'));
+    var toolbar=document.createElement('div');toolbar.className='filterbar';
+    [['hand','✋','카메라'],['ink','✒','펜'],['erase','◩','지우개'],['pick','⚗','스포이드']].forEach(function(item){
+      var button=document.createElement('button');button.type='button';button.className='chip';button.textContent=item[1]+' '+item[2];
+      button.onclick=function(){get('tool').value=item[0];get('tool').dispatchEvent(new Event('change'));};
+      button.dataset.poseTool=item[0];toolbar.append(button);
+    });
+    get('tool').onchange=function(){
+      toolbar.querySelectorAll('button').forEach(function(button){button.setAttribute('aria-pressed',String(button.dataset.poseTool===get('tool').value));});
+      canvas.style.cursor=get('tool').value==='hand'?'grab':'crosshair';
+    };
+    get('tool').value='ink';get('tool').onchange();get('tool').closest('label').hidden=true;
+    canvas.before(toolbar);
     extraForm=document.createElement('div');extraForm.className='filterbar';extraForm.hidden=true;
     extraForm.innerHTML='<span data-extra-note></span><label>이름 <input data-extra-name maxlength="20"></label><label>외형·역할 <input data-extra-look maxlength="160"></label><button type="button" class="chip" data-extra-save>정보 저장</button><small>2단계 엑스트라 시트에서 GPT로 만들 수 있어요.</small>';
     extraInfo=extraForm.querySelector('[data-extra-note]');extraName=extraForm.querySelector('[data-extra-name]');
@@ -22462,34 +22542,48 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
     if(setPick.selectedIndex<0) setPick.value='';
     var use=document.createElement('button'), compare=document.createElement('button');
     use.type=compare.type='button';use.className=compare.className='chip';
-    use.textContent='3D 배경 깔기';compare.textContent='기존 인물 보기';
+    use.textContent='3D 배경 깔기';compare.textContent='3D 인물 보기';
     compare.disabled=!sceneBase;
     settings.append(setLabel,use,compare);canvas.before(settings);showBase();
-    async function renderBase(withPeople){
+    async function renderBase(withPeople,nextCam){
       if(active||closing||loadingBase) return;
       loadingBase=true;use.disabled=compare.disabled=true;
       var status=dialog.querySelector('[role=status]');
       status.textContent='3D 배경 불러오는 중…';
       try{
         var set=withPeople?sceneSet:setPick.value;
-        var shot={...overlay.cut,set:set,setAi:0};
+        var cam=nextCam||sceneCam;
+        var shot={...overlay.cut,set:set,setAi:0,cam:cam};
         if(set) delete shot.bga;
-        var frame=await batch3d([shot],{cols:1,rows:1},720,{ratio:canvas.height/canvas.width,hideActors:!withPeople});
+        var frame=await batch3d([shot],{cols:1,rows:1},720,{ratio:canvas.height/canvas.width,hideActors:!withPeople,actorColors:palette});
         var url=frame.toDataURL('image/png');
         if(withPeople){comparison=url;comparing=true;}
         else{
           var image=await loadImg(url);
           if(!image) throw Error('3D 배경 이미지를 열 수 없어요.');
-          baseImage=image;sceneBase=url;sceneSet=set;comparison=null;comparing=false;persist();
+          baseImage=image;sceneBase=url;sceneSet=set;sceneCam=cam;comparison=null;comparing=false;persist();
         }
         showBase();status.textContent='';
       }catch(err){status.textContent=err.message;}
       finally{
         loadingBase=false;use.disabled=false;compare.disabled=!sceneBase;
-        compare.textContent=comparing?'인물 숨기기':'기존 인물 보기';
+        compare.textContent=comparing?'3D 인물 지우기':'3D 인물 보기';
       }
     }
     use.onclick=function(){renderBase(false);};
+    if(sceneBase&&JSON.stringify(overlay.draft.cam??null)!==JSON.stringify(sceneCam)) requestAnimationFrame(function(){if(dialog.open) renderBase(false);});
+    canvas.addEventListener('wheel',function(e){
+      if(get('tool').value!=='hand'||!sceneBase) return;
+      e.preventDefault();
+      renderBase(false,{...sceneCam,d:clamp((+sceneCam?.d||1)*Math.exp(e.deltaY*.002),.3,3)});
+    },{passive:false});
+    canvas.addEventListener('pointerup',function(e){
+      if(cameraDrag?.id!==e.pointerId) return;
+      var dx=e.clientX-cameraDrag.x,dy=e.clientY-cameraDrag.y;cameraDrag=null;
+      if(!dx&&!dy) return;
+      renderBase(false,{...sceneCam,y:((+sceneCam?.y||0)+dx*.45+540)%360-180,p:clamp((+sceneCam?.p||0)+dy*.35,-80,80)});
+    });
+    canvas.addEventListener('pointercancel',function(){cameraDrag=null;});
     compare.onclick=function(){
       if(loadingBase||closing||active) return;
       if(comparison){comparing=!comparing;showBase();compare.textContent=comparing?'인물 숨기기':'기존 인물 보기';}
@@ -22540,7 +22634,7 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
     get('ratio').disabled=!!(strokes.length||redo.length||original);
   }
   function persist(){
-    var background=sceneBase, set=sceneSet;
+    var background=sceneBase, set=sceneSet, cam=sceneCam;
     var snapshot=strokes.slice(), ratio=canvas.height/canvas.width;
     var out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;
     var flat=out.getContext('2d');flat.fillStyle='white';flat.fillRect(0,0,out.width,out.height);if(baseImage) flat.drawImage(baseImage,0,0,out.width,out.height);flat.drawImage(canvas,0,0);
@@ -22551,10 +22645,12 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
         var cut=overlay.cut, art=window.__ppArt;
         var url=out.toDataURL('image/png'), old=cut.imagePoseArt, id=snapshot.length?'pose_'+recId():'';
         if(id) await art.put(id,url,true);
-        try{await comicDraftTask('readwrite',function(store){return store.put({ratio:ratio,strokes:snapshot,background:background,set:set},overlay.key);});}
+        try{await comicDraftTask('readwrite',function(store){return store.put({ratio:ratio,strokes:snapshot,background:background,set:set,cam:cam},overlay.key);});}
         catch(err){if(id) await art.remove(id);throw err;}
         cut.imagePoseArt=id;
         cut.imagePose3d=!!background;
+        if(background&&cam) cut.cam=cam;
+        if(background&&set){cut.set=set;delete cut.setAi;delete cut.bga;}
         cut.imagePoseLegend=palette.filter(function(item){
           return snapshot.some(function(stroke){return stroke.tool!=='erase'&&strokeLayer(stroke)===(item.key||item.name);});
         }).map(function(item){return {name:item.name,color:item.color};});
@@ -22586,6 +22682,10 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
   canvas.onpointerdown=function(e){
     if(closing||loadingBase||active||e.button!==0) return;
     var tool=get('tool').value;
+    if(tool==='hand'){
+      if(!sceneBase){dialog.querySelector('[role=status]').textContent='먼저 3D 배경을 깔아 주세요.';return;}
+      cameraDrag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);return;
+    }
     if(tool==='pick'){
       var rect=canvas.getBoundingClientRect(), x=Math.floor((e.clientX-rect.left)*canvas.width/rect.width), y=Math.floor((e.clientY-rect.top)*canvas.height/rect.height);
       var picked=Array.from(layers.entries()).reverse().find(function(pair){return pair[1].getContext('2d').getImageData(x,y,1,1).data[3]>0;});
@@ -22624,7 +22724,7 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
     closing=true;finish();
     try{await writes;}catch(err){closing=false;return;}
     dialog.close();
-    if(overlay&&B===overlay.board) imageRenderDialogue(B);
+    if(overlay&&B===overlay.board) refreshCut(overlay.cut.n);
     if(next) comicOpenSketch(-1);
   }
   get('save').onclick=function(){close(false);};
@@ -23123,7 +23223,6 @@ function imageRenderDialogue(board){
       var src=window.__ppArt?.get(c.imagePoseArt)||ctImportedCutImage(c), lines=String(c.line||'').split('\n').map(lnParse).filter(function(line){return line.say;});
       return '<article class="ct-image-card" data-image-cut="'+cesc(c.batchId)+'"><strong>'+c.n+'번 컷</strong>'+
         (src?'<img loading="lazy" alt="'+c.n+'번 컷" src="'+cesc(src)+'">':'')+
-        '<button type="button" class="chip" data-image-pose>인물 브러시</button>'+
         '<label>장면 설명<textarea rows="2" data-image-scene>'+cesc(c.scr||'')+'</textarea></label>'+
         '<div class="filterbar" aria-label="화면에 나오는 인물">'+board.chars.map(function(ch){
           return '<label><input type="checkbox" data-image-person value="'+cesc(ch.name)+'"'+((c.who||[]).includes(ch.name)?' checked':'')+'> '+cesc(ch.name)+'</label>';
@@ -23171,11 +23270,6 @@ imageConnect.addEventListener('click',function(e){
     B.imageDialogueReviewed=true;imageSaveDialogue(B);goStep(5);return;
   }
   var card=control.closest('[data-image-cut]');
-  if(control.hasAttribute('data-image-pose')){
-    var cut=B.cuts.find(function(c){return c.batchId===card.dataset.imageCut;});
-    if(cut) imageOpenPoseSketch(B,cut);
-    return;
-  }
   if(control.dataset.imageTalk==='add'){
     var lines=card.querySelector('[data-image-lines]');
     lines.insertAdjacentHTML('beforeend',imageSpeakerRow(B,'',''));lines.lastElementChild.querySelector('textarea').focus();
@@ -23410,6 +23504,7 @@ async function batch3d(cuts,layout,width,preview){
       delete panel.dataset.line; delete panel.dataset.nar; delete panel.dataset.bempty;
       if(preview){
         if(preview.hideActors) panel.dataset.hideActors='1';
+        if(preview.actorColors) panel.dataset.actorColors=JSON.stringify(preview.actorColors);
         var key=panel.dataset.bgid?'':d3SetOf(panel.dataset);
         if(D3_GLB[key]){
           d3Glb(key);
