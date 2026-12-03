@@ -19082,16 +19082,20 @@ function transitionDraft(scene){
 function transitionOptions(){
   return TRANSITION_CHOICES.map(function(choice){return '<option value="'+choice[0]+'">'+choice[1]+'</option>';}).join('');
 }
-function backgroundTransitionRow(scene){
-  if(scene.a===1) return '';
+function transitionButton(prev,scene,i){
+  var label=TRANSITION_CHOICES.find(function(choice){return choice[0]===transitionDraft(scene)?.style;})?.[1]||'미정';
+  return '<button type="button" class="ct-sc-join" data-sc="join" aria-expanded="false">장면 '+i+' '+cesc(dispNm(prev.name||prev.place||''))+' → 장면 '+(i+1)+' '+cesc(dispNm(scene.name||scene.place||''))+' · 장면 잇기 ('+label+') ▾</button>';
+}
+function backgroundTransitionRow(scene,prev,i){
+  if(!prev||scene.a<=prev.b) return '';
   var draft=transitionDraft(scene);
-  return '<div class="ct-grp" data-transition-plan="'+scene.a+'"><strong>앞 장면과 잇기</strong> <label>전환 방식 <select><option value="">미정</option>'+transitionOptions()+'</select></label> <label>동작·대사 <input type="text" maxlength="300" value="'+cesc(draft?.detail||'')+'"></label><p class="small">6단계에서 3D 컷을 보며 수정하거나 적용해요.</p></div>';
+  return '<div class="ct-grp" data-transition-plan="'+scene.a+'">'+transitionButton(prev,scene,i)+'<div hidden><label>전환 방식 <select><option value="">미정</option>'+transitionOptions()+'</select></label> <label>동작·대사 <input type="text" maxlength="300" value="'+cesc(draft?.detail||'')+'"></label><p class="small">6단계에서 3D 컷을 보며 수정하거나 적용해요.</p></div></div>';
 }
 function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
   box.innerHTML=L.map(function(x,i){ var g=bgOf(x)||{}, au=g.art&&window.__ppArt&&window.__ppArt.get(g.art);
-    return backgroundTransitionRow(x)+'<div class="sv-sc" data-bi="'+i+'"><h4>'+(i+1)+'. '+cesc(dispNm(x.name||'장면'))+' <span class="small">'+x.a+'–'+x.b+'컷</span></h4>'+
+    return backgroundTransitionRow(x,L[i-1],i)+'<div class="sv-sc" data-bi="'+i+'"><h4>'+(i+1)+'. '+cesc(dispNm(x.name||'장면'))+' <span class="small">'+x.a+'–'+x.b+'컷</span></h4>'+
       sceneBgCtl(x,i,1)+
       '<label class="small">장소 <input class="bg-pl" type="text" value="'+cesc(g.place||x.place||'')+'"></label>'+
       '<label class="small">배경 설정 <textarea class="bg-ko" rows="2" placeholder="예: 철망 울타리, 물탱크, 멀리 운동장">'+cesc(g.ko||'')+'</textarea></label>'+
@@ -19102,7 +19106,14 @@ function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
   box.querySelectorAll('[data-transition-plan]').forEach(function(row){
     var cut=B.cuts[+row.dataset.transitionPlan-1], select=row.querySelector('select'), input=row.querySelector('input');
     select.value=cut.transitionDraft?.style||'';
-    row.onchange=function(){cut.transitionDraft={style:select.value,detail:input.value.trim()};save();};
+    var button=row.querySelector('button'), fields=row.querySelector('div');
+    var i=L.findIndex(function(scene){return scene.a===+row.dataset.transitionPlan;});
+    button.onclick=function(){fields.hidden=!fields.hidden;button.setAttribute('aria-expanded',String(!fields.hidden));};
+    row.onchange=function(){
+      cut.transitionDraft={style:select.value,detail:input.value.trim()};save();
+      var template=document.createElement('template');template.innerHTML=transitionButton(L[i-1],L[i],i);
+      button.textContent=template.content.firstChild.textContent;
+    };
   }); }
 function bgSave(card){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length}]; var x=L[+card.dataset.bi]; if(!x) return null;
   B.sceneBg=B.sceneBg||{}; var g=B.sceneBg[x.a]=Object.assign({}, B.sceneBg[x.a]||{}, {nm:dispNm(x.name||''), place:card.querySelector('.bg-pl').value.trim(), ko:card.querySelector('.bg-ko').value.trim(), light:card.querySelector('.bg-li').value.trim()});
@@ -21302,7 +21313,7 @@ function boardStats(){
 function flowDecorate(){
   if(!B || !B.cuts) return;
   var bar=flowBar(); if(!bar) return;
-  [].slice.call(root.querySelectorAll('#ct-board .ct-flowtag, #ct-board .ct-flowbox, #ct-board .ct-scene, #ct-board .ct-page, #ct-board .ct-turnt')).forEach(function(x){ x.remove(); });
+  [].slice.call(root.querySelectorAll('#ct-board .ct-flowtag, #ct-board .ct-flowbox, #ct-board .ct-scene, #ct-board .ct-scene-link, #ct-board .ct-page, #ct-board .ct-turnt')).forEach(function(x){ x.remove(); });
   [].slice.call(root.querySelectorAll('#ct-board .ct-flowbad')).forEach(function(x){ x.classList.remove('ct-flowbad'); });
   var items=FLOW_CUR=flowAll(), written=B.cuts.some(function(c){ return c.scr; });
   var nAI=items.filter(function(x){ return x.src==='ai'; }).length, when=B.flow&&B.flow.at?new Date(B.flow.at):null;
@@ -21318,11 +21329,17 @@ function flowDecorate(){
     (items.length?'<ol class="ct-flowlist">'+items.map(function(it,i){ return '<li><button type="button" data-fn="'+it.n+'" data-fi="'+i+'"><b>'+it.n+'번</b> <em class="k">'+cesc(it.kind)+'</em> '+cesc(it.why)+
       (it.src==='rule'?' <span class="small">(규칙)</span>':'')+'</button></li>'; }).join('')+'</ol>'
       :'<p class="small">'+(when?'독자가 멈칫할 곳이 보이지 않는다.':'규칙으로 본 끊김은 없다. 「흐름 점검」을 누르면 AI가 이야기 흐름(인과·시간·감정 등)을 읽어 본다.')+'</p>');
-  sceneList().forEach(function(x,i){
+  var scenes=sceneList();
+  scenes.forEach(function(x,i){
     var f=root.querySelector('#ct-board .ct-cut[data-n="'+x.a+'"]'); if(!f) return;
     var d=document.createElement('div'); d.className='ct-scene'+(x.tr&&x.tr!=='시작'&&x.tr!=='이어짐'?' cut':''); d.dataset.a=x.a; d.dataset.i=i;
     d.innerHTML=sceneHTML(x,i);
     f.parentNode.insertBefore(d, f);
+    if(CSTEP===6&&i>0&&x.a>scenes[i-1].b){
+      var link=document.createElement('div');link.className='ct-scene-link';link.dataset.a=x.a;link.dataset.i=i;
+      link.innerHTML=transitionButton(scenes[i-1],x,i);
+      d.before(link);
+    }
   });
   try{ pageDecorate(); }catch(e){ window.__ctErr=(window.__ctErr||[]).concat('page '+String(e&&e.stack||e).slice(0,200)); }
   items.forEach(function(it,i){
@@ -21371,7 +21388,7 @@ function sceneHTML(x,i){
   if(role) rows.push(['role',role]);
   var dl=rows.map(function(r){ return '<dt>'+(r[0]==='show'?'꼭 보여 줄 것':r[0]==='role'&&!x.role?'연출':SC_LB[r[0]])+'</dt><dd'+(r[0]==='who'&&!x.who?' class="ro"':'')+'>'+cesc(r[1])+'</dd>'; }).join('');
   var note=(x.src==='sk'||x.src==='band') && !x.place && !x.sum ? '<p class="ct-scn">무작위 뼈대다. 「이야기로 장면 나누기」를 누르면 이야기에 맞춰 다시 나눈다. 「설명」에 적어 두면 AI가 따른다.</p>' : '';
-  return (CSTEP===6&&x.a>1?'<button type="button" class="ct-sc-join" data-sc="join" aria-expanded="false">앞 장면과 잇기 ▾</button>':'')+'<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+x.a+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
+  return '<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+x.a+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
     (kind&&kind!=='시작'?'<em'+(technique?' title="'+cesc(technique.name)+'"':'')+'>'+cesc(kind)+'</em>':'')+(x.lay&&CT_LAY.by[x.lay.id]?'<button type="button" class="ct-slay" data-sc="lay" title="컷 배치 연출 — 눌러서 바꾸거나 없앤다">배치 · '+cesc(CT_LAY.by[x.lay.id].name)+(layRange(x)?' <small>'+x.lay.a+'–'+x.lay.b+'번</small>':'')+'</button>':'')+(src?'<span class="src">'+src+'</span>':'')+
     '<span class="ct-scb"><button type="button" data-sc="ed" title="어디·누가·무슨 일·하는 일을 적는다">설명</button>'+
     '<details class="ct-scm"><summary aria-label="장면 메뉴">⋯</summary><span class="ct-scmb">'+
@@ -21483,9 +21500,9 @@ function sceneEdit(d, x){
   fm.querySelector('input').focus();
 }
 document.getElementById('ct-board').addEventListener('click', function(e){
-  var b=e.target.closest && e.target.closest('.ct-scene button[data-sc]'); if(!b) return;
+  var b=e.target.closest && e.target.closest('.ct-scene button[data-sc], .ct-scene-link button[data-sc]'); if(!b) return;
   e.stopPropagation(); e.preventDefault();
-  var d=b.closest('.ct-scene'), x=sceneList()[+d.dataset.i]; if(!x || x.a!==+d.dataset.a){ flowDecorate(); return; }
+  var d=b.closest('.ct-scene, .ct-scene-link'), x=sceneList()[+d.dataset.i]; if(!x || x.a!==+d.dataset.a){ flowDecorate(); return; }
   var act=b.dataset.sc;
   if(act==='join'){
     var open=d.querySelector('.ct-transition-choices');
