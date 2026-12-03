@@ -11705,9 +11705,15 @@ CHAR_OUT.push({html:function(cur){ return cstOutHTML(cur); }});
     document.querySelector('dialog[data-full-ai-prompt]')?.close();
     var dialog=document.createElement('dialog');dialog.dataset.fullAiPrompt='1';
     dialog.style.cssText='width:min(92vw,680px);max-height:90vh';
-    dialog.innerHTML='<h3>전체 그림 요청문</h3><p>요청문을 복사하거나 파일로 받은 뒤, 그림 AI에서 첨부 이미지와 함께 보내세요.</p><textarea readonly rows="12" aria-label="전체 요청문" style="width:100%;box-sizing:border-box"></textarea><div class="filterbar"><button type="button" class="chip" data-copy>전체 복사</button><button type="button" class="chip" data-file>TXT 받기</button><a class="chip" target="_blank" rel="noopener" data-open>그림 AI 열기</a><button type="button" class="chip" data-close>닫기</button></div><p role="status"></p>';
+    dialog.innerHTML='<h3>전체 그림 요청문</h3><p>요청문을 복사하거나 파일로 받은 뒤, 그림 AI에서 첨부 이미지와 함께 보내세요.</p><textarea readonly rows="12" aria-label="전체 요청문" style="width:100%;box-sizing:border-box"></textarea><div class="filterbar"><button type="button" class="chip" data-share>앱으로 공유</button><button type="button" class="chip" data-copy>전체 복사</button><button type="button" class="chip" data-file>TXT 받기</button><a class="chip" target="_blank" rel="noopener" data-open>그림 AI 열기</a><button type="button" class="chip" data-close>닫기</button></div><p role="status"></p>';
     var field=dialog.querySelector('textarea'), status=dialog.querySelector('[role=status]');
     field.value=text;dialog.querySelector('[data-open]').href=base;
+    var share=dialog.querySelector('[data-share]'), payload={text:text};
+    share.hidden=!navigator.share||(navigator.canShare&&!navigator.canShare(payload));
+    share.onclick=async function(){
+      try{await navigator.share(payload);}
+      catch(error){if(error.name!=='AbortError') status.textContent='앱 공유를 열지 못했어요. 전체 복사를 이용해 주세요.';}
+    };
     dialog.querySelector('[data-copy]').onclick=async function(){
       try{await navigator.clipboard.writeText(text);status.textContent='전체 요청문을 복사했어요.';}
       catch(e){field.focus();field.select();status.textContent='전체 문장을 선택했어요. 직접 복사하거나 TXT를 받아 주세요.';}
@@ -17505,7 +17511,15 @@ function dataFile(u, name){ return fetch(u).then(function(r){ return r.blob(); }
 function refSheet(list){ var W=1200; return Promise.all(list.map(function(x){ return loadImg(x.u); })).then(function(ims){ var hs=ims.map(function(im){ return im?Math.round(im.height*W/im.width):0; }), H=hs.reduce(function(a,h){ return a+h+50; },0), cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0;
   ims.forEach(function(im,i){ if(!im) return; g.fillStyle='#111'; g.font='bold 30px sans-serif'; g.fillText(list[i].name, 10, y+36); g.drawImage(im,0,y+50,W,hs[i]); y+=hs[i]+50; }); return cv.toDataURL('image/png'); }); }
 function cap5(list){ if(list.length<=5) return Promise.resolve(list); var head=list.slice(0,4), rest=list.slice(4); return refSheet(rest).then(function(u){ return head.concat([{name:'참고 그림 묶음 ('+rest.map(function(x){ return x.name; }).join(', ').slice(0,60)+')', u:u}]); }); }
-function sendGpt(text, list, note){ ctCopy(text); return cap5(list).then(function(list){ sendGpt0(text, list, note); }); }
+function sendGpt(text, list, note){ if(!list.length) return shareDrawingPrompt(text); ctCopy(text); return cap5(list).then(function(list){ sendGpt0(text, list, note); }); }
+async function shareDrawingPrompt(text){
+  var payload={text:text};
+  if(navigator.share&&(!navigator.canShare||navigator.canShare(payload))){
+    try{await navigator.share(payload);return;}
+    catch(error){if(error.name==='AbortError') return;}
+  }
+  imgAIOpen(text);
+}
 function sendGpt0(text, list, note){
   Promise.all(list.map(function(x){ return dataFile(x.u, x.name); })).then(function(files){
     if(navigator.canShare && files.length && navigator.canShare({files:files})){ return navigator.share({files:files, text:text}).then(function(){ stat('공유했다 — 공유 창에서 '+imgAIName()+' 앱을 골라 그림과 요청문을 확인하고 보낸다 (요청문이 안 붙었으면 붙여 넣는다. 복사돼 있다)'); }, function(){ stat('공유를 취소했다. 요청문은 복사돼 있다'); }); }
@@ -19023,7 +19037,7 @@ document.addEventListener('click', function(e){ var t=e.target;
   var b=t.closest&&t.closest('#ct-s5 [data-bg]'); if(b){ var x=bgSave(b.closest('.sv-sc')); if(!x) return; var q=bgPrompt(x,0,1); ctCopy(q); setTimeout(function(){ imgAIOpen(q); },200); return; }
   if(t.id==='ct-bggpt' && B && B.cuts && B.cuts.length){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
     var q2=(L.length>1?'I will give you '+L.length+' backgrounds. '+gptHead()+' \n\n':'')+L.map(function(x,i){ return bgPrompt(x,i,L.length); }).join('\n\n');
-    ctCopy(q2); setTimeout(function(){ imgAIOpen(q2); },200); return; }
+    shareDrawingPrompt(q2); return; }
   if(t.id==='ct-bgai'){ if(!B||!B.cuts||!B.cuts.length) return stat('콘티를 먼저 만든다'); if(!aiReady()) return stat('AI 연결에서 키를 넣어야 쓸 수 있다.');
     var board=B, L3=sceneList(); if(!L3.length) L3=[{a:1,b:B.cuts.length,name:'전체'}]; t.disabled=true; stat('AI가 장면 배경을 짜는 중…');
     aiAsk(BGSYS, '[이야기]\n'+String(document.getElementById('ct-story').value).slice(0,3000)+'\n\n[장면]\n'+L3.map(function(x,i){ var cs=[]; for(var n=x.a;n<=x.b&&cs.length<6;n++){ var c=B.cuts[n-1]; if(c&&c.scr) cs.push(c.scr); }
