@@ -19085,13 +19085,31 @@ function transitionDraft(scene){
   return B.cuts[scene.a-1]?.transitionDraft;
 }
 function transitionGuide(){
-  var descriptions=['두 장면을 바로 붙인다.','컷 없이 여백으로 시간이나 거리감을 준다.','새 장소를 넓게 보여 준다.','빈 배경과 새 장소 전경으로 이동을 보여 준다.','앞 컷과 비슷한 구도로 다음 장면을 연다.','자막으로 다음 장면까지 대사를 이어 준다.'];
+  var examples=[
+    ['0컷','교실 마지막 컷 다음에 복도 첫 컷을 바로 보여 준다.'],
+    ['0컷','저녁 장면과 다음 날 아침 장면 사이를 넓게 띄운다.'],
+    ['1컷','교실에서 복도로 옮길 때 복도 전체를 먼저 보여 준다.'],
+    ['2컷','낮의 교실에서 밤의 거리로 넘어갈 때 빈 거리와 거리 전경을 순서대로 보여 준다.'],
+    ['1컷','인물이 문을 여는 구도를 맞춰 다른 장소의 비슷한 동작으로 연결한다.'],
+    ['1컷','다음 장소를 배경으로 앞 장면의 말을 자막에 이어 싣는다.']
+  ];
   return '<details><summary>컷 연출 사전 · 전환 예시</summary><ul>'+TRANSITION_CHOICES.map(function(choice,i){
-    return '<li><b>'+choice[1]+'</b> · '+descriptions[i]+'</li>';
+    return '<li><b>'+choice[1]+'</b> · '+examples[i][0]+'<p>'+examples[i][1]+'</p><button type="button" class="chip" data-transition-choice="'+choice[0]+'">'+choice[1]+' 선택</button></li>';
   }).join('')+'</ul><a href="#ctfx" target="_blank" rel="noopener">콘티 연출 색인 열기</a></details>';
 }
 function transitionOptions(){
   return TRANSITION_CHOICES.map(function(choice){return '<option value="'+choice[0]+'">'+choice[1]+'</option>';}).join('');
+}
+function wireTransitionGuide(card,select,open){
+  card.querySelectorAll('[data-transition-choice]').forEach(function(choice){
+    choice.onclick=function(){
+      open();
+      var field=select();
+      field.value=choice.dataset.transitionChoice;
+      field.dispatchEvent(new Event('change',{bubbles:true}));
+      field.focus();
+    };
+  });
 }
 function transitionButton(prev,scene,i){
   var label=TRANSITION_CHOICES.find(function(choice){return choice[0]===transitionDraft(scene)?.style;})?.[1]||'미정';
@@ -19120,6 +19138,7 @@ function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
     var button=row.querySelector('button'), fields=row.querySelector('div[hidden]');
     var i=L.findIndex(function(scene){return scene.a===+row.dataset.transitionPlan;});
     button.onclick=function(){fields.hidden=!fields.hidden;button.setAttribute('aria-expanded',String(!fields.hidden));};
+    wireTransitionGuide(row,function(){return select;},function(){if(fields.hidden) button.click();});
     row.onchange=function(){
       cut.transitionDraft={style:select.value,detail:input.value.trim()};save();
       var template=document.createElement('template');template.innerHTML=transitionButton(L[i-1],L[i],i);
@@ -21325,7 +21344,13 @@ function transitionCutCard(prev,scene,i){
   var link=document.createElement('section'); link.className='ct-scene-link ct-transition-card';
   link.dataset.a=scene.a; link.dataset.i=i;
   var count=trBundleAt(scene.a);
-  link.innerHTML=transitionButton(prev,scene,i)+(count?'<p class="small">전환 컷 '+count+'개</p>':'<p class="small">전환 컷 없음</p>')+transitionGuide();
+  var first=B.cuts[scene.a-1], applied=count?first.trFx:(first.gpx===200?'gap':first.gpx===60?'direct':'');
+  var name=TRANSITION_CHOICES.find(function(choice){return choice[0]===applied;})?.[1]||
+    CONTI_FX.find(function(item){return item.id===applied;})?.name;
+  link.innerHTML=transitionButton(prev,scene,i)+'<p class="small">'+(name?'적용된 연출 · '+cesc(name)+' · ':'')+'전환 컷 '+count+'개</p>'+transitionGuide();
+  wireTransitionGuide(link,function(){return link.querySelector('.ct-transition-choices select');},function(){
+    if(!link.querySelector('.ct-transition-choices')) link.querySelector('[data-sc="join"]').click();
+  });
   if(count){
     var grid=document.createElement('div'); grid.className='ct-grid m-'+boardMode();
     for(var n=scene.a;n<scene.a+count;n++){
