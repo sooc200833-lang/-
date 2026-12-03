@@ -3032,6 +3032,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
     <summary>만화·콘티 이미지 가져오기</summary>
     <div class="filterbar">
       <button type="button" class="chip" data-comic="pick">사진 추가</button> <button type="button" class="chip ct-image-work" data-comic="sketch">직접 그리기</button>
+      <button type="button" class="chip ct-image-work" data-comic="palette">인물 팔레트 PNG</button>
       <input type="file" accept="image/*" multiple hidden data-comic="files" aria-label="만화·콘티 페이지 이미지 선택">
       <label>읽는 순서 <select data-comic="order" aria-label="만화 읽는 순서"><option value="ltr">왼쪽 → 오른쪽</option><option value="rtl">오른쪽 → 왼쪽</option></select></label>
       <button type="button" class="chip ct-go" data-comic="scan">AI로 컷·대사 분석</button>
@@ -18004,16 +18005,13 @@ function cutFill(f,c){
     tools.append(edit);
     var next=document.createElement('button');next.type='button';next.className='chip';next.textContent='이 배치로 다음 컷 생성';
     next.onclick=function(e){e.stopPropagation();f.querySelector('.ct-ed .ct-ok')?.click();insertCut(c.n,true);};tools.append(next);
-    if(B.imageComposer){
-      var brush=document.createElement('button');brush.type='button';brush.className='chip';brush.textContent='✒ 인물 브러시';
-      brush.onclick=function(e){
-        e.stopPropagation();
-        var editor=f.querySelector('.ct-ed');
-        if(editor) editor.querySelector('.ct-ok').click();
-        imageOpenPoseSketch(B,c);
-      };
-      tools.append(brush);
-    }
+    var brush=document.createElement('button');brush.type='button';brush.className='chip';brush.textContent='✒ 인물 브러시';
+    brush.onclick=function(e){
+      e.stopPropagation();
+      f.querySelector('.ct-ed .ct-ok')?.click();
+      imageOpenPoseSketch(B,c);
+    };
+    tools.append(brush);
     f.append(tools);
   }
 }
@@ -21851,9 +21849,51 @@ function comicDraftTask(mode,action){
     tx.onabort=tx.onerror=function(){reject(Error('원고 분석 진행 상태를 저장하지 못했어요.'));};
   });});
 }
+var comicExternalPalette=[];
+function comicPaletteMatch(hex,palette){
+  if(!/^#[0-9a-f]{6}$/i.test(hex||'')) return null;
+  function rgb(code){return [1,3,5].map(function(i){return parseInt(code.slice(i,i+2),16);});}
+  var src=rgb(hex), ranked=palette.map(function(entry){
+    var target=rgb(entry.color);
+    return {entry:entry,d:Math.hypot(...target.map(function(value,i){return value-src[i];}))};
+  }).sort(function(a,b){return a.d-b.d;});
+  return ranked[0]?.d<=55&&(!ranked[1]||ranked[1].d-ranked[0].d>=22)?ranked[0].entry:null;
+}
+function comicOpenPalette(){
+  var colors=['#BF241E','#DC8200','#DFCB16','#258340','#009FA5','#2857BD','#852BC0','#DD458C'];
+  var dialog=document.createElement('dialog');
+  dialog.innerHTML='<h3>인물 구별용 팔레트</h3><p>인물 이름을 입력하고 PNG를 내려받으세요. 외부 앱에서 색을 찍어 인물 선에 쓰면 돼요.</p><div data-swatches></div><div class="filterbar"><button type="button" class="chip" data-download>PNG 받기</button><button type="button" class="chip" data-close>닫기</button></div><p role="status"></p>';
+  var inputs=colors.map(function(color,i){
+    var label=document.createElement('label'), input=document.createElement('input'), chip=document.createElement('span');
+    chip.style.cssText='display:inline-block;width:2rem;height:1.5rem;vertical-align:middle;margin:.2rem;background:'+color;
+    input.maxLength=12;input.placeholder='인물 '+(i+1);input.value=comicExternalPalette.find(function(entry){return entry.color===color;})?.name||'';
+    label.style.display='block';label.append(chip,' '+color+' ',input);dialog.querySelector('[data-swatches]').append(label);return input;
+  });
+  dialog.querySelector('[data-download]').onclick=async function(){
+    var entries=inputs.map(function(input,i){return {name:comicName(input.value),color:colors[i]};}).filter(function(entry){return entry.name;});
+    var status=dialog.querySelector('[role=status]');
+    if(!entries.length||new Set(entries.map(function(entry){return entry.name;})).size!==entries.length){status.textContent='서로 다른 인물 이름을 입력해 주세요.';return;}
+    if(JSON.stringify(entries)!==JSON.stringify(comicExternalPalette)){
+      comicExternalPalette=entries;
+      if(comicProgress){comicProgress.complete=true;comicProgress.rejoin=true;}
+      comicUpdate();
+    }
+    var cv=document.createElement('canvas');cv.width=720;cv.height=72+entries.length*72;
+    var ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle='#171717';ctx.font='bold 28px sans-serif';ctx.fillText('만클셰 · 인물 구별 팔레트',24,46);
+    entries.forEach(function(entry,i){
+      var y=72+i*72;ctx.fillStyle=entry.color;ctx.fillRect(24,y,132,56);
+      ctx.fillStyle='#171717';ctx.font='24px sans-serif';ctx.fillText(entry.name+'  '+entry.color,180,y+36);
+    });
+    batchDownload(cv.toDataURL('image/png'),'만클셰-인물-팔레트.png');
+    status.textContent=await comicSaveDraft()?'팔레트를 저장했어요. 이미 분석한 컷은 다시 분석하면 적용돼요.':'팔레트를 받았어요. 브라우저 저장에는 실패했어요.';
+  };
+  dialog.querySelector('[data-close]').onclick=function(){dialog.close();};
+  dialog.onclose=function(){dialog.remove();};document.body.append(dialog);dialog.showModal();
+}
 function comicDraftKey(){return ctImageMode?'image-composer':'current';}
 function comicSaveDraft(){
-  var key=comicDraftKey(), draft=comicFiles.length?{files:comicFiles,progress:comicProgress,result:comicResult,order:comicNode('order').value}:null;
+  var key=comicDraftKey(), draft=comicFiles.length||ctImageMode&&comicExternalPalette.length?{files:comicFiles,progress:comicProgress,result:comicResult,order:comicNode('order').value,palette:ctImageMode?comicExternalPalette:[]}:null;
   comicDraftWrites=comicDraftWrites.then(function(){return comicDraftTask('readwrite',function(store){
     return draft?store.put(draft,key):store.delete(key);
   });}).then(function(){return true;},function(){return false;});
@@ -21864,7 +21904,9 @@ async function comicRestoreDraft(){
   try{
     await comicDraftWrites;
     var draft=await comicDraftTask('readonly',function(store){return store.get(key);});
-    if(key!==comicDraftKey()||!draft?.files?.length) return;
+    if(key!==comicDraftKey()||!draft) return;
+    if(ctImageMode) comicExternalPalette=draft.palette||[];
+    if(!draft.files?.length) return;
     comicFiles=draft.files;comicProgress=draft.progress;comicResult=draft.result;
     comicNode('order').value=draft.order;
     comicRenderQueue();
@@ -21873,7 +21915,7 @@ async function comicRestoreDraft(){
   }catch(err){}finally{if(key===comicDraftKey()){comicRestoring=false;comicUpdate();}}
 }
 function comicSwitchWorkspace(){
-  comicRestoring=true;comicFiles=[];comicResult=null;comicProgress=null;
+  comicRestoring=true;comicFiles=[];comicResult=null;comicProgress=null;comicExternalPalette=[];
   comicNode('order').value='ltr';comicNode('cards').replaceChildren();comicNode('cast').replaceChildren();
   comicStatus('사진을 추가해 주세요.');comicRenderQueue();comicUpdate();comicRestoreDraft();
 }
@@ -21945,6 +21987,7 @@ function comicUpdate(){
   var disabled=comicBusy||comicRestoring;
   comicNode('files').disabled=disabled;
   comicNode('pick').disabled=disabled||comicFileCount()>=COMIC_MAX_PAGES;
+  comicNode('palette').disabled=disabled;
   comicNode('sketch').hidden=!ctImageMode;
   comicNode('sketch').disabled=comicNode('pick').disabled;
   comicNode('queue').querySelectorAll('button').forEach(function(button){button.disabled=comicBusy;});
@@ -22120,7 +22163,7 @@ function comicReadSegment(image,band,page,data,preview,result){
       if(!rect) return null;
       var full=comicFullBox(image,band,rect), y=(full[0]+full[2])/2, x=(full[1]+full[3])/2;
       if(box&&(y<box[0]||y>box[2]||x<box[1]||x>box[3])) return null;
-      return {look:comicText(person.look,150),action:comicText(person.action,150),x:typeof person.x==="number"?clamp(person.x,0,1):null,image:comicCrop(image,band,rect,480).url};
+      return {paletteName:comicPaletteMatch(person.observedColor,comicExternalPalette)?.name||'',look:comicText(person.look,150),action:comicText(person.action,150),x:typeof person.x==="number"?clamp(person.x,0,1):null,image:comicCrop(image,band,rect,480).url};
     }).filter(Boolean):[];
     slots.push({box:box,textBoxes:textBoxes,textOnly:textOnly,page:page,line:line,nar:nar,printed:!!(line||nar),
       people:people,angle:/^(high|low|dutch)$/.test(raw.angle)?raw.angle:'',reading:ctImageMode?comicText(raw.reading,600):'',
@@ -22218,6 +22261,7 @@ async function comicScan(skip,restart){
         }):[];
         var system=ctImageMode?COMIC_IMAGE_SYS:COMIC_SYS;
         if(ctImageMode) system+='\n각 컷에 angle(high,low,dutch 또는 빈 문자열), people 각 인물에 action(관찰된 자세와 행동), x(컷 안 좌우 중심 0~1)를 추가한다. scene에도 자세를 적는다.';
+        if(ctImageMode&&comicExternalPalette.length) system+='\n인물 식별용 팔레트 '+JSON.stringify(comicExternalPalette)+'. people에 각 인물의 구별용 선 색을 관찰한 실제 #RRGGBB 값으로 observedColor에 넣는다. 배경·옷·조명 색이나 애매한 색은 비운다.';
         if(sketch) system+='\n손으로 그린 단일 컷이다. 분할하지 말고 여백을 포함해 정확히 한 컷으로 분석한다.';
         var response=await aiAsk(system,
           '페이지의 컷을 읽는 순서대로 반환한다. 위에서 아래로 진행하고 같은 줄은 '+(order==='rtl'?'오른쪽에서 왼쪽':'왼쪽에서 오른쪽')+'으로 읽는다. '+(image.seams.length?'이어 붙인 사진이다. 연결 지점에 걸친 그림은 이어지는 한 컷으로 보고, 연결선 자체로 컷을 나누지 않는다. ':'')+
@@ -22471,7 +22515,20 @@ async function comicApply(){
       if(ctImageMode){
         cut.ang=panel.angle||'';cut.imageReading=panel.reading||'';cut.imageSourceLine=line;
         for(var person of panel.people||[]){
-          faces.push({id:await storeImage(person.image),cutId:cut.batchId,look:person.look,action:person.action,x:person.x});
+          var face={id:await storeImage(person.image),cutId:cut.batchId,look:person.look,action:person.action,x:person.x};
+          faces.push(face);
+          var name=person.paletteName;
+          if(!name) continue;
+          var ch=characters.find(function(item){return item.name===name;});
+          if(!ch){ch={name:name,look:{},sheet:{kind:'조연',look:person.look||''},imageFaceIds:[]};characters.push(ch);}
+          ch.imageFaceIds.push(face.id);
+          if(!cut.who.includes(name)) cut.who.push(name);
+          var actor={};
+          if(person.x!=null) actor.x=person.x;
+          var pose=person.action&&poseFromText(person.action);
+          if(pose){actor.pose=pose;actor.poseAi=1;}
+          cut.wp=cut.wp||Object.create(null);
+          if(!Object.hasOwn(cut.wp,name)) cut.wp[name]=actor;
         }
       }
       cuts.push(cut);
@@ -22490,7 +22547,7 @@ async function comicApply(){
     var next={v:2,total:cuts.length,target:cuts.length,mode:'webtoon',band:band,cl:[],drawn:'',story:cuts.map(function(c){
       return c.n+'번 컷 · '+c.scr+(c.line?'\n'+c.line:'')+(c.nar?'\n내레이션: '+c.nar:'');
     }).join('\n\n'),cuts:cuts,chars:characters,dlg:dialogue,projectRefs:{},projectStep:ctImageMode?2:4,comicImport:true,imageComposer:ctImageMode,at:Date.now()};
-    if(ctImageMode) next.imageFaces=faces;
+    if(ctImageMode){next.imageFaces=faces;next.imageActorColors=comicExternalPalette.map(function(entry){return {...entry};});}
     projectId=recId();next.sid=projectId;
     var item=Object.assign({id:projectId,name:result.title||'가져온 만화',folder:'기본',named:1,created:next.at},stMeta(next));
     recPut('contiSaved',item);
@@ -22532,11 +22589,15 @@ function cutActorPalette(board,cut){
   return palette;
 }
 async function imageOpenPoseSketch(board,cut){
+  if(B!==board||window.__stale||!board.cuts.includes(cut)) return;
   var palette=cutActorPalette(board,cut);
-  var key='pose:'+board.sid+':'+cut.batchId;
+  batchEnsureCutIds(board);
+  var projectKey=board.sid||board.poseDraftId||(board.poseDraftId=recId());
+  var key='pose:'+projectKey+':'+cut.batchId;
+  save();
   try{
     var draft=await comicDraftTask('readonly',function(store){return store.get(key);});
-    var base=draft?.background||ctImportedCutImage(cut), image=base&&await loadImg(base);
+    var base=draft?.background||ctImportedCutImage(cut)||(cut.art&&window.__ppArt?.get(cut.art)), image=base&&await loadImg(base);
     if(B!==board||window.__stale||document.querySelector('dialog[data-actor-sketch]')) return;
     comicOpenSketch(-1,{board:board,cut:cut,palette:palette,key:key,draft:draft,image:image});
   }catch(err){stat('손그림을 열지 못했어요. '+err.message);}
@@ -22603,7 +22664,7 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
     get('tool').value='ink';get('tool').onchange();get('tool').closest('label').hidden=true;
     canvas.before(toolbar);
     extraForm=document.createElement('div');extraForm.className='filterbar';extraForm.hidden=true;
-    extraForm.innerHTML='<span data-extra-note></span><label>이름 <input data-extra-name maxlength="20"></label><label>외형·역할 <input data-extra-look maxlength="160"></label><button type="button" class="chip" data-extra-save>정보 저장</button><small>2.5단계 엑스트라 시트에서 GPT로 만들 수 있어요.</small>';
+    extraForm.innerHTML='<span data-extra-note></span><label>이름 <input data-extra-name maxlength="20"></label><label>외형·역할 <input data-extra-look maxlength="160"></label><button type="button" class="chip" data-extra-save>정보 저장</button><small>캐릭터 단계의 엑스트라 시트에서 GPT로 만들 수 있어요.</small>';
     extraInfo=extraForm.querySelector('[data-extra-note]');extraName=extraForm.querySelector('[data-extra-name]');
     extraLook=extraForm.querySelector('[data-extra-look]');extraConfirm=extraForm.querySelector('[data-extra-save]');
     extraConfirm.onclick=function(){
@@ -22889,6 +22950,7 @@ comicImport.addEventListener('click',async function(e){
   if(action==='add-cut') comicOpenCrop(null,e.target);
   if(e.target.dataset.comicEdit!=null) comicOpenCrop(comicResult?.panels[+e.target.dataset.comicEdit],e.target);
   if(e.target.dataset.comicPerson!=null) comicOpenCrop(comicResult?.panels[+e.target.dataset.comicPerson],e.target,true);
+  if(ctImageMode&&!comicBusy&&action==='palette') comicOpenPalette();
   if(ctImageMode&&!comicBusy&&(action==='sketch'||e.target.dataset.comicSketch!=null))
     comicOpenSketch(e.target.dataset.comicSketch==null?-1:+e.target.dataset.comicSketch);
   if(action==='pick'&&!comicBusy) comicNode('files').click();
@@ -23596,7 +23658,7 @@ function renderBatch(){
   batchSchedulePreparation();
 }
 function batchPrompt(cuts,layout){
-  var imported=cuts.some(function(c){return c.comicArt;});
+  var imported=cuts.some(function(c){return c.comicArt||c.imagePoseArt;});
   return '첨부 이미지에서 이 묶음의 제목이 붙은 '+(imported?'컷 참고':'3D 콘티')+' 격자를 찾아 컷마다 같은 구도를 유지하세요. '+
     (imported?'가져온 원본 컷은 그림에 보이는 인물 배치, 구도, 표정과 소품을 우선하세요. 원본의 글과 말풍선은 상황과 연기 참고로만 읽으세요. ':'')+
     (cuts.some(function(c){return c.gptVisualDirection;})?'지정 장면이 있는 컷은 그 설명에 맞춰 그리세요. ':'')+
