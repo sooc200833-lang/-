@@ -18044,6 +18044,24 @@ function cutFill(f,c){
       imageOpenPoseSketch(B,c);
     };
     tools.append(brush);
+    if(c.imagePoseArt){
+      var eraseArt=document.createElement('button');
+      eraseArt.type='button';eraseArt.className='chip';eraseArt.textContent='브러시 그림 삭제';
+      eraseArt.onclick=async function(e){
+        e.stopPropagation();
+        if(!window.confirm('이 컷의 인물 브러시 그림을 삭제할까요?')) return;
+        var board=B, key='pose:'+(board.sid||board.poseDraftId)+':'+c.batchId;
+        eraseArt.disabled=true;
+        try{
+          await comicDraftTask('readwrite',function(store){return store.delete(key);});
+          if(B!==board||window.__stale||!board.cuts.includes(c)) return;
+          delete c.imagePoseArt;delete c.imagePoseLegend;delete c.imagePose3d;
+          save();refreshCut(c.n);stat('인물 브러시 그림을 삭제했어요.');
+        }catch(err){stat('브러시 그림을 삭제하지 못했어요. '+err.message);}
+        finally{eraseArt.disabled=false;}
+      };
+      tools.append(eraseArt);
+    }
     f.append(tools);
   }
 }
@@ -22852,7 +22870,12 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
       selection=[];composite();canvas.style.cursor='crosshair';
     };
     get('tool').value='ink';get('tool').onchange();get('tool').closest('label').hidden=true;
-    canvas.before(toolbar);
+    var clear=document.createElement('button');clear.type='button';clear.className='chip';clear.textContent='전체 지우기';
+    clear.onclick=function(){
+      if(closing||loadingBase||active||lassoDrag||!visibleStrokes(strokes).length) return;
+      strokes.push({tool:'clear'});redo=[];selection=[];redraw();persist();
+    };
+    toolbar.append(clear);canvas.before(toolbar);
     extraForm=document.createElement('div');extraForm.className='filterbar';extraForm.hidden=true;
     extraForm.innerHTML='<span data-extra-note></span><label>이름 <input data-extra-name maxlength="20"></label><label>외형·역할 <input data-extra-look maxlength="160"></label><button type="button" class="chip" data-extra-save>정보 저장</button><small>캐릭터 단계의 엑스트라 시트에서 GPT로 만들 수 있어요.</small>';
     extraInfo=extraForm.querySelector('[data-extra-note]');extraName=extraForm.querySelector('[data-extra-name]');
@@ -22927,6 +22950,7 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
     extraForm.hidden=!selectedExtra;
     if(selectedExtra){extraInfo.textContent='엑스트라 정보';extraName.value=selectedExtra.name;extraLook.value=selectedExtra.look||'';}
   }
+  function visibleStrokes(history){return history.slice(history.findLastIndex(function(stroke){return stroke.tool==='clear';})+1);}
   function strokeLayer(stroke){return stroke.layer??(stroke.tool==='erase'?null:stroke.actor||'');}
   function paint(stroke,start,target){
     var ctx=target;
@@ -22986,13 +23010,13 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
   }
   function redraw(){
     canvas.width=720;canvas.height=Math.round(720*(overlay?.draft?.ratio||(baseImage?baseImage.height/baseImage.width:Number(get('ratio').value))));
-    layers.clear();strokes.forEach(function(stroke){paintLayer(stroke,0);});composite();
+    layers.clear();visibleStrokes(strokes).forEach(function(stroke){paintLayer(stroke,0);});composite();
     get('undo').disabled=!strokes.length;get('redo').disabled=!redo.length;
     get('ratio').disabled=!!(strokes.length||redo.length||original);
   }
   function persist(){
     var background=sceneBase, set=sceneSet, cam=sceneCam;
-    var snapshot=strokes.slice(), ratio=canvas.height/canvas.width;
+    var snapshot=strokes.slice(), visible=visibleStrokes(snapshot), ratio=canvas.height/canvas.width;
     var out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;
     var flat=out.getContext('2d');flat.fillStyle='white';flat.fillRect(0,0,out.width,out.height);if(baseImage) flat.drawImage(baseImage,0,0,out.width,out.height);
     if(overlay) layers.forEach(function(layer){flat.drawImage(layer,0,0);});else flat.drawImage(canvas,0,0);
@@ -23001,7 +23025,7 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
       if(overlay){
         if(B!==overlay.board||window.__stale) throw Error('프로젝트가 바뀌었어요.');
         var cut=overlay.cut, art=window.__ppArt;
-        var url=out.toDataURL('image/png'), old=cut.imagePoseArt, id=snapshot.length?'pose_'+recId():'';
+        var url=out.toDataURL('image/png'), old=cut.imagePoseArt, id=visible.some(function(stroke){return !['erase','lassoMove'].includes(stroke.tool);})?'pose_'+recId():'';
         if(id) await art.put(id,url,true);
         try{await comicDraftTask('readwrite',function(store){return store.put({ratio:ratio,strokes:snapshot,background:background,set:set,cam:cam},overlay.key);});}
         catch(err){if(id) await art.remove(id);throw err;}
@@ -23010,10 +23034,10 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
         if(background&&cam) cut.cam=cam;
         if(background&&set){cut.set=set;delete cut.setAi;delete cut.bga;}
         cut.imagePoseLegend=palette.filter(function(item){
-          return snapshot.some(function(stroke){return stroke.tool!=='erase'&&strokeLayer(stroke)===(item.key||item.name);});
+          return visible.some(function(stroke){return !['erase','lassoMove'].includes(stroke.tool)&&strokeLayer(stroke)===(item.key||item.name);});
         }).map(function(item){return {name:item.name,color:item.color};});
         if(B===overlay.board) save();
-        if(old) art.remove(old);
+        if(old&&!overlay.board.cuts.some(function(other){return other.imagePoseArt===old;})) art.remove(old);
         dialog.querySelector('[role=status]').textContent='저장됨';
         return;
       }
