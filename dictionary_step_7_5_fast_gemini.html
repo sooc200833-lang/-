@@ -164,9 +164,11 @@ tr[hidden]{display:none}
 #quota-warn ul{margin:.3rem 0 .5rem; padding-left:1.1rem}
 .count{font-size:.8rem; color:var(--ink-3); margin-left:auto}
 footer{border-top:2px solid var(--ink); padding:2rem 0 4rem; font-size:.85rem; color:var(--ink-2)}
-.ct-transition-card{margin:.65rem 0;padding:.7rem;border:1px solid #527cb3;border-radius:8px;background:rgba(67,109,167,.13)}
+.ct-transition-card{margin:.2rem 0;padding:.45rem;border:1px solid #527cb3;border-radius:8px;background:rgba(67,109,167,.13)}
 .ct-scene-link{grid-column:1/-1;min-width:0}
-.ct-scene-link > .ct-grid{margin:.65rem 0 0;max-width:none}
+.ct-transition-card > p,.ct-transition-card > details{margin:.2rem 0}
+.ct-transition-card > .ct-sc-join{margin-bottom:.25rem}
+.ct-scene-link > .ct-grid{margin:.4rem 0 0;max-width:none;gap:8px}
 .ct-scene-link > .ct-grid > .ct-cut{margin-top:0}
 .ct-scene-link > .ct-grid > .ct-cut.gp-3::before{content:none}
 .ct-sc-join{display:block;width:100%;min-height:44px;margin:0 0 .55rem;padding:.55rem .75rem;border:1px solid #365fa1;border-radius:6px;background:#284a7d;color:#fff;font:inherit;font-weight:700;text-align:left;cursor:pointer}
@@ -19080,16 +19082,17 @@ function backgroundBoundaryPanel(){
   };
   show();return host;
 }
-var TRANSITION_CHOICES=[['direct','바로 잇기'],['gap','여백만'],['establish','장소 전경'],['scene-hop','장면 건너뛰기'],['match','매치컷'],['bridge','대사 다리']];
+var TRANSITION_CHOICES=[['direct','바로 잇기'],['gap','여백만'],['establish','장소 전경'],['scene-hop','장면 건너뛰기'],['scene-lead-in','장소 전환 3컷'],['match','매치컷'],['bridge','대사 다리']];
 function transitionDraft(scene){
   return B.cuts[scene.a-1]?.transitionDraft;
 }
 function transitionGuide(){
   var examples=[
     ['0컷','교실 마지막 컷 다음에 복도 첫 컷을 바로 보여 준다.'],
-    ['0컷','저녁 장면과 다음 날 아침 장면 사이를 넓게 띄운다.'],
+    ['0컷','저녁 장면과 다음 날 아침 장면 사이에 짧은 여백을 둔다.'],
     ['1컷','교실에서 복도로 옮길 때 복도 전체를 먼저 보여 준다.'],
     ['2컷','낮의 교실에서 밤의 거리로 넘어갈 때 빈 거리와 거리 전경을 순서대로 보여 준다.'],
+    ['3컷','앞 장소를 떠나는 모습 → 새 장소 전경 → 새 장소의 세부를 차례로 보여 준다.'],
     ['1컷','인물이 문을 여는 구도를 맞춰 다른 장소의 비슷한 동작으로 연결한다.'],
     ['1컷','다음 장소를 배경으로 앞 장면의 말을 자막에 이어 싣는다.']
   ];
@@ -21020,14 +21023,21 @@ function trReplaceBundle(scene,style,detail){
   var gapOnly=style==='direct'||style==='gap';
   if(style==='bridge'&&!detail) return stat('이어질 대사를 입력하세요.');
   var place=oneLn(scene.place)||'새 장소', group=recId();
+  var prevScene=style==='scene-lead-in'?sceneList().find(function(item){return n-1>=item.a&&n-1<=item.b;}):null;
+  var gap=style==='direct'?60:100;
   function cut(fields){return {k:'els',scr:place+' 전경',line:'',who:[],silent:1,batchId:recId(),trFx:style,trGroup:group,...fields};}
   var cuts=[cut({scr:detail||place+' 전경'})];
   if(style==='scene-hop') cuts=[cut({k:'empty',scr:detail||place+'의 빈 배경'}),cut({k:'ls'})];
+  if(style==='scene-lead-in'){
+    var previousPlace=oneLn(prevScene?.place||prevScene?.name)||'앞 장면의 장소';
+    cuts=[cut({k:'ls',scr:previousPlace+'에서 장면이 끝나는 모습'}),
+      cut({scr:place+' 전경'}),cut({k:'cu',scr:detail||place+'를 알아볼 수 있는 세부'})];
+  }
   if(style==='match') cuts=[cut({k:prev.k,ang:prev.ang,cam:prev.cam?{...prev.cam}:null,who:flowNames(next),scr:detail||place+'에서 앞 컷과 같은 구도로 이어지는 동작'})];
   if(style==='bridge') cuts=[cut({k:'empty',nar:detail,narPos:'top'})];
   if(gapOnly) cuts=[];
   else cuts[0].transitionDraft={style:style,detail:detail};
-  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');next.gpx=style==='direct'?60:200;next.transitionDraft={style:style,detail:detail};save();renderAll();return;}
+  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');next.gpx=gap;next.transitionDraft={style:style,detail:detail};save();renderAll();return;}
   if(!count){insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList()});return;}
   if(!window.confirm('전환 컷 '+count+'개를 교체할까요?')) return;
   snapUndo('전환 묶음 교체 되돌리기','전환 묶음을 교체하기 전으로 되돌렸어요.');
@@ -21036,7 +21046,7 @@ function trReplaceBundle(scene,style,detail){
   var ranges=function(list){return (list||[]).map(function(range){return {...range,a:range.a===n?n:edge(range.a),b:edge(range.b)};});};
   B.cuts.splice(n-1,count,...cuts);
   B.band=ranges(B.band); B.cl=ranges(B.cl);
-  if(gapOnly){next.gpx=style==='direct'?60:200;next.transitionDraft={style:style,detail:detail};}
+  if(gapOnly){next.gpx=gap;next.transitionDraft={style:style,detail:detail};}
   trInsertShift(original,n,delta,cuts[0]||next,count);
   renumber();save();renderAll();document.getElementById('ct-total').value=String(B.total);
   stat('전환 컷 '+cuts.length+'개로 교체했어요.');
@@ -21344,7 +21354,7 @@ function transitionCutCard(prev,scene,i){
   var link=document.createElement('section'); link.className='ct-scene-link ct-transition-card';
   link.dataset.a=scene.a; link.dataset.i=i;
   var count=trBundleAt(scene.a);
-  var first=B.cuts[scene.a-1], applied=count?first.trFx:(first.gpx===200?'gap':first.gpx===60?'direct':'');
+  var first=B.cuts[scene.a-1], applied=count?first.trFx:((first.gpx===100||first.gpx===200)?'gap':first.gpx===60?'direct':'');
   var name=TRANSITION_CHOICES.find(function(choice){return choice[0]===applied;})?.[1]||
     CONTI_FX.find(function(item){return item.id===applied;})?.name;
   link.innerHTML=transitionButton(prev,scene,i)+'<p class="small">'+(name?'적용된 연출 · '+cesc(name)+' · ':'')+'전환 컷 '+count+'개</p>'+transitionGuide();
