@@ -164,6 +164,7 @@ tr[hidden]{display:none}
 #quota-warn ul{margin:.3rem 0 .5rem; padding-left:1.1rem}
 .count{font-size:.8rem; color:var(--ink-3); margin-left:auto}
 footer{border-top:2px solid var(--ink); padding:2rem 0 4rem; font-size:.85rem; color:var(--ink-2)}
+.ct-sc-join{display:block;width:100%;min-height:44px;margin:0 0 .55rem;padding:.55rem .75rem;border:1px solid #365fa1;border-radius:6px;background:#284a7d;color:#fff;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -2952,6 +2953,12 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <div id="sq-root"></div>
 </section>
 
+<section class="blk" id="autocomic">
+  <h2>자동 만화</h2>
+  <p>아이디어에서 줄거리, 캐릭터, 장면과 대사를 만들고 콘티로 저장해요. 캐릭터 시트 이미지는 나중에 추가할 수 있어요.</p><label>아이디어<textarea id="ct-auto-idea" rows="6" maxlength="6000"></textarea></label><label>컷 수 <input id="ct-auto-count" type="number" min="4" max="20" value="12"></label>
+  <button type="button" class="chip" id="ct-auto-comic">콘티 자동 생성</button>
+  <p role="status" id="ct-auto-comic-status"></p>
+</section>
 <section class="blk" id="conti">
   <h2 class="big" id="ct-heading">콘티 구성기</h2>
   <p class="lede" id="ct-intro">위에서부터 <b>한 단계씩</b> 진행한다. 단계마다 AI가 먼저 만들어 주고, 고친 다음 「다음 단계」로 넘어간다.</p>
@@ -5790,6 +5797,7 @@ var PAGES=[
  {g:'생성기·구성기',id:'shuffle',t:'랜덤 구성기',d:'소재·클리셰·엔딩을 한 번에. 연재 모드와 고정 지원.'},
  {g:'생성기·구성기',id:'ideacomp',t:'아이디어 구성기',d:'적어 둔 아이디어로 소재·클리셰·엔딩·주인공을 골라 구성안을 만든다.'},
  {g:'생성기·구성기',id:'conti',t:'콘티 구성기',d:'구성기의 이야기와 클리셰 컷 배정으로 컷마다 구도 그림과 글을 짠다.'},
+ {g:'생성기·구성기',id:'autocomic',t:'자동 만화',d:'아이디어에서 줄거리·인물·대사와 콘티를 만든다.'},
  {g:'생성기·구성기',id:'imageconti',t:'이미지 구성기',d:'원본 이미지에서 컷·대사·인물을 가져와 인물과 대사를 연결한다.'},
  {g:'색인',id:'index',t:'클리셰 색인',d:'813개. 기능·연출 도구·배치·상태·지면으로 검색.'},
  {g:'색인',id:'motifidx',t:'소재 색인',d:'138개. 세계 규칙·사회 조건·인물 처지. 원작 표시 포함.'},
@@ -19054,7 +19062,7 @@ function backgroundBoundaryPanel(){
           }));
           images.push({mime:'image/jpeg',data:cv.toDataURL('image/jpeg',.85).split(',')[1]});
         }
-        var reply=await aiAsk('만화의 장면 경계를 검토한다. 카메라 각도나 인물만 바뀌면 같은 장면으로 본다. 장소·시간·회상·시점 변화가 있거나 판단이 애매한 경계만 제안한다. 컷은 추가하지 않는다. JSON만 반환한다.',
+        var reply=await aiAsk('만화의 장면 경계를 검토한다. 카메라 각도나 인물만 바뀌면 같은 장면으로 본다. 같은 장소와 시간 흐름에서 이어지는 여러 컷은 한 장면으로 묶는다. 장소나 시간이 뚜렷하게 바뀌거나 회상에 진입·복귀할 때만 경계를 제안한다. 배경이 안 보이는 클로즈업은 앞 장소를 이어받는다. 단서가 모호하면 확인 필요로 표시한다. 컷은 추가하지 않는다. JSON만 반환한다.',
           JSON.stringify(input)+'\n형식 [{"n":다음 컷 번호,"kind":"장소 이동|시간 경과|회상|회상 끝|시점 바뀜|교차 편집|확인 필요","place":"다음 장소","reason":"관찰 근거"}]',2200,{json:true,images:images,temperature:.2});
         if(aiIsErr(reply)) throw Error(reply);
         var entries=JSON.parse(String(reply).match(/\[[\s\S]*\]/)?.[0]||reply);
@@ -19067,18 +19075,35 @@ function backgroundBoundaryPanel(){
   };
   show();return host;
 }
+var TRANSITION_CHOICES=[['direct','바로 잇기'],['gap','여백만'],['establish','장소 전경'],['scene-hop','장면 건너뛰기'],['match','매치컷'],['bridge','대사 다리']];
+function transitionDraft(scene){
+  return B.cuts[scene.a-1]?.transitionDraft;
+}
+function transitionOptions(){
+  return TRANSITION_CHOICES.map(function(choice){return '<option value="'+choice[0]+'">'+choice[1]+'</option>';}).join('');
+}
+function backgroundTransitionRow(scene){
+  if(scene.a===1) return '';
+  var draft=transitionDraft(scene);
+  return '<div class="ct-grp" data-transition-plan="'+scene.a+'"><strong>앞 장면과 잇기</strong> <label>전환 방식 <select><option value="">미정</option>'+transitionOptions()+'</select></label> <label>동작·대사 <input type="text" maxlength="300" value="'+cesc(draft?.detail||'')+'"></label><p class="small">6단계에서 3D 컷을 보며 수정하거나 적용해요.</p></div>';
+}
 function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
   box.innerHTML=L.map(function(x,i){ var g=bgOf(x)||{}, au=g.art&&window.__ppArt&&window.__ppArt.get(g.art);
-    return '<div class="sv-sc" data-bi="'+i+'"><h4>'+(i+1)+'. '+cesc(dispNm(x.name||'장면'))+' <span class="small">'+x.a+'–'+x.b+'컷</span></h4>'+
+    return backgroundTransitionRow(x)+'<div class="sv-sc" data-bi="'+i+'"><h4>'+(i+1)+'. '+cesc(dispNm(x.name||'장면'))+' <span class="small">'+x.a+'–'+x.b+'컷</span></h4>'+
       sceneBgCtl(x,i,1)+
       '<label class="small">장소 <input class="bg-pl" type="text" value="'+cesc(g.place||x.place||'')+'"></label>'+
       '<label class="small">배경 설정 <textarea class="bg-ko" rows="2" placeholder="예: 철망 울타리, 물탱크, 멀리 운동장">'+cesc(g.ko||'')+'</textarea></label>'+
       '<label class="small">시간·빛 <input class="bg-li" type="text" value="'+cesc(g.light||'')+'" placeholder="예: 해 질 녘, 주황빛 역광"></label>'+
       (au?'<img class="sv-img" alt="'+(i+1)+'번 장면 배경" src="'+au+'">':'')+
       '<div class="sv-act"><button class="chip" type="button" data-bg="gpt">🖌 GPT로 배경 그리기</button><label class="chip sv-up">배경 올리기<input type="file" accept="image/*" hidden data-bgup="'+x.a+'"></label></div></div>'; }).join('');
-  box.prepend(backgroundBoundaryPanel(),backgroundConceptPanel()); }
+  box.prepend(backgroundBoundaryPanel(),backgroundConceptPanel());
+  box.querySelectorAll('[data-transition-plan]').forEach(function(row){
+    var cut=B.cuts[+row.dataset.transitionPlan-1], select=row.querySelector('select'), input=row.querySelector('input');
+    select.value=cut.transitionDraft?.style||'';
+    row.onchange=function(){cut.transitionDraft={style:select.value,detail:input.value.trim()};save();};
+  }); }
 function bgSave(card){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length}]; var x=L[+card.dataset.bi]; if(!x) return null;
   B.sceneBg=B.sceneBg||{}; var g=B.sceneBg[x.a]=Object.assign({}, B.sceneBg[x.a]||{}, {nm:dispNm(x.name||''), place:card.querySelector('.bg-pl').value.trim(), ko:card.querySelector('.bg-ko').value.trim(), light:card.querySelector('.bg-li').value.trim()});
   if(g.ko!==g._ko){ delete g.en; } g._ko=g.ko; save(); stepNav(); return x; }
@@ -19090,16 +19115,51 @@ document.addEventListener('click', function(e){ var t=e.target;
   if(t.id==='ct-bggpt' && B && B.cuts && B.cuts.length){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
     var q2=(L.length>1?'I will give you '+L.length+' backgrounds. '+gptHead()+' \n\n':'')+L.map(function(x,i){ return bgPrompt(x,i,L.length); }).join('\n\n');
     shareDrawingPrompt(q2); return; }
-  if(t.id==='ct-bgai'){ if(!B||!B.cuts||!B.cuts.length) return stat('콘티를 먼저 만든다'); if(!aiReady()) return stat('AI 연결에서 키를 넣어야 쓸 수 있다.');
+});
+function prepareSceneBackgrounds(t){ if(!B||!B.cuts||!B.cuts.length) return stat('콘티를 먼저 만든다'); if(!aiReady()) return stat('AI 연결에서 키를 넣어야 쓸 수 있다.');
     var board=B, L3=sceneList(); if(!L3.length) L3=[{a:1,b:B.cuts.length,name:'전체'}]; t.disabled=true; stat('AI가 장면 배경을 짜는 중…');
-    aiAsk(BGSYS, '[이야기]\n'+String(document.getElementById('ct-story').value).slice(0,3000)+'\n\n[장면]\n'+L3.map(function(x,i){ var cs=[]; for(var n=x.a;n<=x.b&&cs.length<6;n++){ var c=B.cuts[n-1]; if(c&&c.scr) cs.push(c.scr); }
+    return aiAsk(BGSYS, '[이야기]\n'+String(document.getElementById('ct-story').value).slice(0,3000)+'\n\n[장면]\n'+L3.map(function(x,i){ var cs=[]; for(var n=x.a;n<=x.b&&cs.length<6;n++){ var c=B.cuts[n-1]; if(c&&c.scr) cs.push(c.scr); }
       return i+'. '+dispNm(x.name||'')+(x.place?' / 장소: '+x.place:'')+(x.desc||x.sum?' / '+(x.desc||x.sum):'')+'\n  컷: '+cs.join(' · ').slice(0,300); }).join('\n')+
       '\n\n형식: [{"i":장면번호,"place":"장소(한국어 짧게)","ko":"배경 설정(한국어): 공간 구조·눈에 띄는 사물·분위기","en":"same background in English for an illustrator","light":"시간·빛(한국어)"}]', 2400, {json:true, temperature:0.5}).then(function(r){ t.disabled=false;
       if(B!==board||!L3.every(function(x){return sceneList().some(function(y){return x.a===y.a&&x.b===y.b;});})) return stat('장면이 바뀌었어요. 배경을 다시 추천해 주세요.');
       if(aiIsErr(r)) return stat(r); var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){}
       B.sceneBg=B.sceneBg||{}; var k=0; (Array.isArray(j)?j:[]).forEach(function(g){ var x=L3[+g.i]; if(!x) return; var old=B.sceneBg[x.a]||{}; B.sceneBg[x.a]=Object.assign(old,{nm:dispNm(x.name||''), place:old.place||String(x.place||g.place||''), ko:old.ko||String(g.ko||''), en:old.ko?old.en:String(g.en||''), light:old.light||String(g.light||'')}); B.sceneBg[x.a]._ko=B.sceneBg[x.a].ko; k++; });
-      save(); renderBg(); stepNav(); stat('장면 '+k+'개 배경을 짰다'); }); }
-});
+      save(); renderBg(); stepNav(); stat('장면 '+k+'개 배경을 짰다'); return k>0; }).finally(function(){t.disabled=false;});
+}
+document.getElementById('ct-bgai').onclick=function(){prepareSceneBackgrounds(this);};
+document.getElementById('ct-auto-comic').onclick=async function(){
+  var button=this,status=document.getElementById('ct-auto-comic-status');
+  var idea=document.getElementById('ct-auto-idea').value.trim();
+  var count=clamp(Math.round(+document.getElementById('ct-auto-count').value||12),4,20);
+  if(!idea){status.textContent='아이디어를 입력해 주세요.';return;}
+  if(!aiReady()){status.textContent='AI 연결에서 키를 설정해 주세요.';return;}
+  button.disabled=true;status.textContent='줄거리와 캐릭터를 만들고 장면·대사를 콘티로 구성하는 중…';
+  try{
+    var reply=await aiAsk('한국어 만화 콘티 작가다. 아이디어를 줄거리로 발전시키고 인물을 정한 뒤 장면과 대사를 컷으로 구성한다. JSON만 반환한다. 캐릭터 시트 이미지는 만들지 않는다.',
+      '아이디어: '+idea+'\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
+    if(aiIsErr(reply)) throw Error(reply);
+    var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
+    if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!comicText(data.story,6000)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
+    var seen=new Set(), characters=(Array.isArray(data.chars)?data.chars:[]).flatMap(function(ch){
+      var name=comicName(ch?.name);
+      if(!name||seen.has(name)) return [];
+      seen.add(name);return [{name:name,role:comicText(ch.role,80),look:{},sheet:{kind:'조연',look:comicText(ch.look,200)}}];
+    });
+    var scenes=[], cuts=data.cuts.map(function(c,i){
+      if(!i||c.sceneStart===true) scenes.push({a:i+1,place:comicText(c.place,80),sum:comicText(c.screen,120)});
+      return {n:i+1,k:/^(els|ls|fs|ms|bs|cu|ecu|two|ots|empty)$/.test(c.shot)?c.shot:'ms',scr:comicText(c.screen,600),line:comicText(c.dialogue,1200),nar:comicText(c.narration,400),who:(Array.isArray(c.who)?c.who:[]).map(comicName).filter(function(name){return seen.has(name);}).slice(0,5),batchId:recId()};
+    });
+    scenes.forEach(function(scene,i){scene.b=scenes[i+1]?scenes[i+1].a-1:cuts.length;});
+    var id=recId(), at=Date.now();
+    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false};
+    recPut('contiSaved',{id:id,name:comicText(data.title,50)||'자동 만화',folder:'기본',named:1,created:at,...stMeta(board)});
+    if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요.');
+    status.textContent=count+'컷을 저장했어요. 콘티 구성기에서 열어요.';
+    location.hash='conti';
+    setTimeout(function(){window.__ctStore.open(id);},120);
+  }catch(error){status.textContent='콘티 생성 실패 · '+error.message;}
+  finally{button.disabled=false;}
+};
 function cutBgLine(c, x){ var p=bgPick(c); if(p.none) return 'Background: plain, simple (no detailed background).\n'; if(p.own) return 'Background: as in the attached background image for this panel'+(p.g&&p.g.ko?' ('+p.g.ko+')':'')+'.\n'; return bgLine(p.x||x,p.g,p.url); }
 function bgLine(x,resolved,url){ var g=resolved||bgOf(x); if(!g) return ''; return 'Background (keep identical in all panels of this scene): '+[g.place, g.en||g.ko, g.light].filter(Boolean).join(' / ')+'\n'+((url||(g.art&&window.__ppArt?.get(g.art)))?'(Match the attached background reference labeled '+dispNm(x?.name||'장면')+' 배경.)\n':''); }
 
@@ -19796,7 +19856,7 @@ function insertCut(n,reuseLayout){
   var next={k:'ms', ang:'', scr:'', line:'', cl:src&&src.cl&&clOf(n)&&clOf(n).b>n?src.cl:undefined};
   if(reuseLayout&&src){
     next=JSON.parse(JSON.stringify(src));
-    ['trGroup','nar','narPos','line','imageSourceLine','imageSourceNarration','bub','bubs','trFx','trGap','batchArt','gptVisualDirection','gpt','s3lock'].forEach(function(key){delete next[key];});
+    ['transitionDraft','trGroup','nar','narPos','line','imageSourceLine','imageSourceNarration','bub','bubs','trFx','trGap','batchArt','gptVisualDirection','gpt','s3lock'].forEach(function(key){delete next[key];});
     next.line='';next.batchId=recId();
     snapUndo('다음 컷 생성 되돌리기','다음 컷을 만들기 전으로 되돌렸어요.');
   }
@@ -19841,13 +19901,13 @@ function insertCuts(specs, opts){
   opts=opts||{}; specs=(specs||[]).filter(Boolean); if(!specs.length) return null;
   if(!B || B.v!==2 || !B.cuts || !B.cuts.length) fresh();
   var mk=function(x){ var c={k:String(x.k||'ms').toLowerCase(), ang:x.ang||'', scr:String(x.scr||''), line:String(x.line||'')};
-    if(x.focus) c.focus=1; if(x.flash) c.flash=1; if(x.silent) c.silent=1; if(x.hook) c.hook=1; if(x.trFx) c.trFx=x.trFx; if(x.trGroup){c.trGroup=x.trGroup;c.batchId=x.batchId||recId();} if(x.cam) c.cam={...x.cam};
+    if(x.focus) c.focus=1; if(x.flash) c.flash=1; if(x.silent) c.silent=1; if(x.hook) c.hook=1; if(x.trFx) c.trFx=x.trFx; if(x.trGroup){c.trGroup=x.trGroup;c.batchId=x.batchId||recId();} if(x.transitionDraft)c.transitionDraft={...x.transitionDraft}; if(x.cam) c.cam={...x.cam};
     if(Array.isArray(x.who) && x.who.length) c.who=x.who.slice(0,3).map(String); if(x.wp) c.wp=JSON.parse(JSON.stringify(x.wp)); if(x.dyn) c.dyn=+x.dyn||0;
     if(x.nar) narSet(c, {nar:oneLn(x.nar).slice(0,80), pos:x.narPos||'top'});
     if(x.s3){ c.s3=String(x.s3); c.use3d=1; if(x.s3m) c.s3m=1; if(x.cam) c.cam=x.cam; }
     if(x.gap!=null && isFinite(+x.gap)) c.gap=clamp(Math.round(+x.gap),0,3); if(x.size) c.size=x.size; if(x.use) c.use=x.use; return c; };
   var written=B.cuts.filter(function(c){ return c.scr; }).length, a, added=[], trBefore=null, trOriginal=null;
-  if(!written){
+  if(!written&&!opts.trScene){
     specs.forEach(function(x,i){ var c=mk(x); if(i<B.cuts.length){ var n0=B.cuts[i].n; Object.keys(B.cuts[i]).forEach(function(k){ if(k!=='cl') delete B.cuts[i][k]; }); Object.assign(B.cuts[i],c); B.cuts[i].n=n0; added.push(B.cuts[i]); }
       else { B.cuts.push(c); added.push(c); } });
     renumber(); a=1;
@@ -20925,7 +20985,8 @@ function trReplaceBundle(scene,style,detail){
   if(style==='match') cuts=[cut({k:prev.k,ang:prev.ang,cam:prev.cam?{...prev.cam}:null,who:flowNames(next),scr:detail||place+'에서 앞 컷과 같은 구도로 이어지는 동작'})];
   if(style==='bridge') cuts=[cut({k:'empty',nar:detail,narPos:'top'})];
   if(gapOnly) cuts=[];
-  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');next.gpx=style==='direct'?60:200;save();renderAll();return;}
+  else cuts[0].transitionDraft={style:style,detail:detail};
+  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');next.gpx=style==='direct'?60:200;next.transitionDraft={style:style,detail:detail};save();renderAll();return;}
   if(!count){insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList()});return;}
   if(!window.confirm('전환 컷 '+count+'개를 교체할까요?')) return;
   snapUndo('전환 묶음 교체 되돌리기','전환 묶음을 교체하기 전으로 되돌렸어요.');
@@ -20934,7 +20995,7 @@ function trReplaceBundle(scene,style,detail){
   var ranges=function(list){return (list||[]).map(function(range){return {...range,a:range.a===n?n:edge(range.a),b:edge(range.b)};});};
   B.cuts.splice(n-1,count,...cuts);
   B.band=ranges(B.band); B.cl=ranges(B.cl);
-  if(gapOnly) next.gpx=style==='direct'?60:200;
+  if(gapOnly){next.gpx=style==='direct'?60:200;next.transitionDraft={style:style,detail:detail};}
   trInsertShift(original,n,delta,cuts[0]||next,count);
   renumber();save();renderAll();document.getElementById('ct-total').value=String(B.total);
   stat('전환 컷 '+cuts.length+'개로 교체했어요.');
@@ -21310,7 +21371,7 @@ function sceneHTML(x,i){
   if(role) rows.push(['role',role]);
   var dl=rows.map(function(r){ return '<dt>'+(r[0]==='show'?'꼭 보여 줄 것':r[0]==='role'&&!x.role?'연출':SC_LB[r[0]])+'</dt><dd'+(r[0]==='who'&&!x.who?' class="ro"':'')+'>'+cesc(r[1])+'</dd>'; }).join('');
   var note=(x.src==='sk'||x.src==='band') && !x.place && !x.sum ? '<p class="ct-scn">무작위 뼈대다. 「이야기로 장면 나누기」를 누르면 이야기에 맞춰 다시 나눈다. 「설명」에 적어 두면 AI가 따른다.</p>' : '';
-  return '<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+x.a+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
+  return (CSTEP===6&&x.a>1?'<button type="button" class="ct-sc-join" data-sc="join" aria-expanded="false">앞 장면과 잇기 ▾</button>':'')+'<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+x.a+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
     (kind&&kind!=='시작'?'<em'+(technique?' title="'+cesc(technique.name)+'"':'')+'>'+cesc(kind)+'</em>':'')+(x.lay&&CT_LAY.by[x.lay.id]?'<button type="button" class="ct-slay" data-sc="lay" title="컷 배치 연출 — 눌러서 바꾸거나 없앤다">배치 · '+cesc(CT_LAY.by[x.lay.id].name)+(layRange(x)?' <small>'+x.lay.a+'–'+x.lay.b+'번</small>':'')+'</button>':'')+(src?'<span class="src">'+src+'</span>':'')+
     '<span class="ct-scb"><button type="button" data-sc="ed" title="어디·누가·무슨 일·하는 일을 적는다">설명</button>'+
     '<details class="ct-scm"><summary aria-label="장면 메뉴">⋯</summary><span class="ct-scmb">'+
@@ -21417,12 +21478,6 @@ function sceneEdit(d, x){
     '<label for="sc-tr-'+x.a+'">장면 전환</label><select id="sc-tr-'+x.a+'" data-k="tr"><option value="">미지정</option>'+
     FLOW_TR.filter(function(t){ return x.a===1?t==='시작':t!=='시작'; }).map(function(t){ return '<option'+(t===x.tr?' selected':'')+'>'+t+'</option>'; }).join('')+'</select>'+
     '<div class="filterbar"><button class="chip" type="button" data-sc="save">저장</button><button class="chip" type="button" data-sc="close">닫기</button></div>';
-  if(x.a>1&&CSTEP===6){
-    var tools=document.createElement('details');tools.className='ct-fold';
-    tools.innerHTML='<summary>잇는 연출 · 전환 컷 '+trBundleAt(x.a)+'개</summary><label>연출 <select><option value="direct">바로 잇기</option><option value="gap">여백만 주기</option><option value="establish">장소 전경</option><option value="scene-hop">장면 건너뛰기</option><option value="match">매치컷</option><option value="bridge">대사 다리</option></select></label><label>이을 동작·대사 <input type="text"></label><button type="button" class="chip">전환 묶음 적용</button>';
-    tools.querySelector('button').onclick=function(){trReplaceBundle(x,tools.querySelector('select').value,tools.querySelector('input').value.trim());};
-    fm.append(tools);
-  }
   d.appendChild(fm);
   SC_F.forEach(function(k){ fm.querySelector('[data-k="'+k+'"]').value=k==='who'?who:(x[k]||''); });
   fm.querySelector('input').focus();
@@ -21432,6 +21487,17 @@ document.getElementById('ct-board').addEventListener('click', function(e){
   e.stopPropagation(); e.preventDefault();
   var d=b.closest('.ct-scene'), x=sceneList()[+d.dataset.i]; if(!x || x.a!==+d.dataset.a){ flowDecorate(); return; }
   var act=b.dataset.sc;
+  if(act==='join'){
+    var open=d.querySelector('.ct-transition-choices');
+    if(open){open.remove();b.setAttribute('aria-expanded','false');return;}
+    var tools=document.createElement('div');tools.className='ct-transition-choices filterbar';
+    var draft=transitionDraft(x);
+    tools.innerHTML='<label>전환 방식 <select>'+transitionOptions()+'</select></label><label>이어지는 동작·대사 <input type="text" maxlength="300"></label><button type="button" class="chip">적용</button>';
+    var select=tools.querySelector('select'), input=tools.querySelector('input');
+    select.value=draft?.style||'direct'; input.value=draft?.detail||'';
+    tools.querySelector('button').onclick=function(){trReplaceBundle(x,select.value,input.value.trim());};
+    b.after(tools);b.setAttribute('aria-expanded','true');return;
+  }
   if(act==='ed'){ sceneEdit(d, x); return; }
   if(act==='org'){ var dm1=b.closest('details'); if(dm1) dm1.open=false; SORG=true; SOSEL=[]; flowDecorate(); var bx1=document.getElementById('ct-sorgbox'); if(bx1) try{ bx1.scrollIntoView({block:'center'}); }catch(er){} return; }
   if(act==='lay'){ var dm0=b.closest('details'); if(dm0) dm0.open=false; sceneLayForm(d, x); return; }
