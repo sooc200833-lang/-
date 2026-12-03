@@ -18914,23 +18914,57 @@ function backgroundConceptGroups(board){
   });
   return Array.from(groups.values());
 }
+function backgroundPanoramaPlans(groups){
+  var plans=[];
+  for(var i=0;i<groups.length;i+=3){
+    var row=groups.slice(i,i+3);
+    plans.push({cols:row.length,rows:1,groups:row.map(function(x){return {place:x.place,details:x.details,ids:x.cuts.map(function(c){return c.batchId;})};})});
+  }
+  return plans;
+}
+function backgroundPanoramaPrompt(plan){
+  return 'Draw one webtoon background sheet with exactly '+plan.cols+' equal panoramic panels in a single horizontal row, left to right. Each panorama is 3:1; the whole sheet is '+(plan.cols*3)+':1. Fill each strip edge-to-edge with an independent location. No gaps, borders, characters, captions or numbers. Keep perspective natural, show recognizable doors, windows and furniture, and use clear colors and lighting.\n'+
+    plan.groups.map(function(x,i){return (i+1)+'. '+x.place+(x.details?' — '+x.details:'');}).join('\n');
+}
 function backgroundConceptPanel(){
   var board=B, panel=document.createElement('div'), plan=board.bgConceptPlan;
   panel.className='ct-grp';
-  panel.innerHTML='<button type="button" class="chip" data-concept>배경 콘셉트 시트 한 번에 요청</button> <label class="chip">받은 시트 올리기<input type="file" accept="image/*" hidden></label><p class="small" data-plan></p>';
-  var input=panel.querySelector('input'), note=panel.querySelector('[data-plan]');
-  function show(){input.disabled=!plan;note.textContent=plan?plan.cols+'열 × '+plan.rows+'행 · '+plan.groups.map(function(x){return x.place;}).join(' → '):'장소별 공간 구조와 색감을 한 장으로 요청해요.';}
+  panel.innerHTML='<button type="button" class="chip">파노라마 시트 나누기</button><p class="small">장소를 세 곳씩, 가로 한 줄로 요청해요.</p><div data-plans></div>';
+  function show(){
+    var host=panel.querySelector('[data-plans]');host.replaceChildren();
+    var sheets=plan?.sheets||(plan?.groups?[plan]:[]);
+    sheets.forEach(function(sheet,i){
+      var row=document.createElement('section');
+      var title=document.createElement('p');title.textContent=(i+1)+'번 시트 · '+sheet.groups.map(function(x){return x.place;}).join(' → ');
+      row.append(title);
+      if(plan.sheets){
+        var prompt=backgroundPanoramaPrompt(sheet);
+        var send=document.createElement('button'), copy=document.createElement('button');
+        send.type=copy.type='button';send.className=copy.className='chip';
+        send.textContent='GPT로 요청';copy.textContent='요청문 복사';
+        send.onclick=function(){shareDrawingPrompt(prompt);};
+        copy.onclick=async function(){
+          try{await navigator.clipboard.writeText(prompt);stat((i+1)+'번 시트 요청문을 복사했어요.');}
+          catch(e){imgAIOpen(prompt);}
+        };
+        row.append(send,copy);
+      }
+      var label=document.createElement('label'), input=document.createElement('input');
+      label.className='chip';label.append((i+1)+'번 시트 올리기');
+      input.type='file';input.accept='image/*';input.hidden=true;
+      input.onchange=function(){upload(input,sheet,plan);};
+      label.append(input);row.append(label);host.append(row);
+    });
+  }
   panel.querySelector('button').onclick=function(){
     var groups=backgroundConceptGroups(board);
     if(!groups.length) return stat('시트를 만들 장소가 없어요.');
     batchEnsureCutIds(board);
-    var cols=Math.ceil(Math.sqrt(groups.length)),rows=Math.ceil(groups.length/cols);
-    plan=board.bgConceptPlan={cols:cols,rows:rows,groups:groups.map(function(x){return {place:x.place,ids:x.cuts.map(function(c){return c.batchId;})};})};
+    plan=board.bgConceptPlan={sheets:backgroundPanoramaPlans(groups)};
     save();show();
-    sendGpt('Draw one rough webtoon environment concept sheet. Exact equal grid: '+cols+' columns by '+rows+' rows, reading left-to-right, top-to-bottom. Each cell is a separate 4:3 environment, fills its cell edge-to-edge, with no gutters or borders. Show structural landmarks, key props and a clear palette in neutral lighting. No characters or letters. Leave trailing cells blank.\n'+groups.map(function(x,i){return (i+1)+'. '+x.place+' · '+x.details;}).join('\n'),[]);
   };
-  input.onchange=async function(){
-    var file=input.files?.[0], request=plan;if(!file||!request) return;
+  async function upload(input,request,savedPlan){
+    var file=input.files?.[0];if(!file) return;
     input.value='';input.disabled=true;
     var art=window.__ppArt, ids=[];
     try{
@@ -18950,13 +18984,13 @@ function backgroundConceptPanel(){
         if(!cut||!starts.has(cut.n)) throw Error('장면 경계가 바뀌었어요. 시트를 다시 요청해 주세요.');
         patches.push({n:cut.n,id:ids[i]});
       });});
-      if(B!==board||plan!==request||window.__stale) throw Error('프로젝트가 바뀌었어요.');
+      if(B!==board||plan!==savedPlan||window.__stale) throw Error('프로젝트가 바뀌었어요.');
       snapUndo('배경 시트 등록 되돌리기','배경 시트를 등록하기 전으로 되돌렸어요.');
       board.sceneBg=board.sceneBg||{};
       patches.forEach(function(x){board.sceneBg[x.n]={...board.sceneBg[x.n],art:x.id};});
       ids=[];save();renderBoard();renderBg();stat('배경 콘셉트 '+request.groups.length+'장을 연결했어요.');
     }catch(err){await Promise.all(ids.map(function(id){return art.remove(id);}));stat(err.message);}finally{show();}
-  };
+  }
   show();return panel;
 }
 function backgroundBoundaryPanel(){
