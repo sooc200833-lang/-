@@ -3070,11 +3070,13 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <p class="small">AI가 이야기를 읽고 <b>주연·조연</b> 시트(성격·말투·원하는 것·생김새)와 <b>엑스트라·동물·사물</b>을 만든다. 「시트 점검」으로 이야기와 어긋난 곳·겹치는 외모를 찾는다.</p>
   <div class="filterbar"><button class="chip ct-go" id="ct-sheet" type="button">🧠 AI로 캐릭터 시트 짜기</button><button class="chip" id="ct-findch" type="button">🔎 이야기에서 인물 찾기</button><button class="chip" id="ct-chk" type="button">🔍 시트 점검</button><button class="chip" id="ct-chgpt" type="button">🖌 GPT로 시트 한번에 (주연·조연·엑스트라·동물·사물)</button></div>
   <div class="ct-grp ct-allsh"><span class="ct-gmh"></span><b>📦 모든 시트 프롬프트 한 번에</b> <span class="small">라인업 → 인물별 시트 → 엑스트라·동물·사물 → 장면 배경 파노라마를 한 요청문으로. ChatGPT에서 「다음」마다 한 장씩.</span><div class="sv-act"><button class="chip ct-go" type="button" data-allsh="go">📦 전부 한 번에 GPT로</button><button class="chip" type="button" data-allsh="list">📋 하나씩 나열해서 복사</button><button class="chip" type="button" data-allsh="show">한 덩어리로 보기·고치기</button></div><div class="allsh-list" hidden></div><textarea class="allsh-pr pk-pr" rows="10" hidden></textarea></div>
-  <div class="ct-grp ct-shin"><b>📥 GPT로 받은 시트 그림 넣기</b> <span class="small">인물이 아직 없어도 된다. 그림을 고르고 누구 시트인지 정한다.</span><div class="filterbar"><label class="chip sv-up ct-go">그림 고르기<input type="file" accept="image/*" multiple hidden id="ct-shfile"></label></div><div id="ct-shq"></div></div>
   <div class="filterbar"><button class="chip" id="ct-fromcast" type="button">등장인물 페이지에서 가져오기</button><button class="chip" id="ct-castpick" type="button" aria-controls="ct-castpk" aria-expanded="false">📁 보관함에서 골라 넣기</button><button class="chip" id="ct-castall" type="button">📁 이 콘티 인물 모두 보관함에 저장</button><button class="chip" id="ct-addch" type="button">＋ 인물 추가</button></div><div id="ct-castpk" hidden></div>
   <div id="ct-chkout"></div>
-  <div id="ct-chars"></div>
   </div>
+  <details class="ct-grp" id="ct-character-management" open><summary>캐릭터 · 시트와 3D 얼굴</summary>
+  <div class="ct-grp ct-shin"><b>📥 GPT로 받은 시트 그림 넣기</b> <span class="small">인물이 아직 없어도 된다. 그림을 고르고 누구 시트인지 정한다.</span><div class="filterbar"><label class="chip sv-up ct-go">그림 고르기<input type="file" accept="image/*" multiple hidden id="ct-shfile"></label></div><div id="ct-shq"></div></div>
+  <div id="ct-chars"></div>
+  </details>
   <div id="ct-props"></div>
   </div>
 
@@ -16636,7 +16638,11 @@ function draw3d(D, kind){
       if(!entry) return;
       var material=new T.MeshStandardMaterial({color:entry.color,roughness:.85});
       brushMaterials.push(material);
-      F.root.traverse(function(node){if(node.isMesh) node.material=material;});
+      var preserve=new Set();
+      [F.j?.hd||F.head,F.pm].forEach(function(group){group?.traverse(function(node){preserve.add(node);});});
+      F.root.traverse(function(node){
+        if(node.isMesh&&!preserve.has(node)&&!node.material?.map&&node.material!==D3.M.out) node.material=material;
+      });
     });
   }
   R.setSize(W, H, false); R.render(sc, cam);
@@ -17968,7 +17974,9 @@ function ctCutArtUploadButton(c){
 function colOn(){ try{ return localStorage.getItem('ctCol')!=='0'; }catch(e){ return true; } }
 function cutFill(f,c){
   if(c.nar && c.narPos==='between' && balloonsOn()){ var nb=document.createElement('p'); nb.className='ct-narb'; nb.innerHTML=cesc(c.nar).replace(/\n/g,'<br>'); nb.title='컷 사이 나레이션 — 앞 컷과 이 컷 사이'; f.appendChild(nb); }
-  var cv0=cvFor(c); cv0.dataset.style='3d'; f.appendChild(cv0);
+  var cv0=cvFor(c); cv0.dataset.style='3d';
+  cv0.dataset.actorColors=JSON.stringify(cutActorPalette(B,c));
+  f.appendChild(cv0);
   if(CSTEP===6) cv0.addEventListener('click',function(e){e.stopPropagation();ct3dOpen(f);}); f.insertAdjacentHTML('beforeend', cardHTML(c));
   var cb=document.createElement('button'); cb.type='button'; cb.className='ct-cam3'; cb.textContent='🎥'; cb.title=c.n+'번 컷 3D 카메라·배치'; cb.setAttribute('aria-label', c.n+'번 컷 3D 카메라·배치');
   var place=function(){ if(cv0.isConnected) cb.style.top=(cv0.offsetTop+8)+'px'; }; requestAnimationFrame(place); setTimeout(place, 400);
@@ -18134,7 +18142,7 @@ function camUI(ed, c, cur, setCam){
   function paintT(){ txt.textContent=camTxt(v); }
   function draw(){ if(!lcv||lcv.hidden||!ed.isConnected) return; var st=cur(), cc=Object.assign({}, c, {k:st.k,ang:st.ang,set:st.set,s3:st.s3,s3m:st.s3m,setAi:st.set===(c.set||'')?c.setAi:0,stage3d:st.stage3d,cam:(v.y||v.p||v.d!==1)?{y:v.y,p:v.p,d:v.d}:null, _pl:cutPlace(c)});
     if(st.wp){ cc.wp=st.wp; cc.who=st.who; } if(st.ots3!==undefined){ if(st.ots3==null) delete cc.ots3; else cc.ots3=st.ots3; }
-    if(!cc.cam) delete cc.cam; if(!cc.set) delete cc.set; cutData(lcv, cc); lcv.dataset.style='3d'; lcv.dataset.narout='1'; lcv.stageCamera=null;needRough(function(){ if(lcv.isConnected&&!lcv.hidden) drawCv(lcv); }); }
+    if(!cc.cam) delete cc.cam; if(!cc.set) delete cc.set; cutData(lcv, cc); lcv.dataset.actorColors=JSON.stringify(cutActorPalette(B,cc)); lcv.dataset.style='3d'; lcv.dataset.narout='1'; lcv.stageCamera=null;needRough(function(){ if(lcv.isConnected&&!lcv.hidden) drawCv(lcv); }); }
   function later(){ setCam((v.y||v.p||v.d!==1)?{y:v.y,p:v.p,d:v.d}:null); paintT(); if(rq) return; rq=requestAnimationFrame(function(){ rq=0; draw(); }); }
   box.__draw=draw; paintT();
   btn.addEventListener('click', function(){
@@ -22425,25 +22433,29 @@ async function comicApply(){
     comicStatus(err.message);
   }finally{comicBusy=false;comicUpdate();}
 }
-var IMAGE_ACTOR_COLORS=['#1758bd','#bc3800','#08734c','#96258c','#006d88','#a52040','#795300','#5131a8'];
 function imageActorPalette(board,names){
+  var colors=['#1758bd','#bc3800','#08734c','#96258c','#006d88','#a52040','#795300','#5131a8'];
   var saved=board.imageActorColors||(board.imageActorColors=[]);
   names.forEach(function(name){
     if(saved.some(function(entry){return entry.name===name;})) return;
     var i=saved.length;
-    saved.push({name:name,color:IMAGE_ACTOR_COLORS[i]||'hsl('+Math.round(i*137.508%360)+' 68% '+(i%2?34:47)+'%)'});
+    saved.push({name:name,color:colors[i]||'hsl('+Math.round(i*137.508%360)+' 68% '+(i%2?34:47)+'%)'});
   });
   return saved.filter(function(entry){return names.includes(entry.name);});
 }
-async function imageOpenPoseSketch(board,cut){
-  var names=Array.from(new Set((cut.who||[]).concat(board.chars.map(function(ch){return ch.name;}))));
+function cutActorPalette(board,cut){
+  var names=Array.from(new Set((board.chars||[]).map(function(ch){return ch.name;}).concat(whoOf(cut).map(function(person){return person.name;})).filter(Boolean)));
   var extras=(board.props||[]).filter(function(item){return item.kind==='엑스트라'&&item.imageBrushId;});
-  var palette=imageActorPalette(board,Array.from(new Set(board.chars.map(function(ch){return ch.name;}).concat(names))));
+  var palette=imageActorPalette(board,names);
   extras.forEach(function(item){
     var made=item.arts?.some(Boolean)||item.faces?.some(Boolean);
     var color=made?imageActorPalette(board,['extra:'+item.imageBrushId])[0].color:'#3d4046';
     palette.push({name:item.name,color:color,key:item.imageBrushId});
   });
+  return palette;
+}
+async function imageOpenPoseSketch(board,cut){
+  var palette=cutActorPalette(board,cut);
   var key='pose:'+board.sid+':'+cut.batchId;
   try{
     var draft=await comicDraftTask('readonly',function(store){return store.get(key);});
@@ -22846,6 +22858,7 @@ function imageRenderAnalysis(board){
   host.append(heading,list);
 }
 function imageRenderCast(board){
+  renderChars();
   var host=document.getElementById('ct-image-cast');
   delete host.dataset.editName;
   host.innerHTML='<h3>2. 캐릭터 시트 구성</h3>';
