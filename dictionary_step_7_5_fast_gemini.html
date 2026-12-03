@@ -11697,8 +11697,25 @@ CHAR_OUT.push({html:function(cur){ return cstOutHTML(cur); }});
   function imgAI(){ try{ return localStorage.getItem('imgAI')==='gm'?'gm':'gpt'; }catch(e){ return 'gpt'; } }
   function imgAIName(){ return NM[imgAI()]; }
   function imgAIOpen(pre){
-    var u=imgAI()==='gm'?'https://gemini.google.com/app':'https://chatgpt.com/'+(pre?'?q='+encodeURIComponent(String(pre)):'');
-    window.open(u,'_blank','noopener'); }
+    var gemini=imgAI()==='gm', base=gemini?'https://gemini.google.com/app':'https://chatgpt.com/';
+    var text=String(pre||''), encoded=encodeURIComponent(text);
+    if(!text||(!gemini&&encoded.length<=1800)){
+      window.open(base+(text?'?q='+encoded:''),'_blank','noopener');return;
+    }
+    document.querySelector('dialog[data-full-ai-prompt]')?.close();
+    var dialog=document.createElement('dialog');dialog.dataset.fullAiPrompt='1';
+    dialog.style.cssText='width:min(92vw,680px);max-height:90vh';
+    dialog.innerHTML='<h3>전체 그림 요청문</h3><p>요청문을 복사하거나 파일로 받은 뒤, 그림 AI에서 첨부 이미지와 함께 보내세요.</p><textarea readonly rows="12" aria-label="전체 요청문" style="width:100%;box-sizing:border-box"></textarea><div class="filterbar"><button type="button" class="chip" data-copy>전체 복사</button><button type="button" class="chip" data-file>TXT 받기</button><a class="chip" target="_blank" rel="noopener" data-open>그림 AI 열기</a><button type="button" class="chip" data-close>닫기</button></div><p role="status"></p>';
+    var field=dialog.querySelector('textarea'), status=dialog.querySelector('[role=status]');
+    field.value=text;dialog.querySelector('[data-open]').href=base;
+    dialog.querySelector('[data-copy]').onclick=async function(){
+      try{await navigator.clipboard.writeText(text);status.textContent='전체 요청문을 복사했어요.';}
+      catch(e){field.focus();field.select();status.textContent='전체 문장을 선택했어요. 직접 복사하거나 TXT를 받아 주세요.';}
+    };
+    dialog.querySelector('[data-file]').onclick=function(){saveFile('만클셰-그림-요청문.txt',text);};
+    dialog.querySelector('[data-close]').onclick=function(){dialog.close();};
+    dialog.onclose=function(){dialog.remove();};document.body.append(dialog);dialog.showModal();
+  }
   function imgAIChips(){ var v=imgAI();
     return ' <span class="ct-gm small" data-imgai="box">그림 AI <button type="button" class="chip'+(v==='gpt'?' on':'')+'" data-imgai="gpt">ChatGPT</button><button type="button" class="chip'+(v==='gm'?' on':'')+'" data-imgai="gm">Gemini</button></span>'+
       (function(){ var p=2; try{ var s=localStorage.getItem('perspFx'); if(s!=null) p=+s; }catch(e){} return ' <span class="ct-gm small" data-imgai="box" title="그림 요청문에 카메라 높이·렌즈·소실점·단축법을 얼마나 세게 적을지">원근·왜곡 '+[['0','끔'],['1','약'],['2','보통'],['3','강']].map(function(q){ return '<button type="button" class="chip'+(String(p)===q[0]?' on':'')+'" data-persp="'+q[0]+'">'+q[1]+'</button>'; }).join('')+'</span>'; })(); }
@@ -17028,17 +17045,18 @@ function cutPlace(c){
   return r;
 }
 function trBackground(c, context){
-  if(!trAuto() || !context.board) return null;
-  var scene=context.scene, manual=c.set&&c.set!=='auto'&&!c.setAi?c.set:'';
+  if(!context.board) return null;
+  var scene=context.scene, manual=c.set&&c.set!=='auto'&&!c.setAi?c.set:'', concept=scene&&bgPick(c);
+  if(concept?.none&&!manual) return {set:'none'};
   if(!scene || scene.src==='band'){
     return {set:manual||d3SetOf({place:context.place,scr:c.scr,ptx:context.ptx},true)||(c.setAi?c.set:'')};
   }
   var first=B.cuts[scene.a-1]||c;
-  var inferred=d3SetOf({place:first.place,scr:first.scr},true)||d3SetOf({place:scene.place},true);
+  var inferred=d3SetOf({place:concept?.g?.place||scene.place},true)||d3SetOf({place:first.place,scr:first.scr},true);
   var aiFallback=first.setAi&&D3_SETS.some(function(row){ return row[0]===first.set; })?first.set:'';
   var sceneSet=(!first.setAi&&!first.bga&&first.set!=='none'&&first.set!=='auto'?first.set:'')||inferred||aiFallback;
   var set=manual||sceneSet;
-  var mood=d3Mood({place:scene.place,ptx:[scene.time,scene.sum,scene.name].filter(Boolean).join(' ')});
+  var mood=d3Mood({place:scene.place,ptx:[concept?.g?.light,scene.time,scene.sum,scene.name].filter(Boolean).join(' ')});
   if(!mood.night&&!mood.rain&&!mood.snow) mood=d3Mood(first);
   return {set:set||'none', mood:(mood.night?1:0)|(mood.rain?2:0)|(mood.snow?4:0), seed:set===sceneSet?scene.a:0};
 }
@@ -17492,7 +17510,7 @@ function sendGpt0(text, list, note){
   Promise.all(list.map(function(x){ return dataFile(x.u, x.name); })).then(function(files){
     if(navigator.canShare && files.length && navigator.canShare({files:files})){ return navigator.share({files:files, text:text}).then(function(){ stat('공유했다 — 공유 창에서 '+imgAIName()+' 앱을 골라 그림과 요청문을 확인하고 보낸다 (요청문이 안 붙었으면 붙여 넣는다. 복사돼 있다)'); }, function(){ stat('공유를 취소했다. 요청문은 복사돼 있다'); }); }
     return refSheet(list).then(function(u){ if(list.length){ var a=document.createElement('a'); a.download=(imgAI()==='gm'?'gemini':'gpt')+'-참고그림.png'; a.href=u; document.body.appendChild(a); a.click(); a.remove(); }
-      stat((list.length?'참고 그림 '+list.length+'장을 한 장으로 저장했다 — ChatGPT에 첨부하고 ':'')+'요청문을 붙여 넣는다 (복사됨)'); imgAIOpen(text.length<1800?text:''); });
+      stat((list.length?'참고 그림 '+list.length+'장을 한 장으로 저장했다 — ChatGPT에 첨부하고 ':'')+'요청문을 붙여 넣는다 (복사됨)'); imgAIOpen(text); });
   }).catch(function(){ stat('그림을 준비하지 못했다. 요청문은 복사돼 있다'); }); }
 // ===== 8단계: 완성 콘티(대사 있는 판·없는 판) + 애니메이션 15초 클립 프롬프트 =====
 function cutRatio(c){ var z=''; try{ z=cutSize(c); }catch(e){} return z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75; }
@@ -17961,7 +17979,7 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
   if(k==='send'){ var Q=gptQ(), q0=gptQText(); if(!q0) return; stat('그림을 모으는 중…'); Promise.all(Q.map(function(c){ return compPng(c,800); })).then(function(cs){ var L=refImgs(Q); cs.forEach(function(cv,i){ L.push({name:'PANEL '+(i+1)+' 구성 (cut '+Q[i].n+')', u:cv.toDataURL('image/png')}); }); sendGpt(q0.replace('Attached reference images:','Attached reference images (character sheets, background panoramas, and one layout image per panel):'), L); }); return; }
   var q=gptQText(); if(!q) return;
   if(k==='show'){ var pr=b.closest('.sv-all').querySelector('.sv-pr'); pr.textContent=q; pr.hidden=!pr.hidden; return; }
-  ctCopy(q); if(k==='go') setTimeout(function(){ imgAIOpen(q.length>1800?'다음 메시지로 웹툰 컷 요청문을 붙여 넣을게. 첨부한 시트·배경·구성 그림을 참고해서 1번 컷부터 그려줘.':q); },200); });
+  ctCopy(q); if(k==='go') setTimeout(function(){ imgAIOpen(q); },200); });
 function placeCol(f){
   var cv=f.querySelector('canvas');if(!cv) return;
   f.querySelectorAll(':scope > .ct-col, :scope > .ct-artimg').forEach(function(layer){
@@ -18414,7 +18432,7 @@ function shBatch(all){ var P=B.props||[], G=B.sheetArts||{}, out=[];
 var SFSYS='너는 웹툰 콘티 검수자다. 콘티에 나오는 엑스트라(이름 없는 무리·단역)·동물·중요한 사물 중 목록에 없는 것을 찾는다. JSON만 답한다.';
 document.addEventListener('click', function(e){ var t=e.target; if(!B) return;
   if(t.id==='ct-shgo'||t.id==='ct-shall'){ var q=shBatch(t.id==='ct-shall'); if(!q) return stat('빠진 시트가 없다');
-    ctCopy(q); setTimeout(function(){ imgAIOpen(q.length>1800?'다음 메시지로 시트 요청문을 붙여 넣을게. 받으면 첫 그림부터 그려줘.':q); },200); return; }
+    ctCopy(q); setTimeout(function(){ imgAIOpen(q); },200); return; }
   if(t.id==='ct-shfind'||(t.dataset&&t.dataset.pfind)){ if(!B?.cuts?.length) return stat('먼저 콘티에 컷을 추가해 주세요.'); var board=B; if(!aiReady()) return stat('AI 연결에서 키를 넣어야 쓸 수 있다.'); t.disabled=true; stat('AI가 콘티에서 빠진 엑스트라·동물·사물을 찾는 중…');
     aiAsk(SFSYS, '[이미 있는 목록]\n'+(((B.props||[]).map(function(x){ return x.kind+': '+x.name; }).join('\n'))||'없음')+'\n[주요 인물 — 여기 넣지 않는다]\n'+chars().map(function(x){ return x.name; }).join(', ')+
       '\n\n[콘티]\n'+B.cuts.filter(function(c){ return c.scr; }).slice(0,120).map(function(c){ return c.n+'. '+cutText(c); }).join('\n').slice(0,7000)+
@@ -18860,16 +18878,129 @@ function renderS4(){ try{ s4Bar(); }catch(e){} var box=document.getElementById('
   box.innerHTML='<p class="small">'+done+'/'+B.cuts.length+'컷 작성 · 장면 '+L.length+'개</p><ol class="ct-s4l small">'+L.map(function(x){ return '<li>'+cesc(dispNm(x.name||'장면'))+' <span>('+x.a+'–'+x.b+'컷)</span></li>'; }).join('')+'</ol>'; }
 
 // ---- 5. 장면·배경
-var BGSYS='너는 웹툰 배경 미술 감독이다. 장면마다 배경 설정을 정한다. 같은 장소면 같은 설정을 쓴다. JSON만 답한다.';
+var BGSYS='너는 웹툰 배경 미술 감독이다. 장면마다 배경 설정을 정한다. 같은 장소의 문·창문·가구 위치와 주요 재질은 ko/en에 동일하게 유지한다. 시간대·날씨·빛은 light에만 쓴다. 단서가 약하면 임의로 장소를 바꾸지 않는다. JSON만 답한다.';
 function bgOf(x){ return sbgFind(x); }
 window.__ctScenes=function(){ if(!B||!B.cuts) return []; return sceneList().map(function(x){ return {a:x.a, b:x.b, name:dispNm(x.name||'')||String(x.place||'')||('장면 '+x.a)}; }); };
 window.__ctSetBg=function(a, id){ if(!B) return false; var L=sceneList(), x=null; L.forEach(function(q){ if(q.a===a) x=q; }); if(!x) return false; B.sceneBg=B.sceneBg||{};
   B.sceneBg[a]=Object.assign(B.sceneBg[a]||{}, {art:id, nm:dispNm(x.name||'')}); delete B.sceneBg[a].use; delete B.sceneBg[a].none; save(); try{ renderBg(); renderScenes(); renderShChk(); renderBoard(); }catch(er){} return true; };
 function bgPrompt(x, i, n){ var g=bgOf(x)||{};
-  return (n>1?'=== BACKGROUND '+(i+1)+': '+dispNm(x.name||'')+' ===\n':'')+'Draw ONE image: a wide PANORAMA background for a Korean webtoon scene, aspect ratio 3:1 (very wide), one continuous 180-degree view of the whole place from eye level.\n'+
+  return (n>1?'=== BACKGROUND '+(i+1)+': '+dispNm(x.name||'')+' ===\n':'')+'Draw ONE image: a wide PANORAMA background for a Korean webtoon scene, aspect ratio 3:1 (very wide), one continuous wide view of the place from eye level with restrained perspective distortion.\n'+
     'It will be cropped into many panels (wide shots and close-ups), so: keep the horizon at about 45% height across the whole width, straight vertical lines, even detail everywhere, and spread distinct areas from left to right (e.g. entrance, main area, window/view, corner details) so each crop looks different.\n'+
     'NO characters, NO people, NO text. Clean line art, full color, consistent lighting.\n'+
     'Location: '+(g.place||x.place||'')+'\nDetails: '+(g.en||g.ko||'')+'\nTime & lighting: '+(g.light||''); }
+function backgroundConceptGroups(board){
+  var groups=new Map();
+  sceneList().forEach(function(scene){
+    var pick=bgPick({n:scene.a}), g=pick.g||{}, anchor=pick.x?.a||scene.a;
+    if(pick.none) return;
+    var place=g.place||scene.place||'', key=place?trPlace({place:place})||place:'scene:'+anchor;
+    var item=groups.get(key);
+    if(!item){item={place:place||dispNm(scene.name||'')||scene.a+'컷 장면',details:g.ko||g.en||'',cuts:[]};groups.set(key,item);}
+    item.cuts.push(board.cuts[anchor-1]);
+  });
+  return Array.from(groups.values());
+}
+function backgroundConceptPanel(){
+  var board=B, panel=document.createElement('div'), plan=board.bgConceptPlan;
+  panel.className='ct-grp';
+  panel.innerHTML='<button type="button" class="chip" data-concept>배경 콘셉트 시트 한 번에 요청</button> <label class="chip">받은 시트 올리기<input type="file" accept="image/*" hidden></label><p class="small" data-plan></p>';
+  var input=panel.querySelector('input'), note=panel.querySelector('[data-plan]');
+  function show(){input.disabled=!plan;note.textContent=plan?plan.cols+'열 × '+plan.rows+'행 · '+plan.groups.map(function(x){return x.place;}).join(' → '):'장소별 공간 구조와 색감을 한 장으로 요청해요.';}
+  panel.querySelector('button').onclick=function(){
+    var groups=backgroundConceptGroups(board);
+    if(!groups.length) return stat('시트를 만들 장소가 없어요.');
+    batchEnsureCutIds(board);
+    var cols=Math.ceil(Math.sqrt(groups.length)),rows=Math.ceil(groups.length/cols);
+    plan=board.bgConceptPlan={cols:cols,rows:rows,groups:groups.map(function(x){return {place:x.place,ids:x.cuts.map(function(c){return c.batchId;})};})};
+    save();show();
+    sendGpt('Draw one rough webtoon environment concept sheet. Exact equal grid: '+cols+' columns by '+rows+' rows, reading left-to-right, top-to-bottom. Each cell is a separate 4:3 environment, fills its cell edge-to-edge, with no gutters or borders. Show structural landmarks, key props and a clear palette in neutral lighting. No characters or letters. Leave trailing cells blank.\n'+groups.map(function(x,i){return (i+1)+'. '+x.place+' · '+x.details;}).join('\n'),[]);
+  };
+  input.onchange=async function(){
+    var file=input.files?.[0], request=plan;if(!file||!request) return;
+    input.value='';input.disabled=true;
+    var art=window.__ppArt, ids=[];
+    try{
+      var url=URL.createObjectURL(file), src;
+      try{src=await loadImg(url);}finally{URL.revokeObjectURL(url);}
+      if(!src) throw Error('배경 시트 이미지를 읽지 못했어요.');
+      if(!art?.ok()) throw Error('그림 저장소를 열지 못했어요.');
+      for(var i=0;i<request.groups.length;i++){
+        var col=i%request.cols,row=Math.floor(i/request.cols),w=src.width/request.cols,h=src.height/request.rows;
+        var cv=document.createElement('canvas');cv.width=Math.round(w);cv.height=Math.round(h);
+        cv.getContext('2d').drawImage(src,col*w,row*h,w,h,0,0,cv.width,cv.height);
+        var id='bgconcept_'+recId();await art.put(id,cv.toDataURL('image/png'),true);ids.push(id);
+      }
+      var starts=new Set(sceneList().map(function(x){return x.a;})), patches=[];
+      request.groups.forEach(function(group,i){group.ids.forEach(function(key){
+        var cut=board.cuts.find(function(c){return c.batchId===key;});
+        if(!cut||!starts.has(cut.n)) throw Error('장면 경계가 바뀌었어요. 시트를 다시 요청해 주세요.');
+        patches.push({n:cut.n,id:ids[i]});
+      });});
+      if(B!==board||plan!==request||window.__stale) throw Error('프로젝트가 바뀌었어요.');
+      snapUndo('배경 시트 등록 되돌리기','배경 시트를 등록하기 전으로 되돌렸어요.');
+      board.sceneBg=board.sceneBg||{};
+      patches.forEach(function(x){board.sceneBg[x.n]={...board.sceneBg[x.n],art:x.id};});
+      ids=[];save();renderBoard();renderBg();stat('배경 콘셉트 '+request.groups.length+'장을 연결했어요.');
+    }catch(err){await Promise.all(ids.map(function(id){return art.remove(id);}));stat(err.message);}finally{show();}
+  };
+  show();return panel;
+}
+function backgroundBoundaryPanel(){
+  var host=document.createElement('details');host.className='ct-grp';
+  host.innerHTML='<summary>장면 경계 검토</summary><button class="chip" type="button">AI로 경계 추천</button><div data-boundaries></div>';
+  var board=B, list=host.querySelector('[data-boundaries]');
+  function show(){
+    var scenes=sceneList(), starts=new Set(scenes.map(function(x){return x.a;}));
+    list.replaceChildren();
+    board.cuts.slice(1).forEach(function(c,i){
+      var n=i+2, hint=board.bgBoundaries?.[n], boundary=starts.has(n);
+      var row=document.createElement('div'), button=document.createElement('button');
+      row.textContent=(n-1)+' → '+n+'컷'+(hint?' · '+hint.kind+' · '+hint.reason:'')+' ';
+      button.type='button';button.className='chip';button.textContent=boundary?'앞 장면과 합치기':'여기서 장면 나누기';
+      button.onclick=function(){
+        var next=sceneList().map(function(x){return {...x};});
+        if(!next.length||next[0].a!==1) next.unshift({a:1,name:'첫 장면'});
+        if(boundary) next=next.filter(function(x){return x.a!==n;});
+        else next.push({a:n,name:hint?.place||'새 장면',place:hint?.place||'',tr:FLOW_TR.includes(hint?.kind)?hint.kind:''});
+        next.sort(function(a,b){return a.a-b.a;}).forEach(function(x,i){x.b=next[i+1]?next[i+1].a-1:board.cuts.length;x.sig=flowSig(board.cuts[x.a-1]);});
+        snapUndo('장면 경계 변경 되돌리기','장면 경계를 되돌렸어요.');
+        board.flow={...board.flow,scenes:next};save();renderBoard();renderBg();
+      };
+      row.append(button);list.append(row);
+    });
+  }
+  host.querySelector('button').onclick=async function(e){
+    if(!aiReady()) return stat('AI 연결을 먼저 확인해 주세요.');
+    var button=e.currentTarget, cuts=board.cuts.slice(), signature=cuts.map(flowSig).join('\n'), hints={};
+    button.disabled=true;
+    try{
+      for(var start=0;start<cuts.length;start+=30){
+        var chunk=cuts.slice(Math.max(0,start-1),start+30);
+        var input=chunk.map(function(c){return {n:c.n,place:c.place||'',text:cutText(c).slice(0,400)};});
+        var images=[];
+        if(board.imageComposer){
+          var cv=document.createElement('canvas');cv.width=900;cv.height=Math.ceil(chunk.length/6)*100;
+          var g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);
+          await Promise.all(chunk.map(async function(c,i){
+            var url=ctImportedCutImage(c), im=url&&await loadImg(url), x=i%6*150,y=Math.floor(i/6)*100;
+            if(im){var k=Math.min(146/im.width,77/im.height);g.drawImage(im,x,y+20,im.width*k,im.height*k);}
+            g.fillStyle='#111';g.font='14px sans-serif';g.fillText(c.n+'컷',x+3,y+15);
+          }));
+          images.push({mime:'image/jpeg',data:cv.toDataURL('image/jpeg',.85).split(',')[1]});
+        }
+        var reply=await aiAsk('만화의 장면 경계를 검토한다. 카메라 각도나 인물만 바뀌면 같은 장면으로 본다. 장소·시간·회상·시점 변화가 있거나 판단이 애매한 경계만 제안한다. 컷은 추가하지 않는다. JSON만 반환한다.',
+          JSON.stringify(input)+'\n형식 [{"n":다음 컷 번호,"kind":"장소 이동|시간 경과|회상|회상 끝|시점 바뀜|교차 편집|확인 필요","place":"다음 장소","reason":"관찰 근거"}]',2200,{json:true,images:images,temperature:.2});
+        if(aiIsErr(reply)) throw Error(reply);
+        var entries=JSON.parse(String(reply).match(/\[[\s\S]*\]/)?.[0]||reply);
+        if(!Array.isArray(entries)) throw Error('장면 경계 응답을 읽지 못했어요.');
+        entries.forEach(function(x){if(Number.isInteger(x?.n)&&x.n>Math.max(1,start)&&x.n<=start+30&&x.n<=cuts.length) hints[x.n]={kind:comicText(x.kind,30),place:comicText(x.place,80),reason:comicText(x.reason,150)};});
+      }
+      if(B!==board||signature!==board.cuts.map(flowSig).join('\n')) return stat('컷이 바뀌었어요. 경계를 다시 분석해 주세요.');
+      board.bgBoundaries=hints;save();show();stat('장면 경계 후보 '+Object.keys(hints).length+'개를 확인했어요.');
+    }catch(err){stat(err.message);}finally{button.disabled=false;}
+  };
+  show();return host;
+}
 function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -18880,7 +19011,8 @@ function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
       '<label class="small">배경 설정 <textarea class="bg-ko" rows="2" placeholder="예: 철망 울타리, 물탱크, 멀리 운동장">'+cesc(g.ko||'')+'</textarea></label>'+
       '<label class="small">시간·빛 <input class="bg-li" type="text" value="'+cesc(g.light||'')+'" placeholder="예: 해 질 녘, 주황빛 역광"></label>'+
       (au?'<img class="sv-img" alt="'+(i+1)+'번 장면 배경" src="'+au+'">':'')+
-      '<div class="sv-act"><button class="chip" type="button" data-bg="gpt">🖌 GPT로 배경 그리기</button><label class="chip sv-up">배경 올리기<input type="file" accept="image/*" hidden data-bgup="'+x.a+'"></label></div></div>'; }).join(''); }
+      '<div class="sv-act"><button class="chip" type="button" data-bg="gpt">🖌 GPT로 배경 그리기</button><label class="chip sv-up">배경 올리기<input type="file" accept="image/*" hidden data-bgup="'+x.a+'"></label></div></div>'; }).join('');
+  box.prepend(backgroundBoundaryPanel(),backgroundConceptPanel()); }
 function bgSave(card){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length}]; var x=L[+card.dataset.bi]; if(!x) return null;
   B.sceneBg=B.sceneBg||{}; var g=B.sceneBg[x.a]=Object.assign({}, B.sceneBg[x.a]||{}, {nm:dispNm(x.name||''), place:card.querySelector('.bg-pl').value.trim(), ko:card.querySelector('.bg-ko').value.trim(), light:card.querySelector('.bg-li').value.trim()});
   if(g.ko!==g._ko){ delete g.en; } g._ko=g.ko; save(); stepNav(); return x; }
@@ -18888,21 +19020,22 @@ document.addEventListener('change', function(e){ var t=e.target, card=t.closest&
   if(t.dataset && t.dataset.bgup && window.__ppArt && t.files[0]){ var a=+t.dataset.bgup; window.__ppArt.fromFile(t.files[0]).then(function(id){ B.sceneBg=B.sceneBg||{}; B.sceneBg[a]=Object.assign(B.sceneBg[a]||{}, {art:id}, (function(){ var L=sceneList(); for(var i=0;i<L.length;i++) if(L[i].a===a) return {nm:dispNm(L[i].name||'')}; return {}; })()); delete B.sceneBg[a].use; delete B.sceneBg[a].none; save(); renderBg(); try{ renderScenes(); }catch(er){} try{ renderShChk(); renderBoard(); }catch(er){} stat('배경 그림을 붙였다 — 이 장면 컷을 그릴 때 ChatGPT에 같이 첨부한다'); }); return; }
   if(card) bgSave(card); });
 document.addEventListener('click', function(e){ var t=e.target;
-  var b=t.closest&&t.closest('#ct-s5 [data-bg]'); if(b){ var x=bgSave(b.closest('.sv-sc')); if(!x) return; var q=bgPrompt(x,0,1); ctCopy(q); setTimeout(function(){ imgAIOpen(q.slice(0,1800)); },200); return; }
+  var b=t.closest&&t.closest('#ct-s5 [data-bg]'); if(b){ var x=bgSave(b.closest('.sv-sc')); if(!x) return; var q=bgPrompt(x,0,1); ctCopy(q); setTimeout(function(){ imgAIOpen(q); },200); return; }
   if(t.id==='ct-bggpt' && B && B.cuts && B.cuts.length){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
     var q2=(L.length>1?'I will give you '+L.length+' backgrounds. '+gptHead()+' \n\n':'')+L.map(function(x,i){ return bgPrompt(x,i,L.length); }).join('\n\n');
-    ctCopy(q2); setTimeout(function(){ imgAIOpen(q2.length>1800?'다음 메시지로 배경 요청문을 붙여 넣을게. 받으면 첫 배경부터 그려줘.':q2); },200); return; }
+    ctCopy(q2); setTimeout(function(){ imgAIOpen(q2); },200); return; }
   if(t.id==='ct-bgai'){ if(!B||!B.cuts||!B.cuts.length) return stat('콘티를 먼저 만든다'); if(!aiReady()) return stat('AI 연결에서 키를 넣어야 쓸 수 있다.');
-    var L3=sceneList(); if(!L3.length) L3=[{a:1,b:B.cuts.length,name:'전체'}]; t.disabled=true; stat('AI가 장면 배경을 짜는 중…');
+    var board=B, L3=sceneList(); if(!L3.length) L3=[{a:1,b:B.cuts.length,name:'전체'}]; t.disabled=true; stat('AI가 장면 배경을 짜는 중…');
     aiAsk(BGSYS, '[이야기]\n'+String(document.getElementById('ct-story').value).slice(0,3000)+'\n\n[장면]\n'+L3.map(function(x,i){ var cs=[]; for(var n=x.a;n<=x.b&&cs.length<6;n++){ var c=B.cuts[n-1]; if(c&&c.scr) cs.push(c.scr); }
       return i+'. '+dispNm(x.name||'')+(x.place?' / 장소: '+x.place:'')+(x.desc||x.sum?' / '+(x.desc||x.sum):'')+'\n  컷: '+cs.join(' · ').slice(0,300); }).join('\n')+
       '\n\n형식: [{"i":장면번호,"place":"장소(한국어 짧게)","ko":"배경 설정(한국어): 공간 구조·눈에 띄는 사물·분위기","en":"same background in English for an illustrator","light":"시간·빛(한국어)"}]', 2400, {json:true, temperature:0.5}).then(function(r){ t.disabled=false;
+      if(B!==board||!L3.every(function(x){return sceneList().some(function(y){return x.a===y.a&&x.b===y.b;});})) return stat('장면이 바뀌었어요. 배경을 다시 추천해 주세요.');
       if(aiIsErr(r)) return stat(r); var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){}
-      B.sceneBg=B.sceneBg||{}; var k=0; (Array.isArray(j)?j:[]).forEach(function(g){ var x=L3[+g.i]; if(!x) return; var old=B.sceneBg[x.a]||{}; B.sceneBg[x.a]=Object.assign(old,{nm:dispNm(x.name||''), place:String(g.place||x.place||''), ko:String(g.ko||''), en:String(g.en||''), light:String(g.light||'')}); B.sceneBg[x.a]._ko=B.sceneBg[x.a].ko; k++; });
+      B.sceneBg=B.sceneBg||{}; var k=0; (Array.isArray(j)?j:[]).forEach(function(g){ var x=L3[+g.i]; if(!x) return; var old=B.sceneBg[x.a]||{}; B.sceneBg[x.a]=Object.assign(old,{nm:dispNm(x.name||''), place:old.place||String(x.place||g.place||''), ko:old.ko||String(g.ko||''), en:old.ko?old.en:String(g.en||''), light:old.light||String(g.light||'')}); B.sceneBg[x.a]._ko=B.sceneBg[x.a].ko; k++; });
       save(); renderBg(); stepNav(); stat('장면 '+k+'개 배경을 짰다'); }); }
 });
-function cutBgLine(c, x){ var p=bgPick(c); if(p.none) return 'Background: plain, simple (no detailed background).\n'; if(p.own) return 'Background: as in the attached background image for this panel'+(p.g&&p.g.ko?' ('+p.g.ko+')':'')+'.\n'; return bgLine(p.x||x); }
-function bgLine(x){ var g=bgOf(x); if(!g) return ''; return 'Background (keep identical in all panels of this scene): '+[g.place, g.en||g.ko, g.light].filter(Boolean).join(' / ')+'\n'+(g.art?'(A background reference image is attached — match it.)\n':''); }
+function cutBgLine(c, x){ var p=bgPick(c); if(p.none) return 'Background: plain, simple (no detailed background).\n'; if(p.own) return 'Background: as in the attached background image for this panel'+(p.g&&p.g.ko?' ('+p.g.ko+')':'')+'.\n'; return bgLine(p.x||x,p.g,p.url); }
+function bgLine(x,resolved,url){ var g=resolved||bgOf(x); if(!g) return ''; return 'Background (keep identical in all panels of this scene): '+[g.place, g.en||g.ko, g.light].filter(Boolean).join(' / ')+'\n'+((url||(g.art&&window.__ppArt?.get(g.art)))?'(Match the attached background reference labeled '+dispNm(x?.name||'장면')+' 배경.)\n':''); }
 
 // ---- 7. 주요 컷
 function sceneOfCut(n){ var L=sceneList(); for(var i=0;i<L.length;i++) if(n>=L[i].a && n<=L[i].b) return L[i]; return null; }
@@ -18943,11 +19076,11 @@ function keyAll(list, part){ var K=list||keyCuts(); if(!K.length) return ''; var
     (nm.length?'Character reference:\n'+nm.map(function(n){ return '- '+n+': '+(ctLookSafe(n)||''); }).join('\n')+'\n':'')+(sheetRefs(nm).length?'Character sheet images are attached ('+sheetRefs(nm).length+'). Copy each character EXACTLY from the attached sheets.\n':'')+'\n'+K.map(function(c,i){ return ctKeyPrompt(c,i+1,K.length); }).join('\n\n'); }
 document.addEventListener('click', function(e){ var t=e.target; if(!t.closest || !B) return;
   var kc=t.closest('[data-kc]'); if(kc){ var c=B.cuts[+kc.dataset.kc-1]; c.key=autoKey(c)?0:1; save(); renderKey(); return; }
-  var k1=t.closest('[data-k1]'); if(k1){ var q=ctKeyPrompt(B.cuts[+k1.dataset.k1-1],1,1); ctCopy(q); setTimeout(function(){ imgAIOpen(q.slice(0,1800)); },200); return; }
+  var k1=t.closest('[data-k1]'); if(k1){ var q=ctKeyPrompt(B.cuts[+k1.dataset.k1-1],1,1); ctCopy(q); setTimeout(function(){ imgAIOpen(q); },200); return; }
   var ka=t.closest('[data-ka]'); if(ka){ var qa=keyAll(); if(!qa) return stat('주요 컷이 없다');
     if(ka.dataset.ka==='send'){ sendGpt(qa, refImgs(keyCuts())); return; }
     if(ka.dataset.ka==='show'){ var pr=ka.closest('.sv-all').querySelector('.sv-pr'); pr.textContent=qa; pr.hidden=!pr.hidden; return; }
-    ctCopy(qa); if(ka.dataset.ka==='go') setTimeout(function(){ imgAIOpen(qa.length>1800?'다음 메시지로 웹툰 주요 컷 요청문을 붙여 넣을게. 받으면 1번 컷부터 그려줘.':qa); },200); return; }
+    ctCopy(qa); if(ka.dataset.ka==='go') setTimeout(function(){ imgAIOpen(qa); },200); return; }
 });
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || !t.dataset.kup || !B || !window.__ppArt || !t.files[0]) return; var c=B.cuts[+t.dataset.kup-1];
   window.__ppArt.fromFile(t.files[0]).then(function(id){ c.art=id; c.key=1; save(); renderKey(); stepNav(); stat(c.n+'번 컷 그림을 붙였다'); }); });
@@ -19013,13 +19146,13 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.closest) r
       ctAiScene(k).then(function(r){ if(r) ok++; k++; nx(); }); })(); return; }
   var sa=t.closest('[data-sa]'); if(sa && B){ var qa=ctAllPages(); if(!qa) return stat('화면이 적힌 컷이 없다');
     if(sa.dataset.sa==='show'){ var pa=sa.closest('.sv-all').querySelector('.sv-pr'); pa.textContent=qa; pa.hidden=!pa.hidden; return; }
-    ctCopy(qa); if(sa.dataset.sa==='go') setTimeout(function(){ imgAIOpen(qa.length>1800?'다음 메시지로 콘티 프롬프트를 붙여 넣을게. 받으면 1장면부터 그려줘.':qa); },200); return; }
+    ctCopy(qa); if(sa.dataset.sa==='go') setTimeout(function(){ imgAIOpen(qa); },200); return; }
   var sp=t.closest('[data-sp]'); if(sp && sp.closest('#ct-sv') && B){ var card=sp.closest('.sv-sc'), x=sceneList()[+card.dataset.i], q=x?ctScenePrompt(x):'';
     if(!q) return stat('이 장면은 화면이 아직 없어서 프롬프트를 못 만든다');
     if(sp.dataset.sp==='ai'){ sp.disabled=true; stat('콘티 읽는 중…'); ctAiScene(+card.dataset.i).then(function(r){ sp.disabled=false; if(r){ renderScenes(); stat('연출을 짰다 — 「장면 러프 콘티 그리기」에 반영된다'); } }); return; }
     var L2=sceneList(); if(sp.dataset.sp!=='copy') q=ctPagePrompt(x, +card.dataset.i, 1);
     if(sp.dataset.sp==='show'){ var pr=card.querySelector('.sv-pr'); pr.textContent=q+'\n\n====== 컷별 완성 그림 ======\n\n'+ctScenePrompt(x); pr.hidden=!pr.hidden; return; }
-    ctCopy(q); if(sp.dataset.sp==='page'||sp.dataset.sp==='copy') setTimeout(function(){ imgAIOpen(q.slice(0,1800)); },200); }
+    ctCopy(q); if(sp.dataset.sp==='page'||sp.dataset.sp==='copy') setTimeout(function(){ imgAIOpen(q); },200); }
 });
 
 var stage6File=document.getElementById('ct-stage6-image-file');
@@ -19103,7 +19236,7 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.closest) r
   var all=t.closest('#ct-chgpt'), one=t.closest('[data-cg]'); if(!all && !one) return;
   var q=all?chGptAll():chGptOne(chars()[+one.dataset.cg],1,1); if(!q) return stat('인물이 없다. 「AI로 캐릭터 시트 짜기」를 먼저 누른다.');
   ctCopy(q); stat('등장인물 시트 요청문을 복사했다 — ChatGPT에 붙여 넣고, 그린 뒤 「다음」이라고 답하면 다음 인물을 그린다.');
-  setTimeout(function(){ imgAIOpen(q.length>1800?'다음 메시지로 등장인물 시트 요청문을 붙여 넣을게. 받으면 첫 그림부터 그려줘.':q); },200);
+  setTimeout(function(){ imgAIOpen(q); },200);
 });
 setTimeout(function(){ try{ goStep(CSTEP,true); }catch(e){} },0);
 document.addEventListener('change', function(e){ if(e.target.id==='ct-colon'){ try{ localStorage.setItem('ctCol', e.target.checked?'1':'0'); }catch(er){} try{ renderBoard(); }catch(er){} } });
@@ -19414,7 +19547,7 @@ document.addEventListener('click', function(e){ var b=e.target.closest && e.targ
     if(k==='out' && ims.filter(Boolean).length<2){ stat('1·2번 그림을 먼저 넣으면 같이 첨부한다. 지금은 요청문만 복사한다.'); ims=[]; }
     serSend(q, ims); } });
 document.addEventListener('click', function(e){ var t=e.target;
-  if(t.id==='ct-gptall'){ if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다'); var q=ctGptPrompt(B.cuts.filter(function(c){ return c.scr; }).slice(0,30)); ctCopy(q); setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); }
+  if(t.id==='ct-gptall'){ if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다'); var q=ctGptPrompt(B.cuts.filter(function(c){ return c.scr; }).slice(0,30)); ctCopy(q); setTimeout(function(){ imgAIOpen(q); },150); }
   if(t.id==='ct-faces'){ if(window.__ppFix) window.__ppFix.openFaces((B&&B.chars&&B.chars[0]&&B.chars[0].name)||''); } });
 function openEdit(f,show3d){
   var n=+f.dataset.n, c=B.cuts[n-1]; if(!c || f.querySelector('.ct-ed')) return;
@@ -19455,6 +19588,11 @@ function openEdit(f,show3d){
   function field(selector){return ed.querySelector(selector)?.closest('label');}
   var camera=ed.querySelector('.ct-3d');
   ed.prepend(camera,ed.querySelector('.ct-camv'));
+  var match=trBackground(c,cutPlace(c))?.set;
+  var candidate=D3_SETS.concat(D3_PACK).find(function(item){return item[0]===match;});
+  if(candidate&&!c.set){
+    var hint=document.createElement('span');hint.className='small';hint.textContent='장면에서 찾은 3D 배경: '+candidate[1];camera.append(hint);
+  }
   var dialogue=field('.ct-l');
   fold('장면 설명·대사',[field('.ct-s'),dialogue,dialogue?.nextElementSibling,ed.querySelector('.ct-nrow')],false);
   fold('구도·인물·효과',[field('.ct-k'),field('.ct-a'),ed.querySelector('.ct-chk'),field('.ct-w'),ed.querySelector('.ct-wp'),field('.ct-dyn'),ed.querySelector('.ct-szrow'),ed.querySelector('.ct-used'),ed.querySelector('.ct-c3'),...ed.querySelectorAll('.ct-cdfx')],false);
@@ -19469,7 +19607,7 @@ function openEdit(f,show3d){
     r.insertAdjacentHTML('beforeend','<span class="small" data-stage6-upload-message aria-live="polite"></span>');
     ed.append(r);fold('그림 가져오기·GPT',[r],false);
     r.addEventListener('click', function(e){ var b=e.target.closest('[data-cg]'); if(!b) return; e.stopPropagation(); var a=b.dataset.cg;
-      if(a==='gpt'||a==='copy'){ var painted=window.__ppArt?.get(c.imagePoseArt); var q=painted?ctCompPrompt(c,1,1):ctGptPrompt([c]); if(a==='gpt'&&painted){sendGpt(q,refImgs([c]).concat([{name:c.n+'번 컷 손그림 참고',u:painted}]));return;} ctCopy(q); if(a==='gpt') setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); return; }
+      if(a==='gpt'||a==='copy'){ var painted=window.__ppArt?.get(c.imagePoseArt); var q=painted?ctCompPrompt(c,1,1):ctGptPrompt([c]); if(a==='gpt'&&painted){sendGpt(q,refImgs([c]).concat([{name:c.n+'번 컷 손그림 참고',u:painted}]));return;} ctCopy(q); if(a==='gpt') setTimeout(function(){ imgAIOpen(q); },150); return; }
       if(a==='x'){ delete c.art; delete B.exported; save(); refreshCut(n); return; }
     }); })();
   (function(){   // 가로·세로로 긴 한 컷: 쓰임을 고르면 어울리는 구도·앵글을 맞춰 준다(저장 전에 바꿀 수 있다)
@@ -20712,6 +20850,7 @@ function trReplaceBundle(scene,style,detail){
   if(running||redoBusy||flowBusy||FLOW_FIXING) return;
   var n=scene.a, count=trBundleAt(n), prev=B.cuts[n-2], next=B.cuts[n-1+count];
   if(!prev||!next) return stat('전환 전후에 본편 컷이 필요해요.');
+  var gapOnly=style==='direct'||style==='gap';
   if(style==='bridge'&&!detail) return stat('이어질 대사를 입력하세요.');
   var place=oneLn(scene.place)||'새 장소', group=recId();
   function cut(fields){return {k:'els',scr:place+' 전경',line:'',who:[],silent:1,batchId:recId(),trFx:style,trGroup:group,...fields};}
@@ -20719,6 +20858,8 @@ function trReplaceBundle(scene,style,detail){
   if(style==='scene-hop') cuts=[cut({k:'empty',scr:detail||place+'의 빈 배경'}),cut({k:'ls'})];
   if(style==='match') cuts=[cut({k:prev.k,ang:prev.ang,cam:prev.cam?{...prev.cam}:null,who:flowNames(next),scr:detail||place+'에서 앞 컷과 같은 구도로 이어지는 동작'})];
   if(style==='bridge') cuts=[cut({k:'empty',nar:detail,narPos:'top'})];
+  if(gapOnly) cuts=[];
+  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');next.gpx=style==='direct'?60:200;save();renderAll();return;}
   if(!count){insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList()});return;}
   if(!window.confirm('전환 컷 '+count+'개를 교체할까요?')) return;
   snapUndo('전환 묶음 교체 되돌리기','전환 묶음을 교체하기 전으로 되돌렸어요.');
@@ -20727,7 +20868,8 @@ function trReplaceBundle(scene,style,detail){
   var ranges=function(list){return (list||[]).map(function(range){return {...range,a:range.a===n?n:edge(range.a),b:edge(range.b)};});};
   B.cuts.splice(n-1,count,...cuts);
   B.band=ranges(B.band); B.cl=ranges(B.cl);
-  trInsertShift(original,n,delta,cuts[0],count);
+  if(gapOnly) next.gpx=style==='direct'?60:200;
+  trInsertShift(original,n,delta,cuts[0]||next,count);
   renumber();save();renderAll();document.getElementById('ct-total').value=String(B.total);
   stat('전환 컷 '+cuts.length+'개로 교체했어요.');
 }
@@ -20761,7 +20903,7 @@ function flowRules(){
     if(!c.scr) return;
     var si=at[n], boundary=scenes[si], before=scenes[si-1];
     var suggestion=auto&&boundary&&trSuggestion(c,pv,boundary,before);
-    if(suggestion) out.push(suggestion);
+    if(suggestion&&CSTEP===6) out.push(suggestion);
     // 자동 보조를 끄거나 전환을 분류할 수 없으면 기존 장소 점검을 적용한다.
     else if((!auto || !boundary || !trSceneKind(boundary,before)) && sc && sc.a===n && n>1 && FLOW_WIDE.indexOf(c.k)<0 && !/회상/.test(sc.sum||''))
       out.push({n:n, kind:'장소', why:'새 장면「'+String(sc.sum||'').slice(0,16)+'」인데 어디인지 안 보인다', fix:'첫 컷을 넓은 컷(ELS·LS)으로 열어 장소를 보여 준다', src:'rule'});
@@ -21209,9 +21351,9 @@ function sceneEdit(d, x){
     '<label for="sc-tr-'+x.a+'">장면 전환</label><select id="sc-tr-'+x.a+'" data-k="tr"><option value="">미지정</option>'+
     FLOW_TR.filter(function(t){ return x.a===1?t==='시작':t!=='시작'; }).map(function(t){ return '<option'+(t===x.tr?' selected':'')+'>'+t+'</option>'; }).join('')+'</select>'+
     '<div class="filterbar"><button class="chip" type="button" data-sc="save">저장</button><button class="chip" type="button" data-sc="close">닫기</button></div>';
-  if(x.a>1){
+  if(x.a>1&&CSTEP===6){
     var tools=document.createElement('details');tools.className='ct-fold';
-    tools.innerHTML='<summary>잇는 연출 · 전환 컷 '+trBundleAt(x.a)+'개</summary><label>연출 <select><option value="establish">장소 전경</option><option value="scene-hop">장면 건너뛰기</option><option value="match">매치컷</option><option value="bridge">대사 다리</option></select></label><label>이을 동작·대사 <input type="text"></label><button type="button" class="chip">전환 묶음 적용</button>';
+    tools.innerHTML='<summary>잇는 연출 · 전환 컷 '+trBundleAt(x.a)+'개</summary><label>연출 <select><option value="direct">바로 잇기</option><option value="gap">여백만 주기</option><option value="establish">장소 전경</option><option value="scene-hop">장면 건너뛰기</option><option value="match">매치컷</option><option value="bridge">대사 다리</option></select></label><label>이을 동작·대사 <input type="text"></label><button type="button" class="chip">전환 묶음 적용</button>';
     tools.querySelector('button').onclick=function(){trReplaceBundle(x,tools.querySelector('select').value,tools.querySelector('input').value.trim());};
     fm.append(tools);
   }
@@ -23658,21 +23800,21 @@ function renderBatch(){
   batchSchedulePreparation();
 }
 function batchPrompt(cuts,layout){
-  var imported=cuts.some(function(c){return c.comicArt||c.imagePoseArt;});
+  var imported=cuts.some(function(c){return c.imagePoseArt;});
   return '첨부 이미지에서 이 묶음의 제목이 붙은 '+(imported?'컷 참고':'3D 콘티')+' 격자를 찾아 컷마다 같은 구도를 유지하세요. '+
-    (imported?'가져온 원본 컷은 그림에 보이는 인물 배치, 구도, 표정과 소품을 우선하세요. 원본의 글과 말풍선은 상황과 연기 참고로만 읽으세요. ':'')+
+    (imported?'손그림으로 보정한 칸은 덧그린 인물의 위치·자세·표정을 우선하세요. ':'')+
     (cuts.some(function(c){return c.gptVisualDirection;})?'지정 장면이 있는 컷은 그 설명에 맞춰 그리세요. ':'')+
-    '같은 첨부의 캐릭터·배경 시트를 참고해 얼굴, 의상, 장소를 일관되게 유지하세요.\n'+
+    '3D 참고 칸에서 카메라 구도와 인물·소품 배치를 따르세요. 캐릭터 시트는 얼굴과 의상, 장면별 배경 시트는 공간 디자인과 색감·재질의 기준입니다.\n'+
     '정확히 '+layout.cols+'열 × '+layout.rows+'행을 위에서 아래로, 각 줄은 왼쪽에서 오른쪽으로 채우세요. '+
     '각 칸은 4:3, 전체 비율은 '+(layout.cols*4)+':'+(layout.rows*3)+'. 칸 사이와 바깥 여백, 테두리, 숫자, 글자, 말풍선 없이 한 장으로 출력하세요.\n'+
     (cuts.length<layout.cols*layout.rows?'마지막 남는 칸은 비워 두세요.\n':'')+
     cuts.map(function(c,i){
       var legend=(c.imagePoseLegend||[]).map(function(entry){return entry.color+' = '+entry.name;}).join(', ');
-      if(c.imagePoseArt) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 덧그린 선의 인물 배치와 자세를 우선 적용하고, 얼굴에 표현된 표정과 시선도 반영하세요. '+(c.imagePose3d?'첨부에 보이는 3D 배경의 배치와 카메라 구도를 유지하세요. ':'')+''+(legend?'선 색상은 인물 식별용이며 완성 그림의 의상 색상으로 사용하지 마세요. '+legend+'. ':'')+[c.scr,c.line,c.nar,c.gptVisualDirection].filter(Boolean).join(' / ');
+      if(c.imagePoseArt) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 덧그린 선의 인물 배치와 자세를 우선 적용하고, 얼굴에 표현된 표정과 시선도 반영하세요. '+(c.imagePose3d?'첨부의 3D 배경은 카메라와 공간 배치 기준입니다. 색감·재질·조명은 장면 배경 콘셉트를 따르세요. ':'')+''+(legend?'선 색상은 인물 식별용이며 완성 그림의 의상 색상으로 사용하지 마세요. '+legend+'. ':'')+[cutBgLine(c,sceneOfCut(c.n)).trim(),c.scr,c.line,c.nar,c.gptVisualDirection].filter(Boolean).join(' / ');
       if(c.gptVisualDirection) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 지정 장면 — '+c.gptVisualDirection+' / 인물 '+flowNames(c).join(', ');
-      return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+[c.comicArt?'가져온 원본 그림':'',c.scr,c.comicArt?'':compText(c),'인물 '+flowNames(c).join(', '),
+      return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+[c.scr,compText(c),cutBgLine(c,sceneOfCut(c.n)).trim(),'인물 '+flowNames(c).join(', '),
         '표정 '+flowNames(c).map(function(n){return n+' '+cmp75Emotion(c,n);}).join(', '),
-        c.line&&'대사 참고 '+c.line,c.nar&&'내레이션 참고 '+c.nar,stage3dPrompt(c),c.comicArt||c.s3?'':'카메라 '+JSON.stringify(c.cam||{})].filter(Boolean).join(' / ');
+        c.line&&'대사 참고 '+c.line,c.nar&&'내레이션 참고 '+c.nar,stage3dPrompt(c),c.s3?'':'카메라 '+JSON.stringify(c.cam||{})].filter(Boolean).join(' / ');
     }).join('\n');
 }
 async function batch3d(cuts,layout,width,preview){
@@ -23710,17 +23852,17 @@ async function batch3d(cuts,layout,width,preview){
   }finally{panel.remove();}
 }
 async function batchReferenceGrid(cuts,layout,width){
-  if(!cuts.some(function(c){return c.comicArt||c.imagePoseArt;})) return batch3d(cuts,layout,width);
+  if(!cuts.some(function(c){return c.imagePoseArt;})) return batch3d(cuts,layout,width,{ratio:.75});
   var art=window.__ppArt;
   var sources=await Promise.all(cuts.map(async function(c){
-    var id=c.imagePoseArt||c.comicArt;
+    var id=c.imagePoseArt;
     if(!id) return null;
     var url=art?.get(id), image=url&&await loadImg(url);
     if(!image) throw Error(c.n+'번 컷의 가져온 원본 그림을 열 수 없습니다. 원본 사진이 저장된 브라우저에서 다시 시도해 주세요.');
     return image;
   }));
   var remaining=cuts.filter(function(c,i){return !sources[i];});
-  var fallback=remaining.length?await batch3d(remaining,{cols:layout.cols,rows:Math.ceil(remaining.length/layout.cols)},width):null;
+  var fallback=remaining.length?await batch3d(remaining,{cols:layout.cols,rows:Math.ceil(remaining.length/layout.cols)},width,{ratio:.75}):null;
   var height=width*3/4, grid=document.createElement('canvas');
   grid.width=layout.cols*width;grid.height=layout.rows*height;
   var ctx=grid.getContext('2d'), nextFallback=0;
@@ -28236,7 +28378,7 @@ function scriptScenes(sc){ var out=[], cur=null; String(sc||'').split('\n').forE
   if(d){ var nm=d[1].trim(); if(nm!=='나레이션' && cur.who.indexOf(nm)<0) cur.who.push(nm); cur.lines.push(l.trim()); }
   else if(!cur.what && l.trim() && !/^\(/.test(l.trim())) cur.what=l.trim().slice(0,80); });
   return out; }
-function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q.slice(0,6000)); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
+function copyOpen(q, what){ try{ navigator.clipboard.writeText(q); }catch(e){} if(window.imgAIOpen) window.imgAIOpen(q); msg(what+' 요청문을 복사했어요. 열린 그림 AI 창에 붙여 넣어 주세요.'); }
 root.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b||!root.contains(b)) return; var d=b.dataset;
   if(d.go!=null){ save(); P.step=+d.go; save(); render(); root.scrollIntoView({block:'start'}); return; }
   if(d.genre){ P.genre=d.genre; save(); render(); return; }
@@ -28695,7 +28837,7 @@ document.addEventListener('click', function(e){ var b=e.target.closest && e.targ
   if(a==='k'||a==='ang'){ C[a]=b.dataset.v; return paintComp(); }
   if(a==='h'){ C.h=+b.dataset.v; return paintComp(); }
   if(a==='apply'){ compApply(); close(); toast(C.n+'컷 구도를 적용했다'); return rerender(); }
-  if(a==='gpt'){ compApply(); var t=PL().log[C.n-1], q=cutPrompt(t); copy(q,'요청문 복사 — ChatGPT에서 그린 그림을 「그림 올리기」'); setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); rerender(); return; }
+  if(a==='gpt'){ compApply(); var t=PL().log[C.n-1], q=cutPrompt(t); copy(q,'요청문 복사 — ChatGPT에서 그린 그림을 「그림 올리기」'); setTimeout(function(){ imgAIOpen(q); },150); rerender(); return; }
   if(a==='clear'){ cutSave(C.n,{pan:null, star:false}); close(); return rerender(); }
 });
 document.addEventListener('change', function(e){ var t=e.target; if(!C || !t.closest || !t.closest('#pp-sheet')) return;
@@ -28712,7 +28854,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('[data-ppt]')
   if(a==='msd') return copy(manuscript(true),'연출 포함 원고를 복사했다');
   if(a==='bs+'||a==='bs-'){ var cs=cutSet(n); cutSave(n,{bs:Math.max(.6,Math.min(1.8,(cs.bs||1)+(a==='bs+'?.15:-.15)))}); return deco(); }
   if(a==='prompt') return copy(cutPrompt(p.log[n-1]),'컷 그림 요청문을 복사했다 — GPT 이미지로');
-  if(a==='gpt'||a==='gptall'){ var q=a==='gpt'?cutPrompt(p.log[n-1]):allPrompt(); copy(q,'요청문 복사 — ChatGPT가 열리면 보내고, 그림을 저장해 「그림 올리기」'); setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); return; }
+  if(a==='gpt'||a==='gptall'){ var q=a==='gpt'?cutPrompt(p.log[n-1]):allPrompt(); copy(q,'요청문 복사 — ChatGPT가 열리면 보내고, 그림을 저장해 「그림 올리기」'); setTimeout(function(){ imgAIOpen(q); },150); return; }
   if(a==='art'){ var f=document.createElement('input'); f.type='file'; f.accept='image/*'; f.onchange=function(){ if(!f.files[0]) return; loadCanvas(f.files[0]).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height);
       var id=gameKey()+'_'+n, u=o.toDataURL('image/jpeg',.86), r=o.height/o.width, opts=[0.5,0.75,1,1.33,1.78], best=opts.reduce(function(x,y){ return Math.abs(y-r)<Math.abs(x-r)?y:x; });
       ART[id]=u; put('art',{id:id,u:u}).then(function(){ cutSave(n,{h:best}); deco(); toast('컷 그림을 넣었다 · 비율도 맞췄다'); }); }); }; f.click(); return; }
@@ -28853,7 +28995,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('[data-cs]');
     window.__lookAsk({name:D.name, role:D.role, hint:[D.look,D.persona].filter(Boolean).join(' · ')}).then(function(j){ BUSY=false; if(!D.name) D.name=String(j.name||'').slice(0,12); D.look=String(j.look||''); if(!D.persona) D.persona=String(j.persona||''); syncProf(); MSG='생김새를 짰다. 마음에 안 들면 다시 누른다.'; save(); render(); },
       function(er){ BUSY=false; MSG=String(er&&er.message||er); render(); }); return; }
   if(a==='tocast'){ if(!need()) return; syncProf(); var r=window.__castUpsert?window.__castUpsert({name:D.name, role:D.role, desc:[D.look,D.persona].filter(Boolean).join(' · '), fig:typeof castFigGuess==='function'?castFigGuess(D.look):null}):''; MSG=r?'등장인물에 저장했다.':'저장하지 못했다'; return render(); }
-  if(a==='copy'||a==='gpt'){ if(!need()) return; var q=promptOf(k); copy(q, a==='gpt'?'요청문 복사 — ChatGPT에서 그린 뒤 그림을 저장해 「그림 올리기」':'요청문을 복사했다'); if(a==='gpt') setTimeout(function(){ imgAIOpen(q.slice(0,6000)); },150); return; }
+  if(a==='copy'||a==='gpt'){ if(!need()) return; var q=promptOf(k); copy(q, a==='gpt'?'요청문 복사 — ChatGPT에서 그린 뒤 그림을 저장해 「그림 올리기」':'요청문을 복사했다'); if(a==='gpt') setTimeout(function(){ imgAIOpen(q); },150); return; }
   if(a==='copyall'){ if(!need()) return; var ks=TYPES.filter(function(t){ return D.on[t[0]]; }); return copy(ks.map(function(t){ return '##### '+t[1]+' #####\n'+promptOf(t[0]); }).join('\n\n'), ks.length+'개 요청문을 복사했다 — 하나씩 보내면 된다'); }
   if(a==='up'){ if(!need()) return; if(k==='face'){ syncProf(); if(window.__ppFix){ window.__ppFix.openFaces(D.name); setTimeout(function(){ var f=document.querySelector('#pp-file'); if(f) f.click(); },80); } return; }
     var fi=document.createElement('input'); fi.type='file'; fi.accept='image/*'; fi.onchange=function(){ if(!fi.files[0]||!window.__ppArt) return; window.__ppArt.fromFile(fi.files[0]).then(function(id){ var x=idx(); x[D.name]=x[D.name]||{}; x[D.name][k]=id; LS('csIndex',x); MSG='그림을 모아 두었다.'; render(); }); }; fi.click(); return; }
