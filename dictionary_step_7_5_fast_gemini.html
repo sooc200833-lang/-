@@ -3020,6 +3020,8 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   .ct-layer-editor [hidden]{display:none!important}
   .ct-layer-editor .chip{min-height:40px}
   .ct-layer-editor input[type="range"]{max-width:8rem}
+  .ct-layer-editor input[data-layer-grid]{width:4rem}
+  .ct-layer-editor [data-layer-panels]{display:flex;flex-wrap:wrap;gap:.35rem;margin-block:.45rem}
   .ct-layer-editor .ct-layer-canvas-scroll{overflow:auto;max-height:54vh}
   .ct-layer-editor .ct-layer-canvas-scroll[data-zoom="2"] .batch-image-surface{max-width:none}
   .ct-layer-editor .ct-layer-canvas-scroll[data-zoom="2"] canvas{max-width:none;max-height:none}
@@ -18080,7 +18082,7 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
 function renderS8(){ var box=document.getElementById('ct-s8'); if(!box) return; if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var C=animClips(), tot=C.reduce(function(a,c){ return a+c.sec; },0), drawn=B.cuts.filter(function(c){ return c.art; }).length, n=B.cuts.filter(function(c){ return c.scr; }).length;
   box.innerHTML='<div class="sv-all"><b>📜 완성 콘티</b> <span class="small">모든 컷을 일렬로 놓고 그 위에 말풍선·나레이션을 얹는다</span><p class="small">'+n+'컷 중 GPT 완성 그림 '+drawn+'컷 · 나머지는 3D 콘티 그림을 쓴다. 그림 올리기·자르기는 7단계에서.</p><div class="sv-act"><button class="chip" type="button" id="ct-fxopen">'+(FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)')+'</button><button class="chip ct-go" type="button" id="ct-strip">완성 콘티 만들기 (대사 있는 판 + 대사 없는 판)</button></div><div id="ct-sp"></div><div id="ct-fx"'+(FX.on?'':' hidden')+'></div></div>'+
-    '<details class="sv-all"><summary>기존 15초 클립·자막 도구</summary><div class="sv-all"><b>🎬 Grok 애니메이션 프롬프트</b> <span class="small">한 클립 = 15초 · '+C.length+'개 클립</span><p class="small">Grok은 <b>클립 하나씩</b> 만든다. 「📤 Grok으로」는 그 클립의 <b>최종 컷 그림을 컷마다 따로</b>(shot1, shot2…)와, 샷마다 <b>구도·상황·대사</b>가 담긴 요청문을 준다. 7단계에서 올린 GPT 완성 컷이 있으면 그 그림을 쓴다.</p><div class="sv-act"><button class="chip" type="button" data-an="list">📋 클립마다 나열해서 복사</button></div>'+subBox()+
+    batchLayerDownloads()+ '<details class="sv-all"><summary>기존 15초 클립·자막 도구</summary><div class="sv-all"><b>🎬 Grok 애니메이션 프롬프트</b> <span class="small">한 클립 = 15초 · '+C.length+'개 클립</span><p class="small">Grok은 <b>클립 하나씩</b> 만든다. 「📤 Grok으로」는 그 클립의 <b>최종 컷 그림을 컷마다 따로</b>(shot1, shot2…)와, 샷마다 <b>구도·상황·대사</b>가 담긴 요청문을 준다. 7단계에서 올린 GPT 완성 컷이 있으면 그 그림을 쓴다.</p><div class="sv-act"><button class="chip" type="button" data-an="list">📋 클립마다 나열해서 복사</button></div>'+subBox()+
     '<ol class="an-l">'+C.map(function(cl,i){ var t=0; return '<li><b>클립 '+(i+1)+'</b> <span class="small">'+cl.cuts.length+'컷 · '+cl.sec.toFixed(1)+'초'+(cl.scene?' · '+cesc(dispNm(cl.scene.name||'')):'')+(cl.cutWhy?' · 다음 클립으로 끊음: '+cl.cutWhy:'')+'</span>'+
       (cl.warn.length?'<p class="an-w">⚠ '+cl.warn.map(cesc).join(' / ')+'</p>':'')+'<div class="an-t">'+cl.cuts.map(function(o){ var a=t; t+=o.sec; return '<div class="an-r"><span class="an-tm">'+a.toFixed(1)+'–'+t.toFixed(1)+'초 · '+o.c.n+'번</span> '+cesc(shotName(o.c.k))+' · '+cesc(o.c.scr||'')+(o.c.line?'<span class="an-d">'+cesc(String(o.c.line).replace(/\n/g,' / '))+'</span>':'')+(o.c.nar?'<span class="an-d an-n">▸ '+cesc(o.c.nar)+'</span>':'')+((o.c.ja||[]).filter(Boolean).length||o.c.narJa?'<span class="ja">'+cesc((o.c.ja||[]).filter(Boolean).join(' / ')+(o.c.narJa?' ('+o.c.narJa+')':''))+'</span>':'')+'</div>'; }).join('')+'</div>'+
       '<div class="sv-act"><button class="chip ct-go" type="button" data-an="grok" data-i="'+i+'">📤 Grok으로 (컷 그림 '+cl.cuts.length+'장 + 요청문)</button><button class="chip" type="button" data-an="one" data-i="'+i+'">요청문 복사</button></div></li>'; }).join('')+'</ol>'+
@@ -18390,13 +18392,14 @@ function layout3dPrompt(c){
     return label+' (가로 '+item.x+'m, 앞뒤 '+item.z+'m, 크기 '+item.scale+'배, 회전 '+item.yaw+'°)';
   }).join('; ');
 }
+var CT_SEPARABLE_LINE_ART='Keep the characters, lighting and background colors consistent with the reference. Use clean line art and clear silhouettes.';
 function ctGptPrompt(cuts){
   var one=function(c){ var who=(c.who&&c.who.length?c.who:(function(){ try{ return whoOf(c).map(function(w){ return w.name; }); }catch(e){ return []; } })()).filter(Boolean).slice(0,3), sh=SHOTS.filter(function(s){ return s[0]===c.k; })[0], an=ANGS.filter(function(a){ return a[0]===(c.ang||''); })[0];
     var wp=c.wp||{}, z0=(function(){ try{ return cutSize(c); }catch(e){ return c.sz; } })(), ratio=z0==='wide'?'2:1 wide':z0==='tall'?'9:16 tall':z0==='half'?'3:4':'4:3';
     return 'Aspect ratio '+ratio+'.\nShot: '+(sh?sh[1]+' ('+sh[2]+')':'medium shot')+(an&&an[0]?', angle '+an[2]:'')+(c.focus?', speed/focus lines':'')+(c.flash?', flashback border look':'')+'.\n'+perspBlock(c)+
       'What we see: '+(c.scr||'')+'\n'+(stage3dPrompt(c)?stage3dPrompt(c)+'\n':'')+(c.line?'Mood from dialogue (do NOT draw text): '+String(c.line).replace(/\n/g,' / ')+'\n':'')+
       (who.length?'Characters (left to right, keep designs consistent):\n'+who.map(function(nm){ var w=wp[nm]||{}; return '- '+nm+': '+(ctLook(nm)||'')+(w.pose?'; pose '+w.pose:'')+(w.face?'; facing '+w.face:''); }).join('\n'):'No characters.'); };
-  var head='Korean webtoon style, clean line art, cel shading, full color. NO speech bubbles, NO text, NO sound-effect letters, NO panel borders. Leave some empty space for speech bubbles.\nORIGINAL characters only: every face, hairstyle, scar and outfit must be an original design — do NOT make anyone resemble an existing anime, manga or webtoon character (no famous look-alikes). Follow the attached character sheets and the descriptions, not your memory of other works.\n\n';
+  var head='Korean webtoon style, clean line art, cel shading. NO speech bubbles, NO text, NO sound-effect letters, NO panel borders. Leave some empty space for speech bubbles.\nORIGINAL characters only: every face, hairstyle, scar and outfit must be an original design — do NOT make anyone resemble an existing anime, manga or webtoon character (no famous look-alikes). Follow the attached character sheets and the descriptions, not your memory of other works.\n'+CT_SEPARABLE_LINE_ART+'\n\n';
   if(cuts.length===1) return 'Draw ONE webtoon panel image. '+head+one(cuts[0]);
   return 'Draw these '+cuts.length+' webtoon panels ONE BY ONE as separate images, in order. Before each image write only the panel number. Keep every character design identical.\n'+head+cuts.map(function(c){ return '=== PANEL '+c.n+' ===\n'+one(c); }).join('\n\n');
 }
@@ -19553,7 +19556,7 @@ function autoKey(c){ if(c.key===1) return true; if(c.key===0) return false; var 
 function ctKeyPrompt(c, k, n){ var x=sceneOfCut(c.n)||{a:1,b:B.cuts.length,name:''}, ap=B.scenePr&&B.scenePr[x.a], pp=ap&&(ap.panels||[]).filter(function(q){ return +q.n===c.n; })[0];
   var sh=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], z=''; try{ z=cutSize(c); }catch(e){}
   var w=ctWho(c), fc=(pp&&pp.faces)||{};
-  return (n>1?'=== PANEL '+k+' of '+n+' (cut '+c.n+') ===\n':'')+'Draw ONE finished webtoon panel. Korean webtoon style, clean line art, cel shading, full color. NO speech bubbles, NO text, NO panel border. Leave empty space for speech bubbles.\n'+
+  return (n>1?'=== PANEL '+k+' of '+n+' (cut '+c.n+') ===\n':'')+'Draw ONE finished webtoon panel. Korean webtoon style, clean line art, cel shading. NO speech bubbles, NO text, NO panel border. Leave empty space for speech bubbles.\n'+CT_SEPARABLE_LINE_ART+'\n'+
     'Aspect ratio '+(z==='wide'?'2:1':z==='tall'?'9:16':z==='half'?'3:4':'4:3')+'. Shot: '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+'.\n'+perspBlock(c)+
     (n===1&&sheetRefs(w).length?'Character sheet images are attached — copy the characters exactly.\n':'')+'Scene: '+dispNm(x.name||'')+'\n'+cutBgLine(c, x)+'What we see: '+((pp&&pp.see)||c.scr||'')+'\n'+(pp&&pp.staging&&!c.s3?'Staging: '+pp.staging+'\n':'')+(stage3dPrompt(c)?stage3dPrompt(c)+'\n':'')+
     (w.length?'Characters:\n'+w.map(function(nm){ return '- '+nm+': '+(ctLookSafe(nm)||'')+(fc[nm]?'; expression: '+fc[nm]:''); }).join('\n')+'\n':'')+
@@ -19568,7 +19571,120 @@ function layerPng(canvas){
     canvas.toBlob(function(blob){if(blob) resolve(blob);else reject(Error('PNG를 만들지 못했어요.'));},'image/png');
   });
 }
-function layerSplit(source,selection,filled,width,height,sensitivity){
+// PSD v1, 8-bit RGB with four raw channels. The records run from top to bottom.
+function layerPsd(layers){
+  var width=layers[0].canvas.width,height=layers[0].canvas.height,pixels=width*height;
+  var output=[], records=[], channelData=[], merged=layerCanvas(width,height), mergedCtx=merged.getContext('2d');
+  var fallback=['Background color','Background lines','Character color','Character lines'];
+  function fields(length, fill){
+    var buffer=new ArrayBuffer(length);fill(new DataView(buffer));return new Uint8Array(buffer);
+  }
+  function uint32(value){return fields(4,function(view){view.setUint32(0,value);});}
+  var header=fields(34,function(view){
+    view.setUint32(0,0x38425053); // 8BPS
+    view.setUint16(4,1);view.setUint16(12,4);
+    view.setUint32(14,height);view.setUint32(18,width);
+    view.setUint16(22,8);view.setUint16(24,3);
+  });
+  function writeChannels(pieces,rgba,matte){
+    for(var channel=0;channel<4;channel++){
+      var data=new Uint8Array(pixels);
+      for(var i=0;i<pixels;i++){
+        var offset=i*4, value=rgba[offset+channel];
+        // Photoshop stores the merged RGB preview with a white matte under its alpha.
+        data[i]=matte&&channel!==3?Math.round(255+(value-255)*rgba[offset+3]/255):value;
+      }
+      pieces.push(data);
+    }
+  }
+  layers.forEach(function(layer){if(!layer.hidden) mergedCtx.drawImage(layer.canvas,0,0);});
+  for(var index=layers.length-1;index>=0;index--){
+    var layer=layers[index], name=layer.name.slice(3).replace('-',' ');
+    var ascii=new TextEncoder().encode(layer.psdName||fallback[index]||'Layer');
+    var pascalSize=Math.ceil((ascii.length+1)/4)*4;
+    var extra=fields(8+pascalSize+12+4+name.length*2,function(view){
+      view.setUint8(8,ascii.length);
+      ascii.forEach(function(byte,i){view.setUint8(9+i,byte);});
+      var at=8+pascalSize;
+      view.setUint32(at,0x3842494d); // 8BIM
+      view.setUint32(at+4,0x6c756e69); // luni
+      view.setUint32(at+8,4+name.length*2);view.setUint32(at+12,name.length);
+      for(var i=0;i<name.length;i++) view.setUint16(at+16+i*2,name.charCodeAt(i));
+    });
+    var record=fields(58,function(view){
+      view.setUint32(8,height);view.setUint32(12,width);view.setUint16(16,4);
+      for(var c=0;c<4;c++){
+        view.setInt16(18+c*6,c===3?-1:c);view.setUint32(20+c*6,pixels+2);
+      }
+      view.setUint32(42,0x3842494d);view.setUint32(46,0x6e6f726d); // 8BIM norm
+      view.setUint8(50,255);if(layer.hidden) view.setUint8(52,2);view.setUint32(54,extra.length);
+    });
+    records.push(record,extra);
+    var rgba=layer.canvas.getContext('2d').getImageData(0,0,width,height).data;
+    var planes=[];writeChannels(planes,rgba,false);
+    planes.forEach(function(plane){channelData.push(new Uint8Array(2),plane);});
+  }
+  var infoLength=2+records.concat(channelData).reduce(function(total,part){return total+part.length;},0);
+  var padding=new Uint8Array(infoLength%2);
+  output.push(header,uint32(8+infoLength+padding.length),uint32(infoLength+padding.length),
+    fields(2,function(view){view.setInt16(0,-layers.length);}),...records,...channelData,padding,uint32(0),new Uint8Array(2));
+  writeChannels(output,mergedCtx.getImageData(0,0,width,height).data,true);
+  return new Blob(output,{type:'image/vnd.adobe.photoshop'});
+}
+function batchLayerSources(cut){
+  var sources=cut.batchLayers, art=window.__ppArt;
+  return sources?.source===cut.art&&cut.art?{
+    people:sources.people&&art?.get(sources.people),background:sources.background&&art?.get(sources.background)
+  }:{};
+}
+function batchLayerDownloads(){
+  var ready=B.cuts.filter(function(c){var s=batchLayerSources(c);return s.people&&s.background;});
+  return '<details class="sv-all"'+(ready.length?' open':'')+'><summary>편집 레이어 다운로드 · '+ready.length+'컷</summary>'+
+    (ready.length?'<div class="filterbar">'+ready.map(function(c){return '<button type="button" class="chip" data-batch-layer-cut="'+Number(c.n)+'" data-format="psd">'+Number(c.n)+'컷 PSD</button><button type="button" class="chip" data-batch-layer-cut="'+Number(c.n)+'" data-format="png">'+Number(c.n)+'컷 PNG 6장</button>';}).join('')+'</div>':
+      '<p class="small">7단계에서 완성컷과 인물만·배경만 격자를 올리면 이곳에 컷별 다운로드가 표시됩니다.</p>')+
+    '<p class="small" data-batch-layer-status role="status"></p></details>';
+}
+async function batchExportLayers(cut){
+  var src=batchLayerSources(cut);
+  var [original,people,background]=await Promise.all([window.__ppArt.get(cut.art),src.people,src.background].map(loadImg));
+  if(!original||!people||!background) throw Error('7단계에서 완성컷과 두 레이어 이미지를 확인해 주세요.');
+  var width=original.width,height=original.height;
+  if(!layerMatchesFrame(people,width,height)||!layerMatchesFrame(background,width,height)) throw Error('레이어와 완성컷의 가로세로 비율이 달라요.');
+  var canvases=[people,background].map(function(image){
+    var canvas=layerCanvas(width,height);canvas.getContext('2d').drawImage(image,0,0,width,height);return canvas;
+  });
+  var actor=canvases[0].getContext('2d').getImageData(0,0,width,height).data;
+  var base=canvases[1].getContext('2d').getImageData(0,0,width,height).data;
+  var mask=Uint8Array.from({length:width*height},function(_,i){return actor[i*4+3]>0?1:0;});
+  var layers=layerSplit(actor,mask,base,width,height,29,null,false);
+  return [
+    {...layers[0],psdName:'Background color'}, {...layers[1],psdName:'Background lines'},
+    {name:'03-배경-원본',psdName:'Background original',canvas:canvases[1],hidden:true},
+    {...layers[2],name:'04-인물-색',psdName:'Character color'}, {...layers[3],name:'05-인물-선',psdName:'Character lines'},
+    {name:'06-인물-원본',psdName:'Character original',canvas:canvases[0],hidden:true}
+  ];
+}
+document.addEventListener('click',async function(event){
+  var button=event.target.closest?.('[data-batch-layer-cut]');
+  if(!button||button.disabled||!B) return;
+  var board=B,cut=board.cuts.find(function(c){return c.n===Number(button.dataset.batchLayerCut);});
+  if(!cut) return;
+  var status=button.closest('details').querySelector('[data-batch-layer-status]'),source=cut.art,parts=cut.batchLayers;
+  button.disabled=true;status.textContent='컷의 편집 레이어를 만드는 중…';
+  try{
+    var layers=await batchExportLayers(cut),psd=button.dataset.format==='psd';
+    var blob=psd?layerPsd(layers):zipArchive(await Promise.all(layers.map(async function(layer){
+      return {name:layer.name+'.png',data:new Uint8Array(await (await layerPng(layer.canvas)).arrayBuffer())};
+    })));
+    if(B!==board||!board.cuts.includes(cut)||cut.art!==source||cut.batchLayers!==parts) throw Error('컷 그림이 변경됐어요. 다시 받아 주세요.');
+    dlFile(new File([blob], '컷-'+cut.n+'-인물-배경.'+(psd?'psd':'zip'), {type:psd?'image/vnd.adobe.photoshop':'application/zip'}));
+    status.textContent=cut.n+'번 컷의 '+(psd?'PSD':'PNG 6장 ZIP')+'을 저장했어요.';
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+});
+function layerSplit(source,selection,filled,width,height,sensitivity,panels,preserve){
+  var boundaryInk=preserve?layerBoundaryInk(source,selection,width,height,panels):null;
+  if(boundaryInk) selection=Uint8Array.from(selection,function(value,i){return value||boundaryInk[i];});
   var names=['01-배경-색','02-배경-선','03-인물-색','04-인물-선'];
   return names.map(function(name,index){
     var actor=index>=2, lines=index%2===1, pixels=actor||!filled?source:filled;
@@ -19581,19 +19697,29 @@ function layerSplit(source,selection,filled,width,height,sensitivity){
       return x>=0&&x<width&&y>=0&&y<height?y*width+x:-1;
     }
     var axes=[[1,0],[0,1],[1,1],[1,-1]];
+    var maxRadius=Math.max(3,Math.min(7,Math.round(Math.min(width,height)/200)));
     for(var i=0;i<selection.length;i++){
-      if(!belongs(i)||luma[i]>190) continue;
-      // A thin dark stroke is darker on both sides. Broad dark fills usually are not.
+      if(actor&&boundaryInk?.[i]){ink[i]=1;continue;}
+      if(!belongs(i)||luma[i]>205) continue;
+      // Read ridges at multiple widths. A continuous silhouette has one bright side just inside the mask.
       for(var axis of axes){
-        var a=neighbor(i,axis[0]*2,axis[1]*2), b=neighbor(i,-axis[0]*2,-axis[1]*2);
-        if(a>=0&&b>=0&&belongs(a)&&belongs(b)&&Math.min(luma[a],luma[b])-luma[i]>sensitivity){ink[i]=1;break;}
+        for(var radius=2;radius<=maxRadius;radius+=radius===2?1:2){
+          var a=neighbor(i,axis[0]*radius,axis[1]*radius), b=neighbor(i,-axis[0]*radius,-axis[1]*radius);
+          var hasA=a>=0&&belongs(a), hasB=b>=0&&belongs(b);
+          var dark=luma[i];
+          if(hasA&&hasB&&Math.min(luma[a],luma[b])-dark>sensitivity ||
+            actor&&hasA!==hasB&&dark<110&&luma[hasA?a:b]-dark>sensitivity*1.35){
+            ink[i]=1;break;
+          }
+        }
+        if(ink[i]) break;
       }
     }
     for(var i=0;i<selection.length;i++){
       if(!belongs(i)||lines&&!ink[i]) continue;
       var sample=i;
       if(!lines&&ink[i]){
-        for(var radius=1;radius<=5&&sample===i;radius++){
+        for(var radius=1;radius<=maxRadius+3&&sample===i;radius++){
           for(var axis of axes){
             for(var sign of [-1,1]){
               var candidate=neighbor(i,axis[0]*radius*sign,axis[1]*radius*sign);
@@ -19609,6 +19735,68 @@ function layerSplit(source,selection,filled,width,height,sensitivity){
     return {name:name,canvas:canvas};
   });
 }
+function layerBoundaryInk(source,selection,width,height,panels){
+  var result=new Uint8Array(selection.length), evidence=new Uint8Array(selection.length);
+  var luma=new Uint8Array(selection.length);
+  for(var i=0;i<luma.length;i++) luma[i]=source[i*4]*.299+source[i*4+1]*.587+source[i*4+2]*.114;
+  var axes=[[1,0],[0,1],[1,1],[1,-1]];
+  panels.forEach(function(panel){
+    var radius=Math.min(4,Math.max(2,Math.round(Math.min(panel.w,panel.h)/220)));
+    var right=panel.x+panel.w,bottom=panel.y+panel.h;
+    function near(i,x,y,dx,dy,distance){
+      var a=x+dx*distance,b=y+dy*distance;
+      return a>=panel.x&&a<right&&b>=panel.y&&b<bottom?i+distance*(dy*width+dx):-1;
+    }
+    for(var y=panel.y+1;y<bottom-1;y++) for(var x=panel.x+1;x<right-1;x++){
+      var i=y*width+x;
+      if(luma[i]>155||source[i*4+3]<128) continue;
+      for(var [dx,dy] of axes){
+        var a=near(i,x,y,dx,dy,radius),b=near(i,x,y,-dx,-dy,radius);
+        if(a<0||b<0||selection[a]===selection[b]) continue;
+        var inside=selection[a]?a:b, outside=selection[a]?b:a;
+        var innerContrast=luma[inside]-luma[i],outerContrast=luma[outside]-luma[i];
+        if((innerContrast>=5&&outerContrast>=13)||(innerContrast>=12&&outerContrast>=6)){
+          evidence[i]=1;break;
+        }
+      }
+    }
+    for(var y=panel.y+1;y<bottom-1;y++) for(var x=panel.x+1;x<right-1;x++){
+      var i=y*width+x;
+      if(!evidence[i]) continue;
+      if(axes.some(function(axis){
+        var a=near(i,x,y,axis[0],axis[1],1),b=near(i,x,y,-axis[0],-axis[1],1);
+        return evidence[a]||evidence[b];
+      })) result[i]=1;
+    }
+  });
+  return result;
+}
+function layerPanelGrid(source,width,height,rows,columns){
+  function boundaries(length,cross,count,vertical){
+    var positions=[0];
+    for(var n=1;n<count;n++){
+      var guess=Math.round(n*length/count),best=guess,score=.72,range=Math.min(14,Math.ceil(length/count*.12));
+      for(var at=guess-range;at<=guess+range;at++){
+        var dark=0,samples=0,step=Math.max(1,Math.floor(cross/180));
+        for(var j=0;j<cross;j+=step){
+          var i=(vertical?j*width+at:at*width+j)*4;
+          if(source[i+3]>127&&Math.max(source[i],source[i+1],source[i+2])<52) dark++;
+          samples++;
+        }
+        var value=dark/samples-Math.abs(guess-at)*.004;
+        if(value>score){best=at;score=value;}
+      }
+      positions.push(best);
+    }
+    return positions.concat(length);
+  }
+  var xs=boundaries(width,height,columns,true),ys=boundaries(height,width,rows,false),panels=[];
+  for(var row=0;row<rows;row++) for(var col=0;col<columns;col++){
+    var x=xs[col],y=ys[row];
+    panels.push({x:x,y:y,w:xs[col+1]-x,h:ys[row+1]-y});
+  }
+  return panels;
+}
 function layerFillPixels(original,result,selection){
   var blended=new Uint8ClampedArray(original);
   for(var i=0;i<selection.length;i++){
@@ -19622,16 +19810,97 @@ function layerFillPixels(original,result,selection){
 function layerMatchesFrame(image,width,height){
   return Math.abs((image.width/image.height)/(width/height)-1)<=.01;
 }
+var layerCvPromise=null;
+function layerOpenCv(){
+  if(layerCvPromise) return layerCvPromise;
+  layerCvPromise=new Promise(function(resolve,reject){
+    var script=document.createElement('script');
+    script.src='./vendor/opencv/opencv-4.13.0.js';
+    script.integrity='sha384-1KM63bsvCUMGwTMpW6JIj5DDmOCgA1sk07hrRbBXue3sNQWU1SCKLiAVdxiRBB8d';
+    script.crossOrigin='anonymous';
+    var timeout=setTimeout(fail,25000);
+    function fail(){clearTimeout(timeout);script.remove();reject(Error('윤곽 도구를 불러오지 못했어요. 다시 시도하거나 붓으로 표시해 주세요.'));}
+    script.onerror=fail;
+    script.onload=function(){
+      // Emscripten returns a thenable that resolves with itself. Wrap it as a plain object.
+      var runtime=window.cv;
+      function ready(cv){
+        clearTimeout(timeout);
+        if(!cv?.grabCut){fail();return;}
+        resolve({cv:cv});
+      }
+      if(typeof runtime?.then==='function') runtime.then(ready,fail);
+      else ready(runtime);
+    };
+    document.head.append(script);
+  }).catch(function(error){layerCvPromise=null;throw error;});
+  return layerCvPromise;
+}
+function layerHints(reply){
+  var obj=JSON.parse(String(reply).trim().replace(/^```(?:json)?\s*|\s*```$/gi,''));
+  if(!Array.isArray(obj.people)) throw Error('인물 위치 응답을 읽지 못했어요.');
+  var validPoint=function(point){return Array.isArray(point)&&point.length===2&&point.every(function(n){return Number.isFinite(n)&&n>=0&&n<=1000;});};
+  return obj.people.slice(0,12).flatMap(function(person){
+    var box=person?.box;
+    if(!Array.isArray(box)||box.length!==4||!validPoint(box.slice(0,2))||!validPoint(box.slice(2))||box[2]-box[0]<12||box[3]-box[1]<12) return [];
+    return [{box:box,inside:Array.isArray(person.inside)?person.inside.filter(validPoint).slice(0,8):[],
+      outside:Array.isArray(person.outside)?person.outside.filter(validPoint).slice(0,8):[]}];
+  });
+}
+function layerGrabCut(cv,frame,hints,marks,current){
+  var width=frame.width,height=frame.height;
+  var rgba=cv.matFromImageData(frame), rgb=new cv.Mat(), labels=new cv.Mat(height,width,cv.CV_8UC1);
+  var bg=new cv.Mat(),fg=new cv.Mat();
+  try{
+    cv.cvtColor(rgba,rgb,cv.COLOR_RGBA2RGB);
+    var data=labels.data;
+    if(current){
+      for(var i=0;i<data.length;i++) data[i]=current[i]?cv.GC_PR_FGD:cv.GC_PR_BGD;
+    }else{
+      data.fill(cv.GC_BGD);
+      hints.forEach(function(hint){
+        var box=hint.box,left=Math.floor(box[0]*width/1000),top=Math.floor(box[1]*height/1000);
+        var right=Math.ceil(box[2]*width/1000),bottom=Math.ceil(box[3]*height/1000);
+        for(var y=top;y<bottom;y++) data.fill(cv.GC_PR_FGD,y*width+left,y*width+right);
+      });
+    }
+    function mark(point,label){
+      var x=Math.round(point[0]*(width-1)/1000),y=Math.round(point[1]*(height-1)/1000);
+      for(var yy=Math.max(0,y-2);yy<=Math.min(height-1,y+2);yy++){
+        for(var xx=Math.max(0,x-2);xx<=Math.min(width-1,x+2);xx++) data[yy*width+xx]=label;
+      }
+    }
+    hints.forEach(function(hint){hint.outside.forEach(function(p){mark(p,cv.GC_BGD);});});
+    hints.forEach(function(hint){hint.inside.forEach(function(p){
+      var b=hint.box;
+      if(p[0]>=b[0]&&p[0]<=b[2]&&p[1]>=b[1]&&p[1]<=b[3]) mark(p,cv.GC_FGD);
+    });});
+    marks.forEach(function(item){mark(item.point,item.foreground?cv.GC_FGD:cv.GC_BGD);});
+    var hasBackground=false,hasForeground=false;
+    for(var j=0;j<data.length;j++){
+      if(frame.data[j*4+3]<128) data[j]=cv.GC_BGD;
+      if(data[j]===cv.GC_BGD||data[j]===cv.GC_PR_BGD) hasBackground=true;
+      else hasForeground=true;
+    }
+    if(!hasBackground||!hasForeground) throw Error('인물과 남길 배경을 함께 표시해 주세요.');
+    cv.grabCut(rgb,labels,new cv.Rect(0,0,0,0),bg,fg,2,cv.GC_INIT_WITH_MASK);
+    return Uint8Array.from(data,function(label){return label===cv.GC_FGD||label===cv.GC_PR_FGD?1:0;});
+  }finally{rgba.delete();rgb.delete();labels.delete();bg.delete();fg.delete();}
+}
 var layerEditor=null;
 async function openLayerEditor(cut,source,trigger){
   if(layerEditor) return;
   var board=B, sourceId=cut.art, dialog=document.createElement('dialog');
   layerEditor=dialog;dialog.className='se-box ct-layer-editor';
   dialog.innerHTML='<div class="se-head"><b id="ct-layer-title">'+cut.n+'번 컷 · 레이어 분리</b><button type="button" class="se-x" data-layer="close" aria-label="닫기">✕</button></div>'+
-    '<p class="small">인물 영역을 칠하거나 그림 AI에서 받은 흑백 마스크를 올리세요.</p>'+
-    '<div class="filterbar"><button class="chip" type="button" data-layer="mask-request">AI 인물 마스크 요청</button><label class="chip sv-up">마스크 올리기<input type="file" accept="image/*" data-layer-file="mask" hidden></label>'+
+    '<p class="small">자동 선택하거나 인물을 사각형으로 둘러싸세요. 분홍색 영역이 인물로 분리돼요.</p>'+
+    '<details><summary>여러 컷이 담긴 이미지</summary><div class="filterbar"><label>행 <input type="number" data-layer-grid="rows" min="1" max="12" value="1"></label><label>열 <input type="number" data-layer-grid="columns" min="1" max="12" value="1"></label><button type="button" class="chip" data-layer="grid">컷 나누기</button><label><input type="checkbox" data-layer-legacy> 기존 축소 방식</label></div><div data-layer-panels></div></details>'+
+    '<div class="filterbar"><button class="chip ct-go" type="button" data-layer="detect" title="처음 사용하면 인물 탐지 모델 약 34MB와 실행 파일을 다운로드해요.">브라우저 AI로 인물 찾기</button><button class="chip" type="button" data-layer="auto">API로 인물 찾기</button><button class="chip" type="button" data-layer="box" aria-pressed="false">사각형 선택</button><button class="chip" type="button" data-layer="fg" aria-pressed="false">인물 추가점</button><button class="chip" type="button" data-layer="bg" aria-pressed="false">배경 빼기점</button></div>'+
+    '<label><input type="checkbox" name="showDetection" checked> AI 인물 박스 표시</label>'+
+    '<div data-layer-people hidden><div class="filterbar" data-layer-include></div><div class="filterbar"><button type="button" class="chip" data-layer="apply-people">선택 인물 분리</button><button type="button" class="chip" data-layer="precise" title="첫 실행에 모델 약 37MB와 실행 파일을 받아요.">정밀 분리 (MobileSAM)</button><label>조정할 인물 <select name="detectedPerson"></select></label><button type="button" class="chip" data-layer="adjust-box">선택한 박스 다시 그리기</button></div></div>'+
+    '<details><summary>기존 흑백 마스크 사용</summary><div class="filterbar"><button class="chip" type="button" data-layer="mask-request">AI 인물 마스크 요청</button><label class="chip sv-up">마스크 올리기<input type="file" accept="image/*" data-layer-file="mask" hidden></label></div></details><div class="filterbar">'+
     '<button type="button" class="chip on" data-layer="paint" aria-pressed="true">붓</button><button type="button" class="chip" data-layer="erase" aria-pressed="false">지우개</button><label>크기 <input type="range" name="brush" min="3" max="120" value="24"></label><button type="button" class="chip" data-layer="undo" disabled>되돌리기</button></div>'+
-    '<div class="filterbar"><label>보기 <select name="view"><option value="mask">인물 영역</option><option value="original">원본</option><option value="combined">네 레이어 합성</option><option value="background">배경만</option></select></label><label>선 분리 강도 <input type="range" name="strength" min="8" max="60" value="22"></label><button type="button" class="chip" data-layer="split">선·색 분리</button></div>'+
+    '<div class="filterbar"><label>보기 <select name="view"><option value="mask">인물 영역 편집</option><option value="people">인물만</option><option value="original">원본</option><option value="combined">레이어 합성</option><option value="background">배경만</option></select></label><label>내부 선화 강도 <input type="range" name="strength" min="8" max="60" value="39"></label><label><input type="checkbox" name="preserve" checked> 외곽선 보존</label><button type="button" class="chip" data-layer="split">선·색 분리</button></div>'+
     '<div class="filterbar"><label>확대 <select name="zoom"><option value="1">화면에 맞춤</option><option value="2">두 배</option></select></label></div>'+
     '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="인물 마스크와 레이어 미리보기"></canvas></div></div>'+
     '<div class="filterbar" data-layer-toggles hidden></div>'+
@@ -19640,15 +19909,193 @@ async function openLayerEditor(cut,source,trigger){
     '<div class="filterbar"><button type="button" class="chip" data-layer="fill-request">AI 배경 채우기 요청</button><label class="chip sv-up">AI 결과 올리기<input type="file" accept="image/*" data-layer-file="fill" hidden></label><button type="button" class="chip" data-layer="clear-fill" disabled>채우기 전으로</button></div></details>'+
     '<details data-layer-request hidden><summary>그림 AI에 보낼 요청</summary><textarea rows="5" readonly aria-label="그림 AI 요청문"></textarea>'+
     '<div class="filterbar" data-layer-files></div><div class="filterbar"><button type="button" class="chip" data-layer="copy">요청문 복사</button><button type="button" class="chip" data-layer="share" hidden>그림·요청 공유</button><button type="button" class="chip" data-layer="open-ai">그림 AI 열기</button></div></details>'+
-    '<button type="button" class="chip ct-go" data-layer="download" disabled>PNG 4장 ZIP 받기</button><p class="small" role="status"></p>';
+    '<div class="filterbar"><button type="button" class="chip ct-go" data-layer="psd" disabled>PSD 받기</button><button type="button" class="chip" data-layer="download" disabled>PNG 4장 ZIP 받기</button></div><p class="small" role="status"></p>';
   dialog.setAttribute('aria-labelledby','ct-layer-title');
   document.body.appendChild(dialog);dialog.showModal();
   var canvas=dialog.querySelector('canvas'), ctx=canvas.getContext('2d'), status=dialog.querySelector('[role=status]');
   var view=dialog.querySelector('[name=view]'), strength=dialog.querySelector('[name=strength]'), brush=dialog.querySelector('[name=brush]');
+  var preserve=dialog.querySelector('[name=preserve]'), panelsBox=dialog.querySelector('[data-layer-panels]');
+  var showDetection=dialog.querySelector('[name=showDetection]'), peopleBox=dialog.querySelector('[data-layer-people]'), detectedPerson=dialog.querySelector('[name=detectedPerson]');
   var toggles=dialog.querySelector('[data-layer-toggles]'), request=dialog.querySelector('[data-layer-request]');
   var buttons=function(name){return dialog.querySelector('[data-layer="'+name+'"]');};
   var original,mask,maskCtx,history=[], originPixels, filled=null, layers=null, last=null, painting=false, erase=false, busy=false, files=[], requestedMask=null, selectionVersion=0;
+  var tool='paint', boxStart=null, boxEnd=null, marks=[];
+  var panels=[], panelIndex=0, detector, stopDetection, adjustDetection=false;
+  var detectedBoxes=new Map(), wholeImage={x:0,y:0,w:0,h:0};
+  var segmenter, cancelSegmentation;
   function active(){return layerEditor===dialog&&dialog.open;}
+  function area(){
+    return dialog.querySelector('[data-layer-legacy]').checked
+      ?wholeImage:panels[panelIndex];
+  }
+  function updatePeople(){
+    var hints=detectedBoxes.get(area())||[];
+    peopleBox.hidden=!hints.length;
+    detectedPerson.replaceChildren(...hints.map(function(hint,index){
+      return new Option('인물 '+(index+1)+(Number.isFinite(hint.score)?' · '+Math.round(hint.score*100)+'%':''),index);
+    }));
+    peopleBox.querySelector('[data-layer-include]').replaceChildren(...hints.map(function(hint,index){
+      var label=document.createElement('label'), checkbox=document.createElement('input');
+      checkbox.type='checkbox';checkbox.checked=!hint.excluded;
+      checkbox.onchange=function(){
+        if(busy){checkbox.checked=!hint.excluded;return;}
+        hint.excluded=!checkbox.checked;
+        status.textContent='분리 버튼을 눌러 선택을 적용하세요.';
+        draw();
+      };
+      label.append(checkbox,' 인물 '+(index+1));return label;
+    }));
+  }
+  function keptPeople(hints){return (hints||[]).filter(function(hint){return !hint.excluded;});}
+  function normalized(point){
+    var p=area();
+    return [clamp((point.x-p.x)/p.w*1000,0,1000),clamp((point.y-p.y)/p.h*1000,0,1000)];
+  }
+  function paintPanels(){
+    panelsBox.replaceChildren();
+    if(panels.length<2) return;
+    panels.forEach(function(_,index){
+      var button=document.createElement('button');
+      button.type='button';button.className='chip';button.dataset.layerPanel=index;
+      button.textContent=(index+1)+'컷';button.setAttribute('aria-pressed',String(index===panelIndex));
+      button.classList.toggle('on',index===panelIndex);panelsBox.append(button);
+    });
+  }
+  function setGrid(){
+    var counts=['rows','columns'].map(function(key){
+      var input=dialog.querySelector('[data-layer-grid="'+key+'"]');
+      return Math.min(12,Math.max(1,Math.round(Number(input.value)||1)));
+    });
+    if(Math.min(canvas.width/counts[1],canvas.height/counts[0])<24) throw Error('컷 하나의 폭과 높이가 24픽셀 이상이어야 해요.');
+    panels=layerPanelGrid(originPixels,canvas.width,canvas.height,counts[0],counts[1]);
+    panelIndex=0;marks=[];detectedBoxes.clear();adjustDetection=false;updatePeople();paintPanels();view.value='mask';
+    if(layers) invalidate();
+    draw();
+    status.textContent=panels.length>1?'컷 '+panels.length+'개를 나눴어요. 번호를 고른 뒤 자동 선택 또는 사각형으로 인물 영역을 지정하세요.':'이미지 전체를 한 컷으로 처리해요.';
+  }
+  async function contour(hints,nextMarks,useCurrent){
+    status.textContent='원본에서 인물 윤곽을 계산하고 있어요.';
+    var {cv}=await layerOpenCv();
+    if(!active()) return;
+    checkSource();
+    var panel=area(), limit=dialog.querySelector('[data-layer-legacy]').checked?640:1100;
+    var scale=Math.min(1,limit/Math.max(panel.w,panel.h));
+    var width=Math.max(1,Math.round(panel.w*scale)),height=Math.max(1,Math.round(panel.h*scale));
+    var small=layerCanvas(width,height), g=small.getContext('2d');
+    g.drawImage(original,panel.x,panel.y,panel.w,panel.h,0,0,width,height);
+    var pixels=g.getImageData(0,0,width,height), current=null;
+    if(useCurrent){
+      g.clearRect(0,0,width,height);g.drawImage(mask,panel.x,panel.y,panel.w,panel.h,0,0,width,height);
+      var raw=g.getImageData(0,0,width,height).data;
+      current=Uint8Array.from({length:width*height},function(_,i){return raw[i*4+3]>=128?1:0;});
+      if(!current.includes(1)) throw Error('사각형이나 자동 선택으로 인물을 먼저 잡아 주세요.');
+    }
+    var result=layerGrabCut(cv,pixels,hints,nextMarks,current);
+    if(!result.includes(1)||!result.includes(0)) throw Error('인물 윤곽을 구분하기 어려워요. 사각형을 다시 그리거나 붓으로 표시해 주세요.');
+    saveContour(panel,result,width,height,nextMarks,'mask');
+    status.textContent='인물 영역을 확인하세요. 필요하면 붓으로 보정한 뒤 선·색 분리를 누르세요.';
+  }
+  function saveContour(panel,result,width,height,nextMarks,preview){
+    var small=layerCanvas(width,height),g=small.getContext('2d');
+    var overlay=g.createImageData(width,height);
+    for(var i=0;i<result.length;i++) if(result[i]) overlay.data.set([230,38,114,255],i*4);
+    g.putImageData(overlay,0,0);
+    remember();marks=nextMarks;maskCtx.clearRect(panel.x,panel.y,panel.w,panel.h);
+    maskCtx.imageSmoothingEnabled=false;maskCtx.drawImage(small,panel.x,panel.y,panel.w,panel.h);maskCtx.imageSmoothingEnabled=true;
+    view.value=preview;maskChanged();
+  }
+  async function separatePeople(precise){
+    var panel=area(), hints=keptPeople(detectedBoxes.get(panel));
+    if(!hints.length) throw Error('남길 인물을 한 명 이상 선택해 주세요.');
+    if(!precise){
+      await contour(hints,[],false);
+      if(active()){
+        view.value='people';draw();
+        status.textContent='선택한 인물 '+hints.length+'명의 실루엣을 확인하세요.';
+      }
+      return;
+    }
+    status.textContent='정밀 분리를 준비하고 있어요. 첫 실행에 모델과 실행 파일을 받아요.';
+    var bitmap=await createImageBitmap(original,panel.x,panel.y,panel.w,panel.h);
+    if(!active()){bitmap.close();return;}
+    var result=await new Promise(function(resolve,reject){
+      try{segmenter=segmenter||new Worker('./layer-mobilesam-worker.js');}
+      catch(error){bitmap.close();reject(error);return;}
+      var timer=setTimeout(function(){fail('정밀 분리 시간이 초과됐어요. 다시 시도해 주세요.');},180000);
+      function cleanup(){clearTimeout(timer);segmenter.onmessage=null;segmenter.onerror=null;cancelSegmentation=null;}
+      function fail(message){cleanup();segmenter.terminate();segmenter=null;reject(Error(message));}
+      cancelSegmentation=function(){fail('정밀 분리를 취소했어요.');};
+      segmenter.onerror=function(){fail('정밀 분리 도구를 열지 못했어요.');};
+      segmenter.onmessage=function(event){
+        var data=event.data;
+        if(data.stage){status.textContent='선택한 인물의 경계를 계산하고 있어요.';return;}
+        if(data.error){console.warn('MobileSAM:',data.error);fail('정밀 분리에 실패했어요. 연결 상태를 확인하고 다시 시도해 주세요.');return;}
+        cleanup();resolve(data);
+      };
+      try{segmenter.postMessage({bitmap:bitmap,boxes:hints.map(function(hint){return hint.box;})},[bitmap]);}
+      catch(error){bitmap.close();fail(error.message);}
+    });
+    if(!active()) return;
+    checkSource();
+    if(!result.mask.includes(1)) throw Error('선택한 인물의 경계를 찾지 못했어요. 박스를 조정해 주세요.');
+    saveContour(panel,result.mask,result.width,result.height,[],'people');
+    status.textContent='정밀 분리를 적용했어요. 인물 실루엣을 확인하세요.';
+  }
+  async function locatePeople(){
+    if(!aiReady()) throw Error('자동 선택은 AI 연결에서 이미지 분석용 API를 설정해 주세요. 사각형 선택은 API 없이 쓸 수 있어요.');
+    var panel=area(), ratio=Math.min(1,1024/Math.max(panel.w,panel.h)), ref=layerCanvas(Math.max(1,Math.round(panel.w*ratio)),Math.max(1,Math.round(panel.h*ratio)));
+    var g=ref.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,ref.width,ref.height);g.drawImage(original,panel.x,panel.y,panel.w,panel.h,0,0,ref.width,ref.height);
+    status.textContent='그림에서 인물 위치를 찾고 있어요.';
+    var reply=await aiAsk('웹툰 컷에서 인물의 보이는 부분을 찾는다. JSON만 답한다.',
+      '좌상단 (0,0), 우하단 (1000,1000) 좌표. 각 인물의 머리카락, 손, 옷 등 보이는 범위를 포함해 여유 있는 box [왼쪽,위,오른쪽,아래]를 준다. inside는 머리, 몸통, 팔 등 인물 안쪽의 서로 떨어진 점 3~6개. outside는 사각형 안에서 확실한 배경 점 0~4개. 다른 인물 위, 말풍선, 바닥 그림자는 안쪽 점에서 제외. 인물이 없으면 people 빈 배열. 형식 {"people":[{"box":[110,80,760,900],"inside":[[300,120],[400,500]],"outside":[[145,200]]}]}',
+      2400,{json:true,temperature:.1,images:[{mime:'image/jpeg',data:ref.toDataURL('image/jpeg',.86).split(',')[1]}]});
+    if(!active()) return;
+    checkSource();
+    if(aiIsErr(reply)) throw Error(String(reply));
+    var hints;
+    try{hints=layerHints(reply);}catch(e){throw Error('인물 위치를 읽지 못했어요. 다시 시도하거나 사각형으로 선택해 주세요.');}
+    if(!hints.length) throw Error('인물 위치를 찾지 못했어요. 사각형으로 범위를 잡아 주세요.');
+    detectedBoxes.set(panel,hints);updatePeople();
+    view.value='mask';draw();
+    await contour(hints,[],false);
+  }
+  async function detectPeople(){
+    if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap) throw Error('이 브라우저에서는 사각형 선택이나 API 인물 찾기를 사용해 주세요.');
+    var panel=area();
+    status.textContent=detector?'이 컷에서 인물 위치를 찾고 있어요.':'브라우저 AI를 준비하고 있어요. 첫 실행에 모델 약 34MB와 실행 파일을 받아요.';
+    var bitmap=await createImageBitmap(original,panel.x,panel.y,panel.w,panel.h);
+    if(!active()){bitmap.close();return;}
+    var hints=await new Promise(function(resolve,reject){
+      try{detector=detector||new Worker('./layer-character-worker.js');}
+      catch(error){bitmap.close();reject(error);return;}
+      var timer=setTimeout(function(){fail('모델을 불러오는 데 시간이 너무 오래 걸려요. 다시 시도해 주세요.');},120000);
+      function cleanup(){
+        clearTimeout(timer);detector.onmessage=null;detector.onerror=null;stopDetection=null;
+      }
+      function fail(message){
+        cleanup();detector.terminate();detector=null;reject(Error(message));
+      }
+      stopDetection=function(){fail('인물 찾기를 취소했어요.');};
+      detector.onerror=function(){fail('브라우저 AI를 열지 못했어요. 사각형 선택이나 API 인물 찾기를 쓸 수 있어요.');};
+      detector.onmessage=function(event){
+        var result=event.data;
+        if(result.stage){status.textContent='이 컷에서 인물 위치를 찾고 있어요.';return;}
+        if(result.error){console.warn('Character detector:',result.error);fail('브라우저 AI 실행에 실패했어요. 다시 시도하거나 사각형으로 선택해 주세요.');return;}
+        cleanup();resolve(result.people);
+      };
+      try{detector.postMessage({bitmap:bitmap},[bitmap]);}
+      catch(error){bitmap.close();fail(error.message);}
+    });
+    if(!active()) return;
+    if(!hints.length) throw Error('인물을 찾지 못했어요. 사각형으로 범위를 잡아 주세요.');
+    detectedBoxes.set(panel,hints);updatePeople();
+    view.value='mask';draw();
+    await contour(hints,[],false);
+    if(active()){
+      view.value='people';draw();
+      status.textContent='인물 후보 '+hints.length+'곳을 찾았어요. 실루엣을 확인한 뒤 필요한 부분을 편집하거나 선·색을 분리하세요.';
+    }
+  }
   function checkSource(){
     if(B!==board||!B.cuts.includes(cut)||cut.art!==sourceId) throw Error('컷 그림이 바뀌었어요. 레이어 분리를 다시 열어 주세요.');
   }
@@ -19661,9 +20108,38 @@ async function openLayerEditor(cut,source,trigger){
     if(!original||!active()) return;
     var width=canvas.width,height=canvas.height;
     ctx.clearRect(0,0,width,height);
+    if(view.value==='people'){
+      ctx.drawImage(original,0,0);
+      ctx.save();ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);ctx.restore();
+      return;
+    }
     if(view.value==='mask'||view.value==='original'||!layers){
       ctx.drawImage(original,0,0);
-      if(view.value==='mask'){ctx.globalAlpha=.4;ctx.drawImage(mask,0,0);ctx.globalAlpha=1;}
+      if(view.value==='mask'){ctx.globalAlpha=.4;ctx.drawImage(mask,0,0);ctx.globalAlpha=1;
+        if(boxStart&&boxEnd){ctx.strokeStyle='#e62672';ctx.lineWidth=Math.max(2,width/300);ctx.strokeRect(boxStart.x,boxStart.y,boxEnd.x-boxStart.x,boxEnd.y-boxStart.y);}
+      }
+      if(panels.length>1&&!dialog.querySelector('[data-layer-legacy]').checked){
+        ctx.lineWidth=Math.max(2,width/400);
+        panels.forEach(function(panel,index){
+          ctx.strokeStyle=index===panelIndex?'#53e4ff':'#ffffff90';
+          ctx.strokeRect(panel.x+1,panel.y+1,panel.w-2,panel.h-2);
+        });
+      }
+      if(showDetection.checked){
+        var panel=area(), hints=detectedBoxes.get(panel)||[];
+        ctx.save();
+        ctx.lineWidth=Math.max(1.5,width/430);
+        hints.forEach(function(hint,index){
+          var b=hint.box,x=panel.x+b[0]*panel.w/1000,y=panel.y+b[1]*panel.h/1000;
+          ctx.strokeStyle=hint.excluded?'#90939a':index===Number(detectedPerson.value)?'#fbbe29':'#46e09b';
+          ctx.strokeRect(x,y,(b[2]-b[0])*panel.w/1000,(b[3]-b[1])*panel.h/1000);
+          ctx.font='bold '+Math.max(12,Math.round(width/58))+'px sans-serif';
+          ctx.lineWidth=3;ctx.strokeStyle='#222';ctx.fillStyle='#fff';
+          ctx.strokeText(String(index+1),x+3,y+14);ctx.fillText(String(index+1),x+3,y+14);
+          ctx.lineWidth=Math.max(1.5,width/430);
+        });
+        ctx.restore();
+      }
       return;
     }
     var flags=toggles.querySelectorAll('input');
@@ -19678,7 +20154,7 @@ async function openLayerEditor(cut,source,trigger){
   }
   function invalidate(){
     layers=null;toggles.hidden=true;toggles.replaceChildren();
-    buttons('download').disabled=true;
+    buttons('download').disabled=true;buttons('psd').disabled=true;
     if(view.value==='combined'||view.value==='background') view.value='mask';
   }
   function maskChanged(){
@@ -19691,11 +20167,11 @@ async function openLayerEditor(cut,source,trigger){
   function split(){
     var bits=selection();
     if(!bits.includes(1)||!bits.includes(0)) throw Error('인물 영역과 배경 영역을 구분해 주세요.');
-    layers=layerSplit(originPixels,bits,filled,canvas.width,canvas.height,68-Number(strength.value));
+    layers=layerSplit(originPixels,bits,filled,canvas.width,canvas.height,68-Number(strength.value),panels,preserve.checked);
     toggles.innerHTML=layers.map(function(layer){
       return '<label><input type="checkbox" checked> '+layer.name.slice(3).replace('-',' ')+'</label>';
     }).join('');
-    toggles.hidden=false;buttons('download').disabled=false;view.value='combined';draw();
+    toggles.hidden=false;buttons('download').disabled=false;buttons('psd').disabled=false;view.value='combined';draw();
     status.textContent='합성과 배경을 비교하고, 체크를 꺼서 각 레이어를 확인하세요.';
   }
   function point(event){
@@ -19711,13 +20187,49 @@ async function openLayerEditor(cut,source,trigger){
   }
   canvas.onpointerdown=function(event){
     if(!original||busy||painting||view.value!=='mask'||event.button!==0) return;
-    remember();maskChanged();painting=true;last=point(event);canvas.setPointerCapture(event.pointerId);stroke(last,last);
+    var start=point(event);
+    if(tool==='fg'||tool==='bg'||tool==='box'){
+      var panel=area();
+      if(start.x<panel.x||start.x>=panel.x+panel.w||start.y<panel.y||start.y>=panel.y+panel.h){
+        status.textContent='선택한 컷 안에서 시작하세요.';
+        return;
+      }
+    }
+    if(tool==='fg'||tool==='bg'){
+      var next=marks.concat({point:normalized(start),foreground:tool==='fg'}).slice(-32);
+      return run(function(){return contour([],next,true);});
+    }
+    if(tool==='box'){
+      boxStart=boxEnd=start;canvas.setPointerCapture(event.pointerId);draw();return;
+    }
+    remember();marks=[];maskChanged();painting=true;last=start;canvas.setPointerCapture(event.pointerId);stroke(last,last);
   };
   canvas.onpointermove=function(event){
-    if(!painting||!canvas.hasPointerCapture(event.pointerId)) return;
+    if(!canvas.hasPointerCapture(event.pointerId)) return;
+    if(boxStart){boxEnd=point(event);draw();return;}
+    if(!painting) return;
     var next=point(event);stroke(last,next);last=next;
   };
-  canvas.onlostpointercapture=function(){painting=false;last=null;};
+  canvas.onpointerup=function(){
+    if(!boxStart||!boxEnd) return;
+    var a=normalized(boxStart), b=normalized(boxEnd);
+    boxStart=boxEnd=null;draw();
+    var box=[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[0],b[0]),Math.max(a[1],b[1])];
+    if(box[2]-box[0]<12||box[3]-box[1]<12){status.textContent='인물을 포함하는 사각형을 드래그해 주세요.';return;}
+    var hint={box:box,inside:[],outside:[]};
+    if(adjustDetection){
+      var panel=area(), index=Number(detectedPerson.value), hints=detectedBoxes.get(panel).slice();
+      hints[index]={...hint,excluded:hints[index].excluded};
+      return run(async function(){
+        var kept=keptPeople(hints);
+        if(kept.length) await contour(kept,[],false);
+        if(!active()) return;
+        detectedBoxes.set(panel,hints);updatePeople();detectedPerson.value=String(index);draw();
+      });
+    }
+    run(function(){return contour([hint],[],false);});
+  };
+  canvas.onlostpointercapture=function(){painting=false;last=null;boxStart=boxEnd=null;draw();};
   var zoom=dialog.querySelector('[name=zoom]'), scroll=dialog.querySelector('.ct-layer-canvas-scroll');
   function resizeZoom(){
     scroll.dataset.zoom='1';canvas.style.width='';
@@ -19726,9 +20238,16 @@ async function openLayerEditor(cut,source,trigger){
   zoom.onchange=resizeZoom;
   view.onchange=draw;toggles.onchange=draw;
   strength.onchange=function(){if(layers) run(split);};
+  preserve.onchange=function(){if(layers) run(split);};
+  showDetection.onchange=detectedPerson.onchange=draw;
+  dialog.querySelector('[data-layer-legacy]').onchange=function(event){
+    if(busy){event.target.checked=!event.target.checked;return;}
+    marks=[];adjustDetection=false;updatePeople();draw();
+  };
   function setTool(next){
-    erase=next==='erase';view.value='mask';
-    ['paint','erase'].forEach(function(name){
+    adjustDetection=false;
+    tool=next;erase=next==='erase';view.value='mask';
+    ['paint','erase','box','fg','bg'].forEach(function(name){
       buttons(name).setAttribute('aria-pressed',String(name===next));buttons(name).classList.toggle('on',name===next);
     });
     draw();
@@ -19789,15 +20308,38 @@ async function openLayerEditor(cut,source,trigger){
     });
   }
   dialog.onclick=function(event){
+    var panelButton=event.target.closest('[data-layer-panel]');
+    if(panelButton&&!busy){
+      panelIndex=Number(panelButton.dataset.layerPanel);marks=[];adjustDetection=false;updatePeople();view.value='mask';paintPanels();draw();
+      status.textContent=(panelIndex+1)+'컷을 선택했어요.';
+      panelsBox.children[panelIndex]?.focus();
+      return;
+    }
     var button=event.target.closest('[data-layer]');if(!button) return;
     switch(button.dataset.layer){
+      case 'grid': return run(setGrid);
+      case 'adjust-box':
+        if(busy||peopleBox.hidden) return;
+        setTool('box');adjustDetection=true;
+        status.textContent='선택한 인물 전체가 들어가도록 새 사각형을 그리세요.';
+        return;
+      case 'detect': return run(detectPeople);
+      case 'apply-people': return run(function(){return separatePeople(false);});
+      case 'precise': return run(function(){return separatePeople(true);});
       case 'close': dialog.close();return;
-      case 'paint': case 'erase': setTool(button.dataset.layer);return;
-      case 'undo': if(!busy&&history.length){maskCtx.putImageData(history.pop(),0,0);button.disabled=!history.length;maskChanged();} return;
+      case 'auto': return run(locatePeople);
+      case 'paint': case 'erase': case 'box': case 'fg': case 'bg': setTool(button.dataset.layer);return;
+      case 'undo': if(!busy&&history.length){maskCtx.putImageData(history.pop(),0,0);marks=[];button.disabled=!history.length;maskChanged();} return;
       case 'split': return run(split);
       case 'mask-request': return run(function(){return prepare('mask');});
       case 'fill-request': return run(function(){return prepare('fill');});
       case 'clear-fill': if(!busy){filled=null;button.disabled=true;run(split);} return;
+      case 'psd': return run(function(){
+        if(!layers) return;
+        var psd=layerPsd(layers);
+        dlFile(new File([psd],'컷-'+cut.n+'-레이어.psd',{type:psd.type}));
+        status.textContent='PSD를 저장했어요. 클립 스튜디오에서 인물 선·색과 배경 선·색을 각각 열 수 있어요.';
+      });
       case 'download': return run(outputZip);
       case 'copy': {
         var text=request.querySelector('textarea');
@@ -19832,7 +20374,7 @@ async function openLayerEditor(cut,source,trigger){
             result.data.set([230,38,114,marked?255:0],i);
           }
           if(!white||white===canvas.width*canvas.height) throw Error('흰 인물과 검은 배경이 구분된 마스크를 올려 주세요.');
-          remember();maskCtx.putImageData(result,0,0);view.value='mask';maskChanged();status.textContent='인물 영역을 불러왔어요. 붓으로 경계를 다듬을 수 있어요.';
+          remember();marks=[];maskCtx.putImageData(result,0,0);view.value='mask';maskChanged();status.textContent='인물 영역을 불러왔어요. 붓으로 경계를 다듬을 수 있어요.';
           return;
         }
         if(!requestedMask||requestedMask.version!==selectionVersion) throw Error('현재 인물 영역으로 배경 채우기 요청부터 만들어 주세요.');
@@ -19842,7 +20384,11 @@ async function openLayerEditor(cut,source,trigger){
       });
     };
   });
-  dialog.addEventListener('close',function(){layerEditor=null;dialog.remove();if(trigger?.isConnected) trigger.focus();},{once:true});
+  dialog.addEventListener('close',function(){
+    stopDetection?.();detector?.terminate();detector=null;
+    cancelSegmentation?.();segmenter?.terminate();segmenter=null;
+    layerEditor=null;dialog.remove();if(trigger?.isConnected) trigger.focus();
+  },{once:true});
   try{
     var image=await loadImg(source);
     if(!active()) return;
@@ -19853,7 +20399,9 @@ async function openLayerEditor(cut,source,trigger){
     var originalCtx=original.getContext('2d');originalCtx.drawImage(image,0,0);
     originPixels=originalCtx.getImageData(0,0,image.width,image.height).data;
     canvas.width=image.width;canvas.height=image.height;
+    wholeImage={x:0,y:0,w:image.width,h:image.height};
     mask=layerCanvas(image.width,image.height);maskCtx=mask.getContext('2d');
+    panels=layerPanelGrid(originPixels,image.width,image.height,1,1);
     resizeZoom();draw();
   }catch(error){if(active()) status.textContent=error.message;}
 }
@@ -24676,8 +25224,25 @@ function renderBatch(){
       if(batchBusy||batchImageModal){feedback.textContent='진행 중인 작업이 끝나면 다시 눌러 주세요.';return;}
       input.click();
     });
-    input.addEventListener('change',function(){batchUpload(input,cuts,oldLayout,feedback);});
-    controls.append(pick,input,feedback);
+    input.addEventListener('change',function(){
+      var file=input.files[0];input.value='';
+      batchUpload(file,cuts,oldLayout,feedback);
+    });
+    controls.append(pick,input);
+    ['people','background'].forEach(function(kind){
+      var label=document.createElement('label'), file=document.createElement('input');
+      label.className='chip sv-up';label.textContent=kind==='people'?'인물만 격자 올리기':'배경만 격자 올리기';
+      file.type='file';file.accept=input.accept;file.hidden=true;label.append(file);controls.append(label);
+      file.addEventListener('change',function(){var selected=file.files[0];file.value='';batchUpload(selected,cuts,oldLayout,feedback,kind);});
+    });
+    var targets=oldLayout?layout.ids.map(function(id){return batchTileTarget(board,id);}):cuts;
+    var counts=targets.reduce(function(count,cut){
+      var s=cut?batchLayerSources(cut):{};
+      return [count[0]+!!s.people,count[1]+!!s.background];
+    },[0,0]);
+    var coverage=document.createElement('small');
+    coverage.textContent='인물 '+counts[0]+'/'+numbers.length+' · 배경 '+counts[1]+'/'+numbers.length;
+    controls.append(coverage,feedback);
     row.append(title,controls);
     if(!oldLayout) row.append(gptVisualEditor(board,cuts));
     list.appendChild(row);
@@ -24708,13 +25273,15 @@ function batchPrompt(cuts,layout){
   return '첨부 이미지에서 이 묶음의 제목이 붙은 '+(imported?'컷 참고':'3D 콘티')+' 격자를 찾아 컷마다 같은 구도를 유지하세요. '+
     (imported?'손그림으로 보정한 칸은 덧그린 인물의 위치·자세·표정을 우선하세요. ':'')+
     (cuts.some(function(c){return c.gptVisualDirection;})?'지정 장면이 있는 컷은 그 설명에 맞춰 그리세요. ':'')+
-    '3D 참고 칸에서 카메라 구도와 인물·소품 배치를 따르세요. 캐릭터 시트는 얼굴과 의상, 장면별 배경 시트는 공간 디자인과 색감·재질의 기준입니다.\n'+
+    '3D 참고 칸에서 카메라 구도와 인물·소품 배치를 따르세요. 캐릭터 시트는 얼굴과 의상, 장면별 배경 시트는 공간 디자인과 재질·조명의 기준입니다.\n'+
+    '인물과 배경의 색, 재질, 조명은 참고 시트를 따르고 인물의 윤곽을 또렷하게 그리세요.\n'+
     '정확히 '+layout.cols+'열 × '+layout.rows+'행을 위에서 아래로, 각 줄은 왼쪽에서 오른쪽으로 채우세요. '+
-    '각 칸은 4:3, 전체 비율은 '+(layout.cols*4)+':'+(layout.rows*3)+'. 칸 사이와 바깥 여백, 테두리, 숫자, 글자, 말풍선 없이 한 장으로 출력하세요.\n'+
+    '각 칸은 4:3, 전체 비율은 '+(layout.cols*4)+':'+(layout.rows*3)+'. 칸 사이와 바깥 여백, 테두리, 숫자, 글자, 말풍선 없이 출력하세요.\n'+
+    '이 묶음은 서로 위치가 정확히 맞는 격자 이미지 파일 3장으로 반환하세요. ① 컬러 완성컷. ② ①에서 인물과 손에 든 소품만 남긴 알파 투명 PNG. ③ ①에서 인물과 손에 든 소품을 지우고 가렸던 공간만 자연스럽게 메운 컬러 배경. ②와 ③은 ①을 바탕으로 편집하고 세 파일의 캔버스 크기, 칸 순서, 카메라, 위치, 스케일을 같게 유지하세요. 세 격자를 한 파일에 합치지 마세요. 한 번에 한 장만 반환할 수 있으면 ①부터 출력하고, 이어서 ②와 ③을 차례대로 반환하세요.\n'+
     (cuts.length<layout.cols*layout.rows?'마지막 남는 칸은 비워 두세요.\n':'')+
     cuts.map(function(c,i){
       var legend=(c.imagePoseLegend||[]).map(function(entry){return entry.color+' = '+entry.name;}).join(', ');
-      if(c.imagePoseArt) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 덧그린 선의 인물 배치와 자세를 우선 적용하고, 얼굴에 표현된 표정과 시선도 반영하세요. '+(c.imagePose3d?'첨부의 3D 배경은 카메라와 공간 배치 기준입니다. 색감·재질·조명은 장면 배경 콘셉트를 따르세요. ':'')+''+(legend?'선 색상은 인물 식별용이며 완성 그림의 의상 색상으로 사용하지 마세요. '+legend+'. ':'')+[cutBgLine(c,sceneOfCut(c.n)).trim(),c.scr,c.line,c.nar,c.gptVisualDirection].filter(Boolean).join(' / ');
+      if(c.imagePoseArt) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 덧그린 선의 인물 배치와 자세를 우선 적용하고, 얼굴에 표현된 표정과 시선도 반영하세요. '+(c.imagePose3d?'첨부의 3D 배경은 카메라와 공간 배치 기준입니다. 색·재질·조명은 장면 배경 콘셉트를 따르세요. ':'')+''+(legend?'선 색상은 인물 식별용이며 완성 그림의 의상 색상으로 사용하지 마세요. '+legend+'. ':'')+[cutBgLine(c,sceneOfCut(c.n)).trim(),c.scr,c.line,c.nar,c.gptVisualDirection].filter(Boolean).join(' / ');
       if(c.gptVisualDirection) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 지정 장면 — '+c.gptVisualDirection+' / 인물 '+flowNames(c).join(', ');
       return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+[c.scr,compText(c),cutBgLine(c,sceneOfCut(c.n)).trim(),'인물 '+flowNames(c).join(', '),
         '표정 '+flowNames(c).map(function(n){return n+' '+cmp75Emotion(c,n);}).join(', '),
@@ -25032,9 +25599,11 @@ batchPanel.addEventListener('click',async function(e){
       await batchBrowserSend(batchPackage,batchCopyPrompt(batchPackage.prompt),false);
     }else if(action==='apply' && batchPreview?.board===board){
       var result=batchPreview, targets=batchTargets(board,result.layout);
+      if(result.kind&&targets.some(function(c,i){return c.art!==result.sources[i];})) throw Error('완성컷이 변경됐어요. 레이어 격자를 다시 올려 주세요.');
       batchStatus.textContent='분할한 그림을 원본 컷에 저장 중입니다…';
-      await saveBatchArt(board,targets,result.parts);
+      await saveBatchArt(board,targets,result.parts,result.kind);
       batchClearPreview();renderBatchImages();
+      renderBatch();renderS8();
       batchStatus.textContent=targets.length+'컷에 그림을 적용했습니다. 8단계에서도 사용할 수 있습니다.';
     }
   }catch(err){batchStatus.textContent=err.message;}
@@ -25067,8 +25636,7 @@ function batchDataURL(blob){
     reader.readAsDataURL(blob);
   });
 }
-async function batchUpload(input,cuts,previous,feedback){
-  var file=input.files[0]; input.value='';
+async function batchUpload(file,cuts,previous,feedback,kind){
   if(!file||!B) return;
   if(batchBusy||batchImageModal){feedback.textContent='진행 중인 작업이 끝나면 파일을 다시 선택해 주세요.';return;}
   var board=B;
@@ -25080,27 +25648,35 @@ async function batchUpload(input,cuts,previous,feedback){
     if(cuts?.some(function(c){return !board.cuts.includes(c);})) throw Error('콘티 컷이 변경되었습니다.');
     batchEnsureCutIds(board);
     var layout=previous||batchResultLayout(board,cuts), targets=batchTargets(board,layout);
+    var sources=kind?targets.map(function(c){return c.art;}):null;
+    if(kind&&targets.some(function(c){return !c.art||!window.__ppArt?.get(c.art);})) throw Error('먼저 이 묶음의 완성컷 격자를 올리고 적용해 주세요.');
     url=URL.createObjectURL(file);
     var im=await loadImg(url);
     if(!im) im=await loadImg(await batchDataURL(file));
     if(!im) throw Error('이미지를 열지 못했습니다. GPT에서 저장한 PNG나 JPG를 선택해 주세요.');
-    var w=im.width/layout.cols, h=im.height/layout.rows, parts=[];
+    var w=im.width/layout.cols, h=im.height/layout.rows, parts=[], hasTransparency=false;
     for(var i=0;i<targets.length;i++){
       if(B!==board||window.__stale) throw Error('프로젝트가 변경되었습니다.');
       feedback.textContent='컷 분할 중 · '+(i+1)+'/'+targets.length;
       var canvas=gridCellCanvas(im,layout,i);
+      if(kind==='people'&&!hasTransparency){
+        var alpha=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        for(var j=3;j<alpha.length;j+=4) if(alpha[j]===0){hasTransparency=true;break;}
+      }
       var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});
       canvas.width=0;canvas.height=0;
       if(!blob) throw Error('컷 이미지를 만들지 못했습니다. 이미지 크기를 줄인 뒤 다시 올려 주세요.');
       parts.push(await batchDataURL(blob));
     }
+    if(kind==='people'&&!hasTransparency) throw Error('인물 격자에 투명 배경이 없어요. 알파 투명 PNG로 다시 올려 주세요.');
     if(B!==board||window.__stale) throw Error('프로젝트가 변경되었습니다.');
     batchTargets(board,layout);
-    batchPreview={board:board,layout:layout,parts:parts};
+    batchPreview={board:board,layout:layout,parts:parts,kind:kind,sources:sources};
     renderBatchImages();
-    document.getElementById('ct-batch-apply').hidden=false;
+    var apply=document.getElementById('ct-batch-apply');apply.hidden=false;
+    apply.textContent=kind?(kind==='people'?'분할한 인물 적용':'분할한 배경 적용'):'분할한 그림을 원본 컷에 적용';
     feedback.textContent=targets.length+'컷 분할 완료';
-    batchStatus.textContent=batchTitle(layout.numbers)+' · '+(Math.abs(w/h-4/3)>.04?'요청한 비율과 다릅니다. ':'')+'미리보기를 확인하고 「분할한 그림을 원본 컷에 적용」을 누르세요.';
+    batchStatus.textContent=batchTitle(layout.numbers)+' · '+(Math.abs(w/h-4/3)>.04?'요청한 비율과 다릅니다. ':'')+'미리보기를 확인하고 「'+apply.textContent+'」을 누르세요.';
     if(CSTEP===7) batchStatus.scrollIntoView({block:'start'});
   }catch(err){feedback.textContent=err.message;batchStatus.textContent=err.message;}
   finally{batchBusy=false;if(url) URL.revokeObjectURL(url);}
@@ -26248,25 +26824,29 @@ function renderBatchImages(){
     img.src=tile.source; img.alt=''; img.loading='lazy'; label.textContent=tile.label;
     button.className='chip'; button.type='button'; button.textContent='이미지 편집';
     button.setAttribute('aria-label',tile.label+' 이미지 편집');
-    button.disabled=!tile.cut;
+    button.hidden=!!result?.kind;button.disabled=!tile.cut;
     button.addEventListener('click',function(){openBatchImage(tile.id,tile.source,result,button);});
     card.append(img,label,button);
     host.appendChild(card);
   });
 }
-async function saveBatchArt(board,targets,images){
+async function saveBatchArt(board,targets,images,kind){
   var art=window.__ppArt;
   if(!art?.ok()) throw Error('이미지 저장소를 열 수 없습니다.');
-  var old=targets.map(function(c){return {cut:c,id:c.batchId,art:c.art};});
+  var old=targets.map(function(c){return {cut:c,id:c.batchId,art:c.art,layers:c.batchLayers};});
   var ids=[], updates=new Map(), next;
   try{
     for(var image of images){
       var id='batch_'+recId();await art.put(id,image,true);ids.push(id);
     }
     if(B!==board || window.__stale || old.some(function(item){
-      return (item.id?batchTileTarget(board,item.id)!==item.cut:board.cuts.indexOf(item.cut)<0) || item.cut.art!==item.art;
+      return (item.id?batchTileTarget(board,item.id)!==item.cut:board.cuts.indexOf(item.cut)<0) || item.cut.art!==item.art || item.cut.batchLayers!==item.layers;
     })) throw Error('원본 컷이 변경되었습니다. 현재 그림을 다시 열어 주세요.');
-    targets.forEach(function(c,i){updates.set(c,{art:ids[i],batchArt:ids[i],key:1});});
+    targets.forEach(function(c,i){
+      if(!kind){updates.set(c,{art:ids[i],batchArt:ids[i],key:1});return;}
+      var layers=c.batchLayers?.source===c.art?c.batchLayers:{source:c.art};
+      updates.set(c,{batchLayers:{...layers,[kind]:ids[i]}});
+    });
     next={...board,at:Date.now(),cuts:board.cuts.map(function(c){return updates.has(c)?{...c,...updates.get(c)}:c;})};
     delete next.exported;
     try{localStorage.setItem('contiBoard',JSON.stringify(next));}
