@@ -2958,7 +2958,7 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 
 <!-- [[MOD:seqwork]] 순서대로만화작업 (2026-11-29): 장르 → 아이디어 → 캐릭터 → 이야기 → 연재 → 화 작업 → 콘티로 넘겨 그리기. 그림은 아래 스크립트 seqwork 모듈이 sq-root에 그린다 -->
 <section class="blk" id="seqwork">
-  <h2 class="big">순서대로만화작업</h2>
+  <h2 class="big">장편 만화 작업</h2>
   <p class="lede">만화를 그리는 순서대로 한 단계씩. 작가가 적고, AI가 사전을 참고해 제안하고, 작가가 고른다. 그리기 단계는 콘티 구성기로 넘겨서 한다.</p>
   <div id="sq-root"></div>
 </section>
@@ -2982,20 +2982,23 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
     #autocomic :focus-visible{outline:2px solid var(--note);outline-offset:2px}
     @media(max-width:650px){#autocomic .auto-desk{grid-template-columns:1fr}}
   </style>
-  <h2 class="big">자동 만화</h2>
+  <h2 class="big">단편 만화 작업</h2>
   <div class="auto-desk">
     <form id="ct-auto-form" class="auto-compose">
       <label for="ct-auto-idea"><b>만화 아이디어</b></label>
-      <textarea id="ct-auto-idea" rows="6" maxlength="6000" placeholder="예: 폐점 직전의 마법 서점에 내일의 일기가 배달된다. 점원은 일기의 주인을 찾아야 한다." required></textarea>
+      <textarea id="ct-auto-idea" rows="6" maxlength="6000" placeholder="예: 폐점 직전의 마법 서점에 내일의 일기가 배달된다. 점원은 일기의 주인을 찾아야 한다."></textarea>
+      <div class="filterbar"><button type="button" class="chip" id="ct-auto-plan">구성안 만들기</button><span class="small" id="ct-auto-plan-status" role="status"></span></div>
+      <div id="ct-auto-plan-output"></div>
       <div class="auto-actions">
         <label>컷 수 <input id="ct-auto-count" type="number" min="4" max="20" value="12" required></label>
-        <button type="submit" class="chip auto-primary" id="ct-auto-comic">콘티 초안 만들기</button>
+        <button type="submit" class="chip auto-primary" id="ct-auto-comic">줄거리 쓰기</button>
       </div>
       <p role="status" id="ct-auto-comic-status"></p>
+      <div id="ct-auto-writing"></div>
     </form>
     <div>
       <h3>작업 이어가기</h3>
-      <label class="auto-project" id="ct-auto-project-label" hidden>자동 만화 프로젝트 <select id="ct-auto-project"></select></label>
+      <label class="auto-project" id="ct-auto-project-label" hidden>단편 프로젝트 <select id="ct-auto-project"></select></label>
       <p id="ct-auto-empty" class="small">아이디어로 초안을 만들면 콘티 확인부터 완성본 저장까지 이어갈 수 있어요.</p>
       <ol class="auto-flow" id="ct-auto-flow" hidden></ol>
     </div>
@@ -3113,10 +3116,10 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   <div class="ct-text-work">
   <label class="small ct-lab" for="ct-story">대강 적어도 된다. 줄거리·웹소설·컷별 콘티 무엇이든 된다.</label>
   <textarea id="ct-story" rows="9" placeholder="예) 서윤은 졸업식 날 옥상에서 도현에게 고백하려 한다. 그런데 도현이 먼저 전학 소식을 꺼낸다…"></textarea>
-  <div class="filterbar" id="ct-storybar" hidden></div>
   <div class="filterbar"><button class="chip ct-go" id="ct-expand" type="button">🧠 AI로 이야기 구체화</button></div>
   <div id="ct-expout"></div>
   <details class="ct-adv"><summary class="small">옵션 — 함께 볼 글·분량</summary>
+  <div class="filterbar" id="ct-storybar" hidden></div>
   <h4 class="ct-reft">글 보관함에서 함께 볼 글</h4>
   <p class="small">줄거리·웹소설·컷별 콘티를 고르면 함께 검토해 장면을 나눈다(하나만 골라도 된다).</p>
   <div class="ct-refs" id="ct-refs"></div>
@@ -5846,12 +5849,12 @@ function hsUse(h, F){
 
 window.PAGE_ON=window.PAGE_ON||{};   // 페이지를 열 때 부를 함수 (id → fn)
 var PAGES=[
- {g:'생성기·구성기',id:'seqwork',t:'순서대로만화작업',d:'장르 → 아이디어 → 캐릭터 → 스토리 → 연재 기획 → 화별 줄거리·대사 → 콘티·그림·말풍선까지 한 단계씩. AI가 사전을 참고해 돕는다.'},
+ {g:'생성기·구성기',id:'seqwork',t:'장편 만화 작업',d:'캐릭터와 세계관을 정하고, 연재 기획부터 화별 줄거리·대사·콘티까지 단계별로 만든다.'},
  {g:'생성기·구성기',id:'charsheet',t:'캐릭터 시트 생성기',d:'인물 하나의 턴어라운드·표정·얼굴 각도·의상·포즈·컬러 시트를 GPT로. 생김새는 AI가 짜 주고, 받은 그림은 인물별로 모은다.'},
  {g:'생성기·구성기',id:'shuffle',t:'랜덤 구성기',d:'소재·클리셰·엔딩을 한 번에. 연재 모드와 고정 지원.'},
  {g:'생성기·구성기',id:'ideacomp',t:'아이디어 구성기',d:'적어 둔 아이디어로 소재·클리셰·엔딩·주인공을 골라 구성안을 만든다.'},
  {g:'생성기·구성기',id:'conti',t:'콘티 구성기',d:'구성기의 이야기와 클리셰 컷 배정으로 컷마다 구도 그림과 글을 짠다.'},
- {g:'생성기·구성기',id:'autocomic',t:'자동 만화',d:'아이디어에서 줄거리·인물·대사와 콘티를 만든다.'},
+ {g:'생성기·구성기',id:'autocomic',t:'단편 만화 작업',d:'한 편의 아이디어를 구성안·줄거리·웹소설·콘티로 발전시킨다.'},
  {g:'생성기·구성기',id:'imageconti',t:'이미지 구성기',d:'원본 이미지에서 컷·대사·인물을 가져와 인물과 대사를 연결한다.'},
  {g:'색인',id:'index',t:'클리셰 색인',d:'813개. 기능·연출 도구·배치·상태·지면으로 검색.'},
  {g:'색인',id:'motifidx',t:'소재 색인',d:'138개. 세계 규칙·사회 조건·인물 처지. 원작 표시 포함.'},
@@ -7879,11 +7882,13 @@ function ideaRecFind(list, name, col){
   if(!hit && nn.length>=4) list.forEach(function(r){ if(!hit && (hsNorm(r[col]).indexOf(nn)>-1 || nn.indexOf(hsNorm(r[col]))>-1 && hsNorm(r[col]).length>=4)) hit=r; });
   return hit;
 }
-function ideaRec(box){
-  var ta=document.getElementById('id-text'), t=(ta&&ta.value||'').trim();
+function ideaRec(box, field, state){
+  var standalone=!state, session=state||ideaRec;
+  var ta=field||document.getElementById('id-text'), t=(ta&&ta.value||'').trim();
   if(!t){ box.innerHTML='<p class="small">아이디어 칸에 그리고 싶은 만화를 먼저 적는다. 한두 줄이면 된다.</p>'; return; }
   if(!aiReady()){ box.innerHTML='<p class="small"><a href="#ai">AI 연결</a>에서 키를 먼저 넣는다.</p>'; return; }
-  var esc=pbEsc, tok=(ideaRec.tok=(ideaRec.tok||0)+1);
+  var esc=pbEsc, tok=(session.tok=(session.tok||0)+1), ready=false;
+  function current(){return tok===session.tok&&t===ta.value.trim();}
   var GL=PB_ENUM.g.filter(function(g){ return g.indexOf('장르 공통')<0; });
   function posHas(r, ps){ return String(r[3]).split('|').some(function(x){ return ps.indexOf(x)>-1; }); }
   var kc=function(r){ return 'c|'+r[0]; }, km=function(r){ return 'm|'+r[0]; }, ke=function(r){ return 'e|'+r[1]; }, kch=function(r){ return 'ch|'+r[2]; };
@@ -7898,8 +7903,9 @@ function ideaRec(box){
   ];
   var R={}, SL={}, OFF={}, summary='', genre='', words=[];
   box.innerHTML='<div class="aires"><p id="idr-sum" class="small">1/2 아이디어에서 장르와 연관어를 뽑는 중…</p><div id="idr-plan"></div>'+SEC.map(function(sc){ return '<div class="pbsec" id="idr-'+sc.id+'"><h4>'+sc.title+'</h4><p class="small">기다리는 중…</p></div>'; }).join('')+
-    '<div id="idr-extra"></div><div class="filterbar" id="idr-bar" hidden><button class="chip" id="id-apply"><b>랜덤 구성기로 보내기</b> (구성안을 칸에 넣고 고정)</button><button class="chip" id="id-favall">전부 ☆ 담기</button><button class="chip" id="id-copy">구성안 복사</button></div></div>';
-  function el(id){ return document.getElementById(id); }
+    '<div id="idr-extra"></div>'+(standalone?'<div class="filterbar" id="idr-bar" hidden><button class="chip" id="id-apply"><b>랜덤 구성기로 보내기</b> (구성안을 칸에 넣고 고정)</button><button class="chip" id="id-favall">전부 ☆ 담기</button><button class="chip" id="id-copy">구성안 복사</button></div>':'')+'</div>';
+  if(!standalone) box.querySelectorAll('[id]').forEach(function(node){node.id='auto-'+node.id;});
+  function el(id){ return box.querySelector('#'+(standalone?'':'auto-')+id); }
   function planText(){
     var L=[], nm=function(id,col){ var o=(R[id]||[])[0]; return o?o.r[col]:''; };
     if(summary) L.push('핵심: '+summary);
@@ -7907,28 +7913,28 @@ function ideaRec(box){
     if(nm('m',0)) L.push('소재: '+nm('m',0));
     [['early','초반'],['mid','중반'],['late','후반']].forEach(function(x){ if(nm(x[0],0)) L.push(x[1]+': '+nm(x[0],0)); });
     if(nm('e',1)) L.push('엔딩: '+nm('e',1));
-    var ch=(R.ch||[]).map(function(o){ return o.r[0]+' '+o.r[2]; }); if(ch.length) L.push('주인공: '+ch.join(' / '));
+    var ch=(standalone?(R.ch||[]):(R.ch||[]).slice(0,1)).map(function(o){ return o.r[0]+' '+o.r[2]; }); if(ch.length) L.push('주인공: '+ch.join(' / '));
     return L.join('\n');
   }
-  ideaRec.plan=function(){ return (tok===ideaRec.tok)?planText():''; };
-  ideaRec.put=function(sid, r, why){   // 즐겨찾기에서 직접 고른 것을 그 갈래의 구성안 자리에
-    if(tok!==ideaRec.tok) return false; if(sid==='*'){ SEC.forEach(function(x){ if(R[x.id]) paintSec(x); }); return true; } if(!r) return false; var sc=SEC.filter(function(x){ return x.id===sid; })[0]; if(!sc) return false;
+  session.plan=function(){ return ready&&current()?planText():''; };
+  if(standalone) ideaRec.put=function(sid, r, why){   // 즐겨찾기에서 직접 고른 것을 그 갈래의 구성안 자리에
+    if(!current()) return false; if(sid==='*'){ SEC.forEach(function(x){ if(R[x.id]) paintSec(x); }); return true; } if(!r) return false; var sc=SEC.filter(function(x){ return x.id===sid; })[0]; if(!sc) return false;
     var arr=(R[sid]||[]).filter(function(o){ return o.r[sc.col]!==r[sc.col]; }); arr.unshift({r:r, why:why||''}); R[sid]=arr.slice(0,Math.max(sc.n,1));
     paintSec(sc); var bar=el('idr-bar'); if(bar) bar.hidden=false; return true; };
   function renderPlan(){
     var d=el('idr-plan'); if(!d) return;
     var rows=[['m','소재',0],['early','초반',0],['mid','중반',0],['late','후반',0],['e','엔딩',1]].map(function(x){ var o=(R[x[0]]||[])[0]; return o?'<li><b>'+x[1]+'</b> '+esc(o.r[x[2]])+' <span class="small">— '+esc(o.why)+'</span></li>':''; }).join('');
-    var ch=(R.ch||[]).map(function(o){ return esc(o.r[0]+' · '+o.r[2]); });
+    var ch=(standalone?(R.ch||[]):(R.ch||[]).slice(0,1)).map(function(o){ return esc(o.r[0]+' · '+o.r[2]); });
     if(ch.length) rows+='<li><b>주인공</b> '+ch.join(' / ')+'</li>';
     d.innerHTML=rows?'<div class="plan"><h4>구성안</h4><ol>'+rows+'</ol></div>':'';
   }
   function paintSec(sc){
     var d=el('idr-'+sc.id); if(!d) return;
-    var fpS=(typeof fpIdSel==='function')?fpIdSel(sc, posHas):'';
+    var fpS=standalone&&typeof fpIdSel==='function'?fpIdSel(sc, posHas):'';
     if(!R[sc.id] || !R[sc.id].length){ d.innerHTML='<h4>'+sc.title+fpS+'</h4><p class="small">연관어에 맞는 항목을 찾지 못했다.</p>'; return; }
-    d.innerHTML='<h4>'+sc.title+((SL[sc.id]||[]).length>sc.n?' <button class="chip" data-idr="'+sc.id+'" title="검색 결과의 다음 항목으로">↻</button>':'')+fpS+'</h4>'+R[sc.id].map(function(o,i2){ var k=sc.key(o.r), on=!!FAV[k];
-      return '<div class="pbrow"><button class="fav" data-k="'+esc(k).replace(/"/g,'&quot;')+'" data-meta="아이디어 추천" aria-pressed="'+(on?'true':'false')+'">'+(on?'★':'☆')+'</button><div class="b"><b>'+esc(o.r[sc.col])+'</b> <span class="small">'+esc(sc.meta(o.r))+'</span><span class="w">'+esc(o.why)+'</span></div>'+
-        (sc.id!=='ch'?(i2===0?'<span class="small inplan">구성안</span>':'<button class="chip" data-pick="'+sc.id+':'+i2+'">구성안에</button>'):'')+'</div>'; }).join('');
+    d.innerHTML='<h4>'+sc.title+((SL[sc.id]||[]).length>sc.n?' <button type="button" class="chip" data-idr="'+sc.id+'" title="검색 결과의 다음 항목으로">↻</button>':'')+fpS+'</h4>'+R[sc.id].map(function(o,i2){ var k=sc.key(o.r), on=!!FAV[k];
+      return '<div class="pbrow"><button type="button" class="fav" data-k="'+esc(k).replace(/"/g,'&quot;')+'" data-meta="아이디어 추천" aria-pressed="'+(on?'true':'false')+'">'+(on?'★':'☆')+'</button><div class="b"><b>'+esc(o.r[sc.col])+'</b> <span class="small">'+esc(sc.meta(o.r))+'</span><span class="w">'+esc(o.why)+'</span></div>'+
+        (sc.id!=='ch'||!standalone?(i2===0?'<span class="small inplan">구성안</span>':'<button type="button" class="chip" data-pick="'+sc.id+':'+i2+'">구성안에</button>'):'')+'</div>'; }).join('');
     renderPlan();
   }
   function shortlist(sc){
@@ -7941,20 +7947,21 @@ function ideaRec(box){
     if(ranked.length<sc.n){ var seen={}; ranked.forEach(function(o){ seen[o.r[sc.col]]=1; });
       for(var i=0;i<60 && ranked.length<sc.n+3;i++){ var r=list[Math.floor(Math.random()*list.length)]; if(r && !seen[r[sc.col]]){ seen[r[sc.col]]=1; ranked.push({r:r, s:0}); } } }
     ranked=ranked.slice(0,8);
-    return (typeof fpShort==='function')?fpShort(sc, ranked, words, posHas):ranked;
+    return standalone&&typeof fpShort==='function'?fpShort(sc, ranked, words, posHas):ranked;
   }
   function finish(){
-    if(tok!==ideaRec.tok) return;
+    if(!current()) return;
+    ready=true;
     SEC.forEach(paintSec); renderPlan();
     var bar=el('idr-bar'); if(bar) bar.hidden=!SEC.some(function(sc){ return R[sc.id]&&R[sc.id].length; });
   }
   // 1) 아이디어 → 장르·연관어
-  aiAsk('당신은 만화 기획 편집자다. 반드시 유효한 JSON만 짧게 출력한다.',
+  var request=aiAsk('당신은 만화 기획 편집자다. 반드시 유효한 JSON만 짧게 출력한다.',
     '[작가가 그리고 싶은 만화]\n'+t+'\n\n① 이 아이디어의 핵심을 한 문장으로. ② 가장 잘 맞는 장르를 하나 고른다: '+GL.join(', ')+
     '. ③ 이 이야기를 만들 때 떠오르는 연관어 12개(감정·관계·사건·장소·물건 위주, 한두 단어씩, 아이디어에 없는 말도 좋다). ④ 사전에 없을 것 같지만 꼭 필요한 장치가 있으면 extra에 2개까지(없으면 빈 배열).\n'+
     'JSON만: {"summary":"","genre":"","words":[""],"extra":[{"name":"","why":""}]}', 500)
   .then(function(r1){
-    if(tok!==ideaRec.tok) return;
+    if(!current()) return;
     var j=null; try{ j=JSON.parse(String(r1).replace(/```json|```/g,'').trim().replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){}
     var loc=motifSeedInfo([t]);
     summary=j&&j.summary?String(j.summary):''; genre=j&&j.genre?String(j.genre).trim():'';
@@ -7968,12 +7975,12 @@ function ideaRec(box){
     SEC.forEach(function(sc){ SL[sc.id]=shortlist(sc); OFF[sc.id]=0; });
     var txt=SEC.map(function(sc){ return '['+sc.id+' — '+sc.title+' 후보, '+sc.n+'개 고름]\n'+SL[sc.id].map(function(o,k){ var r=o.r; return (k+1)+'. '+(o.fp?'★ ':'')+r[sc.col]+' — '+String(sc.kind==='c'?r[8]:(sc.kind==='e'?r[2]:(sc.kind==='ch'?r[3]:r[1]))).slice(0,60); }).join('\n'); }).join('\n\n');
     return aiAsk('당신은 만화 기획 편집자다. 반드시 유효한 JSON만 출력한다.',
-      '[작가가 그리고 싶은 만화]\n'+t+(summary?'\n[핵심] '+summary:'')+(window.__castIdea?window.__castIdea(t):'')+'\n\n'+txt+
+      '[작가가 그리고 싶은 만화]\n'+t+(summary?'\n[핵심] '+summary:'')+(standalone&&window.__castIdea?window.__castIdea(t):'')+'\n\n'+txt+
       (SEC.some(function(sc){ return (SL[sc.id]||[]).some(function(o){ return o.fp; }); })?'\n\n★는 작가가 즐겨찾기에 담아 둔 항목이다. 아이디어에 어긋나지 않으면 ★를 먼저 고른다.':'')+
       '\n\n묶음마다 적힌 개수만큼 고른다. 아이디어에 가장 맞고, 초반→중반→후반→엔딩이 이어지는 것을 고른다. 같은 항목을 두 묶음에 고르지 않는다. 이유는 짧게 한 문장.\n'+
       'JSON만: {"m":[{"pick":번호,"why":""}],"early":[...],"mid":[...],"late":[...],"e":[...],"ch":[...]}', 900)
     .then(function(r2){
-      if(tok!==ideaRec.tok) return;
+      if(!current()) return;
       var j2=null; try{ j2=JSON.parse(String(r2).replace(/```json|```/g,'').trim().replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){}
       var usedC={};   // 초반·중반·후반에 같은 클리셰가 겹치지 않게
       SEC.forEach(function(sc){
@@ -7987,15 +7994,17 @@ function ideaRec(box){
     });
   });
   var g=function(id){ return (R[id]||[])[0]; };
-  window.__idPlan=function(){ return {early:g('early')&&g('early').r, mid:g('mid')&&g('mid').r, late:g('late')&&g('late').r, end:g('e')&&g('e').r, m:(R.m||[]).map(function(o){ return o.r; }), ch:(R.ch||[]).map(function(o){ return o.r; }), summary:summary, genre:genre}; };
+  if(standalone) window.__idPlan=function(){ return {early:g('early')&&g('early').r, mid:g('mid')&&g('mid').r, late:g('late')&&g('late').r, end:g('e')&&g('e').r, m:(R.m||[]).map(function(o){ return o.r; }), ch:(R.ch||[]).map(function(o){ return o.r; }), summary:summary, genre:genre}; };
   box.onclick=function(ev){
     var bt=ev.target.closest?ev.target.closest('button'):null; if(!bt) return;
+    if(!standalone) ev.preventDefault();
+    if(!current()||session.locked) return;
     var pk=bt.getAttribute('data-pick');
-    if(pk){ var pp=pk.split(':'), arr=R[pp[0]]||[], it2=arr.splice(+pp[1],1)[0]; if(it2) arr.unshift(it2); paintSec(SEC.filter(function(x){ return x.id===pp[0]; })[0]); return; }
+    if(pk){ var pp=pk.split(':'), arr=R[pp[0]]||[], it2=arr.splice(+pp[1],1)[0]; if(it2) arr.unshift(it2); paintSec(SEC.filter(function(x){ return x.id===pp[0]; })[0]); session.onChange?.(); return; }
     var sid=bt.getAttribute('data-idr');
     if(sid){ var sc=SEC.filter(function(x){ return x.id===sid; })[0], sl=SL[sid]||[]; OFF[sid]=(OFF[sid]+sc.n)%Math.max(1,sl.length);
       var o=[]; for(var k=0;k<sc.n && k<sl.length;k++){ var it=sl[(OFF[sid]+k)%sl.length]; if(!o.some(function(x){ return x.r===it.r; })) o.push({r:it.r, why:'검색 결과 다음 후보 (연관어 점수 '+it.s+')'}); }
-      R[sid]=o; paintSec(sc); return; }
+      R[sid]=o; paintSec(sc); session.onChange?.(); return; }
     if(bt.id==='id-apply'){
       var n=0;
       if(window.__sfApply) n+=window.__sfApply({early:g('early')&&g('early').r, mid:g('mid')&&g('mid').r, late:g('late')&&g('late').r, end:g('e')&&g('e').r});
@@ -8010,8 +8019,9 @@ function ideaRec(box){
       try{ navigator.clipboard.writeText(txt); bt.textContent='복사됨'; }catch(e){ window.prompt('복사',txt); }
     }
   };
+  return request;
 }
-(function(){ var b=document.getElementById('id-rec'), o=document.getElementById('id-recout'); if(b&&o) b.addEventListener('click',function(){ ideaRec(o); }); })();
+(function(){ var b=document.getElementById('id-rec'), o=document.getElementById('id-recout'); if(b&&o) b.addEventListener('click',function(){ ideaRec(o)?.catch(function(){o.textContent='구성안을 만들지 못했어요. 다시 시도해 주세요.';}); }); })();
 // 아이디어 구성기 글쓰기 (줄거리 / 컷별 / 웹소설)
 function ideaWriteBar(){
   var bar=document.getElementById('idw-bar'); if(!bar) return;
@@ -14780,7 +14790,7 @@ function storyOffer(){
   var src=srcGet(), ta=document.getElementById('ct-story'), cur=ta?ta.value.trim():'', prev=null;
   prev=B?.storyPrev||null;
   var h='';
-  if(src && src.text && String(src.text).trim()!==cur && (!B || src.at>(B.srcAt||0))) h+='<button class="chip" type="button" id="ct-usesrc">새 글쓰기 결과('+cesc(src.title)+')로 바꾸기</button>';
+  if(src && src.text && String(src.text).trim()!==cur && (!B || src.at>(B.srcAt||0))) h+='<button class="chip" type="button" id="ct-usesrc">다른 글쓰기 결과 가져오기 ('+cesc(src.title)+')</button>';
   if(prev!=null && prev.trim() && prev.trim()!==cur) h+='<button class="chip" type="button" id="ct-undostory">바꾸기 전 글로 되돌리기</button>';
   bar.innerHTML=h; bar.hidden=!h;
   var u=document.getElementById('ct-usesrc');
@@ -14809,7 +14819,7 @@ function bandFor(total){
 // 대강 이야기만으로 판을 새로 깐다 (구성기 재료는 쓰지 않는다)
 function fresh(){
   var total=+document.getElementById('ct-total').value||70, story=document.getElementById('ct-story').value;
-  var keepCh=(B&&B.chars)||[], src=srcGet(), band=bandForVar(total);
+  var keepCh=(B&&B.chars)||[], band=bandForVar(total);
   var md=(B&&B.mode)||modeDef(); SK_MODE=md;
   var keepRefs=refSel(), keepStoryPrev=B?.storyPrev, keepSid=(B&&B.sid)||null, oldT=(B&&B.total)||total, keepSk=((B&&B.skScenes)||[]).filter(function(x){ return x.ed; }), keepPl=((B&&B.scenes)||[]).some(function(x){ return x.ed; })?B.scenes:null;
   B={v:2, scenes:null, chars:keepCh, total:total, target:total, band:band, cl:[], drawn:'', story:story, srcAt:(B&&B.srcAt)||0, cuts:skeleton(total, band, []), mode:md, fun:(B&&B.fun)||undefined};
@@ -14830,15 +14840,12 @@ function pull(){
   var acc=0, band=st.band.map(function(b){ var o={name:b.name, a:acc+1, b:acc+b.n}; acc+=b.n; return o; });
   var cl=st.slots.map(function(s){ var r=s.row; return {label:s.label, name:r[0], genre:r[1], fn:r[2], cost:r[6], tools:r[7], def:r[8], point:r[9], a:s.a, b:s.b}; });
   var story=document.getElementById('ct-story').value;
-  var src=srcGet();
-  var pend=false;
-  if(src && src.text){ if(!story.trim()) story=src.text; else if(String(src.text).trim()!==story.trim() && (!B || src.at>(B.srcAt||0))) pend=true; }
   var keepCh=(B&&B.chars)||[];
   var md=(B&&B.mode)||modeDef(); SK_MODE=md;
-  B={chars:keepCh, total:total, band:band, cl:cl, drawn:(typeof aiDrawn==='function'?aiDrawn(true):''), story:story, srcAt:(src&&!pend)?src.at:((B&&B.srcAt)||0), cuts:skeleton(total, band, cl), mode:md, fun:(B&&B.fun)||undefined};
+  B={chars:keepCh, total:total, band:band, cl:cl, drawn:(typeof aiDrawn==='function'?aiDrawn(true):''), story:story, srcAt:(B&&B.srcAt)||0, cuts:skeleton(total, band, cl), mode:md, fun:(B&&B.fun)||undefined};
   B.skScenes=SK_LAST;
   document.getElementById('ct-story').value=story;
-  var nc=syncCast(); save(); renderAll(); stat('구성기에서 가져왔다. 클리셰 '+cl.length+'개, '+total+'컷.'+(nc?' 이야기에 나오는 등장인물 '+nc+'명도 가져왔다.':'')+(pend?' 대강 이야기 칸은 그대로 뒀다.':''));
+  var nc=syncCast(); save(); renderAll(); stat('구성기에서 가져왔다. 클리셰 '+cl.length+'개, '+total+'컷.'+(nc?' 이야기에 나오는 등장인물 '+nc+'명도 가져왔다.':''));
   storyOffer();
   return true;
 }
@@ -18744,22 +18751,29 @@ function renderSteps(){ stepNav();
 var EXSYS='너는 웹툰 각본가다. 작가가 대강 적은 이야기를 콘티로 옮기기 좋게 구체화한다. 적힌 설정·사건·인물·결말은 바꾸지 않고, 빈 곳만 이야기 톤에 맞게 채운다. 결과는 한국어 산문.';
 document.addEventListener('click', function(e){ var t=e.target; if(!t.id) return;
   if(t.id==='ct-expand'){ var st=document.getElementById('ct-story'), v=st.value.trim(), o=document.getElementById('ct-expout');
+    var board=B, original=st.value;
     var say=function(h){ o.innerHTML='<p class="ct-exmsg">'+h+'</p>'; };
-    if(!v){ say('이야기 칸이 비어 있다. 대강 한두 줄이라도 적고 누른다.'); return; }
+    if(!v){ say('이야기를 먼저 적어 주세요.'); return; }
+    if(t.disabled) return;
     if(!aiReady()){ say('AI 키가 없다. 맨 위 「AI」에서 키를 넣어야 구체화할 수 있다.'); return; }
-    t.disabled=true; say('⏳ 이야기를 구체화하는 중… (10~30초)');
-    aiAsk(EXSYS, '[대강 이야기]\n'+v.slice(0,6000)+'\n\n'+(function(){ try{ var fb=funBlock(); return fb?fb+'\n\n':''; }catch(e){ return ''; } })()+'다음 순서로 1500~2500자로 쓴다. 제목 줄 없이:\n'+
+    t.disabled=true; say('이야기 초안을 만드는 중…');
+    aiAsk(EXSYS, (v?'[현재 콘티의 대강 이야기 — 우선 적용]\n'+v.slice(0,6000)+'\n\n':'')+
+      (function(){ try{ var fb=funBlock(); return fb?fb+'\n\n':''; }catch(e){ return ''; } })()+'다음 순서로 1500~2500자로 쓴다. 제목 줄 없이:\n'+
       '배경: 시대·장소·분위기 한두 줄\n인물: 주요 인물마다 「이름 — 역할, 원하는 것」 한 줄\n'+
       '장면: 「#1 장소 — 무슨 일이 일어나고 감정이 어떻게 바뀌는지」 형식으로 장면마다 문단. 장면 안 핵심 대사는 「이름: 대사」로 넣는다.\n'+
-      '훅: 마지막 장면이 남기는 궁금증 한 줄', 3200, {temperature:0.7, job:'story'}).then(function(r){ t.disabled=false;
+      '훅: 마지막 장면이 남기는 궁금증 한 줄', 3200, {temperature:0.7, job:'story'}).then(function(r){
+      if(B!==board) return;
+      if(st.value!==original){say('요청 중에 이야기가 바뀌었어요. 지금 글로 다시 구체화해 주세요.');return;}
       if(aiIsErr(r)){ say(cesc(r)); return; }
-      ensureB(); B.storyOld=st.value; st.value=String(r).trim(); B.expanded=1; B.story=st.value; save();
-      st.dispatchEvent(new Event('input',{bubbles:true})); st.rows=Math.min(24, Math.max(9, st.value.split('\n').length+2));
-      o.innerHTML='<p class="ct-exmsg">✅ 구체화한 이야기로 바꿨다. 위 칸에서 바로 고치면 된다. <button class="chip" type="button" id="ct-exundo">원래대로</button> <button class="chip" type="button" id="ct-exmerge">원래 글도 아래에 남기기</button></p>';
-      st.classList.remove('ct-flash'); void st.offsetWidth; st.classList.add('ct-flash');
-      try{ window.scrollTo({top:st.getBoundingClientRect().top+window.scrollY-90, behavior:'smooth'}); }catch(er){} stepNav(); stat(''); }); }
+      var draft=String(r).trim();
+      if(!draft){say('초안을 받지 못했어요. 다시 시도해 주세요.');return;}
+      o.innerHTML='<label class="small" for="ct-expanded-draft">구체화 초안</label><textarea id="ct-expanded-draft" rows="10"></textarea>'+
+        '<div class="filterbar"><button class="chip ct-go" type="button" id="ct-exok">이 초안 적용</button><button class="chip" type="button" id="ct-exadd">기존 이야기 뒤에 추가</button><button class="chip" type="button" id="ct-exno">닫기</button></div>';
+      o.querySelector('textarea').value=draft;
+      o.querySelector('#ct-exok').focus({preventScroll:true});
+    }).catch(function(){if(B===board) say('초안을 만들지 못했어요. 다시 시도해 주세요.');}).finally(function(){t.disabled=false;}); }
   if(t.id==='ct-exmerge' && B && B.storyOld!=null){ var sm=document.getElementById('ct-story'); sm.value=sm.value.trim()+'\n\n[처음 적은 이야기]\n'+B.storyOld; B.story=sm.value; save(); sm.dispatchEvent(new Event('input',{bubbles:true})); t.remove(); }
-  if(t.id==='ct-exok'||t.id==='ct-exadd'){ var st2=document.getElementById('ct-story'), nv=document.querySelector('#ct-expout textarea').value.trim(); ensureB();
+  if(t.id==='ct-exok'||t.id==='ct-exadd'){ var st2=document.getElementById('ct-story'), nv=document.querySelector('#ct-expout textarea')?.value.trim(); if(!nv) return; ensureB();
     B.storyOld=st2.value; st2.value=t.id==='ct-exok'?nv:st2.value.trim()+'\n\n'+nv; B.expanded=1; B.story=st2.value; save();
     st2.dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('ct-expout').innerHTML='<p class="small">적용했다. <button class="chip" type="button" id="ct-exundo">되돌리기</button></p>'; stepNav(); }
   if(t.id==='ct-exundo' && B && B.storyOld!=null){ var st3=document.getElementById('ct-story'); st3.value=B.storyOld; B.expanded=0; B.story=st3.value; save(); st3.dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('ct-expout').innerHTML=''; stepNav(); }
@@ -19530,6 +19544,51 @@ function prepareSceneBackgrounds(t){ if(!B||!B.cuts||!B.cuts.length) return stat
       save(); renderBg(); stepNav(); stat('장면 '+k+'개 배경을 짰다'); return k>0; }).finally(function(){t.disabled=false;});
 }
 document.getElementById('ct-bgai').onclick=function(){prepareSceneBackgrounds(this);};
+var autoComicPlan={};
+function resetAutoComicWriting(){
+  document.getElementById('ct-auto-writing').replaceChildren();
+  document.getElementById('ct-auto-comic').textContent='줄거리 쓰기';
+  document.getElementById('ct-auto-comic-status').textContent='';
+}
+autoComicPlan.onChange=resetAutoComicWriting;
+async function makeAutoComicPlan(){
+  var button=document.getElementById('ct-auto-plan'), field=document.getElementById('ct-auto-idea');
+  var status=document.getElementById('ct-auto-plan-status'), output=document.getElementById('ct-auto-plan-output');
+  if(!field.value.trim()){status.textContent='만화 아이디어를 먼저 적어 주세요.';return '';}
+  if(!aiReady()){status.textContent='AI 연결을 설정해 주세요.';return '';}
+  button.disabled=true;status.textContent='';
+  try{
+    await ideaRec(output,field,autoComicPlan);
+    return autoComicPlan.plan?.()||'';
+  }finally{button.disabled=false;}
+}
+document.getElementById('ct-auto-plan').onclick=async function(){
+  if(document.getElementById('ct-auto-comic').disabled) return;
+  resetAutoComicWriting();
+  try{await makeAutoComicPlan();}
+  catch(error){document.getElementById('ct-auto-plan-status').textContent='구성안을 만들지 못했어요. 다시 시도해 주세요.';}
+};
+document.getElementById('ct-auto-idea').addEventListener('input',function(){
+  autoComicPlan.tok=(autoComicPlan.tok||0)+1;
+  document.getElementById('ct-auto-plan-output').replaceChildren();
+  document.getElementById('ct-auto-plan-status').textContent='';
+  resetAutoComicWriting();
+});
+document.getElementById('ct-auto-count').addEventListener('input',resetAutoComicWriting);
+function showAutoComicWriting(kind,text){
+  var box=document.getElementById('ct-auto-writing'), details=document.createElement('details');
+  var summary=document.createElement('summary'), body=document.createElement('textarea');
+  var novel=kind==='웹소설', button=document.getElementById('ct-auto-comic');
+  details.open=true;body.rows=novel?12:7;
+  body.id=novel?'ct-auto-novel':'ct-auto-plot';body.setAttribute('aria-label',kind);body.value=text;
+  if(novel) box.querySelector('details').open=false;
+  else body.addEventListener('input',function(){
+    box.querySelector('#ct-auto-novel')?.closest('details').remove();
+    button.textContent='웹소설 쓰기';
+  });
+  summary.textContent=kind;details.append(summary,body);box.append(details);
+  button.textContent=novel?'콘티 초안 만들기':'웹소설 쓰기';
+}
 function autoComicDraft(){
   var field=document.getElementById('ct-auto-idea'), count=document.getElementById('ct-auto-count');
   try{
@@ -19587,12 +19646,37 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
   if(button.disabled) return;
   var idea=document.getElementById('ct-auto-idea').value.trim();
   var count=clamp(Math.round(+document.getElementById('ct-auto-count').value||12),4,20);
-  if(!idea){status.textContent='아이디어를 입력해 주세요.';return;}
+  var planButton=document.getElementById('ct-auto-plan');
+  if(!idea){status.textContent='만화 아이디어를 입력해 주세요.';return;}
+  if(planButton.disabled){status.textContent='구성안이 완성되면 다시 눌러 주세요.';return;}
   if(!aiReady()){status.textContent='AI 연결을 설정한 뒤 다시 눌러 주세요.';return;}
-  button.disabled=true;status.textContent='줄거리와 캐릭터를 만들고 장면·대사를 콘티로 구성하는 중…';
+  var plotField=document.getElementById('ct-auto-plot'), novelField=document.getElementById('ct-auto-novel');
+  var plot=plotField?.value.trim()||'',novel=novelField?.value.trim()||'';
+  if((plotField&&!plot)||(novelField&&!novel)){status.textContent='비어 있는 글을 먼저 채워 주세요.';return;}
+  var form=document.getElementById('ct-auto-form'), locked=[...form.querySelectorAll('button,input,textarea')].filter(function(control){return !control.disabled;});
+  locked.forEach(function(control){control.disabled=true;});
+  autoComicPlan.locked=true;
   try{
-    var reply=await aiAsk('한국어 만화 콘티 작가다. 아이디어를 줄거리로 발전시키고 인물을 정한 뒤 장면과 대사를 컷으로 구성한다. JSON만 반환한다. 캐릭터 시트 이미지는 만들지 않는다.',
-      '아이디어: '+idea+'\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
+    status.textContent='구성안을 준비하는 중…';
+    var plan=autoComicPlan.plan?.()||await makeAutoComicPlan();
+    if(!plan) throw Error('구성안을 준비하지 못했어요. 아이디어를 확인해 주세요.');
+    if(!plot){
+      status.textContent='줄거리를 쓰는 중…';
+      var request=writePrompt('[선택한 구성안]\n'+plan+'\n\n[작가 아이디어 — 최우선]\n'+idea,'plot',count);
+      plot=await aiAsk('한국어 만화 각본가다. 줄거리만 쓴다.',request.prompt,request.maxTok,{job:'story',temperature:.5});
+      if(aiIsErr(plot)||!String(plot||'').trim()) throw Error('줄거리를 받지 못했어요.');
+      showAutoComicWriting('줄거리',plot);status.textContent='줄거리를 확인하거나 고친 뒤 웹소설로 이어가세요.';return;
+    }
+    if(!novel){
+      status.textContent='줄거리를 웹소설로 풀어 쓰는 중…';
+      var conversion=convPrompt(plot,'plot','novel',count,plan);
+      novel=await aiAsk('한국어 웹소설 작가다. 줄거리의 사건·등장인물·관계·결말을 유지한다.',conversion.prompt,conversion.maxTok,{job:'story',temperature:.5});
+      if(aiIsErr(novel)||!String(novel||'').trim()) throw Error('웹소설을 받지 못했어요.');
+      showAutoComicWriting('웹소설',novel);status.textContent='웹소설을 확인하거나 고친 뒤 콘티로 이어가세요.';return;
+    }
+    status.textContent='웹소설을 컷별 콘티로 바꾸는 중…';
+    var reply=await aiAsk('한국어 만화 콘티 작가다. 완성한 웹소설의 사건·인물·결말을 유지하며 컷별 콘티로 바꾼다. JSON만 반환한다.',
+      '[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
     if(aiIsErr(reply)) throw Error(reply);
     var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
     if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!comicText(data.story,6000)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
@@ -19607,8 +19691,8 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
     });
     scenes.forEach(function(scene,i){scene.b=scenes[i+1]?scenes[i+1].a-1:cuts.length;});
     var id=recId(), at=Date.now();
-    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true};
-    recPut('contiSaved',{id:id,name:comicText(data.title,50)||'자동 만화',folder:'기본',named:1,created:at,...stMeta(board)});
+    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true,autoWriting:{plan:plan,plot:plot,novel:novel}};
+    recPut('contiSaved',{id:id,name:comicText(data.title,50)||'단편 만화',folder:'기본',named:1,created:at,...stMeta(board)});
     if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요.');
     renderAutoComic(id);
     if(scenes.length>1){
@@ -19628,7 +19712,7 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
       status.textContent=count+'컷을 저장했어요. '+(suggestions.size?suggestions.size+'곳에 잇기 제안을 받았어요.':'5단계에서 잇기를 추천받을 수 있어요.');
     }else status.textContent=count+'컷을 저장했어요. 오른쪽 작업 목록에서 콘티를 열 수 있어요.';
   }catch(error){status.textContent='콘티 생성 실패 · '+error.message;}
-  finally{button.disabled=false;}
+  finally{autoComicPlan.locked=false;locked.forEach(function(control){control.disabled=false;});}
 };
 function cutBgLine(c, x){ var p=bgPick(c); if(p.none) return 'Background: plain, simple (no detailed background).\n'; if(p.own) return 'Background: as in the attached background image for this panel'+(p.g&&p.g.ko?' ('+p.g.ko+')':'')+'.\n'; return bgLine(p.x||x,p.g,p.url); }
 function bgLine(x,resolved,url){ var g=resolved||bgOf(x); if(!g) return ''; return 'Background (keep identical in all panels of this scene): '+[g.place, g.en||g.ko, g.light].filter(Boolean).join(' / ')+'\n'+((url||(g.art&&window.__ppArt?.get(g.art)))?'(Match the attached background reference labeled '+dispNm(x?.name||'장면')+' 배경.)\n':''); }
@@ -21599,7 +21683,7 @@ function stLinkPaint(){ try{ s4Bar(); }catch(e){}
   var it=B&&B.sid?stItem(B.sid):null;
   box.innerHTML='<div class="filterbar"><span class="small">'+(it?'저장소: <b>'+cesc(it.name)+'</b> — 고치는 대로 저장된다':'콘티 저장소에 아직 없는 판이다')+'</span>'+
     (it?'<button class="chip" type="button" data-st="dup">새 콘티로 복제</button>':'<button class="chip" type="button" data-st="new">저장소에 저장</button>')+
-    (B?.autoComic?'<a class="chip" href="#autocomic">자동 만화 작업 목록</a>':'')+
+    (B?.autoComic?'<a class="chip" href="#autocomic">단편 만화 작업 목록</a>':'')+
     '<a class="chip" href="#contis">콘티 저장소 열기</a></div>';
   var st=document.getElementById('ct-stlink'); if(st){ st.innerHTML=it?'📚 저장소에 저장됨 「'+cesc(it.name)+'」':''; st.title=it?'콘티 저장소에 이 이름으로 저장돼 있고, 고칠 때마다 같이 저장된다. 누르면 저장소가 열린다':''; }
 }
@@ -23417,7 +23501,7 @@ function enterProject(step){
    localStorage.setItem('contiBoard',JSON.stringify(next)); B=next;
    var st=document.getElementById('ct-story'); if(st) st.value=next.story;
    totalSet(n); if(next.scenes){ try{ if(typeof layScenes==='function') layScenes(); if(typeof srcKey==='function') B.scenesKey=srcKey(); }catch(er){} } if(window.__ctModeSync) window.__ctModeSync(); renderAll(); try{ renderProps(); }catch(er){}
-   var id=stSave(o.name||'순서대로만화작업', true, true); enterProject(1); save();
+   var id=stSave(o.name||'장편 만화', true, true); enterProject(1); save();
    stat('「'+(o.name||'')+'」 대사 글과 인물을 넣었어요. 1단계부터 확인하고 「다음 단계」로 진행하세요.');
    return (id && typeof id==='object') ? (id.id||'') : (id||'');   // stSave는 저장 항목을 돌려준다 — id만 넘긴다
  }catch(e){ return 'error:'+e.message; } };
@@ -28170,7 +28254,7 @@ root.addEventListener('click', function(e){
     var text='『'+PL.ending.title+'』\n'+PL.ending.logline+'\n\n'+PL.summary+'\n\n[장면]\n'+PL.log.map(function(t){ return t.n+'. '+t.narr+(t.lines.length?' '+t.lines.map(function(l){ return (l.who?l.who+': ':'')+'“'+l.text+'”'; }).join(' '):''); }).join('\n');
     if(a==='totext'){ try{ recPut('mangaTexts', {fmt:'plot', title:'줄거리 — '+PL.ending.title, text:text, from:'클리셰 플레이', cut:40, created:Date.now()}); MSG='글 보관함에 줄거리로 넣었다.'; }catch(er){ MSG='저장하지 못했다.'; } render(); return; }
     try{ localStorage.setItem('contiSrc', JSON.stringify({title:'줄거리', text:text, at:Date.now(), from:'클리셰 플레이'})); }catch(er){}
-    location.hash='#conti'; setTimeout(function(){ var st=document.getElementById('ct-story'); if(st && !st.value.trim()){ st.value=text; st.dispatchEvent(new Event('input',{bubbles:true})); } }, 300); return; }
+    location.hash='#conti'; return; }
 });
 root.addEventListener('change', function(e){ var t=e.target;
   if(t.classList.contains('pl-genre')){ SETUP.genre=t.value; SETUP.deck=deck(SETUP.genre); PEEK=''; render(); return; }
@@ -29957,7 +30041,7 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
   if(d.genre){ P.genre=d.genre; save(); render(); return; }
   if(d.funk){ var fl=P.fun.ids=(P.fun.ids||[]).slice(), fi=fl.indexOf(d.funk); if(fi>-1) fl.splice(fi,1); else fl.push(d.funk); save(); render(); return; }
   if(d.fungoal!=null){ var g0=P.funRec.goals[+d.fungoal]; ['goal','need','obstacle','stakes'].forEach(function(k){ if(g0[k]) P.fun[k]=String(g0[k]); }); syncGoal(); save(); render(); return; }
-  if(d.star!=null && typeof favToggle==='function'){ var x=P.found.items[+d.star]; favToggle(favKey(x.t,x.n), '순서대로만화작업'); render(); return; }
+  if(d.star!=null && typeof favToggle==='function'){ var x=P.found.items[+d.star]; favToggle(favKey(x.t,x.n), '장편 만화 작업'); render(); return; }
   if(d.chuse!=null){ var c=P.found.chars[+d.chuse], slot=P.cast.filter(function(q){ return q.role===c.role && !q.lack && !q.pers; })[0];
     if(!slot){ slot={role:c.role||'조연', name:'', age:'', build:'', gender:'', lack:'', pers:'', look:'', goal:'', rel:''}; P.cast.push(slot); } ['gender','age','build','lack','pers','look','goal'].forEach(function(k){ if(!slot[k]) slot[k]=c[k]||''; }); save(); msg('「'+slot.role+'」 칸에 넣었어요.'); return; }
   if(d.mv!=null){ var i=+d.mv, j=i+(+d.d); if(j<0||j>=P.eps.length) return; var tmp=P.eps[i]; P.eps[i]=P.eps[j]; P.eps[j]=tmp; save(); render(); return; }
