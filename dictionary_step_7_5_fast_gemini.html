@@ -17112,7 +17112,7 @@ function cutPlace(c){
 }
 function trBackground(c, context){
   if(!context.board) return null;
-  var scene=context.scene, manual=c.set&&c.set!=='auto'&&!c.setAi?c.set:'', concept=scene&&bgPick(c);
+  var scene=c.trBgSide==='before'?(bgPick(c).x||context.scene):context.scene, manual=c.set&&c.set!=='auto'&&!c.setAi?c.set:'', concept=scene&&bgPick(c);
   if(concept?.none&&!manual) return {set:'none'};
   if(!scene || scene.src==='band'){
     return {set:manual||d3SetOf({place:context.place,scr:c.scr,ptx:context.ptx},true)||(c.setAi?c.set:'')};
@@ -17310,6 +17310,7 @@ function bgPick(c){ var src=(c.comp&&c.comp.bgSrc)||'auto', A=window.__ppArt, x=
   if(src==='none') return {url:'', g:null, x:x, none:1};
   if(src.indexOf('art:')===0) return {url:A?A.get(src.slice(4))||'':'', g:(c.comp&&c.comp.bgTxt)?{ko:c.comp.bgTxt}:null, x:x, own:1};
   if(src.indexOf('scene:')===0){ var a=+src.slice(6); var L=sceneList(); for(var i=0;i<L.length;i++) if(L[i].a===a){ x=L[i]; break; } }
+  if(src==='auto'&&c.trGroup&&c.trBgSide==='before'&&x&&x.a>1) x=sceneOfCut(x.a-1)||x;
   var g=x&&sbgFind(x);
   if(g&&g.none) return {url:'', g:null, x:x, none:1};
   if(g&&g.use){ var L2=sceneList(); for(var k=0;k<L2.length;k++) if(L2[k].a===+g.use){ x=L2[k]; g=B.sceneBg[x.a]; break; } }
@@ -17619,8 +17620,25 @@ function drawBubbles(g, c, W, H){ var cp=compOf(c), L=String(c.line||'').split('
 // ===== 8단계 최종 편집: 컷을 일렬로 놓은 뒤 말풍선·나레이션 위치와 컷 크기·간격을 한 번에 =====
 var GAPPX={0:8,1:60,2:140,3:260};
 function fxRatio(c){ return c.fr || cutRatio(c); }
+function trAppliedBoundary(c){
+  var record=c?.transitionApplied;
+  if(!record||!B) return null;
+  var scene=sceneOfCut(c.n);
+  if(!scene) return null;
+  var prior=B.cuts[scene.a-2];
+  if(!prior||!c.batchId||!prior.batchId||
+    record.key!==JSON.stringify([prior.batchId,c.batchId])||
+    scene.a+trBundleAt(scene.a)!==c.n) return null;
+  return record;
+}
+function trGapCaption(c){
+  return trAppliedBoundary(c)?.caption||'';
+}
 function fxGap0(c, prev){
   if(c.gpx!=null) return +c.gpx;
+  var transition=trAppliedBoundary(c);
+  if(transition?.style==='gap') return 200;
+  if(transition?.style==='direct') return 60;
   if(!prev) return 40;
   if(c.gap!=null && c.gap!=='' && GAPPX[c.gap]!=null) return GAPPX[c.gap];
   var scene=sceneOfCut(c.n), before=sceneOfCut(prev.n);
@@ -17629,7 +17647,10 @@ function fxGap0(c, prev){
   return rule?rule.gap:200;
 }
 // 컷 간격 전체 배율(2026-11-28, B.gk %, 기본 100): 컷마다 정한 간격·자동 간격을 모두 한 번에 줄이거나 늘린다(완성 콘티·최종 편집·파트 나누기 공용)
-function fxGap(c, prev){ return Math.round(fxGap0(c, prev)*((B&&B.gk!=null?B.gk:100)/100)); }
+function fxGap(c, prev){
+  var gap=Math.round(fxGap0(c, prev)*((B&&B.gk!=null?B.gk:100)/100));
+  return trGapCaption(c)?Math.max(gap,180):gap;
+}
 // [[MOD:bubble-edit]] 최종 편집: 말풍선·나레이션·효과음 글자를 자유롭게 (2026-11-28)
 // 컷 c에 남기는 값(모두 컷 기준 %): bp[i]={x,y} 대사 풍선 자리(예전 그대로) · bs[i]={sh 모양, fs 글자 배율, w 폭(0=자동), tail 'auto'|'none'|{x,y}, b 굵게, v 세로쓰기, al 정렬 l/c/r, t 바꾼 글(줄바꿈 가능), hide}
 //   np·ns 나레이션 자리·스타일 · fxt=[{t,x,y,fs,rot,col,ol(흰 외곽선),b,v}] 효과음·자유 글자. 판 B.fz는 전체 글자 배율(예전 그대로). 스타일 보관 localStorage fxStyles(6개).
@@ -17772,6 +17793,7 @@ function fxStyles(){ try{ return JSON.parse(localStorage.getItem('fxStyles')||'[
 function fxPaint(n){ var d=document.querySelector('#ct-fx .fx-cut[data-n="'+n+'"]'), c=B&&B.cuts[n-1]; if(!d||!c) return; var cv=d.querySelector('canvas.fx-ov'); if(!cv) return;
   var Hc=Math.round(800*fxRatio(c)), y0=Math.round(Hc*.6), TH=Math.round(Hc*2.2); if(cv.width!==800 || cv.height!==TH){ cv.width=800; cv.height=TH; } var g=cv.getContext('2d'); g.clearRect(0, 0, 800, TH);
   var fz=(B.fz||100)/100, L=bubDrawAll(g, fxBubbles(c), 800, Hc, y0, fz, {ed:1, isSel:function(b){ return !!(FXS && FXS.n===n && FXS.k===b.k && (b.k==='n' || (b.k==='b'?FXS.i===b.i:FXS.j===b.j))); }});
+  drawTransitionCaption(g,c,800,Hc,y0,fz,L);
   FXB[n]={L:L, y0:y0, Hc:Hc, TH:TH}; }
 function fxPaintAll(){ document.querySelectorAll('#ct-fx .fx-cut').forEach(function(d){ fxPaint(+d.dataset.n); }); }
 function fxPt(n, e){ var d=document.querySelector('#ct-fx .fx-cut[data-n="'+n+'"]'), cv=d&&d.querySelector('canvas.fx-ov'), I=FXB[n]; if(!cv||!I) return null; var r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*800, y:(e.clientY-r.top)/r.height*I.TH, out:e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom}; }
@@ -17861,7 +17883,18 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.dataset||!
   if(t.dataset.fx==='sizereset'){ B.cuts.forEach(function(c){ delete c.fr; delete c.gpx; }); save(); fxRender(); }
   if(t.id==='ct-fxopen'){ FX.on=!FX.on; var box=document.getElementById('ct-fx'); box.hidden=!FX.on; t.textContent=FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)'; if(FX.on) fxRender(); } });
 // 최종 편집 기준으로 완성 콘티 그리기 — 편집 화면과 같은 bubDraw
-function drawFx(g, c, W, H, y0, fz){ bubDrawAll(g, fxBubbles(c), W, H, y0, fz); }
+function drawTransitionCaption(g,c,W,H,y0,fz,bubbles){
+  var caption=trGapCaption(c);
+  if(!caption) return;
+  var offset=bubbles.reduce(function(top,item){
+    return item.b.between?Math.min(top,item.box.y):top;
+  },y0);
+  return bubDraw(g,{k:'n',text:caption,sh:'narr',between:true,x:3,y:0,al:'l'},W,H,offset,fz);
+}
+function drawFx(g, c, W, H, y0, fz){
+  var bubbles=bubDrawAll(g,fxBubbles(c),W,H,y0,fz);
+  drawTransitionCaption(g,c,W,H,y0,fz,bubbles);
+}
 // 완성 콘티 내려받기에서 잘리던 곳(2026-12-02): 편집 화면은 컷 위아래로 넉넉한 덮개를 쓰는데(fxPaint, 컷 높이의 0.6배) 내려받는 그림은 맨 위·맨 아래 여백이 40px뿐이라
 // 첫 컷 위로 올린 풍선·나레이션과 꼬리가 그림판 밖으로 나가 잘렸다. 첫 컷과 마지막 컷의 풍선을 미리 한 번 그려 보고 삐져나온 만큼 맨 위·맨 아래 여백을 늘린다.
 function fxEdgePad(cuts, hs, W, fz){
@@ -17870,6 +17903,7 @@ function fxEdgePad(cuts, hs, W, fz){
   var g=cv.getContext('2d'); if(!g) return {top:top, bot:bot};
   [[0,0],[cuts.length-1,1]].forEach(function(q){
     var c=cuts[q[0]], Hc=hs[q[0]], items=bubDrawAll(g, fxBubbles(c), W, Hc, 0, fz);
+    if(!q[1]){ var captionBox=drawTransitionCaption(g,c,W,Hc,0,fz,items); if(captionBox) top=Math.max(top,Math.ceil(-captionBox.y+12)); }
     items.forEach(function(it){
       var b=it.b, box=it.box, font=Math.max(8,Math.round(22*fz*(b.fs||1)));
       var min=box.y, max=box.y+box.h, extra=6;
@@ -17909,7 +17943,7 @@ function spScene(c){ try{ var x=sceneOfCut(c.n); return x?x.a:0; }catch(e){ retu
 function spPlan(){ var cuts=spCuts(), parts=[], cur=null, h=0;
   cuts.forEach(function(c,i){ var ch=Math.round(SP_W*fxRatio(c)), gp=fxGap(c, cuts[i-1]), ns=i>0 && spScene(c)!==spScene(cuts[i-1]);
     if(!cur || h+gp+ch+40>SP_MAXH || (ns && h>SP_MAXH*.45)){
-      var lead=trAuto() && ns && trRule(sceneOfCut(c.n),cuts[i-1])?gp:0;
+      var lead=ns&&(trAppliedBoundary(c)?.style==='gap'||(trAuto()&&trRule(sceneOfCut(c.n),cuts[i-1])))?gp:0;
       cur={cuts:[],lead:lead}; parts.push(cur); h=Math.max(40,lead);
     }   // 반을 넘겼으면 장면이 바뀌는 곳에서 끊는다
     else h+=gp; cur.cuts.push(c); h+=ch; });
@@ -18083,6 +18117,10 @@ function ctCutArtUploadButton(c){
 function colOn(){ try{ return localStorage.getItem('ctCol')!=='0'; }catch(e){ return true; } }
 function cutFill(f,c){
   if(c.nar && c.narPos==='between' && balloonsOn()){ var nb=document.createElement('p'); nb.className='ct-narb'; nb.innerHTML=cesc(c.nar).replace(/\n/g,'<br>'); nb.title='컷 사이 나레이션 — 앞 컷과 이 컷 사이'; f.appendChild(nb); }
+  var caption=trGapCaption(c);
+  if(caption&&CSTEP!==6&&balloonsOn()){
+    var note=document.createElement('p');note.className='ct-narb';note.textContent=caption;f.appendChild(note);
+  }
   var cv0=cvFor(c); cv0.dataset.style='3d';
   cv0.dataset.actorColors=JSON.stringify(cutActorPalette(B,c));
   f.appendChild(cv0);
@@ -19176,11 +19214,213 @@ function transitionBoundary(prev,scene,i){
 }
 function backgroundTransitionRow(scene,prev,i){
   if(!prev||scene.a<=prev.b) return '';
-  var draft=transitionDraft(scene);
-  return '<div class="ct-transition-card" data-transition-plan="'+scene.a+'"><b>'+transitionBoundary(prev,scene,i)+'</b><div class="ct-transition-fields"><label>전환 계획 <select><option value="">미정</option>'+transitionOptions()+'</select></label> <label>동작·대사 <input type="text" maxlength="300" value="'+cesc(draft?.detail||'')+'"></label></div>'+transitionGuide()+'</div>';
+  var draft=transitionDraft(scene), boundary=trPlanBoundary(B,[prev,scene],1);
+  var entry=boundary&&B.transitionPlans?.[boundary.key], plan=entry?.plan, suggestion=entry?.suggestion;
+  var current=plan&&entry.source===boundary.source, ready=suggestion&&entry.suggestedFrom===boundary.source;
+  var review=plan&&!current||suggestion&&!ready||(!entry&&boundary?.next.batchId&&Object.keys(B.transitionPlans||{}).some(function(key){
+    return key!==boundary.key&&key.endsWith(','+JSON.stringify(boundary.next.batchId)+']');
+  }));
+  return '<div class="ct-transition-card" data-transition-plan="'+scene.a+'"><b>'+transitionBoundary(prev,scene,i)+'</b><div class="ct-transition-fields"><label>직접 전환 선택 <select><option value="">미정</option>'+transitionOptions()+'</select></label> <label>동작·대사 <input type="text" maxlength="300" value="'+cesc(draft?.detail||'')+'"></label></div>'+
+    (review?'<p class="small">앞뒤 장면을 다시 확인해 주세요.</p>':'')+
+    (current?'<b class="small">저장한 AI 계획</b>'+trPlanPreview(plan)+'<button class="chip" type="button" data-tr-plan="edit">계획 수정</button>':'')+
+    (ready&&(!current||JSON.stringify(plan)!==JSON.stringify(suggestion))?'<b class="small">AI 추천</b>'+trPlanPreview(suggestion)+
+      '<button class="chip ct-go" type="button" data-tr-plan="accept">이 안 사용</button> <button class="chip" type="button" data-tr-plan="preview">추천 내용 보기·수정</button> ':'')+
+    '<button class="chip" type="button" data-tr-plan="recommend">'+(entry?'다시 추천':'AI 추천')+'</button>'+transitionGuide()+'</div>';
+}
+var TR_PLAN_COUNTS={direct:0,gap:0,establish:1,'scene-hop':2,'scene-lead-in':3,match:1,bridge:1};
+var TR_PLAN_SHOTS=['els','ls','fs','ms','bs','cu','two','insert','empty','back'];
+var trRecommendationBusy=false;
+
+function trPlanBoundary(board,scenes,index){
+  var before=scenes[index-1], after=scenes[index];
+  if(!before||!after||before.b>=after.a) return null;
+  var left=board.cuts.slice(before.a-1,before.b).filter(function(c){return !c.trGroup;}).slice(-2);
+  var right=board.cuts.slice(after.a-1,after.b).filter(function(c){return !c.trGroup;}).slice(0,2);
+  if(!left.length||!right.length) return null;
+  var previous=left[left.length-1], next=right[0];
+  if(!previous.batchId||!next.batchId) return null;
+  function sceneContext(scene,cuts){
+    var background=board.sceneBg?.[scene.a];
+    return {place:comicText(background?.place||scene.place||scene.name,100),
+      time:comicText(scene.time||scene.tr,80), light:comicText(background?.light,100), summary:comicText(scene.sum||scene.desc,180),
+      cast:comicText(scene.who,150), panels:cuts.map(function(c){
+        return {screen:comicText(c.scr,260),dialogue:comicText(c.line,260),narration:comicText(c.nar,100),
+          cast:c.who||[],shot:c.k, image:c.comicArt||c.art||''};
+      })};
+  }
+  var context={before:sceneContext(before,left),after:sceneContext(after,right)};
+  var cast=new Set((board.chars||[]).map(function(c){return c.name;}));
+  left.concat(right).forEach(function(c){(c.who||[]).forEach(function(name){if(name&&name!=='?')cast.add(name);});});
+  return {key:JSON.stringify([previous.batchId,next.batchId]), source:spHash(JSON.stringify(context)),
+    context:context, cast:cast, before:previous, next:next, scene:after};
+}
+function trPlanCurrent(scene){
+  if(!scene||!B) return null;
+  var scenes=sceneList(), index=scenes.findIndex(function(item){return item.a===scene.a;});
+  var boundary=trPlanBoundary(B,scenes,index);
+  if(boundary) boundary.entry=B.transitionPlans?.[boundary.key];
+  return boundary;
+}
+function trPlanName(style){
+  return TRANSITION_CHOICES.find(function(choice){return choice[0]===style;})?.[1]||'';
+}
+function trNormalizePlan(value,boundary){
+  var count=TR_PLAN_COUNTS[value?.style];
+  if(!Number.isInteger(count)||!Array.isArray(value.panels)||value.panels.length!==count) return null;
+  var originalLines=boundary.context.before.panels.concat(boundary.context.after.panels).map(function(panel){return panel.dialogue;});
+  var panels=value.panels.map(function(panel){
+    var screen=comicText(panel?.screen,200);
+    if(!screen) return null;
+    var who=Array.isArray(panel.who)?panel.who.filter(function(name){return boundary.cast.has(name);}).slice(0,3):[];
+    who=[...new Set(who)];
+    var speaker=boundary.cast.has(panel.speaker)?panel.speaker:'';
+    var dialogue=speaker?comicText(panel.dialogue,80).replace(/\s+/g,' '):'';
+    // A speech bubble must have a visible speaker. Voice from off screen can use narration.
+    if(dialogue&&!who.includes(speaker)) dialogue='';
+    return {screen:screen, shot:TR_PLAN_SHOTS.includes(panel.shot)?panel.shot:'ls',
+      background:panel.background==='before'?'before':'after', who:who,
+      speaker:dialogue?speaker:'', dialogue:dialogue, newDialogue:!!dialogue&&!originalLines.some(function(line){return line.includes(dialogue);}), narration:comicText(panel.narration,60)};
+  });
+  if(panels.some(function(panel){return !panel;})) return null;
+  return {style:value.style, reason:comicText(value.reason,160), panels:panels,
+    caption:value.style==='gap'?comicText(value.caption,44).replace(/\s+/g,' '):''};
+}
+async function trRequestPlans(boundaries){
+  var results=new Map();
+  for(var start=0;start<boundaries.length;start+=6){
+    var group=boundaries.slice(start,start+6);
+    try{
+      var reply=await aiAsk('한국어 웹툰의 장면 연결을 제안한다. 작가의 본편과 설정을 보존한다. JSON만 반환한다.',
+        '이미 확정한 장면 사이를 연결한다. 각 경계에서 앞 본편 마지막과 뒤 본편 첫 컷을 비교한다. 그림과 글로 이미 연결되면 direct 0컷. 독서 호흡만 필요하면 gap 0컷. 새 장소를 보여 줄 때 establish 1컷, 장면 건너뛰기 scene-hop 2컷, 떠남·전경·세부가 모두 필요할 때 scene-lead-in 3컷, 닮은 동작은 match 1컷, 말을 이어야 할 때 bridge 1컷. 컷 수를 늘리는 것은 꼭 필요한 경우에만. 원고 근거에 있는 시간·장소만 구체화한다. 시간 경과만 확실하면 필요시 ‘시간이 지난 뒤’. gap의 caption은 여백 자막이고 필요 없으면 빈 문자열. 나레이션과 대사는 분리. 대사는 원래 문구를 우선하며 본편에서 이미 읽는 말을 전환 컷에 반복하지 않는다. 새 대사도 아래 dialogue에 쓰되 꼭 필요한 때만. 화자는 목록의 인물이고 그 컷 who에 포함한다. 앞 또는 뒤 장면 배경만 사용한다. panels 수는 방식에 정확히 맞춘다.\n'+
+        '응답 형식 [{"id":1,"style":"gap","reason":"한 줄 근거","caption":"","panels":[{"screen":"화면 설명","shot":"ls","background":"after","who":[],"speaker":"","dialogue":"","narration":""}]}]. 사용할 샷 '+TR_PLAN_SHOTS.join(', ')+'\n'+
+        JSON.stringify(group.map(function(boundary,i){
+          function textOnly(scene){return {...scene,panels:scene.panels.map(function({image,...panel}){return panel;})};}
+          return {id:i+1,before:textOnly(boundary.context.before),after:textOnly(boundary.context.after),knownCast:[...boundary.cast]};
+        })),
+        5000,{json:true,job:'story',temperature:.3});
+      if(aiIsErr(reply)) continue;
+      var rows=JSON.parse(String(reply).match(/\[[\s\S]*\]/)?.[0]||reply);
+      if(!Array.isArray(rows)) continue;
+      rows.forEach(function(row){
+        var boundary=group[Number(row?.id)-1];
+        if(!boundary||results.has(boundary.key)) return;
+        var plan=trNormalizePlan(row,boundary);
+        if(plan) results.set(boundary.key,plan);
+      });
+    }catch(error){ console.warn('장면 연결안 추천 실패',error?.name||'Error'); }
+  }
+  return results;
+}
+function trStoreSuggestion(board,boundary,suggestion){
+  board.transitionPlans=board.transitionPlans||{};
+  board.transitionPlans[boundary.key]={...board.transitionPlans[boundary.key],
+    suggestion:suggestion, suggestedFrom:boundary.source};
+}
+function trRecommendationStatus(message){
+  var status=document.getElementById('ct-transition-status');
+  if(status) status.textContent=message;
+  stat(message);
+}
+async function trRecommend(key,button){
+  if(trRecommendationBusy||!B) return;
+  if(window.__stale) return trRecommendationStatus('콘티를 새로고침한 뒤 다시 시도해 주세요.');
+  if(!aiReady()) return trRecommendationStatus('AI 연결을 설정한 뒤 장면 잇기를 추천받을 수 있어요.');
+  var board=B, scenes=sceneList();
+  batchEnsureCutIds(board);
+  var targets=scenes.map(function(scene,index){return trPlanBoundary(board,scenes,index);}).filter(function(boundary){
+    if(!boundary||!boundary.before.scr||!boundary.next.scr) return false;
+    if(key) return boundary.key===key;
+    var entry=board.transitionPlans?.[boundary.key];
+    return !entry?.plan&&!entry?.suggestion&&!transitionDraft(boundary.scene)?.style&&!transitionDraft(boundary.scene)?.detail&&!trBundleAt(boundary.scene.a);
+  });
+  if(!targets.length) return trRecommendationStatus('추천할 미정 연결이 없어요. 앞뒤 본편 컷의 화면 설명을 먼저 채워 주세요.');
+  trRecommendationBusy=true;
+  button.disabled=true;
+  var text=button.textContent;
+  button.textContent='추천 중…';
+  var status=document.getElementById('ct-transition-status');
+  if(status) status.textContent=targets.length+'곳을 읽고 있어요.';
+  try{
+    var result=await trRequestPlans(targets);
+    if(B!==board||window.__stale) return;
+    var fresh=sceneList(), current=new Map(fresh.map(function(scene,index){
+      var boundary=trPlanBoundary(board,fresh,index);
+      return [boundary?.key,boundary];
+    }));
+    var saved=0;
+    targets.forEach(function(target){
+      var boundary=current.get(target.key), suggestion=result.get(target.key);
+      if(!boundary||target.source!==boundary.source||!suggestion) return;
+      if(!key&&(board.transitionPlans?.[boundary.key]?.plan||transitionDraft(boundary.scene)?.style||transitionDraft(boundary.scene)?.detail||trBundleAt(boundary.scene.a))) return;
+      trStoreSuggestion(board,boundary,suggestion); saved++;
+    });
+    if(saved){save();if(CSTEP===5) renderBg();else if(CSTEP===6) flowDecorate();}
+    var message=saved? saved+'곳에 추천을 받았어요.':'추천을 받지 못했어요. 다시 시도해 주세요.';
+    if(saved&&saved<targets.length) message+=' '+(targets.length-saved)+'곳은 카드에서 다시 추천할 수 있어요.';
+    trRecommendationStatus(message);
+  }finally{
+    trRecommendationBusy=false;
+    button.disabled=false;button.textContent=text;
+    var all=document.getElementById('ct-transition-recommend');
+    if(all) all.disabled=sceneList().length<2;
+  }
+}
+function trAcceptPlan(boundary,plan){
+  B.transitionPlans=B.transitionPlans||{};
+  B.transitionPlans[boundary.key]={...B.transitionPlans[boundary.key],plan:plan,
+    source:boundary.source, revision:recId()};
+  save();
+}
+function trPlanPreview(plan){
+  var message=plan.caption||plan.panels.map(function(panel){return panel.narration||panel.dialogue;}).find(Boolean);
+  return '<p class="small">'+cesc(trPlanName(plan.style))+' · '+plan.panels.length+'컷'+
+    (message?' · '+cesc(message):'')+'</p>';
+}
+function trPlanEditor(row,boundary,plan){
+  var current=row.querySelector('.ct-transition-editor');
+  if(current?.plan===plan){ current.remove(); return; }
+  if(current) current.remove();
+  var editor=document.createElement('form'); editor.plan=plan;
+  editor.className='ct-transition-editor';
+  editor.innerHTML=(plan.reason?'<p class="small">'+cesc(plan.reason)+'</p>':'')+
+    (plan.style==='gap'?'<label>여백 자막 <input name="caption" maxlength="44" value="'+cesc(plan.caption)+'"></label>':'')+
+    plan.panels.map(function(panel,i){
+      var who=[...boundary.cast].map(function(name){return '<option value="'+cesc(name)+'">'+cesc(name)+'</option>';}).join('');
+      return '<fieldset><legend>'+ (i+1)+'번째 전환 컷</legend>'+
+        '<label>화면 설명 <input name="screen" maxlength="200" required value="'+cesc(panel.screen)+'"></label>'+
+        '<label>구도 <select name="shot">'+TR_PLAN_SHOTS.map(function(shot){return '<option value="'+shot+'">'+cesc(shotName(shot))+'</option>';}).join('')+'</select></label>'+
+        '<label>배경 <select name="background"><option value="before">앞 장면</option><option value="after">다음 장면</option></select></label>'+
+        '<label>등장인물 <select name="who" multiple size="3">'+who+'</select></label>'+
+        '<label>화자 <select name="speaker"><option value="">없음</option>'+who+'</select></label>'+
+        '<label>대사 <input name="dialogue" maxlength="80" value="'+cesc(panel.dialogue)+'">'+(panel.newDialogue?' <span class="small">새 대사 후보</span>':'')+'</label>'+
+        '<label>나레이션 <input name="narration" maxlength="60" value="'+cesc(panel.narration)+'"></label></fieldset>';
+    }).join('')+'<button class="chip ct-go" type="submit">이 계획 저장</button><p class="small" role="status"></p>';
+  editor.querySelectorAll('fieldset').forEach(function(field,i){
+    var panel=plan.panels[i];
+    ['shot','background','speaker'].forEach(function(key){field.querySelector('[name="'+key+'"]').value=panel[key];});
+    [...field.querySelector('[name="who"]').options].forEach(function(option){option.selected=panel.who.includes(option.value);});
+  });
+  editor.onsubmit=function(event){
+    event.preventDefault();
+    var panels=[...editor.querySelectorAll('fieldset')].map(function(field){
+      var item={};
+      ['screen','shot','background','speaker','dialogue','narration'].forEach(function(key){item[key]=field.querySelector('[name="'+key+'"]').value;});
+      item.who=[...field.querySelector('[name="who"]').selectedOptions].map(function(option){return option.value;});
+      if(item.speaker&&item.dialogue&&!item.who.includes(item.speaker)) item.who.unshift(item.speaker);
+      return item;
+    });
+    var fresh=trPlanCurrent(boundary.scene);
+    var revised=trNormalizePlan({...plan,panels:panels,caption:editor.elements.caption?.value||''},boundary);
+    if(!fresh||fresh.key!==boundary.key||fresh.source!==boundary.source||!revised){
+      editor.querySelector('[role="status"]').textContent='장면 정보가 바뀌었어요. 다시 확인해 주세요.';return;
+    }
+    trAcceptPlan(fresh,revised);renderBg();
+  };
+  row.append(editor);
 }
 function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
+  batchEnsureCutIds(B);
   var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
   box.innerHTML=L.map(function(x,i){ var g=bgOf(x)||{}, au=g.art&&window.__ppArt&&window.__ppArt.get(g.art);
     return backgroundTransitionRow(x,L[i-1],i)+'<div class="sv-sc" data-bi="'+i+'"><h4>'+(i+1)+'. '+cesc(dispNm(x.name||'장면'))+' <span class="small">'+x.a+'–'+x.b+'컷</span></h4>'+
@@ -19190,14 +19430,37 @@ function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
       '<label class="small">시간·빛 <input class="bg-li" type="text" value="'+cesc(g.light||'')+'" placeholder="예: 해 질 녘, 주황빛 역광"></label>'+
       (au?'<img class="sv-img" alt="'+(i+1)+'번 장면 배경" src="'+au+'">':'')+
       '<div class="sv-act"><button class="chip" type="button" data-bg="gpt">🖌 GPT로 배경 그리기</button><label class="chip sv-up">배경 올리기<input type="file" accept="image/*" hidden data-bgup="'+x.a+'"></label></div></div>'; }).join('');
-  box.prepend(backgroundBoundaryPanel(),backgroundConceptPanel());
+  var actions=document.createElement('div');actions.className='filterbar';
+  actions.innerHTML='<button class="chip ct-go" type="button" id="ct-transition-recommend">미정인 장면 잇기 모두 추천</button><span class="small" id="ct-transition-status" role="status"></span>';
+  actions.firstChild.disabled=trRecommendationBusy||L.length<2;
+  actions.firstChild.onclick=function(){trRecommend(null,actions.firstChild);};
+  box.prepend(backgroundBoundaryPanel(),backgroundConceptPanel(),actions);
   box.querySelectorAll('[data-transition-plan]').forEach(function(row){
-    var cut=B.cuts[+row.dataset.transitionPlan-1], select=row.querySelector('select'), input=row.querySelector('input');
+    var scene=L.find(function(item){return item.a===+row.dataset.transitionPlan;});
+    var cut=B.cuts[scene.a-1], select=row.querySelector('select'), input=row.querySelector('input');
     select.value=cut.transitionDraft?.style||'';
     wireTransitionGuide(row,select);
-    row.onchange=function(){
-      cut.transitionDraft={style:select.value,detail:input.value.trim()};save();
+    row.onchange=function(event){
+      if(event.target!==select&&event.target!==input) return;
+      cut.transitionDraft={style:select.value,detail:input.value.trim()};
+      var entry=trPlanCurrent(scene)?.entry;
+      if(entry?.plan){ delete entry.plan; delete entry.revision; save(); renderBg(); }
+      else save();
     };
+    row.querySelectorAll('[data-tr-plan]').forEach(function(button){
+      button.onclick=function(){
+        var boundary=trPlanCurrent(scene);
+        if(!boundary) return stat('앞뒤 장면을 확인해 주세요.');
+        var type=button.dataset.trPlan, entry=boundary.entry;
+        if(type==='recommend') return trRecommend(boundary.key,button);
+        if(type==='accept'){
+          if(!entry?.suggestion||entry.suggestedFrom!==boundary.source) return stat('추천을 다시 받아 주세요.');
+          trAcceptPlan(boundary,entry.suggestion);renderBg();return;
+        }
+        var plan=type==='edit'?entry?.plan:entry?.suggestion;
+        if(plan) trPlanEditor(row,boundary,plan);
+      };
+    });
   }); }
 function bgSave(card){ var L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length}]; var x=L[+card.dataset.bi]; if(!x) return null;
   B.sceneBg=B.sceneBg||{}; var g=B.sceneBg[x.a]=Object.assign({}, B.sceneBg[x.a]||{}, {nm:dispNm(x.name||''), place:card.querySelector('.bg-pl').value.trim(), ko:card.querySelector('.bg-ko').value.trim(), light:card.querySelector('.bg-li').value.trim()});
@@ -19231,7 +19494,7 @@ document.getElementById('ct-auto-comic').onclick=async function(){
   button.disabled=true;status.textContent='줄거리와 캐릭터를 만들고 장면·대사를 콘티로 구성하는 중…';
   try{
     var reply=await aiAsk('한국어 만화 콘티 작가다. 아이디어를 줄거리로 발전시키고 인물을 정한 뒤 장면과 대사를 컷으로 구성한다. JSON만 반환한다. 캐릭터 시트 이미지는 만들지 않는다.',
-      '아이디어: '+idea+'\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
+      '아이디어: '+idea+'\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
     if(aiIsErr(reply)) throw Error(reply);
     var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
     if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!comicText(data.story,6000)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
@@ -19241,7 +19504,7 @@ document.getElementById('ct-auto-comic').onclick=async function(){
       seen.add(name);return [{name:name,role:comicText(ch.role,80),look:{},sheet:{kind:'조연',look:comicText(ch.look,200)}}];
     });
     var scenes=[], cuts=data.cuts.map(function(c,i){
-      if(!i||c.sceneStart===true) scenes.push({a:i+1,place:comicText(c.place,80),sum:comicText(c.screen,120)});
+      if(!i||c.sceneStart===true) scenes.push({a:i+1,place:comicText(c.place,80),time:comicText(c.time,80),sum:comicText(c.screen,120)});
       return {n:i+1,k:/^(els|ls|fs|ms|bs|cu|ecu|two|ots|empty)$/.test(c.shot)?c.shot:'ms',scr:comicText(c.screen,600),line:comicText(c.dialogue,1200),nar:comicText(c.narration,400),who:(Array.isArray(c.who)?c.who:[]).map(comicName).filter(function(name){return seen.has(name);}).slice(0,5),batchId:recId()};
     });
     scenes.forEach(function(scene,i){scene.b=scenes[i+1]?scenes[i+1].a-1:cuts.length;});
@@ -19249,7 +19512,22 @@ document.getElementById('ct-auto-comic').onclick=async function(){
     var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false};
     recPut('contiSaved',{id:id,name:comicText(data.title,50)||'자동 만화',folder:'기본',named:1,created:at,...stMeta(board)});
     if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요.');
-    status.textContent=count+'컷을 저장했어요. 콘티 구성기에서 열어요.';
+    if(scenes.length>1){
+      status.textContent=count+'컷을 저장했어요. 장면 잇기를 추천하는 중이에요.';
+      var boundaries=scenes.map(function(scene,index){return trPlanBoundary(board,scenes,index);}).filter(Boolean);
+      var suggestions=await trRequestPlans(boundaries);
+      boundaries.forEach(function(boundary){
+        if(suggestions.has(boundary.key)) trStoreSuggestion(board,boundary,suggestions.get(boundary.key));
+      });
+      var saved=stItem(id);
+      if(saved&&suggestions.size){
+        var savedBoard=JSON.parse(saved.board);
+        if(savedBoard.at===at&&savedBoard.sid===id){
+          board.projectStep=5;recPut('contiSaved',{...saved,...stMeta(board)});
+        }
+      }
+      status.textContent=count+'컷을 저장했어요. '+(suggestions.size?suggestions.size+'곳에 잇기 제안을 받았어요.':'5단계에서 잇기를 추천받을 수 있어요.');
+    }else status.textContent=count+'컷을 저장했어요. 콘티 구성기에서 열어요.';
     location.hash='conti';
     setTimeout(function(){window.__ctStore.open(id);},120);
   }catch(error){status.textContent='콘티 생성 실패 · '+error.message;}
@@ -19996,7 +20274,7 @@ function insertCuts(specs, opts){
   opts=opts||{}; specs=(specs||[]).filter(Boolean); if(!specs.length) return null;
   if(!B || B.v!==2 || !B.cuts || !B.cuts.length) fresh();
   var mk=function(x){ var c={k:String(x.k||'ms').toLowerCase(), ang:x.ang||'', scr:String(x.scr||''), line:String(x.line||'')};
-    if(x.focus) c.focus=1; if(x.flash) c.flash=1; if(x.silent) c.silent=1; if(x.hook) c.hook=1; if(x.trFx) c.trFx=x.trFx; if(x.trGroup){c.trGroup=x.trGroup;c.batchId=x.batchId||recId();} if(x.transitionDraft)c.transitionDraft={...x.transitionDraft}; if(x.cam) c.cam={...x.cam};
+    if(x.focus) c.focus=1; if(x.flash) c.flash=1; if(x.silent) c.silent=1; if(x.hook) c.hook=1; if(x.trFx) c.trFx=x.trFx; if(x.trGroup){c.trGroup=x.trGroup;c.batchId=x.batchId||recId();} if(x.transitionDraft)c.transitionDraft={...x.transitionDraft}; if(x.trBgSide)c.trBgSide=x.trBgSide; if(x.cam) c.cam={...x.cam};
     if(Array.isArray(x.who) && x.who.length) c.who=x.who.slice(0,3).map(String); if(x.wp) c.wp=JSON.parse(JSON.stringify(x.wp)); if(x.dyn) c.dyn=+x.dyn||0;
     if(x.nar) narSet(c, {nar:oneLn(x.nar).slice(0,80), pos:x.narPos||'top'});
     if(x.s3){ c.s3=String(x.s3); c.use3d=1; if(x.s3m) c.s3m=1; if(x.cam) c.cam=x.cam; }
@@ -20047,6 +20325,7 @@ function insertCuts(specs, opts){
     var ok=added.every(function(c){ return B.cuts.indexOf(c)>-1; }); if(!ok){ stat('그 뒤로 컷이 바뀌어 넣기를 되돌릴 수 없다.'); return; }
     added.slice().reverse().forEach(function(c){ var n=B.cuts.indexOf(c)+1; B.cuts.splice(n-1,1); shiftAfter(n,-1); });
     if(trOriginal) trKeys.forEach(function(k){ B[k]=trOriginal[k]; });
+    if(opts.trUndoBoundary) opts.trUndoBoundary();
     B.band=B.band.filter(function(x){ return x.b>=x.a; }); renumber(); save(); renderAll(); if(ts) ts.value=String(B.total); stat('넣은 컷을 뺐다.'); });
   setTimeout(function(){ focusCut(a, true); }, 60);
   return {a:a, b:b};
@@ -20615,6 +20894,7 @@ function contiRules(ch, hasScenes){
     '인물 칸에는 그 컷에 보이는 인물 이름을 화면 왼쪽부터 쉼표로 적는다(많아야 2명). 등장인물 목록의 이름을 그대로 쓴다. 인물이 없으면 비운다. 서 있기와 다른 행동이나 자세가 보이는 인물마다 이름 뒤 괄호에 실제 3D 자세 이름을 꼭 쓴다. 예: 서윤(달리기), 도현(팔짱·왼쪽 45도). '+
       '자세: '+Object.keys(POSE_INFO).filter(function(p){ return Object.prototype.hasOwnProperty.call(POSE3,p); }).join('·')+'. 방향: 정면·왼쪽 45도·오른쪽 45도·왼쪽·오른쪽·뒤. 평범하게 서 있는 인물은 생략해도 된다.',
     '같은 장면에서는 대화하거나 듣는 동안 인물의 자리와 소품과의 관계를 유지한다. 달리기·도약처럼 실제로 위치가 달라지는 동작만 예외다. 정면, 사선, 옆, 멀고 가까운 숏을 장면의 목적에 맞게 섞고 시선 축을 지킨다. 어깨 너머는 관계가 중요한 순간에만 가끔 쓰고 연달아 쓰지 않는다. 인물은 앉았으면 계속 앉아 있고, 손짓·시선·몸의 무게중심은 행동에 맞게 설명한다.',
+    '장소나 시간이 바뀌는 화면은 원고에 있는 장소·시간 단서를 보존한다. 전환을 위한 컷은 5단계 잇기 계획에서 고를 수 있다.',
     '화면 칸은 누가 어디서 무엇을 하는지 40자 안쪽. 자세가 중요한 컷은 어떤 인물이 어떤 동작을 하는지 화면 글에도 보이게 쓴다.',
     (B&&B.seqScript ? '이 원고는 작가가 이미 쓴 대본이다(「[장면] 장소 · 때」 아래 「이름: 대사」). 대본의 대사 줄을 앞에서부터 순서대로, 한 줄도 빠뜨리거나 합치거나 순서를 바꾸지 말고 글자 그대로(말한 사람 이름도 대본 그대로) 컷의 대사 칸에 넣는다. 대사가 없는 사이 컷만 무음으로 둔다. 컷의 인물 칸에는 등장인물·엑스트라 목록에 있는 이름만 쓰고, 목록에 없는 인물을 새로 만들지 않는다. 대본의 행동 줄은 화면 칸의 근거로 쓴다.' : ''),
     srcOnly() ? '대사 칸에는 원고(대강 이야기·웹소설·컷별 콘티)에 적힌 대사만 글자 그대로 옮긴다. 줄이거나 바꾸거나 새로 만들지 않는다 — 원고에 그 장면의 말이 없으면 대사 칸을 비운다(더할 대사는 작가가 따로 고른다). 같은 말을 여러 컷에 나누지 않는다. 여러 개면 「 / 」로 잇고, 인물 칸에 두 사람이 있으면 말풍선마다 앞에 「이름: 」을 붙인다(그 컷 인물 칸의 이름). 속마음은 (괄호).' :
@@ -21032,7 +21312,7 @@ function flowScenes(){
     out.forEach(function(x,i){ var nx=out[i+1]; x.a=Math.max(1,x.a); x.b=Math.min(B.cuts.length, nx?nx.a-1:Math.max(x.b,x.a)); });
     return out.filter(function(x){ return x.b>=x.a; });
   }
-  return (B.scenes || []).map(function(x,ix){ return x && x.a>=1 && x.b>=x.a ? {a:x.a, b:x.b, sum:x.sum||'', place:x.place||'', who:x.who||'', role:x.role||'', show:x.show||'', type:x.type||'', lay:x.lay||null, ed:x.ed||0, tr:x.tr||'', trManual:x.trManual||0, plan:1, _i:ix, src:'plan'} : null; }).filter(Boolean);
+  return (B.scenes || []).map(function(x,ix){ return x && x.a>=1 && x.b>=x.a ? {a:x.a, b:x.b, sum:x.sum||'', place:x.place||'', time:x.time||'', who:x.who||'', role:x.role||'', show:x.show||'', type:x.type||'', lay:x.lay||null, ed:x.ed||0, tr:x.tr||'', trManual:x.trManual||0, plan:1, _i:ix, src:'plan'} : null; }).filter(Boolean);
 }
 function flowSceneOf(n){ var r=null; flowScenes().forEach(function(x){ if(!r && n>=x.a && n<=x.b) r=x; }); return r; }
 function flowNames(c){ try{ return whoOf(c).map(function(x){ return x.name; }).filter(Boolean); }catch(e){ return []; } }
@@ -21068,12 +21348,12 @@ function trBundleAt(n){
   while(id&&B.cuts[n-1+count]?.trGroup===id) count++;
   return count;
 }
-function trReplaceBundle(scene,style,detail){
+function trReplaceBundle(scene,style,detail,approved){
   if(running||redoBusy||flowBusy||FLOW_FIXING) return;
   var n=scene.a, count=trBundleAt(n), prev=B.cuts[n-2], next=B.cuts[n-1+count];
   if(!prev||!next) return stat('전환 전후에 본편 컷이 필요해요.');
   var gapOnly=style==='direct'||style==='gap';
-  if(style==='bridge'&&!detail) return stat('이어질 대사를 입력하세요.');
+  if(style==='bridge'&&!detail&&!approved) return stat('이어질 대사를 입력하세요.');
   var place=oneLn(scene.place)||'새 장소', group=recId();
   var prevScene=style==='scene-lead-in'?sceneList().find(function(item){return n-1>=item.a&&n-1<=item.b;}):null;
   var gap=style==='direct'?60:200;
@@ -21087,21 +21367,44 @@ function trReplaceBundle(scene,style,detail){
   }
   if(style==='match') cuts=[cut({k:prev.k,ang:prev.ang,cam:prev.cam?{...prev.cam}:null,who:flowNames(next),scr:detail||place+'에서 앞 컷과 같은 구도로 이어지는 동작'})];
   if(style==='bridge') cuts=[cut({k:'empty',nar:detail,narPos:'top'})];
+  if(approved) cuts=approved.plan.panels.map(function(panel){
+    return cut({k:panel.shot,scr:panel.screen,who:panel.who,trBgSide:panel.background,
+      line:panel.dialogue?panel.speaker+': '+panel.dialogue:'',nar:panel.narration,
+      narPos:'top',silent:panel.dialogue?0:1});
+  });
   if(gapOnly) cuts=[];
   else cuts[0].transitionDraft={style:style,detail:detail};
-  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');next.gpx=gap;next.transitionDraft={style:style,detail:detail};save();renderAll();return;}
-  if(!count){insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList()});return;}
-  if(!window.confirm('전환 컷 '+count+'개를 교체할까요?')) return;
+  function applyBoundary(){
+    if(approved) next.transitionApplied={key:approved.key,style:style,revision:approved.revision,caption:approved.plan.caption};
+    else delete next.transitionApplied;
+    if(gapOnly){
+      next.transitionDraft={style:style,detail:detail};
+      if(approved) delete next.gpx;
+      else next.gpx=gap;
+    }
+  }
+  if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');applyBoundary();save();renderAll();return true;}
+  if(!count){
+    var priorApplied=next.transitionApplied;
+    var inserted=insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList(),trUndoBoundary:function(){
+      if(priorApplied) next.transitionApplied=priorApplied;
+      else delete next.transitionApplied;
+    }});
+    if(!inserted) return false;
+    applyBoundary();save();renderAll();return true;
+  }
+  if(!window.confirm('현재 전환 컷 '+count+'개를 '+(cuts.length?cuts.length+'개의 새 컷으로 바꿀까요?':'빼고 전환 간격을 적용할까요?')+' 기존 편집과 그림은 되돌리기로 복구할 수 있어요.')) return;
   snapUndo('전환 묶음 교체 되돌리기','전환 묶음을 교체하기 전으로 되돌렸어요.');
   var delta=cuts.length-count, original={...B};
   var edge=function(i){return i<n?i:Math.max(n,i+delta);};
   var ranges=function(list){return (list||[]).map(function(range){return {...range,a:range.a===n?n:edge(range.a),b:edge(range.b)};});};
   B.cuts.splice(n-1,count,...cuts);
   B.band=ranges(B.band); B.cl=ranges(B.cl);
-  if(gapOnly){next.gpx=gap;next.transitionDraft={style:style,detail:detail};}
+  applyBoundary();
   trInsertShift(original,n,delta,cuts[0]||next,count);
   renumber();save();renderAll();document.getElementById('ct-total').value=String(B.total);
   stat('전환 컷 '+cuts.length+'개로 교체했어요.');
+  return true;
 }
 function trApplySuggestion(it){
   if(!trAuto() || running || redoBusy || flowBusy || FLOW_FIXING) return;
@@ -21409,11 +21712,19 @@ function transitionCutCard(prev,scene,i){
   var first=B.cuts[scene.a-1], applied=count?first.trFx:((first.gpx===100||first.gpx===200)?'gap':first.gpx===60?'direct':'');
   var name=TRANSITION_CHOICES.find(function(choice){return choice[0]===applied;})?.[1]||
     CONTI_FX.find(function(item){return item.id===applied;})?.name;
-  var plan=transitionDraft(scene)?.style;
-  var pending=plan&&plan!==applied?TRANSITION_CHOICES.find(function(choice){return choice[0]===plan;})?.[1]:'';
+  var boundary=trPlanCurrent(scene), entry=boundary?.entry;
+  var record=boundary?.next.transitionApplied, validRecord=record&&record.key===boundary.key?record:null;
+  if(validRecord){applied=record.style;name=trPlanName(applied)||name;}
+  var planned=entry?.plan&&entry.source===boundary.source;
+  var pending=planned&&entry.revision!==validRecord?.revision;
+  var review=entry?.plan&&!planned;
+  var manualPlan=transitionDraft(scene)?.style;
+  var manualPending=!pending&&manualPlan&&manualPlan!==applied?trPlanName(manualPlan):'';
   link.innerHTML='<div class="ct-transition-head"><b>'+transitionBoundary(prev,scene,i)+'</b>'+
     '<button type="button" class="chip" data-sc="join" aria-expanded="false">'+(name||count?'전환 변경':'전환 적용')+'</button></div>'+
-    '<p class="small">'+(name?cesc(name)+' · ':'')+'전환 컷 '+count+'개'+(pending?' · 적용할 계획 '+cesc(pending):'')+'</p>';
+    '<p class="small">'+(name?cesc(name)+' · ':'')+'전환 컷 '+count+'개'+(validRecord?.caption?' · '+cesc(validRecord.caption):'')+(manualPending?' · 직접 선택 '+cesc(manualPending):'')+'</p>'+
+    (pending?'<div class="ct-transition-head">'+trPlanPreview(entry.plan)+'<button class="chip ct-go" type="button" data-sc="apply-plan">'+(count?'묶음 교체':'계획 적용')+'</button></div>':'')+
+    (review?'<p class="small">5단계에서 앞뒤 장면을 다시 확인해 주세요.</p>':'');
   if(count){
     var grid=document.createElement('div'); grid.className='ct-grid m-'+boardMode();
     for(var n=scene.a;n<scene.a+count;n++){
@@ -21621,6 +21932,12 @@ document.getElementById('ct-board').addEventListener('click', function(e){
   e.stopPropagation(); e.preventDefault();
   var d=b.closest('.ct-scene, .ct-scene-link'), x=sceneList()[+d.dataset.i]; if(!x || x.a!==+d.dataset.a){ flowDecorate(); return; }
   var act=b.dataset.sc;
+  if(act==='apply-plan'){
+    var boundary=trPlanCurrent(x), entry=boundary?.entry;
+    if(!entry?.plan||entry.source!==boundary.source) return stat('5단계에서 연결 계획을 다시 확인해 주세요.');
+    trReplaceBundle(x,entry.plan.style,'',{key:boundary.key,revision:entry.revision,plan:entry.plan});
+    return;
+  }
   if(act==='join'){
     var open=d.querySelector('.ct-transition-choices');
     if(open){open.remove();b.setAttribute('aria-expanded','false');return;}
