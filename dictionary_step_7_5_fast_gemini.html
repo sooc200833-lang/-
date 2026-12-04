@@ -3013,6 +3013,16 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
   #ct-batch-preview small{display:block;margin:.25rem 0}
   #ct-batch-preview button{min-height:40px}
   .batch-image-box{overscroll-behavior:contain}
+  .ct-layer-editor{width:min(94vw,760px);max-height:92vh;overflow:auto;color:var(--ink);background:var(--paper)}
+  .ct-layer-editor::backdrop{background:#0009}
+  .ct-layer-editor textarea{width:100%;box-sizing:border-box}
+  .ct-layer-editor canvas{background:conic-gradient(#ddd 25%,#fff 0 50%,#ddd 0 75%,#fff 0) 0 0/16px 16px}
+  .ct-layer-editor [hidden]{display:none!important}
+  .ct-layer-editor .chip{min-height:40px}
+  .ct-layer-editor input[type="range"]{max-width:8rem}
+  .ct-layer-editor .ct-layer-canvas-scroll{overflow:auto;max-height:54vh}
+  .ct-layer-editor .ct-layer-canvas-scroll[data-zoom="2"] .batch-image-surface{max-width:none}
+  .ct-layer-editor .ct-layer-canvas-scroll[data-zoom="2"] canvas{max-width:none;max-height:none}
   .batch-image-surface{position:relative;width:fit-content;max-width:100%;margin:auto;line-height:0;
     background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 0 0 / 16px 16px}
   .batch-image-surface canvas{display:block;max-width:100%;max-height:55vh;object-fit:contain;touch-action:none;cursor:crosshair}
@@ -19550,10 +19560,313 @@ function ctKeyPrompt(c, k, n){ var x=sceneOfCut(c.n)||{a:1,b:B.cuts.length,name:
     (c.line?'Mood from dialogue (do NOT draw text): '+String(c.line).replace(/\n/g,' / ')+'\n':'')+(pp&&pp.emph?'Emphasis: '+pp.emph+'\n':''); }
 function keyCuts(){ return (B&&B.cuts||[]).filter(function(c){ return c.scr && autoKey(c); }); }
 // 컷마다 그림 올리기·자르기·편집·빼기 (2026-12-02: 6단계에서 옮김)
+function layerCanvas(width,height){
+  var canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;return canvas;
+}
+function layerPng(canvas){
+  return new Promise(function(resolve,reject){
+    canvas.toBlob(function(blob){if(blob) resolve(blob);else reject(Error('PNG를 만들지 못했어요.'));},'image/png');
+  });
+}
+function layerSplit(source,selection,filled,width,height,sensitivity){
+  var names=['01-배경-색','02-배경-선','03-인물-색','04-인물-선'];
+  return names.map(function(name,index){
+    var actor=index>=2, lines=index%2===1, pixels=actor||!filled?source:filled;
+    var canvas=layerCanvas(width,height), ctx=canvas.getContext('2d'), frame=ctx.createImageData(width,height);
+    var data=frame.data, ink=new Uint8Array(selection.length), luma=new Float32Array(selection.length);
+    for(var i=0;i<selection.length;i++) luma[i]=pixels[i*4]*.299+pixels[i*4+1]*.587+pixels[i*4+2]*.114;
+    function belongs(i){return pixels[i*4+3]>0&&(actor?selection[i]:!selection[i]||!!filled);}
+    function neighbor(i,dx,dy){
+      var x=i%width+dx, y=Math.floor(i/width)+dy;
+      return x>=0&&x<width&&y>=0&&y<height?y*width+x:-1;
+    }
+    var axes=[[1,0],[0,1],[1,1],[1,-1]];
+    for(var i=0;i<selection.length;i++){
+      if(!belongs(i)||luma[i]>190) continue;
+      // A thin dark stroke is darker on both sides. Broad dark fills usually are not.
+      for(var axis of axes){
+        var a=neighbor(i,axis[0]*2,axis[1]*2), b=neighbor(i,-axis[0]*2,-axis[1]*2);
+        if(a>=0&&b>=0&&belongs(a)&&belongs(b)&&Math.min(luma[a],luma[b])-luma[i]>sensitivity){ink[i]=1;break;}
+      }
+    }
+    for(var i=0;i<selection.length;i++){
+      if(!belongs(i)||lines&&!ink[i]) continue;
+      var sample=i;
+      if(!lines&&ink[i]){
+        for(var radius=1;radius<=5&&sample===i;radius++){
+          for(var axis of axes){
+            for(var sign of [-1,1]){
+              var candidate=neighbor(i,axis[0]*radius*sign,axis[1]*radius*sign);
+              if(candidate>=0&&belongs(candidate)&&!ink[candidate]&&luma[candidate]>luma[sample]) sample=candidate;
+            }
+          }
+        }
+      }
+      var target=i*4, from=sample*4;
+      data[target]=pixels[from];data[target+1]=pixels[from+1];data[target+2]=pixels[from+2];data[target+3]=pixels[target+3];
+    }
+    ctx.putImageData(frame,0,0);
+    return {name:name,canvas:canvas};
+  });
+}
+function layerFillPixels(original,result,selection){
+  var blended=new Uint8ClampedArray(original);
+  for(var i=0;i<selection.length;i++){
+    if(!selection[i]) continue;
+    var at=i*4;
+    if(result[at+3]<250) throw Error('채우는 영역에 투명한 픽셀이 있어요. 배경이 채워진 결과를 올려 주세요.');
+    blended.set(result.subarray(at,at+4),at);
+  }
+  return blended;
+}
+function layerMatchesFrame(image,width,height){
+  return Math.abs((image.width/image.height)/(width/height)-1)<=.01;
+}
+var layerEditor=null;
+async function openLayerEditor(cut,source,trigger){
+  if(layerEditor) return;
+  var board=B, sourceId=cut.art, dialog=document.createElement('dialog');
+  layerEditor=dialog;dialog.className='se-box ct-layer-editor';
+  dialog.innerHTML='<div class="se-head"><b id="ct-layer-title">'+cut.n+'번 컷 · 레이어 분리</b><button type="button" class="se-x" data-layer="close" aria-label="닫기">✕</button></div>'+
+    '<p class="small">인물 영역을 칠하거나 그림 AI에서 받은 흑백 마스크를 올리세요.</p>'+
+    '<div class="filterbar"><button class="chip" type="button" data-layer="mask-request">AI 인물 마스크 요청</button><label class="chip sv-up">마스크 올리기<input type="file" accept="image/*" data-layer-file="mask" hidden></label>'+
+    '<button type="button" class="chip on" data-layer="paint" aria-pressed="true">붓</button><button type="button" class="chip" data-layer="erase" aria-pressed="false">지우개</button><label>크기 <input type="range" name="brush" min="3" max="120" value="24"></label><button type="button" class="chip" data-layer="undo" disabled>되돌리기</button></div>'+
+    '<div class="filterbar"><label>보기 <select name="view"><option value="mask">인물 영역</option><option value="original">원본</option><option value="combined">네 레이어 합성</option><option value="background">배경만</option></select></label><label>선 분리 강도 <input type="range" name="strength" min="8" max="60" value="22"></label><button type="button" class="chip" data-layer="split">선·색 분리</button></div>'+
+    '<div class="filterbar"><label>확대 <select name="zoom"><option value="1">화면에 맞춤</option><option value="2">두 배</option></select></label></div>'+
+    '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="인물 마스크와 레이어 미리보기"></canvas></div></div>'+
+    '<div class="filterbar" data-layer-toggles hidden></div>'+
+    '<details><summary>인물 뒤 배경 채우기</summary><p class="small">채울 영역을 칠한 뒤 요청 자료를 그림 AI에 첨부하고 받은 배경을 올리세요. 표시된 영역에만 적용됩니다.</p>'+
+    '<label><input type="checkbox" name="reference"> 같은 구도의 인물 없는 3D 참고 포함</label>'+
+    '<div class="filterbar"><button type="button" class="chip" data-layer="fill-request">AI 배경 채우기 요청</button><label class="chip sv-up">AI 결과 올리기<input type="file" accept="image/*" data-layer-file="fill" hidden></label><button type="button" class="chip" data-layer="clear-fill" disabled>채우기 전으로</button></div></details>'+
+    '<details data-layer-request hidden><summary>그림 AI에 보낼 요청</summary><textarea rows="5" readonly aria-label="그림 AI 요청문"></textarea>'+
+    '<div class="filterbar" data-layer-files></div><div class="filterbar"><button type="button" class="chip" data-layer="copy">요청문 복사</button><button type="button" class="chip" data-layer="share" hidden>그림·요청 공유</button><button type="button" class="chip" data-layer="open-ai">그림 AI 열기</button></div></details>'+
+    '<button type="button" class="chip ct-go" data-layer="download" disabled>PNG 4장 ZIP 받기</button><p class="small" role="status"></p>';
+  dialog.setAttribute('aria-labelledby','ct-layer-title');
+  document.body.appendChild(dialog);dialog.showModal();
+  var canvas=dialog.querySelector('canvas'), ctx=canvas.getContext('2d'), status=dialog.querySelector('[role=status]');
+  var view=dialog.querySelector('[name=view]'), strength=dialog.querySelector('[name=strength]'), brush=dialog.querySelector('[name=brush]');
+  var toggles=dialog.querySelector('[data-layer-toggles]'), request=dialog.querySelector('[data-layer-request]');
+  var buttons=function(name){return dialog.querySelector('[data-layer="'+name+'"]');};
+  var original,mask,maskCtx,history=[], originPixels, filled=null, layers=null, last=null, painting=false, erase=false, busy=false, files=[], requestedMask=null, selectionVersion=0;
+  function active(){return layerEditor===dialog&&dialog.open;}
+  function checkSource(){
+    if(B!==board||!B.cuts.includes(cut)||cut.art!==sourceId) throw Error('컷 그림이 바뀌었어요. 레이어 분리를 다시 열어 주세요.');
+  }
+  function selection(){
+    var raw=maskCtx.getImageData(0,0,canvas.width,canvas.height).data, result=new Uint8Array(canvas.width*canvas.height);
+    for(var i=0;i<result.length;i++) result[i]=raw[i*4+3]>=128?1:0;
+    return result;
+  }
+  function draw(){
+    if(!original||!active()) return;
+    var width=canvas.width,height=canvas.height;
+    ctx.clearRect(0,0,width,height);
+    if(view.value==='mask'||view.value==='original'||!layers){
+      ctx.drawImage(original,0,0);
+      if(view.value==='mask'){ctx.globalAlpha=.4;ctx.drawImage(mask,0,0);ctx.globalAlpha=1;}
+      return;
+    }
+    var flags=toggles.querySelectorAll('input');
+    layers.forEach(function(layer,i){
+      if(view.value==='background'?i<2:flags[i].checked) ctx.drawImage(layer.canvas,0,0);
+    });
+  }
+  function remember(){
+    history.push(maskCtx.getImageData(0,0,canvas.width,canvas.height));
+    if(history.length>5) history.shift();
+    buttons('undo').disabled=false;
+  }
+  function invalidate(){
+    layers=null;toggles.hidden=true;toggles.replaceChildren();
+    buttons('download').disabled=true;
+    if(view.value==='combined'||view.value==='background') view.value='mask';
+  }
+  function maskChanged(){
+    selectionVersion++;
+    if(requestedMask){ request.hidden=true;files=[]; }
+    requestedMask=null;
+    filled=null;buttons('clear-fill').disabled=true;
+    invalidate();draw();
+  }
+  function split(){
+    var bits=selection();
+    if(!bits.includes(1)||!bits.includes(0)) throw Error('인물 영역과 배경 영역을 구분해 주세요.');
+    layers=layerSplit(originPixels,bits,filled,canvas.width,canvas.height,68-Number(strength.value));
+    toggles.innerHTML=layers.map(function(layer){
+      return '<label><input type="checkbox" checked> '+layer.name.slice(3).replace('-',' ')+'</label>';
+    }).join('');
+    toggles.hidden=false;buttons('download').disabled=false;view.value='combined';draw();
+    status.textContent='합성과 배경을 비교하고, 체크를 꺼서 각 레이어를 확인하세요.';
+  }
+  function point(event){
+    var box=canvas.getBoundingClientRect();
+    return {x:(event.clientX-box.left)*canvas.width/box.width,y:(event.clientY-box.top)*canvas.height/box.height};
+  }
+  function stroke(from,to){
+    maskCtx.globalCompositeOperation=erase?'destination-out':'source-over';
+    maskCtx.strokeStyle=maskCtx.fillStyle='#e62672';maskCtx.lineWidth=Number(brush.value)*canvas.width/canvas.getBoundingClientRect().width;
+    maskCtx.lineCap='round';maskCtx.beginPath();maskCtx.moveTo(from.x,from.y);maskCtx.lineTo(to.x,to.y);maskCtx.stroke();
+    if(from===to){maskCtx.beginPath();maskCtx.arc(to.x,to.y,maskCtx.lineWidth/2,0,Math.PI*2);maskCtx.fill();}
+    maskCtx.globalCompositeOperation='source-over';draw();
+  }
+  canvas.onpointerdown=function(event){
+    if(!original||busy||painting||view.value!=='mask'||event.button!==0) return;
+    remember();maskChanged();painting=true;last=point(event);canvas.setPointerCapture(event.pointerId);stroke(last,last);
+  };
+  canvas.onpointermove=function(event){
+    if(!painting||!canvas.hasPointerCapture(event.pointerId)) return;
+    var next=point(event);stroke(last,next);last=next;
+  };
+  canvas.onlostpointercapture=function(){painting=false;last=null;};
+  var zoom=dialog.querySelector('[name=zoom]'), scroll=dialog.querySelector('.ct-layer-canvas-scroll');
+  function resizeZoom(){
+    scroll.dataset.zoom='1';canvas.style.width='';
+    if(zoom.value==='2'){var width=canvas.getBoundingClientRect().width;scroll.dataset.zoom='2';canvas.style.width=width*2+'px';}
+  }
+  zoom.onchange=resizeZoom;
+  view.onchange=draw;toggles.onchange=draw;
+  strength.onchange=function(){if(layers) run(split);};
+  function setTool(next){
+    erase=next==='erase';view.value='mask';
+    ['paint','erase'].forEach(function(name){
+      buttons(name).setAttribute('aria-pressed',String(name===next));buttons(name).classList.toggle('on',name===next);
+    });
+    draw();
+  }
+  async function run(action){
+    if(busy||!original) return;
+    busy=true;dialog.setAttribute('aria-busy','true');
+    try{checkSource();await action();}
+    catch(error){if(active()) status.textContent=error.message||'작업에 실패했어요.';}
+    finally{busy=false;dialog.removeAttribute('aria-busy');}
+  }
+  async function prepare(mode){
+    var bits=mode==='fill'?selection():null;
+    if(bits&&(!bits.includes(1)||!bits.includes(0))) throw Error('배경을 채울 인물 영역과 남길 배경을 구분해 주세요.');
+    status.textContent='요청 자료를 만드는 중이에요.';
+    var referenceFailed=false;
+    var prepared=[new File([await layerPng(original)],'01-원본.png',{type:'image/png'})];
+    if(bits){
+      var overlay=layerCanvas(canvas.width,canvas.height), g=overlay.getContext('2d');
+      g.fillStyle='#000';g.fillRect(0,0,overlay.width,overlay.height);g.drawImage(mask,0,0);
+      var data=g.getImageData(0,0,overlay.width,overlay.height);
+      for(var i=0;i<bits.length;i++) data.data.fill(bits[i]?255:0,i*4,i*4+3);
+      g.putImageData(data,0,0);
+      prepared.push(new File([await layerPng(overlay)],'02-채울영역-흰색.png',{type:'image/png'}));
+      if(dialog.querySelector('[name=reference]').checked){
+        try{
+          var ref=await batch3d([cut],{rows:1,cols:1},640,{ratio:canvas.height/canvas.width,hideActors:true});
+          prepared.push(new File([await layerPng(ref)],'03-3D-배경-참고.png',{type:'image/png'}));
+        }catch(e){referenceFailed=true;}
+      }
+    }
+    if(!active()) return;
+    checkSource();files=prepared;
+    requestedMask=bits?{bits:bits,version:selectionVersion}:null;
+    request.querySelector('textarea').value=(bits?
+      '이미지 1을 편집하세요. 이미지 2의 흰색 영역만 인물이 없는 배경으로 자연스럽게 채우세요. 검은 영역에는 원본 그대로 이어지는 벽선·바닥·가구를 보존하세요. 3D 참고가 있으면 구조와 원근만 참고하고 원본의 그림체를 유지하세요. 인물, 새 소품, 글자, 테두리를 추가하지 마세요. 원본과 동일한 구도와 종횡비로 전체 배경 이미지 한 장만 돌려주세요.':
+      '첨부 컷에서 보이는 모든 인물의 흑백 실루엣 마스크 한 장을 만드세요. 인물과 옷·머리카락은 순백색, 배경·바닥 그림자는 순검정입니다. 회색, 글자, 테두리 없이 인물의 원래 픽셀 위치와 크기를 정확히 지키세요. 크롭하거나 위치를 옮기지 말고 원본과 동일한 종횡비의 흑백 PNG를 돌려주세요.')+
+      ' 원본 크기 '+canvas.width+'×'+canvas.height+'.';
+    var fileBox=request.querySelector('[data-layer-files]');fileBox.replaceChildren();
+    prepared.forEach(function(file){
+      var button=document.createElement('button');button.type='button';button.className='chip';button.textContent=file.name;
+      button.onclick=function(){dlFile(file);};fileBox.append(button);
+    });
+    buttons('share').hidden=!navigator.share||!navigator.canShare?.({files:prepared});
+    request.hidden=false;request.open=true;
+    status.textContent=referenceFailed?'3D 참고를 만들지 못했어요. 원본과 마스크로 요청할 수 있어요.':bits&&prepared.length===2?'원본과 마스크를 첨부하세요. 3D 참고 없이도 채우기를 요청할 수 있어요.':'아래 자료와 요청문을 그림 AI에 보내세요.';
+  }
+  function outputZip(){
+    if(!layers) return;
+    var snapshots=layers.slice();
+    return Promise.all(snapshots.map(async function(layer){
+      return {name:layer.name+'.png',data:new Uint8Array(await (await layerPng(layer.canvas)).arrayBuffer())};
+    })).then(function(entries){
+      if(!active()) return;
+      checkSource();
+      dlFile(new File([zipArchive(entries)],'컷-'+cut.n+'-레이어.zip',{type:'application/zip'}));
+      status.textContent='같은 크기와 위치의 PNG 네 장을 ZIP에 담았어요.';
+    });
+  }
+  dialog.onclick=function(event){
+    var button=event.target.closest('[data-layer]');if(!button) return;
+    switch(button.dataset.layer){
+      case 'close': dialog.close();return;
+      case 'paint': case 'erase': setTool(button.dataset.layer);return;
+      case 'undo': if(!busy&&history.length){maskCtx.putImageData(history.pop(),0,0);button.disabled=!history.length;maskChanged();} return;
+      case 'split': return run(split);
+      case 'mask-request': return run(function(){return prepare('mask');});
+      case 'fill-request': return run(function(){return prepare('fill');});
+      case 'clear-fill': if(!busy){filled=null;button.disabled=true;run(split);} return;
+      case 'download': return run(outputZip);
+      case 'copy': {
+        var text=request.querySelector('textarea');
+        if(navigator.clipboard?.writeText) navigator.clipboard.writeText(text.value).then(function(){status.textContent='요청문을 복사했어요.';},function(){text.select();});
+        else text.select();
+        return;
+      }
+      case 'share': navigator.share({files:files,text:request.querySelector('textarea').value}).catch(function(error){
+        if(error.name!=='AbortError') status.textContent='파일을 내려받아 직접 첨부해 주세요.';
+      });return;
+      case 'open-ai': imgAIOpen('');return;
+    }
+  };
+  dialog.querySelectorAll('[data-layer-file]').forEach(function(input){
+    input.onchange=function(){
+      var file=input.files[0], mode=input.dataset.layerFile;input.value='';
+      if(!file) return;
+      run(async function(){
+        var url=URL.createObjectURL(file), image;
+        try{image=await loadImg(url);}finally{URL.revokeObjectURL(url);}
+        if(!active()) return;
+        checkSource();
+        if(!image||!layerMatchesFrame(image,canvas.width,canvas.height)) throw Error('원본과 같은 가로세로 비율의 전체 이미지를 올려 주세요.');
+        var temporary=layerCanvas(canvas.width,canvas.height), g=temporary.getContext('2d');
+        g.drawImage(image,0,0,canvas.width,canvas.height);
+        var result=g.getImageData(0,0,canvas.width,canvas.height);
+        if(mode==='mask'){
+          var white=0;
+          for(var i=0;i<result.data.length;i+=4){
+            var marked=result.data[i+3]>127&&(result.data[i]+result.data[i+1]+result.data[i+2])/3>=128;
+            if(marked) white++;
+            result.data.set([230,38,114,marked?255:0],i);
+          }
+          if(!white||white===canvas.width*canvas.height) throw Error('흰 인물과 검은 배경이 구분된 마스크를 올려 주세요.');
+          remember();maskCtx.putImageData(result,0,0);view.value='mask';maskChanged();status.textContent='인물 영역을 불러왔어요. 붓으로 경계를 다듬을 수 있어요.';
+          return;
+        }
+        if(!requestedMask||requestedMask.version!==selectionVersion) throw Error('현재 인물 영역으로 배경 채우기 요청부터 만들어 주세요.');
+        filled=layerFillPixels(originPixels,result.data,requestedMask.bits);
+        buttons('clear-fill').disabled=false;split();view.value='background';draw();
+        status.textContent='지정한 영역만 채웠어요. 원본, 배경, 합성을 바꿔 보며 확인하세요.';
+      });
+    };
+  });
+  dialog.addEventListener('close',function(){layerEditor=null;dialog.remove();if(trigger?.isConnected) trigger.focus();},{once:true});
+  try{
+    var image=await loadImg(source);
+    if(!active()) return;
+    checkSource();
+    if(!image) throw Error('컷 그림을 열 수 없어요.');
+    if(image.width*image.height>8000000) throw Error('이 실험 기능은 800만 픽셀 이하의 컷을 지원해요.');
+    original=layerCanvas(image.width,image.height);
+    var originalCtx=original.getContext('2d');originalCtx.drawImage(image,0,0);
+    originPixels=originalCtx.getImageData(0,0,image.width,image.height).data;
+    canvas.width=image.width;canvas.height=image.height;
+    mask=layerCanvas(image.width,image.height);maskCtx=mask.getContext('2d');
+    resizeZoom();draw();
+  }catch(error){if(active()) status.textContent=error.message;}
+}
+document.addEventListener('click',function(event){
+  var trigger=event.target.closest?.('[data-a7layers]');
+  if(!trigger||!B) return;
+  var cut=B.cuts[Number(trigger.dataset.a7layers)-1], source=cut&&window.__ppArt?.get(cut.art);
+  if(source) openLayerEditor(cut,source,trigger);
+});
 function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
   if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
   box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary><ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);
-    return '<li>'+(u?'<img data-zoom="1" alt="'+c.n+'번 컷 그림" src="'+u+'">':'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+'</div></div></li>'; }).join('')+'</ul></details>';
+    return '<li>'+(u?'<img data-zoom="1" alt="'+c.n+'번 컷 그림" src="'+u+'">':'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+'</div></div></li>'; }).join('')+'</ul></details>';
   var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
   window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board) return; c.art=id; delete B.exported; save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
