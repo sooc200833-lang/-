@@ -2964,10 +2964,42 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 </section>
 
 <section class="blk" id="autocomic">
-  <h2>자동 만화</h2>
-  <p>아이디어에서 줄거리, 캐릭터, 장면과 대사를 만들고 콘티로 저장해요. 캐릭터 시트 이미지는 나중에 추가할 수 있어요.</p><label>아이디어<textarea id="ct-auto-idea" rows="6" maxlength="6000"></textarea></label><label>컷 수 <input id="ct-auto-count" type="number" min="4" max="20" value="12"></label>
-  <button type="button" class="chip" id="ct-auto-comic">콘티 자동 생성</button>
-  <p role="status" id="ct-auto-comic-status"></p>
+  <style>
+    #autocomic{--auto-key:#355d72;--auto-key-ink:#fff}
+    #autocomic .auto-desk{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);gap:clamp(1rem,4vw,2rem);max-width:64rem}
+    #autocomic .auto-compose{display:grid;gap:.65rem;padding:clamp(.85rem,2.4vw,1.3rem);border:1px solid var(--rule-hard);border-top:4px solid var(--auto-key);background:var(--paper-2)}
+    #autocomic .auto-compose textarea{display:block;width:100%;min-height:11rem;box-sizing:border-box;resize:vertical;color:var(--ink);background:var(--paper);border:1px solid var(--rule-hard);padding:.8rem;font:inherit}
+    #autocomic .auto-actions{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:.55rem}
+    #autocomic .auto-actions input{width:4.5rem}
+    #autocomic .auto-primary{min-height:42px;color:var(--auto-key-ink);background:var(--auto-key);border-color:var(--auto-key)}
+    #autocomic .auto-flow{list-style:none;padding:0;margin:.5rem 0 0;border-top:1px solid var(--rule-hard)}
+    #autocomic .auto-flow li{border-bottom:1px solid var(--rule);padding:.55rem 0}
+    #autocomic .auto-flow button{width:100%;min-height:42px;display:flex;flex-wrap:wrap;gap:.15rem .75rem;align-items:center;justify-content:space-between;text-align:left}
+    #autocomic label.auto-project{display:grid;gap:.3rem}
+    #autocomic .auto-project select{max-width:100%;min-height:40px}
+    #autocomic :is(.auto-project,.auto-flow)[hidden]{display:none}
+    #autocomic [role=status]:empty{display:none}
+    #autocomic :focus-visible{outline:2px solid var(--note);outline-offset:2px}
+    @media(max-width:650px){#autocomic .auto-desk{grid-template-columns:1fr}}
+  </style>
+  <h2 class="big">자동 만화</h2>
+  <div class="auto-desk">
+    <form id="ct-auto-form" class="auto-compose">
+      <label for="ct-auto-idea"><b>만화 아이디어</b></label>
+      <textarea id="ct-auto-idea" rows="6" maxlength="6000" placeholder="예: 폐점 직전의 마법 서점에 내일의 일기가 배달된다. 점원은 일기의 주인을 찾아야 한다." required></textarea>
+      <div class="auto-actions">
+        <label>컷 수 <input id="ct-auto-count" type="number" min="4" max="20" value="12" required></label>
+        <button type="submit" class="chip auto-primary" id="ct-auto-comic">콘티 초안 만들기</button>
+      </div>
+      <p role="status" id="ct-auto-comic-status"></p>
+    </form>
+    <div>
+      <h3>작업 이어가기</h3>
+      <label class="auto-project" id="ct-auto-project-label" hidden>자동 만화 프로젝트 <select id="ct-auto-project"></select></label>
+      <p id="ct-auto-empty" class="small">아이디어로 초안을 만들면 콘티 확인부터 완성본 저장까지 이어갈 수 있어요.</p>
+      <ol class="auto-flow" id="ct-auto-flow" hidden></ol>
+    </div>
+  </div>
 </section>
 <section class="blk" id="conti">
   <h2 class="big" id="ct-heading">콘티 구성기</h2>
@@ -19498,12 +19530,65 @@ function prepareSceneBackgrounds(t){ if(!B||!B.cuts||!B.cuts.length) return stat
       save(); renderBg(); stepNav(); stat('장면 '+k+'개 배경을 짰다'); return k>0; }).finally(function(){t.disabled=false;});
 }
 document.getElementById('ct-bgai').onclick=function(){prepareSceneBackgrounds(this);};
-document.getElementById('ct-auto-comic').onclick=async function(){
-  var button=this,status=document.getElementById('ct-auto-comic-status');
+function autoComicDraft(){
+  var field=document.getElementById('ct-auto-idea'), count=document.getElementById('ct-auto-count');
+  try{
+    var draft=JSON.parse(localStorage.getItem('ctAutoComicDraft')||'null');
+    if(draft){field.value=draft.idea||'';count.value=draft.count||12;}
+  }catch(error){}
+  document.getElementById('ct-auto-form').addEventListener('input',function(){
+    try{localStorage.setItem('ctAutoComicDraft',JSON.stringify({idea:field.value,count:count.value}));}catch(error){}
+  });
+}
+autoComicDraft();
+function renderAutoComic(preferred){
+  var select=document.getElementById('ct-auto-project'), label=document.getElementById('ct-auto-project-label');
+  var flow=document.getElementById('ct-auto-flow'), previous=preferred||select.value;
+  var items=Object.values(recLoad('contiSaved').items).filter(function(item){return item.autoComic;});
+  items.sort(function(a,b){return (b.created||0)-(a.created||0);});
+  select.replaceChildren(...items.map(function(item){return new Option(item.name,item.id);}));
+  if(items.some(function(item){return item.id===previous;})) select.value=previous;
+  label.hidden=!items.length;document.getElementById('ct-auto-empty').hidden=!!items.length;
+  var item=items.find(function(item){return item.id===select.value;}), board;
+  try{board=item&&(B?.sid===item.id?B:JSON.parse(item.board));}catch(error){}
+  flow.replaceChildren();flow.hidden=!board?.cuts?.length;
+  if(flow.hidden) return;
+  var cuts=board.cuts, backgrounds=Object.values(board.sceneBg||{}).filter(function(bg){return bg.ko||bg.en||bg.art||bg.use!=null;}).length;
+  var art=window.__ppArt, drawn=cuts.filter(function(c){return c.art&&art?.get(c.art);}).length;
+  var layers=cuts.filter(function(c){var s=batchLayerSources(c);return s.people&&s.background;}).length;
+  var stages=[
+    [4,'콘티 확인',cuts.length+'컷'],
+    [5,'배경과 장면 잇기',backgrounds?backgrounds+'곳 배경 설정':'배경·전환 확인'],
+    [6,'3D 초안과 컷 다듬기',cuts.filter(function(c){return c.s3;}).length+'/'+cuts.length+'컷에 3D 구도 지정'],
+    [7,'GPT 일괄 작화',drawn+'/'+cuts.length+'컷 그림 준비'],
+    [8,'완성본과 레이어 저장',layers?layers+'컷 레이어 준비':board.exported?'완성 콘티 생성됨':'완성 콘티 만들기']
+  ];
+  stages.forEach(function(stage){
+    var li=document.createElement('li'), button=document.createElement('button'), caption=document.createElement('span');
+    button.type='button';button.className='chip';button.dataset.autoStep=stage[0];button.dataset.autoProject=item.id;
+    caption.className='small';caption.textContent=stage[2];
+    button.append(stage[1],caption);li.append(button);flow.append(li);
+  });
+}
+window.PAGE_ON.autocomic=function(){renderAutoComic();};
+document.getElementById('ct-auto-project').onchange=function(){renderAutoComic(this.value);};
+document.getElementById('ct-auto-flow').onclick=function(event){
+  var button=event.target.closest('[data-auto-step]');
+  if(!button) return;
+  var status=document.getElementById('ct-auto-comic-status'), id=button.dataset.autoProject, step=Number(button.dataset.autoStep);
+  history.pushState(null,'','#conti');show('conti');
+  if(window.__ctStore.open(id,step)) return;
+  history.replaceState(null,'','#autocomic');show('autocomic');
+  status.textContent='콘티를 열 수 없어요. 다른 작업이 끝난 뒤 다시 눌러 주세요.';
+};
+document.getElementById('ct-auto-form').onsubmit=async function(event){
+  event.preventDefault();
+  var button=document.getElementById('ct-auto-comic'),status=document.getElementById('ct-auto-comic-status');
+  if(button.disabled) return;
   var idea=document.getElementById('ct-auto-idea').value.trim();
   var count=clamp(Math.round(+document.getElementById('ct-auto-count').value||12),4,20);
   if(!idea){status.textContent='아이디어를 입력해 주세요.';return;}
-  if(!aiReady()){status.textContent='AI 연결에서 키를 설정해 주세요.';return;}
+  if(!aiReady()){status.textContent='AI 연결을 설정한 뒤 다시 눌러 주세요.';return;}
   button.disabled=true;status.textContent='줄거리와 캐릭터를 만들고 장면·대사를 콘티로 구성하는 중…';
   try{
     var reply=await aiAsk('한국어 만화 콘티 작가다. 아이디어를 줄거리로 발전시키고 인물을 정한 뒤 장면과 대사를 컷으로 구성한다. JSON만 반환한다. 캐릭터 시트 이미지는 만들지 않는다.',
@@ -19522,9 +19607,10 @@ document.getElementById('ct-auto-comic').onclick=async function(){
     });
     scenes.forEach(function(scene,i){scene.b=scenes[i+1]?scenes[i+1].a-1:cuts.length;});
     var id=recId(), at=Date.now();
-    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false};
+    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true};
     recPut('contiSaved',{id:id,name:comicText(data.title,50)||'자동 만화',folder:'기본',named:1,created:at,...stMeta(board)});
     if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요.');
+    renderAutoComic(id);
     if(scenes.length>1){
       status.textContent=count+'컷을 저장했어요. 장면 잇기를 추천하는 중이에요.';
       var boundaries=scenes.map(function(scene,index){return trPlanBoundary(board,scenes,index);}).filter(Boolean);
@@ -19536,13 +19622,11 @@ document.getElementById('ct-auto-comic').onclick=async function(){
       if(saved&&suggestions.size){
         var savedBoard=JSON.parse(saved.board);
         if(savedBoard.at===at&&savedBoard.sid===id){
-          board.projectStep=5;recPut('contiSaved',{...saved,...stMeta(board)});
+          recPut('contiSaved',{...saved,...stMeta(board)});
         }
       }
       status.textContent=count+'컷을 저장했어요. '+(suggestions.size?suggestions.size+'곳에 잇기 제안을 받았어요.':'5단계에서 잇기를 추천받을 수 있어요.');
-    }else status.textContent=count+'컷을 저장했어요. 콘티 구성기에서 열어요.';
-    location.hash='conti';
-    setTimeout(function(){window.__ctStore.open(id);},120);
+    }else status.textContent=count+'컷을 저장했어요. 오른쪽 작업 목록에서 콘티를 열 수 있어요.';
   }catch(error){status.textContent='콘티 생성 실패 · '+error.message;}
   finally{button.disabled=false;}
 };
@@ -21447,7 +21531,7 @@ function pageDecorate(){
 function stAuto(){ try{ return localStorage.getItem('ctAutoStore')!=='0'; }catch(e){ return true; } }
 function stMeta(bd){
   var C=bd.cuts||[];
-  return {total:bd.total||C.length, mode:bd.mode==='webtoon'?'webtoon':'manga',imageComposer:!!bd.imageComposer, scenes:((bd.scenes&&bd.scenes.length)||(bd.flow&&bd.flow.scenes&&bd.flow.scenes.length)||(bd.skScenes&&bd.skScenes.length)||0),
+  return {total:bd.total||C.length, mode:bd.mode==='webtoon'?'webtoon':'manga',imageComposer:!!bd.imageComposer,autoComic:!!bd.autoComic, scenes:((bd.scenes&&bd.scenes.length)||(bd.flow&&bd.flow.scenes&&bd.flow.scenes.length)||(bd.skScenes&&bd.skScenes.length)||0),
     written:C.filter(function(c){ return c.scr; }).length, story:String(bd.story||'').replace(/\s+/g,' ').trim().slice(0,120),
     chars:(bd.chars||[]).map(function(x){ return x.name; }).filter(Boolean).slice(0,6), board:JSON.stringify(bd)};
 }
@@ -21507,7 +21591,7 @@ function stLoad(id){
   if(running){ stat('쓰는 중에는 불러올 수 없다.'); return false; }
   var nb=null; try{ nb=JSON.parse(it.board); }catch(e){} if(!nb || !nb.cuts){ stat('저장한 콘티를 읽지 못했다.'); return false; }
   if(B && B.sid!==id && boardHasWork() && !root.classList.contains('ct-choosing')) snapUndo('「'+it.name+'」 열기 전 판으로 되돌리기', '열기 전 판으로 되돌렸다.');
-  nb.sid=id; if(!nb.projectStep) nb.projectStep=1; if(!nb.projectRefs) nb.projectRefs={}; B=nb; save(); document.getElementById('ct-story').value=B.story||''; totalSet(B.total,B.comicImport); if(window.__ctModeSync) window.__ctModeSync(); syncCast(); renderAll();
+  nb.sid=id; if(!nb.projectStep) nb.projectStep=1; if(!nb.projectRefs) nb.projectRefs={}; B=nb; save(); document.getElementById('ct-story').value=B.story||''; totalSet(B.total,B.comicImport||B.autoComic); if(window.__ctModeSync) window.__ctModeSync(); syncCast(); renderAll();
   stLinkPaint(); stat('저장소의 「'+it.name+'」을 열었다. 고치는 대로 저장소에도 반영된다.'); return true;
 }
 function stLinkPaint(){ try{ s4Bar(); }catch(e){}
@@ -21515,6 +21599,7 @@ function stLinkPaint(){ try{ s4Bar(); }catch(e){}
   var it=B&&B.sid?stItem(B.sid):null;
   box.innerHTML='<div class="filterbar"><span class="small">'+(it?'저장소: <b>'+cesc(it.name)+'</b> — 고치는 대로 저장된다':'콘티 저장소에 아직 없는 판이다')+'</span>'+
     (it?'<button class="chip" type="button" data-st="dup">새 콘티로 복제</button>':'<button class="chip" type="button" data-st="new">저장소에 저장</button>')+
+    (B?.autoComic?'<a class="chip" href="#autocomic">자동 만화 작업 목록</a>':'')+
     '<a class="chip" href="#contis">콘티 저장소 열기</a></div>';
   var st=document.getElementById('ct-stlink'); if(st){ st.innerHTML=it?'📚 저장소에 저장됨 「'+cesc(it.name)+'」':''; st.title=it?'콘티 저장소에 이 이름으로 저장돼 있고, 고칠 때마다 같이 저장된다. 누르면 저장소가 열린다':''; }
 }
@@ -21524,10 +21609,14 @@ document.getElementById('ct-saved').addEventListener('click', function(e){
   else if(b.dataset.st==='dup'){ var it=stItem(B.sid); stSave((it?it.name:stDefName())+' (복제)', true); }
 });
 stLinkPaint();
-window.__ctStore={load:stLoad, open:function(id){
+window.__ctStore={load:stLoad, open:function(id,step){
   var item=stItem(id);
   if(!item||!!item.imageComposer!==ctImageMode||running||redoBusy||flowBusy||batchBusy||sheetCutBusy||grokBusy||comicBusy||window.__stale) return;
-  try{if(B?.sid!==id) archiveProject();if(stLoad(id)) enterProject(B.projectStep||1);}
+  try{
+    if(step&&B?.sid===id&&!root.classList.contains('ct-choosing')){goStep(step);return true;}
+    if(B?.sid!==id) archiveProject();
+    if(stLoad(id)){enterProject(step||B.projectStep||1);return true;}
+  }
   catch(err){stat(err.message);}
 }, editTitle:stEditTitle, save:function(name, asNew){ return stSave(name, asNew); }, linked:function(){ return B&&B.sid||null; }, meta:stMeta,
   has:function(){ return !!(B && B.cuts && B.cuts.length); }, auto:stAuto, show:function(){ if(window.__contiShow) try{ window.__contiShow(); }catch(e){} }};
