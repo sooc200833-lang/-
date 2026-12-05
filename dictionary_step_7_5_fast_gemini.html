@@ -15944,6 +15944,12 @@ function c3AutoPick(c, used, k){
   if(k) return c3RolePick(all, c, text, hit, k);   // 2026-12-05 [[MOD:c3role]]
   return best;
 }
+// 2026-12-06: 구도 도감의 자리(e.p 순서 = 인물 칸 순서)에 사람을 앉힐 때, 글의 자세(눕기·앉기·꿇기)가 맞는 쪽으로 두 사람 순서를 바꾼다 — 「민수가 쓰러져 있다」인데 하린이 눕던 것
+function c3PoseGroup(t){ t=String(t||''); return /눕|누워|누운|쓰러|엎드|엎어|끌려|짓눌|기절/.test(t)?'lie':/무릎|꿇|주저앉|쪼그|웅크/.test(t)?'low':/앉/.test(t)?'sit':''; }
+function c3SlotMatch(c, e){ if(!Array.isArray(c.who) || c.who.length!==2 || !e || !e.p || e.p.length!==2) return;
+  var cast=whoOf(c), tp=autoPoses(c, cast, true), mine=cast.map(function(w,i){ return c3PoseGroup((w&&w.pose)||tp[i]); }), slot=e.p.map(function(p){ return c3PoseGroup(p.p); });
+  var sc=function(a,b){ return (mine[0]&&mine[0]===slot[a]?1:0)+(mine[1]&&mine[1]===slot[b]?1:0); };
+  if(sc(1,0)>sc(0,1)) c.who=[c.who[1], c.who[0]]; }
 function c3ApplyAutoShot(c, e){
   c.use3d=1;
   var scene=stgScene(c.n);
@@ -15960,6 +15966,7 @@ function c3ApplyAutoShot(c, e){
     c.s3i={id:e.id, a:+C.a||0, m:+C.m||1, t:Array.isArray(C.t)?C.t.slice():null, ots:Array.isArray(C.ots)?C.ots.slice(0,2):null, src:'ai'};
   }else{
     c.s3=e.id; c.k=c3Shot(e); c.ang=c3Ang(e); delete c.s3i;
+    try{ c3SlotMatch(c, e); }catch(er){}
   }
   delete c.cam; delete c.s3m;
 }
