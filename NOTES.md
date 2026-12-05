@@ -814,3 +814,29 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - AI 입력 컷 줄에 `| 역할: 반응` 추가(응답 형식 그대로, SYS3에 한 문장). 규칙 경로 `c3AutoRules`는 같은 `c3AutoPick(…,8)[0]`을 쓴다
 - `c3OtsFace(c)`(AI가 고른 직후): 화자·반응 컷의 어깨 너머에서 얼굴이 보이는 쪽을 화자(말하는 사람)/반응하는 사람으로 맞추도록 `c.who` 순서만 바꾼다 — 컷마다 A→B/B→A가 뒤집혀 보인다
 - 시험(카페 2인 6컷, /tmp/roles): 후보 중 어깨 너머 있는 컷 0/5 → 화자·반응 컷 2/2, 엉뚱한 사물·장소 후보 10개 → 0개
+
+## 2026-12-05 대사 연출 기법 공용 모듈 `[[MOD:dlgfx]]` (dlgdata)
+- Codex가 따로 만든 `comic.html`(만화 대사 연출 노트)의 데이터·추천 규칙을 사전 본문에 옮겼다. 자작 데이터라 저작권 문제 없음. 위치: **메인 `<script>` 안, `[[/MOD:ctfx]]` 바로 뒤**(데이터 `// [[DATA:dlgfx]]`: `DLGFX_ROWS` 300행 `[번호,갈래,목표키,제목,예시,패턴,연출방법]`, `DLGFX_PROFILES` 목표 12개, `DLGFX_LABELS` 패턴 20종의 준비·드러나는 컷 이름). CSS는 `[[CSS:dlgfx]]`(`[[/CSS:ctfx]]` 뒤). 메인 스크립트 안이라 콘티 구성기(`contiRules`)·순서대로만화작업(`[[MOD:seqwork]]`)에서 `window.__dlgfx`로 쓴다. `contiRules`·`cutPrompt`(콘티 구성기)도 같은 메인 스크립트라 부를 수 있다(파일 끝의 별도 `<script>`들에서 쓸 땐 `window.__dlgfx` 확인 뒤).
+- 창구 `window.__dlgfx` (AI 호출 없음, 같은 입력이면 같은 결과):
+  - `list()` 300개 `{id,group,goal,title,example,pattern,direction}` / `get(id)` / `groups()` `[{name,count}]` 30갈래 / `goals()` `[{key,label,reason,priority,count}]` 12목표(key: 속마음·호흡·관계·시간·관점·단서·공개·전환·말투·갈등·유머·긴장)
+  - `recommend(sceneText,{goalText,line,clue,timing,goal},n=6)` → `[{…항목, score, reasons, goalLabel}]`. comic.html `findTechniques` 규칙 그대로(시험: 예시 장면 7개에서 상위 6개·점수·이유 모두 같음). `timing`은 'auto'(기본)·'중간 컷'·'장면 끝'·'다음 장면'(bridge·page 기법 가점/감점에 쓰임), `goal`은 목표 키(빈 값이면 장면 글에서 추정)
+  - `timing(entry|id, option, goalKey)` → '중간 컷'|'장면 끝'|'다음 장면' (`inferTiming`: page·bridge는 항상 다음 장면, option이 auto/빈 값이면 갈등·호흡 목표는 중간 컷, 나머지 장면 끝)
+  - `promptLine(entry|id, timing, clue)` → AI 요청문에 넣을 한 줄. 예: `기법 #13 「중요한 순간의 앞뒤에만 글 넣기」(침묵) — 대사 사이에 핵심 행동만 있는 무언 컷을 둔다. 드러나는 곳: 장면 끝. 단서: …` (단서 없으면 그 문장 생략)
+  - `panelPlan(entry|id, timing)` → 글자 없는 컷 골격 `[{label,role,key,newScene?}]`: 도입(공간) → 준비 컷(`key:'open'`) → silence·rhythm이면 사이 컷(반응) → 드러나는 컷(`'payoff'`, 다음 장면이면 `newScene:true`) → 중간 컷이면 마무리(반응). label은 `DLGFX_LABELS`
+  - `roleOf(pattern)` 패턴 → `c3Role`과 같은 낱말: silence·rhythm·ending→여운, clue·draft→손·소품, reveal·contrast·view→반응, bridge·page·time→공간(c3Role에 「전환」이 없어 장면을 넘기는 패턴은 공간으로), 나머지(exchange·echo·voice·subtext·split·placement·tension·swerve·outcome)→화자. `patternName(pattern)` 한국어 짧은 이름(침묵·박자·되풀이…), `show(id)` 색인 페이지의 대사 연출 탭을 열고 카드로 이동
+- 화면: 기존 `#ctfx` 섹션(콘티 연출 색인)에 탭 두 개 「컷 연출 색인 / 대사 연출 기법 (300)」(모듈이 `ctfx-root` 앞에 단추를 넣고 `#dlgfx-root`를 뒤에 붙인다. 새 섹션 id 없음). 검색(공백으로 여러 낱말, 번호, 이름·예시·연출·갈래·목표·패턴)·갈래 30·목표 12 거르기, 카드에 번호·갈래·목표·패턴 칩·예시·연출 방법·「요청문 한 줄 복사」. 탭은 열 때 처음 만든다.
+- 시험 폴더 `/tmp/dlgdata/` (`cmp.js` 추천 비교, `t.js` 화면). 다음 에이전트는 `window.__dlgfx` 존재를 확인하고 쓴다(없으면 기존 동작).
+
+## 2026-12-05 순서대로만화작업 대사 글에 연출 기법 `[[MOD:seqtech]]` (dlgseq)
+- 위치: `[[MOD:seqwork]]` 안(`PAGE_ON.seqwork` 바로 앞), CSS `[[CSS:seqtech]]`. 「대사 글」 단계(`script`) 장면 고정 칸 아래 `.sq-techbox`에 장면마다 「연출 기법」 선택(`__dlgfx.recommend` 상위 6 + 없음 + 번호 입력)·알아차릴 시점·나중에 보여 줄 단서·「이 기법으로 다시 쓰기」(`scRewrite(e, 요청, only)`, 고정 장면 제외).
+- 저장 필드: `e.tech={장면 머리글 첫 줄: {id,timing,clue}}`(같은 머리글은 `#2`…, `timing`은 'auto'|'중간 컷'|'장면 끝'|'다음 장면'). 대본 쓰기 전 미리 고른 것은 `e.techPre={줄거리 문장번호: {…}}`(줄거리 문장 단위, 전체 쓰기 뒤 같은 순서의 장면 머리글로 옮겨 `e.tech`가 됨). `scRewrite`가 머리글이 바뀌면 `dxRekey`로 따라가게 한다.
+- AI 요청: `scRewrite`(고치기·장면 다시 쓰기·고정 빼고 새로 쓰기)와 전체 쓰기에 `dxPrompt`/`dxPromptAll`이 기법이 정해진 장면만 `__dlgfx.promptLine` 한 줄 + 규칙 한 줄을 덧붙인다(없으면 아무것도 안 붙임).
+- 콘티로: `toconti`가 장면마다 `tech:{id,timing(자동이면 풀어서),clue}`를 `__ctFromSeq`에 넘기고, `__ctFromSeq`가 `B.scenes[i].tech`로 저장한다(기법 없으면 필드 없음). `window.__dlgfx`가 없으면 이 화면 전체가 빠지고 기존 동작.
+
+## 2026-12-05 콘티 구성기: 장면별 대사 연출 기법 `[[MOD:dlgconti]]` (dlgconti)
+- 장면 객체 새 필드 `tech:{id,timing,clue}`(flow/plan/skScenes 어디든 `sceneStore`가 주는 객체에 저장, 없으면 예전과 같음). `flowScenes`의 plan 경로가 `tech`를 넘기게 한 줄 고침. 위치: `_scCP` 감싸기 바로 뒤(`// [[MOD:dlgconti]]`~`[[/MOD:dlgconti]]`), CSS `[[CSS:dlgconti]]`.
+- 6단계(컷 판) 장면 카드 「⋯」 메뉴에 「연출 기법」(`data-sc="fx"`: `__dlgfx.recommend` 상위 6 + 없음 + 번호 + 알아차릴 시점 + 단서, 저장 `fxsave`)과 「기법으로 다시 쓰기」(`fxredo`: 기법이 없으면 추천 1순위를 붙이고 기존 `redoScene` 호출). 카드에 「연출 기법」 줄 표시(`dcCardLine`).
+- `cutPrompt`를 한 번 더 감싸 그 범위에 겹치는 tech 장면만 `[장면 연출 기법 — 따른다]` + `promptLine` + `panelPlan` 컷 순서(도입 → 준비 컷 → 사이 컷(무언) → 드러나는 컷)를 붙인다. 4단계 AI 쓰기·장면 다시 쓰기 모두 이 경로.
+- `dcRoles()`: 드러나는 컷(장면 끝=마지막, 중간 컷=가운데, 다음 장면=다음 장면 첫 컷)에 `c.techRole=roleOf(패턴)`. 📌고정(`s3lock`) 컷은 건드리지 않음. `c3Role` 맨 앞이 `techRole`을 먼저 쓴다 → 6단계 AI 3D 요청 `| 역할:`에 반영. `applyLines`를 감싸 AI 결과가 들어오면 다시 계산, tech를 저장·삭제할 때도 계산. 한계: 컷·장면을 옮기면 다음 저장/쓰기 때까지 techRole 위치가 어긋날 수 있음.
+- 단편 만화 작업(`autoComic`): 콘티 초안 요청 글에 한 줄(장면마다 기법·드러나는 컷 앞에 준비 컷) 추가, 초안을 저장할 때 장면마다 `recommend` 1순위를 `tech`(timing 자동)와 `techRole`로 붙임. 콘티 구성기에서 바꿀 수 있다.
+- 시험 `/tmp/dlgconti/` (t1·t4·t5.js, 스크린샷 form.png·card.png).

@@ -904,6 +904,26 @@ textarea.cast-in{resize:vertical; min-height:2.6em; overflow:hidden}
   .cf-gap{width:8.4rem}
 }
 /* [[/CSS:ctfx]] */
+/* [[CSS:dlgfx]] 대사 연출 기법 탭 (콘티 연출 색인 페이지 안) */
+#dlgfx-root [hidden],#ctfx [hidden]{display:none!important}
+#dlgfx-root .cf-bar{margin-bottom:.45rem}
+#dlgfx-root .cf-bar .cf-q{font:inherit; font-size:.85rem; padding:.22rem .5rem; border:1px solid var(--rule-hard); background:var(--paper); color:var(--ink); width:16rem; max-width:100%}
+#dlgfx-root .cf-bar select{font:inherit; font-size:.84rem; padding:.2rem .3rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard); max-width:11rem}
+.dx-tabs{margin:0 0 .7rem}
+.dx-tabs .chip.on{background:var(--ink); color:var(--paper); border-color:var(--ink)}
+.dx-list{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,25rem),1fr)); gap:.8rem}
+.dx-card{border:1px solid var(--rule); border-top:3px solid var(--note); background:var(--paper-2); min-width:0; padding:.6rem .75rem .7rem; transition:outline-color .3s}
+.dx-card.cf-hit{outline:3px solid var(--mark); outline-offset:2px}
+.dx-card h4{margin:0 0 .25rem; font-size:1.02rem; overflow-wrap:anywhere}
+.dx-n{font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:.8rem; color:var(--mark); margin-right:.15rem}
+.dx-ex{margin:.2rem 0 .45rem; padding:.4rem .55rem; border-left:3px solid var(--rule-hard); background:var(--paper); font-size:.88rem; color:var(--ink-2); overflow-wrap:anywhere}
+.dx-dir{margin:0 0 .3rem; font-size:.9rem; overflow-wrap:anywhere}
+.dx-dir b{color:var(--ink-3); font-weight:600; margin-right:.3rem}
+@media (max-width:640px){
+  #dlgfx-root .cf-bar .cf-q{flex:1 1 100%; width:auto; font-size:16px}
+  .dx-card{padding:.55rem .6rem .65rem}
+}
+/* [[/CSS:dlgfx]] */
 /* [[CSS:imgfx]] */
 #probe .pb-tabs{margin:.2rem 0 1.4rem}
 #probe > [role=tabpanel][hidden]{display:none}
@@ -1310,6 +1330,11 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-sced{display:grid; grid-template-columns:max-content 1fr; gap:.25rem .5rem; align-items:center; margin:.35rem 0; font-size:.8rem}
 .ct-sced input,.ct-sced select{font:inherit; font-size:.8rem; padding:.15rem .3rem; border:1px solid var(--rule-hard); background:var(--paper); color:var(--ink); min-width:0}
 .ct-sced .filterbar{grid-column:1/-1}
+/* [[CSS:dlgconti]] 장면 「연출 기법」 고르기 */
+.ct-dcfx{display:grid; grid-template-columns:max-content 1fr; gap:.25rem .5rem; align-items:center; margin:.35rem 0; font-size:.8rem}
+.ct-dcfx input,.ct-dcfx select{font:inherit; font-size:.8rem; padding:.15rem .3rem; border:1px solid var(--rule-hard); background:var(--paper); color:var(--ink); min-width:0}
+.ct-dcfx .filterbar{grid-column:1/-1}
+/* [[/CSS:dlgconti]] */
 .ct-slay{font:inherit; font-size:.72rem; border:1px solid var(--note); color:var(--note); background:transparent; padding:0 .35rem; border-radius:2px; cursor:pointer}
 .ct-slay small{font-size:.66rem; color:var(--ink-3)}
 .ct-sclay{display:grid; grid-template-columns:max-content minmax(0,1fr); gap:.25rem .5rem; align-items:center; margin:.35rem 0; font-size:.8rem}
@@ -1801,6 +1826,11 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 .sq-scrow{display:flex; gap:.6rem; align-items:flex-start; flex:none}
 .sq-scrow>button{flex:none}
 .sq-scrow details{flex:1; min-width:0}
+/* [[CSS:seqtech]] 장면별 연출 기법 */
+.sq-dx{margin-top:.3rem; display:flex; flex-wrap:wrap; gap:.3rem .6rem; align-items:center}
+.sq-dx .sq-dxd,.sq-dx .filterbar{flex-basis:100%; margin:.1rem 0}
+.sq-dx select.sq-in{max-width:100%}
+/* [[/CSS:seqtech]] */
 .sq-msg{min-height:1.2em}
 @media (max-width:560px){ .sq-bar{grid-template-columns:repeat(2,minmax(0,1fr))} }
 /* [[CSS:comp3d]] */
@@ -5948,7 +5978,7 @@ var PAGES=[
  {g:'색인',id:'chars',t:'캐릭터 모티브 색인',d:'291개(판타지 70). 외모·성격·결핍 세 축의 재료.'},
  {g:'색인',id:'endidx',t:'엔딩 색인',d:'334개. 구조·승패·인물·관계·세계·정서·반전·연재.'},
  {g:'색인',id:'epidx',t:'에피소드 소재 색인',d:'220개. 한 화를 채우는 작은 사건. 로맨스·개그·일상.'},
- {g:'색인',id:'ctfx',t:'콘티 연출 색인',d:'컷 여러 개를 잇는 연출 46가지. 반응 컷·교차 편집·넘김 훅·스크롤 여백을 그림 순서로 보고 콘티에 바로 넣는다.'},
+ {g:'색인',id:'ctfx',t:'콘티 연출 색인',d:'컷 여러 개를 잇는 연출 46가지. 반응 컷·교차 편집·넘김 훅·스크롤 여백을 그림 순서로 보고 콘티에 바로 넣는다. 같은 페이지의 「대사 연출 기법」 탭에는 대사 연출 300가지.'},
  {g:'사전',id:'combo',t:'금지 조합과 표준 체인',d:'서로 죽이는 짝 20개, 덩어리로 움직이는 줄 9개.'},
  {g:'사전',id:'m1',t:'첫 컷 실전 등장',d:'원샷의 필수. 1–2쪽에 캐릭터를 판다.'},
  {g:'사전',id:'m2',t:'각성 · 한계 돌파',d:'참는 컷이 없으면 스프레드는 큰 그림에 그친다.'},
@@ -16012,6 +16042,7 @@ var C3R_THING=[[/계단/,/계단/],[/선물|꽃다발/,/선물|꽃/],[/벤치/,/
 function c3Speaker(c){ var m=/^\s*([^:：\n]{1,12})[:：]/.exec(String(c&&c.line||'').split('\n').filter(function(s){ return s.trim(); })[0]||''); return m?m[1].trim():''; }
 function c3Role(c){
   if(!c) return '';
+  if(c.techRole) return c.techRole;   // [[MOD:dlgconti]] 장면 연출 기법이 정한 역할(드러나는 컷·중간 컷)
   var scr=String(c.scr||''), line=String(c.line||'').trim(), who=ctWho(c).filter(function(x){ return x&&x!=='?'; }), k=c.k||'', spk=c3Speaker(c), sc0=null;
   try{ sc0=scenesFor(c.n,c.n)[0]; }catch(e){}
   if(/^(ls|els)$/.test(k)) return '공간';
@@ -20203,7 +20234,7 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
     }
     status.textContent='웹소설을 컷별 콘티로 바꾸는 중…';
     var reply=await aiAsk('한국어 만화 콘티 작가다. 완성한 웹소설의 사건·인물·결말을 유지하며 컷별 콘티로 바꾼다. JSON만 반환한다.',
-      '[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
+      '[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. 장면마다 대사 연출 기법 하나(침묵·단서 먼저 깔기·늦게 드러내기 같은 것)가 어울리게, 장면 끝이나 중간에 드러나는 컷을 두고 그 앞에 준비 컷을 둔다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
     if(aiIsErr(reply)) throw Error(reply);
     var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
     if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!comicText(data.story,6000)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
@@ -20217,6 +20248,12 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
       return {n:i+1,k:/^(els|ls|fs|ms|bs|cu|ecu|two|ots|empty)$/.test(c.shot)?c.shot:'ms',scr:comicText(c.screen,600),line:comicText(c.dialogue,1200),nar:comicText(c.narration,400),who:(Array.isArray(c.who)?c.who:[]).map(comicName).filter(function(name){return seen.has(name);}).slice(0,5),batchId:recId()};
     });
     scenes.forEach(function(scene,i){scene.b=scenes[i+1]?scenes[i+1].a-1:cuts.length;});
+    try{ var DF=window.__dlgfx; if(DF) scenes.forEach(function(scene){   // [[MOD:dlgconti]] 장면마다 추천 1순위 기법을 tech로 붙인다(콘티 구성기 장면 카드 「연출 기법」에서 바꿀 수 있다)
+      var tx=[scene.place,scene.time,scene.sum].join(' '); for(var q=scene.a;q<=scene.b;q++) tx+=' '+(cuts[q-1].scr||'')+' '+(cuts[q-1].line||'');
+      var r=DF.recommend(tx.slice(0,3000),{},1)[0]; if(!r) return;
+      scene.tech={id:r.id,timing:'auto',clue:''};
+      var tm=DF.timing(r,'auto',r.goal), pn=tm==='중간 컷'?(scene.b-scene.a>=2?Math.floor((scene.a+scene.b)/2):scene.b):tm==='다음 장면'?(scene.b<cuts.length?scene.b+1:0):scene.b;
+      if(pn&&cuts[pn-1]) cuts[pn-1].techRole=DF.roleOf(r.pattern); }); }catch(e){}
     var id=recId(), at=Date.now();
     var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true,autoWriting:{plan:plan,plot:plot,novel:novel}};
     recPut('contiSaved',{id:id,name:comicText(data.title,50)||'단편 만화',folder:'기본',named:1,created:at,...stMeta(board)});
@@ -22998,6 +23035,12 @@ var FLOW_IN=/들어|나타|다가|등장|와서|온다|뛰어|달려|도착|문�
 function flowSig(c){ return c ? String(c.scr||'')+'|'+String(c.line||'') : ''; }
 function flowAuto(){ try{ return localStorage.getItem('ctFlowAuto')!=='0'; }catch(e){ return true; } }
 function trAuto(){ try{ return localStorage.getItem('ctTrAuto')!=='0'; }catch(e){ return true; } }
+// 순서대로만화작업에서 넘어온 장면별 대사 연출 기법(B.seqTech)을, 장면 배정이 새로 짜여도 장소(없으면 순서)로 다시 찾는다
+function seqTechFor(x, ix, total){ var L=B&&B.seqTech; if(!L||!L.length||!x) return null; var nz=function(s){ return String(s||'').replace(/\s+/g,'').toLowerCase(); }, pl=nz(x.place||x.name||x.sum);
+  var m=pl?L.filter(function(t){ var q=nz(t.place); return q && (pl.indexOf(q)>-1 || q.indexOf(pl)>-1); }):[];
+  if(m.length>1 && x.time) m=m.filter(function(t){ return !t.time || nz(x.time).indexOf(nz(t.time))>-1; }).concat(m).slice(0,1);
+  if(m.length) return m[0].tech;
+  var t=L.filter(function(t){ return t.n===total && t.i===ix; })[0]; return t?t.tech:null; }
 function flowScenes(){
   if(!B) return [];
   var fs=(B.flow && B.flow.scenes) || [];
@@ -23005,12 +23048,12 @@ function flowScenes(){
     // 컷을 옮기거나 넣었으면 장면 첫 컷의 내용(sig)으로 자리를 다시 찾는다
     var out=fs.map(function(x,ix){ var c=B.cuts[x.a-1], d=0;
       if(x.sig && x.sig!=='|' && (!c || flowSig(c)!==x.sig)){ for(var k=0;k<B.cuts.length;k++) if(flowSig(B.cuts[k])===x.sig){ d=(k+1)-x.a; break; } }
-      return Object.assign({}, x, {a:x.a+d, b:x.b+d, _i:ix, src:'flow'}); });
+      var o2=Object.assign({}, x, {a:x.a+d, b:x.b+d, _i:ix, src:'flow'}); if(!o2.tech){ var st=seqTechFor(x, ix, fs.length); if(st) o2.tech=st; } return o2; });
     out.sort(function(p,q){ return p.a-q.a; });
     out.forEach(function(x,i){ var nx=out[i+1]; x.a=Math.max(1,x.a); x.b=Math.min(B.cuts.length, nx?nx.a-1:Math.max(x.b,x.a)); });
     return out.filter(function(x){ return x.b>=x.a; });
   }
-  return (B.scenes || []).map(function(x,ix){ return x && x.a>=1 && x.b>=x.a ? {a:x.a, b:x.b, sum:x.sum||'', place:x.place||'', time:x.time||'', who:x.who||'', role:x.role||'', show:x.show||'', type:x.type||'', lay:x.lay||null, ed:x.ed||0, tr:x.tr||'', trManual:x.trManual||0, plan:1, _i:ix, src:'plan'} : null; }).filter(Boolean);
+  return (B.scenes || []).map(function(x,ix){ return x && x.a>=1 && x.b>=x.a ? {a:x.a, b:x.b, sum:x.sum||'', place:x.place||'', time:x.time||'', who:x.who||'', role:x.role||'', show:x.show||'', type:x.type||'', lay:x.lay||null, tech:x.tech||seqTechFor(x, ix, (B.scenes||[]).length)||null, ed:x.ed||0, tr:x.tr||'', trManual:x.trManual||0, plan:1, _i:ix, src:'plan'} : null; }).filter(Boolean);
 }
 function flowSceneOf(n){ var r=null; flowScenes().forEach(function(x){ if(!r && n>=x.a && n<=x.b) r=x; }); return r; }
 function flowNames(c){ try{ return whoOf(c).map(function(x){ return x.name; }).filter(Boolean); }catch(e){ return []; } }
@@ -23481,7 +23524,7 @@ function flowDecorate(){
    장면마다 어디·언제 / 누가 / 무슨 일 / 이 장면이 하는 일을 보이고, 작가가 고칠 수 있다(고친 칸은 AI가 쓸 때 따른다).
    구분선 단추: 설명 고치기 · 글 지우기(구도는 둔다) · 뼈대 다시(이 장면만 새로 깔기) · AI로 다시 쓰기 — 모두 되돌리기가 된다 */
 var SC_F=['place','who','sum','role'];
-var SC_LB={place:'어디·언제', who:'누가', sum:'무슨 일', role:'이 장면이 하는 일'};
+var SC_LB={place:'어디·언제', who:'누가', sum:'무슨 일', role:'이 장면이 하는 일', fx:'연출 기법'};
 var BAND_ROLE={'도입':'상황·인물·장소를 처음 보여 주고 이번 화의 질문을 던진다', '전개':'사건이 커지고 인물이 부딪치며 감정이 쌓인다',
   '전환':'흐름이 꺾인다 — 시간·장소가 바뀌거나 숨은 것이 드러난다', '절정':'쌓인 감정과 사건이 가장 크게 터진다', '마지막 훅':'정리하는 듯하다가 다음 화를 보게 만드는 한 컷으로 끝낸다'};
 function sceneList(){
@@ -23512,6 +23555,7 @@ function sceneHTML(x,i){
   if(x.show) rows.push(['show',x.show]);
   var role=x.role || ((x.src==='sk'||x.src==='band')?(isBandNm(x.name)?'':x.desc):(x.type&&SK_TYPES[x.type]?SK_TYPES[x.type].desc:''));
   if(role) rows.push(['role',role]);
+  try{ var dcl=dcCardLine(x); if(dcl) rows.push(['fx',dcl]); }catch(e){}   // [[MOD:dlgconti]]
   var dl=rows.map(function(r){ return '<dt>'+(r[0]==='show'?'꼭 보여 줄 것':r[0]==='role'&&!x.role?'연출':SC_LB[r[0]])+'</dt><dd'+(r[0]==='who'&&!x.who?' class="ro"':'')+'>'+cesc(r[1])+'</dd>'; }).join('');
   var note=(x.src==='sk'||x.src==='band') && !x.place && !x.sum ? '<p class="ct-scn">무작위 뼈대다. 「이야기로 장면 나누기」를 누르면 이야기에 맞춰 다시 나눈다. 「설명」에 적어 두면 AI가 따른다.</p>' : '';
   return '<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+first+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
@@ -23521,6 +23565,8 @@ function sceneHTML(x,i){
     '<button type="button" data-sc="org" title="컷을 다른 장면으로 보내거나 장면을 더하고·나누고·합치고·순서를 바꾼다">장면 정리</button>'+
     '<button type="button" data-sc="lay" title="같은 구도로 다가가기·넓어지며 공개하기처럼 컷 여러 개를 잇는 틀을 이 장면에 깐다">컷 배치</button>'+
     '<button type="button" data-sc="redo" title="이 장면만 AI로 다시 쓴다"'+(redoBusy||running?' disabled':'')+'>AI로 다시 쓰기</button>'+
+    '<button type="button" data-sc="fx" title="이 장면에 대사 연출 기법(침묵·단서·반전 등)을 고른다">연출 기법</button>'+
+    '<button type="button" data-sc="fxredo" title="고른 기법(없으면 추천 1순위)으로 이 장면만 AI로 다시 쓴다"'+(redoBusy||running?' disabled':'')+'>기법으로 다시 쓰기</button>'+
     '<button type="button" data-sc="clear" title="화면·대사·나레이션·인물을 비운다(구도는 그대로)">글 지우기</button>'+
     '<button type="button" data-sc="reset" title="이 장면의 구도를 새로 깔고 글을 비운다">뼈대 다시</button></span></details></span></div>'+
     (dl?'<dl class="ct-scd">'+dl+'</dl>':'')+note;
@@ -23676,6 +23722,99 @@ var _scCP=cutPrompt; cutPrompt=function(ch){
   }catch(e){}
   return t;
 };
+// [[MOD:dlgconti]] 장면별 대사 연출 기법 — 장면 객체의 tech:{id,timing,clue}(없으면 예전과 같음). 데이터·추천은 window.__dlgfx(MOD:dlgfx)
+function dcFx(){ return window.__dlgfx||null; }
+function dcSceneText(x){
+  var t=[x.name,x.place,x.who,x.sum,x.role,x.show].filter(Boolean).join(' ');
+  for(var n=x.a;n<=x.b;n++){ var c=B.cuts[n-1]; if(c) t+=' '+(c.scr||'')+' '+(c.line||''); }
+  return t.slice(0,3000);
+}
+function dcInfo(x){
+  var F=dcFx(); if(!F||!x||!x.tech||!x.tech.id) return null;
+  var e=F.get(+x.tech.id); if(!e) return null;
+  var tm=F.timing(e, x.tech.timing||'auto', e.goal), clue=String(x.tech.clue||'').trim();
+  return {e:e, tm:tm, clue:clue, line:F.promptLine(e, tm, clue), plan:F.panelPlan(e, tm)};
+}
+function dcSeq(I){
+  return I.plan.map(function(p){
+    if(p.key==='open') return p.label+'(먼저 보이는 요소)';
+    if(p.key==='pause') return p.label+'(무언)';
+    if(p.key==='payoff') return p.label+(p.newScene?'(다음 장면 첫 컷)':I.tm==='장면 끝'?'(장면 끝)':'');
+    return p.label; }).join(' → ');
+}
+function dcCardLine(x){
+  var I=dcInfo(x); if(!I) return ''; var F=dcFx();
+  return '#'+I.e.id+' '+I.e.title+' ('+F.patternName(I.e.pattern)+') · '+I.tm+(I.clue?' · 단서: '+I.clue:'');
+}
+function dcBlock(ch){
+  var ls=[]; sceneList().forEach(function(x){
+    if(x.b<ch.a || x.a>ch.b) return; var I=dcInfo(x); if(!I) return;
+    ls.push(x.a+'–'+x.b+' '+I.line+'\n  컷 순서(글자 없는 뼈대): '+dcSeq(I)+'. 이 장면 안에서 컷 번호를 지키며 이 순서로 보여 준다.'); });
+  return ls.length ? '[장면 연출 기법 — 따른다]\n'+ls.join('\n') : '';
+}
+// 드러나는 컷(장면 끝)·중간 컷에 기법 패턴이 정한 역할을 달아 6단계 3D 구도가 쓴다. 📌고정 컷은 건드리지 않는다
+function dcRoles(){
+  var F=dcFx(); if(!F||!B||!B.cuts) return;
+  B.cuts.forEach(function(c){ if(c.techRole && !c.s3lock) delete c.techRole; });
+  var ls=sceneList(); ls.forEach(function(x,i){
+    var I=dcInfo(x); if(!I) return; var n;
+    if(I.tm==='중간 컷') n=x.b-x.a>=2?Math.floor((x.a+x.b)/2):x.b;
+    else if(I.tm==='다음 장면'){ var nx=ls[i+1]; n=nx?nx.a:0; }
+    else n=x.b;
+    var c=n&&B.cuts[n-1]; if(c && !c.s3lock) c.techRole=F.roleOf(I.e.pattern); });
+}
+function dcSet(x, t){
+  var o=sceneStore(x); if(!o) return false;
+  if(t&&t.id) o.tech={id:+t.id, timing:t.timing||'auto', clue:String(t.clue||'').slice(0,60)}; else delete o.tech;
+  dcRoles(); save(); return true;
+}
+var _dcCP=cutPrompt; cutPrompt=function(ch){
+  var t=_dcCP.apply(this, arguments);
+  try{ var b=dcBlock(ch); if(b) t+='\n\n'+b; }catch(e){}
+  return t;
+};
+var _dcAL=applyLines; applyLines=function(t, ch){
+  var r=_dcAL.apply(this, arguments);
+  try{ if(r) dcRoles(); }catch(e){}
+  return r;
+};
+function dcForm(d, x){
+  var old=d.querySelector('.ct-dcfx'); if(old){ old.remove(); return; }
+  var F=dcFx(); if(!F){ stat('연출 기법 모듈을 찾지 못했다.'); return; }
+  var cur=x.tech||{}, rec=F.recommend(dcSceneText(x), {timing:cur.timing||'auto', clue:cur.clue||''}, 6);
+  if(cur.id && !rec.some(function(r){ return r.id===+cur.id; })){ var ce=F.get(+cur.id); if(ce) rec.unshift(ce); }
+  var fm=document.createElement('div'); fm.className='ct-dcfx';
+  fm.innerHTML='<label for="dc-id-'+x.a+'">연출 기법</label><select id="dc-id-'+x.a+'" data-k="id"><option value="">없음</option>'+
+    rec.map(function(r){ return '<option value="'+r.id+'"'+(+cur.id===r.id?' selected':'')+'>#'+r.id+' '+cesc(r.title)+' ('+cesc(F.patternName(r.pattern))+')</option>'; }).join('')+'</select>'+
+    '<label for="dc-num-'+x.a+'">번호로 고르기</label><input id="dc-num-'+x.a+'" data-k="num" type="number" min="1" max="300" placeholder="1~300 (비우면 위 목록)">'+
+    '<label for="dc-tm-'+x.a+'">알아차릴 시점</label><select id="dc-tm-'+x.a+'" data-k="timing">'+[['auto','자동'],['중간 컷','중간 컷'],['장면 끝','장면 끝'],['다음 장면','다음 장면']].map(function(p){ return '<option value="'+p[0]+'"'+((cur.timing||'auto')===p[0]?' selected':'')+'>'+p[1]+'</option>'; }).join('')+'</select>'+
+    '<label for="dc-clue-'+x.a+'">단서</label><input id="dc-clue-'+x.a+'" data-k="clue" type="text" maxlength="60" placeholder="예: 젖은 우산, 찢어진 편지 (없으면 비움)" value="'+cesc(cur.clue||'')+'">'+
+    '<div class="filterbar"><button class="chip" type="button" data-sc="fxsave">저장</button><button class="chip" type="button" data-sc="fxclose">닫기</button></div>';
+  d.appendChild(fm);
+}
+document.getElementById('ct-board').addEventListener('click', function(e){
+  var b=e.target.closest && e.target.closest('.ct-scene button[data-sc]'); if(!b) return;
+  var act=b.dataset.sc; if(act!=='fx' && act!=='fxsave' && act!=='fxclose' && act!=='fxredo') return;
+  var d=b.closest('.ct-scene'), x=sceneList()[+d.dataset.i]; if(!x || x.a!==+d.dataset.a) return;
+  var F=dcFx();
+  if(act==='fx'){ var dm=b.closest('details'); if(dm) dm.open=false; dcForm(d, x); return; }
+  if(act==='fxclose'){ var f0=d.querySelector('.ct-dcfx'); if(f0) f0.remove(); return; }
+  if(act==='fxsave'){
+    var fm=d.querySelector('.ct-dcfx'); if(!fm||!F) return;
+    var q=function(k){ return fm.querySelector('[data-k="'+k+'"]').value; }, id=+q('id'), nm=Math.round(+q('num'));
+    if(nm>=1 && F.get(nm)) id=nm;
+    if(dcSet(x, id?{id:id, timing:q('timing'), clue:q('clue')}:null)){ renderBoard(); stat(id?'장면 '+x.a+'–'+x.b+'에 연출 기법 #'+id+'을 붙였다. 4단계 AI 쓰기·다시 쓰기에 반영된다.':'장면 '+x.a+'–'+x.b+'의 연출 기법을 뺐다.'); }
+    return;
+  }
+  if(running || redoBusy){ stat('다른 쓰기가 끝난 뒤 다시 누른다.'); return; }
+  if(!F){ stat('연출 기법 모듈을 찾지 못했다.'); return; }
+  if(!(x.tech&&x.tech.id)){
+    var r=F.recommend(dcSceneText(x), {}, 1)[0]; if(!r){ stat('어울리는 기법을 찾지 못했다.'); return; }
+    if(!dcSet(x, {id:r.id, timing:'auto', clue:''})) return;
+  }
+  redoScene(x.a, '', b, {a:x.a, b:x.b, name:sceneBandName(x)});
+}, true);
+// [[/MOD:dlgconti]]
 // 시험·다른 기능용 창구
 window.__ctScene={list:sceneList, skeleton:function(t,bd,cl,seed){ return skeleton(t,bd,cl||[],seed); }, last:function(){ return SK_LAST; }, band:bandFor,
   parseScenes:function(t){ return flowParseScenes(t); }, balloons:function(t){ return balloonsParse(t); }, size:cutSize, comp:parseComp, prompt:function(a,b){ return cutPrompt({a:a,b:b,name:''}); }, board:function(){ return B; }, mode:function(m){ SK_MODE=m; },
@@ -24160,8 +24299,9 @@ function enterProject(step){
    if((o.scenes||[]).length){   // 장면 배정표·배경을 미리 채운다: 컷 범위는 대사 줄 수(+2)에 비례, 배경 그림은 장소 이름으로 찾게(sbgFind)
      var W=o.scenes.map(function(x){ return (x.lines||[]).length+2; }), sum=W.reduce(function(p,q){ return p+q; },0), at=1, sb={};
      next.scenes=o.scenes.map(function(x,i){ var cnt=i===o.scenes.length-1?n-at+1:Math.max(1, Math.round(n*W[i]/sum)), a=Math.min(at, n), b=Math.min(n, a+cnt-1); at=b+1; var pl=String(x.place||'').slice(0,30);
-       if(x.art) sb[a]={art:x.art, place:pl, nm:pl}; return {a:a, b:Math.max(a,b), sum:(x.what||pl), show:(x.lines||[]).slice(0,3).join(' / '), place:pl, who:String(x.who||'').slice(0,60)}; }).filter(function(x){ return x.a<=n; });
-     next.scenes[next.scenes.length-1].b=n; if(Object.keys(sb).length) next.sceneBg=sb; }   // 주인공 목표·재미 요소(콘티 1단계 🎯 칸)
+       if(x.art) sb[a]={art:x.art, place:pl, nm:pl}; return {a:a, b:Math.max(a,b), sum:(x.what||pl), show:(x.lines||[]).slice(0,3).join(' / '), place:pl, who:String(x.who||'').slice(0,60), tech:(x.tech&&x.tech.id)?{id:x.tech.id, timing:x.tech.timing||'', clue:String(x.tech.clue||'').slice(0,120)}:undefined}; }).filter(function(x){ return x.a<=n; });
+     next.scenes[next.scenes.length-1].b=n; if(Object.keys(sb).length) next.sceneBg=sb;
+     var stq=o.scenes.map(function(x,i){ return x.tech&&x.tech.id?{i:i, n:o.scenes.length, place:String(x.place||'').slice(0,30), time:String(x.time||'').slice(0,20), tech:x.tech}:null; }).filter(Boolean); if(stq.length) next.seqTech=stq; }   // 장면 배정을 AI가 새로 짜도 대사 연출 기법을 장소로 다시 붙인다(seqTechFor)   // 주인공 목표·재미 요소(콘티 1단계 🎯 칸)
    localStorage.setItem('contiBoard',JSON.stringify(next)); B=next;
    var st=document.getElementById('ct-story'); if(st) st.value=next.story;
    totalSet(n); if(next.scenes){ try{ if(typeof layScenes==='function') layScenes(); if(typeof srcKey==='function') B.scenesKey=srcKey(); }catch(er){} } if(window.__ctModeSync) window.__ctModeSync(); renderAll(); try{ renderProps(); }catch(er){}
@@ -29202,6 +29342,163 @@ window.__ctFx={list:CONTI_FX, groups:CONTI_FX_GROUPS, byId:byId, show:show, spec
   filter:function(g,m,q){ CF.grp=g||''; CF.media=m||''; CF.q=q||''; if(!CF.built) build(); else { var qi=root.querySelector('.cf-q'); if(qi) qi.value=CF.q; filter(); } }};
 })();
 // [[/MOD:ctfx]]
+
+// [[MOD:dlgfx]] 대사 연출 기법 — 공용 자료·규칙 (2026-12-05). AI 호출 없음. 자료는 Codex가 만든 자작 300개(저작권 문제 없음)
+// 창구 window.__dlgfx = {list, get, groups, goals, recommend, timing, promptLine, panelPlan, roleOf, patternName, show}
+// 쓰는 곳: 콘티 구성기(contiRules·cutPrompt)와 순서대로만화작업이 같은 규칙으로 기법을 고르고 요청문 한 줄을 만든다. 화면은 「콘티 연출 색인」 페이지의 「대사 연출 기법」 탭
+// [[DATA:dlgfx]] 대사 연출 기법 300개 — Codex가 만든 자작 데이터(comic.html). 행: [번호, 갈래, 목표 키, 제목, 예시, 패턴, 연출 방법]
+var DLGFX_ROWS=[[1,"그림과 글의 엇갈림","속마음","표정 뒤에 속마음 넣기","[웃으며 손을 흔든다.] ‘제발 한 번만 더 돌아봐.’","contrast","웃는 표정처럼 겉으로 드러난 반응을 먼저 보여 주고, 뒤에 짧은 속마음을 둔다."],[2,"그림과 글의 엇갈림","속마음","칭찬에 찔린 마음 드러내기","“넌 혼자서도 잘하잖아.” → [‘같이 가 줄래?’를 지운다.]","contrast","칭찬 직후 상대가 쓰거나 하려던 행동을 멈추게 한다."],[3,"그림과 글의 엇갈림","속마음","큰 감정을 작은 말에 숨기기","[몇 년 만에 만난 친구에게] “너 아직 그 신발 신네.”","subtext","감정과 관계가 드러나는 작은 관찰 하나만 입 밖에 낸다."],[4,"그림과 글의 엇갈림","속마음","평가와 행동을 나란히 놓기","‘아빠는 사과를 할 줄 모른다.’ → [아빠가 말없이 부서진 책장을 고친다.]","contrast","인물에 대한 평가를 들려준 뒤 그 평가를 다시 보게 하는 행동을 붙인다."],[5,"그림과 글의 엇갈림","속마음","한 가지 변화를 여러 흔적으로 보여 주기","‘이 방은 그대로였다.’ → [포스터 자국, 빈 어항, 새 열쇠.]","contrast","그대로라는 말 뒤에 같은 공간의 달라진 지점을 여러 개 그린다."],[6,"그림과 글의 엇갈림","속마음","단정적인 말에 작은 의심 얹기","“아무도 여기 안 와.” → [창틀에 젖은 손자국.]","clue","확신에 찬 대사 다음에 그 말과 맞지 않는 아주 작은 흔적을 보여 준다."],[7,"그림과 글의 엇갈림","속마음","같은 몸짓을 두 사람이 다르게 읽게 하기","‘인사인 줄 알았다.’ → [떨리는 입술] ‘얼굴을 숨긴 거였다.’","view","같은 몸짓을 두 인물이 서로 다른 뜻으로 해석한다."],[8,"그림과 글의 엇갈림","속마음","대답과 시선을 다른 곳에 두기","“난 아무거나 먹어.” → [딸기 케이크만 눈으로 따라간다.]","contrast","대답하는 동안 인물의 시선을 진짜 원하는 곳에 둔다."],[9,"그림과 글의 엇갈림","속마음","감정 대신 몸의 감각 말하기","[발표 결과를 기다리며] ‘양말 솔기가 이렇게 따가웠나.’","subtext","인물에게 가장 거슬리는 몸의 감각만 독백에 남긴다."],[10,"그림과 글의 엇갈림","속마음","겸손한 말 뒤에 공들인 흔적 놓기","“그냥 있는 재료로 했어.” → [같은 케이크를 스무 번 그린 노트.]","clue","가볍게 해냈다는 말 뒤에 준비 과정의 흔적을 보여 준다."],[11,"컷의 호흡","호흡","문장의 끝을 다음 컷으로 넘기기","‘그날 내가 기다린 건’ → [뛰어오는 친구] ‘버스가 아니었다.’","split","첫 말풍선에는 문장 앞부분만 쓰고 다음 컷에서 핵심어를 읽힌다."],[12,"컷의 호흡","호흡","한 문장을 한 단어씩 보여 주기","[발걸음 세 컷] “딱.” → “한.” → “걸음만.”","split","문장을 짧은 말 단위로 쪼개고 한 컷에 하나씩 남긴다."],[13,"컷의 호흡","호흡","중요한 순간의 앞뒤에만 글 넣기","“이제 놓을게.” → [자전거 안장을 놓는다.] → “나 혼자 가고 있어?”","silence","대사 사이에 핵심 행동만 있는 무언 컷을 둔다."],[14,"컷의 호흡","호흡","동사를 연달아 써서 속도 내기","‘닫았다.’ → ‘잠갔다.’ → ‘뛰었다.’","rhythm","연속 동작을 한 컷씩 쪼개고 각 컷에 동사 하나를 남긴다."],[15,"컷의 호흡","호흡","긴 문장 다음에 짧게 끊기","‘돌아가면 씻고 이불에 누워 내일 일을 생각할 거다.’ → ‘열쇠가 없다.’","rhythm","긴 계획을 먼저 말한 다음 실제 장애물은 짧은 문장으로 쓴다."],[16,"컷의 호흡","호흡","셀수록 불안해지게 하기","‘3층.’ → ‘4층.’ → ‘5층.’ → ‘우리 건물은 4층까지다.’","tension","숫자가 차례로 바뀌게 하고 마지막 수에서 일상의 규칙을 어긋나게 한다."],[17,"컷의 호흡","호흡","고민은 길게, 대답은 짧게","[버스에서 사과를 연습한다.] → [친구 앞] “미안.”","silence","머릿속으로 연습한 말을 먼저 보여 주고 실제 첫마디는 짧게 한다."],[18,"컷의 호흡","호흡","행동 다음에 짧은 말 붙이기","[넘어졌다가 먼지를 턴다.] → “봤어?”","silence","행동을 먼저 끝낸 뒤 남은 반응을 한마디로 확인한다."],[19,"컷의 호흡","호흡","질문과 대답 사이에 시간 넣기","“나 보고 싶었어?” → [차를 따른다.] → “네 컵은 아직 여기 있어.”","silence","질문 다음에 손으로 하는 일 하나를 끝낸 뒤 대답한다."],[20,"컷의 호흡","호흡","문장이 끊긴 자리를 그림으로 채우기","“이건 절대로 떨어뜨리면…” → [굴러가는 구슬.]","split","미완성 대사를 끊고 문장의 나머지를 그림으로 대신한다."],[21,"같은 말의 다른 의미","관계","같은 말을 사물과 사람에게 쓰기","[고장 난 토스터] “한 번 더 해 보자.” → [싸운 친구에게 전화] “한 번 더 해 보자.”","echo","먼저 사물에 한 말을 나중에 사람에게 건넨다."],[22,"같은 말의 다른 의미","관계","반복하던 말의 한 단어만 바꾸기","“내가 갈게.” → “내가 갈게.” → “같이 갈래?”","echo","반복 문장을 되살리고 관계가 바뀐 단어 한 곳만 고친다."],[23,"같은 말의 다른 의미","관계","늘 듣던 말을 주인공이 하게 하기","엄마가 “손 시려? 주머니에 넣어.” → 몇 년 뒤 아이가 엄마에게 같은 말.","echo","현재의 말과 과거에 상대가 건넨 같은 말을 연결한다."],[24,"같은 말의 다른 의미","관계","한 번만 답을 빼기","“다녀왔어.” “왔어?” → 또 다른 날 “다녀왔어.” [빈 현관.]","echo","평소의 인사만 반복하고 익숙한 답이 들어갈 자리를 비운다."],[25,"같은 말의 다른 의미","관계","농담을 약속으로 되돌려 쓰기","“길 잃으면 찾으러 갈게.” → 전학 간 친구를 찾아와 “길 잃었냐?”","echo","앞에서 농담으로 한 말을 후반의 실천으로 되돌린다."],[26,"같은 말의 다른 의미","관계","같은 문장을 점점 길게 쓰기","‘기다렸다.’ → ‘해 질 때까지 기다렸다.’ → ‘돌아오지 않을 걸 알면서도 기다렸다.’","echo","짧은 문장을 반복하되 이유를 뒤에서 한 층씩 덧붙인다."],[27,"같은 말의 다른 의미","관계","되풀이되는 변명으로 감정 키우기","“길이 막혀서.” → “휴대폰을 못 봐서.” → “네 얼굴 볼 자신이 없어서.”","echo","비슷한 변명이 이어지다가 마지막 반복에서 진짜 이유를 말한다."],[28,"같은 말의 다른 의미","관계","첫 컷과 마지막 컷에 같은 말 놓기","“문 열어 둘게.”를 잠깐 나간 사람에게, 마지막에는 집을 떠나는 사람에게.","echo","같은 문장을 장면의 처음과 끝에 두고 상황을 달리한다."],[29,"같은 말의 다른 의미","관계","같은 인사를 서로 다른 거리에서 하기","“잘 가.”를 옆에서, 창 너머로, 보내지 못한 문자로.","echo","같은 인사를 거리나 전달 수단을 바꾸어 되풀이한다."],[30,"같은 말의 다른 의미","관계","오래된 규칙을 훗날 다른 사람이 쓰게 하기","“먼저 울어도 진 거 아니야.” → 훗날 동생이 우는 언니에게 같은 말.","echo","한때 배운 규칙을 나중에 그 가르침을 준 사람에게 돌려준다."],[31,"시간 건너뛰기","시간","요일만 바꿔 같은 장면 반복하기","월요일의 새 화분 → 목요일의 시든 잎 → 일요일의 물 주는 법 메모 세 장.","time","같은 구도를 유지하고 날짜와 남아 있는 흔적만 바꾼다."],[32,"시간 건너뛰기","시간","한 문장을 몇 년에 걸쳐 이어 붙이기","[초등학교 졸업] “언젠가” → [고등학교 졸업] “너랑” → [기차표] “바다에 가고 싶었어.”","time","문장의 각 부분을 서로 다른 나이 또는 시기의 컷에 둔다."],[33,"시간 건너뛰기","시간","처음과 마지막을 한 장에 놓기","‘처음 혼자 버스를 탄 날.’ → ‘이 노선이 운행하는 마지막 날.’ [같은 좌석.]","time","첫날과 마지막 날을 같은 사물이나 자리로 연결한다."],[34,"시간 건너뛰기","시간","미래의 목소리로 평범한 날에 무게 싣기","[급식 줄] ‘나는 졸업식보다 이 날 그 애 목소리를 더 또렷이 기억한다.’","time","현재 인물이 다 알 수 없는 기억의 무게를 미래의 서술 상자에 둔다."],[35,"시간 건너뛰기","시간","시간을 정확히 말해 체감 차이 만들기","[한참 대답을 고른다.] ‘나중에 영상을 보니 3초였다.’","time","그림으로 시간을 늘리고 마지막에 짧은 실제 시간을 알려 준다."],[36,"시간 건너뛰기","시간","중요한 일이 끝난 뒤부터 보여 주기","[빈 운동장] ‘우리가 이긴 날, 마지막까지 남은 건 상대 팀 주장이었다.’","time","사건 뒤의 현장부터 그려 결과와 그날의 초점을 보여 준다."],[37,"시간 건너뛰기","시간","기억의 모호함을 문장으로 드러내기","‘비가 왔던 것 같다.’ → [우산이 사라진다.] ‘같이 쓴 건 다른 날이었나.’","time","단정하지 않는 서술과 다음 컷의 달라진 기억을 붙인다."],[38,"시간 건너뛰기","시간","시간 표기를 인물의 관심사로 바꾸기","‘오후 네 시’ → ‘빵집 문 닫기 10분 전.’","time","시각 대신 인물의 목표까지 남은 시간으로 캡션을 쓴다."],[39,"시간 건너뛰기","시간","기다림을 날짜가 쌓이는 모습으로 보여 주기","‘답장 오면 알려 주기’가 달력에서 매달 다음 달로 옮겨 간다.","time","같은 문구가 옮겨 다니는 달력으로 기다린 기간을 보인다."],[40,"시간 건너뛰기","시간","한 가지 사실만 늦게 알려 주기","[매일 창문을 본다.] → ‘그 집에 불이 다시 켜진 건 겨울이 다 끝난 뒤였다.’","time","행동은 먼저 반복하고 그것을 끝낸 날짜나 계기는 뒤에 알린다."],[41,"화자와 관점","관점","같은 사건에 두 사람의 독백 붙이기","[복도에서 스친다.] A ‘날 보고도 지나갔다.’ B ‘쳐다보면 울 것 같았다.’","view","같은 사건을 두 사람이 각기 다른 말로 해석한다."],[42,"화자와 관점","관점","어린 화자가 자기 식으로 설명하게 하기","[이사 상자] ‘거실이 조금씩 종이 상자 안으로 들어갔다.’","view","화자가 실제로 아는 사물과 동작의 어휘로 큰 일을 풀어낸다."],[43,"화자와 관점","관점","나 대신 너로 말을 걸기","[빈 의자] ‘너라면 등받이가 딱딱하다고 했겠지.’","view","빈 공간을 보여 주고 그 자리에 있을 상대에게 독백을 건넨다."],[44,"화자와 관점","관점","우리로 시작해 한 사람만 남기기","‘우리는 여름마다 오기로 했다.’ → ‘나는 올해도 제일 먼저 왔다.’","view","복수의 주어로 밝힌 약속을 현재의 단수 주어로 되짚는다."],[45,"화자와 관점","관점","남의 표현이 머릿속에 남게 하기","“너무 튀지 마.” → [몇 년 뒤 빨간 재킷을 걸어 둔다.] ‘너무 튀지 마.’","echo","타인에게 들었던 말을 훗날 인물의 머릿속 목소리로 다시 읽힌다."],[46,"화자와 관점","관점","화자가 자기 말을 고치게 하기","‘용서했다.’ → [알림에 화면을 뒤집는다.] ‘용서하고 싶었다.’","voice","첫 판단을 쓴 다음 실제 반응을 보고 문장 자체를 고친다."],[47,"화자와 관점","관점","이름을 부르는 방식으로 관계 보여 주기","“지우야.” → “한지우 학생, 자료 보냈어요.”","voice","같은 사람을 부르는 이름이나 높임말을 관계에 맞춰 바꾼다."],[48,"화자와 관점","관점","확신에 찬 화자에게 빈틈 만들기","‘처음부터 혼자 올 참이었다.’ → [맡아 둔 옆자리에서 가방을 치운다.]","view","상대의 의도를 단정한 말 뒤에 그 사람이 남긴 행동을 보인다."],[49,"화자와 관점","관점","한 사람은 수량을, 다른 사람은 뜻을 말하기","[귤] “세 개네.” → “할머니가 우리 싸운 걸 아셨구나. 네가 두 개 먹잖아.”","view","첫 인물이 보이는 양만 말하고 두 번째 인물이 개인적인 뜻을 더한다."],[50,"화자와 관점","관점","화자가 상대를 그제야 알아보게 하기","늘 ‘옆집 사람’이던 이가 주저앉은 순간 처음 ‘미정 씨’가 된다.","voice","그동안 쓰던 포괄적 호칭을 멈추고 이름을 처음 적는다."],[51,"말하지 못한 것","속마음","보낸 말과 쓰다 지운 말 보여 주기","‘오늘 나 좀 외로웠어.’ [삭제] → “사진 잘 나왔다!”","draft","먼저 입력했던 진심을 지우고 실제로 보낸 짧은 말을 따로 놓는다."],[52,"말하지 못한 것","속마음","질문 속 한 단어로 진심 새어 나오게 하기","“너는 … 그래도 내가 오길 바랐어?”","subtext","질문에 작은 부사나 접속사를 남겨 인물의 기대를 읽힌다."],[53,"말하지 못한 것","속마음","말을 사소한 심부름으로 돌리기","[우는 친구에게] “편의점 가자. 네가 먹는 아이스크림 이름을 나 몰라.”","subtext","위로를 말하려던 인물이 상대와 같이 할 수 있는 일부터 제안한다."],[54,"말하지 못한 것","속마음","아는 답을 확인하려고 묻기","[같은 자리에 놓인 우산] “오늘도 기다렸어?” → “비가 왔잖아.”","subtext","이미 아는 행동을 질문으로 확인하고 상대는 이유만 말한다."],[55,"말하지 못한 것","속마음","같은 질문을 뜻만 바꿔 다시 하기","식탁에서 음식 맛을 묻는 “괜찮아?” → 현관에서 오늘 하루를 묻는 “괜찮아?”","echo","같은 질문을 다시 하되 그때 확인하고 싶은 대상을 바꾼다."],[56,"말하지 못한 것","속마음","호칭만 꺼내고 멈추기","“엄마.” → “응.” → [옆자리에 앉는다.]","silence","호칭을 부르고 대사는 거기서 멈춘다. 이어지는 답은 가까이 앉거나 바라보는 행동이다."],[57,"말하지 못한 것","속마음","거절을 다른 문장에 담기","“표 두 장 샀어.” → “그날은 내가 널 데리러 못 가.”","subtext","거절을 그대로 발음하는 대신 무엇이 어려운지 한 가지 말한다."],[58,"말하지 못한 것","속마음","받아들이기 힘든 말의 사소한 부분에 매달리기","“다음 주에 이사 가.” → “다음 주면 … 월요일부터야?”","subtext","큰 소식에 곧바로 반응하기보다 붙잡을 수 있는 날짜나 세부를 되묻는다."],[59,"말하지 못한 것","속마음","삼키던 문장을 끝까지 말하게 하기","“나는…”이 여러 번 끊긴다. → “나는 오늘 집에 가기 싫어.”","echo","매번 멈추던 첫 단어를 반복하고 마지막에는 한 문장을 끝낸다."],[60,"말하지 못한 것","속마음","위로를 지킬 수 있는 약속으로 건네기","“내일도 여기 앉아 있을게. 와서 아무 말 안 해도 돼.”","subtext","위로하는 인물이 지킬 수 있는 작고 구체적인 약속을 건넨다."],[61,"사물에 적힌 글","단서","메모 한 줄로 쓴 사람의 습관 드러내기","‘밥 꼭 먹어.’ 아래 ‘비닐 먼저 벗기고. 지난번처럼 하지 말고.’","clue","물건에 남긴 짧은 메모에 쓴 사람만의 한마디를 덧붙인다."],[62,"사물에 적힌 글","단서","물건에 쓰인 이름으로 관계 보여 주기","운동화에 주인공 이름 위로 형의 이름이 비친다.","clue","물건의 현재 이름 옆이나 아래에 이전 소유자의 이름이 남아 있다."],[63,"사물에 적힌 글","단서","영수증으로 대사를 뒤집기","“원래 산책을 길게 해.” → [먼 동네 빵집 네 곳의 영수증.]","clue","인물의 가벼운 설명 뒤에 수고의 경로가 남은 기록을 크게 잡는다."],[64,"사물에 적힌 글","단서","안내문 뒤에 남은 흔적 보여 주기","‘오늘 영업 종료.’ 아래 예전 종이 ‘내일 만나요.’","clue","현재 안내를 먼저 읽히고 그 아래 남은 예전 글을 드러낸다."],[65,"사물에 적힌 글","단서","서로 다른 필체로 시간이 쌓이게 하기","벽의 ‘112cm’는 아빠 글씨. 맨 위의 ‘아빠 따라잡음’은 아이 글씨.","clue","같은 표면에 시간이 다른 두 필체와 숫자를 남긴다."],[66,"사물에 적힌 글","단서","사전에 적힌 뜻과 개인의 기억 붙이기","‘귀가. 집으로 돌아감.’ → ‘우리 집에서는 강아지가 먼저 알아채는 일.’","view","일반적인 뜻을 먼저 적고 다음 컷에서 인물의 정의를 붙인다."],[67,"사물에 적힌 글","단서","사진 설명을 여러 번 고쳐 쓰기","‘수학여행’ 아래 한참 뒤 ‘네가 내 옆에 처음 앉은 날’을 적는다.","draft","같은 사진에 처음 붙인 설명 옆에 시간이 지나 덧쓴 말을 보여 준다."],[68,"사물에 적힌 글","단서","책 속 메모가 시간을 건너 대화하게 하기","‘이 결말을 어떻게 이해해?’ 아래 다른 글씨로 ‘나도 아직 모르겠어.’","clue","처음 쓴 메모 아래에 다른 필체로 늦게 도착한 답을 놓는다."],[69,"사물에 적힌 글","단서","사라진 메뉴 한 줄로 일상의 변화 보여 주기","“늘 먹던 걸로 주세요.” → [그 메뉴만 종이로 가려져 있다.]","clue","인물이 하던 주문을 먼저 들려주고 글에서 지워진 항목을 보여 준다."],[70,"사물에 적힌 글","단서","주소록 이름의 변화로 관계 보여 주기","‘옆 반 박서윤’ → ‘서윤’ → ‘서윤 전화해서 깨우기’ → ‘박서윤’.","clue","연락처 이름이 몇 번 바뀌었는지 화면으로 읽힌다."],[71,"알아차리는 순서","공개","페이지를 넘겨야 문장이 완성되게 하기","‘우리가 찾던 사람이 문 앞에 있었다.’ → 다음 장 [주인공과 같은 얼굴.]","page","페이지 끝에는 사실의 일부를 두고 정체가 보이는 그림은 다음 장에 놓는다."],[72,"알아차리는 순서","공개","익숙한 표현의 뜻을 그림으로 확정하기","‘그 애는 떠났다.’ → [단체 사진에서 잘려 나간 얼굴.]","reveal","여러 뜻이 가능한 문장을 먼저 주고 어떤 뜻인지 그림에서 확정한다."],[73,"알아차리는 순서","공개","대명사의 주인을 뒤늦게 보여 주기","‘걔가 오면 우리 집이 시끄럽다.’ → [현관으로 뛰어드는 강아지.]","reveal","첫 컷에 이름 대신 대명사를 쓰고 마지막에 그 대상이 무엇인지 보여 준다."],[74,"알아차리는 순서","공개","목소리를 먼저 들려주고 화자를 공개하기","“우산 놓고 갔어.” → [인사 한 번 못 하던 옆 반 아이.]","voice","목소리를 프레임 밖에서 먼저 읽히고 다음 컷에서 화자의 얼굴을 보여 준다."],[75,"알아차리는 순서","공개","결과를 먼저 말하고 과정의 질문 남기기","‘둘 다 결승에 못 갔다.’ → [메달 하나를 밀어 준다.] “네가 가져.”","outcome","결과를 먼저 말한 뒤 그 결과로는 설명되지 않는 물건이나 행동을 놓는다."],[76,"알아차리는 순서","공개","강조점을 바꿔 앞의 말을 다시 읽게 하기","“내가 **거기** 있었어.” → “**내가** 거기 있었어.”","echo","같은 대사를 다시 놓을 때 굵게 읽힐 단어를 바꾼다."],[77,"알아차리는 순서","공개","약속의 조건을 늦게 보여 주기","‘금요일에 만나기로 했다.’ → [쪽지 뒤] ‘서로 할 말이 생겼을 때만.’","clue","앞에서 약속을 읽히고 뒤에서 빠진 조건이 적힌 부분을 보여 준다."],[78,"알아차리는 순서","공개","알아본 순서를 따라 쓰기","‘빨간 장갑.’ → ‘한 짝만 끼는 버릇.’ → ‘유진이다.’","reveal","대상의 세부를 차례로 읽힌 뒤 알게 된 이름을 마지막에 쓴다."],[79,"알아차리는 순서","공개","흘려들은 말을 실제 상황으로 되돌리기","“초인종을 잘 못 들으셔.” → [창문 앞에서 할머니에게 손을 흔든다.]","echo","앞에서 흘려들은 정보를 행동에 쓰는 모습을 보여 준다."],[80,"알아차리는 순서","공개","문장의 끝을 그림에서 찾게 하기","‘아무도 생일을 기억 못 한 줄 알았다. 그런데…’ → [사물함 속 축하 쪽지.]","split","서술을 마치기 직전에 끊고 답이 되는 그림만 보여 준다."],[81,"말풍선과 위치","호흡","말풍선을 먼저 읽고 표정을 나중에 보게 하기","컷 위에 “하나도 안 서운해.” 아래에 휴대폰을 꽉 쥔 손.","placement","풍선을 위에 두고 그 말과 엇갈리는 표정이나 손은 컷 아래에 그린다."],[82,"말풍선과 위치","호흡","그림을 먼저 보고 말을 나중에 읽게 하기","빈 운동장 아래 홀로 남은 아이 옆 작은 “한 번만 더.”","placement","큰 그림이 먼저 읽히게 하고 대사는 인물 가까운 아래쪽에 둔다."],[83,"말풍선과 위치","호흡","멀어질수록 문장에서 단어 덜어 내기","[기차 출발] “도착하면 꼭 연락해!” → “꼭 연락…” → “꼭…”","placement","인물이 멀어질수록 멀리 있는 말풍선의 단어를 덜어 낸다."],[84,"말풍선과 위치","호흡","말풍선으로 상대의 말을 가로막기","“내가 그날 왜 그랬냐면…” 위에 “알아.”를 겹친다.","placement","첫 대사는 미완성으로 남기고 끼어드는 말풍선을 살짝 겹친다."],[85,"말풍선과 위치","호흡","한 컷에 같은 말을 두 번 놓기","“가지 마.” → ‘그렇게 말해 봤으면.’","placement","실제로 입 밖에 낸 말과 하고 싶던 말은 위치와 상자의 형태로 구분한다."],[86,"말풍선과 위치","호흡","말이 먼저 떠나고 인물이 남게 하기","“그럼 내일 봐.”의 꼬리는 컷 바깥을 향하고 컷에는 대답 못 한 사람만.","placement","말풍선의 꼬리를 컷 밖으로 보내고 대답 못 한 사람만 그린다."],[87,"말풍선과 위치","호흡","한 문장을 두 사람의 말풍선으로 나누기","“오늘 안에 다 끝낼 수…” → “…있을 리가 없지.”","split","한 사람이 시작한 문장을 바로 옆 풍선에서 다른 사람이 끝낸다."],[88,"말풍선과 위치","호흡","군중의 말에서 한 문장만 읽히게 하기","교실의 작은 말풍선 사이로 “네가 먼저 부르면 나도 갈게.”만 읽힌다.","placement","주변 풍선은 작게 두고 한 사람에게 중요한 문장만 또렷하게 읽힌다."],[89,"말풍선과 위치","호흡","빈 공간을 건너야 말을 읽게 하기","긴 식탁 양끝에서 “요즘 잘 자?”까지 시선이 식탁을 건넌다.","placement","대사 앞에 인물 사이의 빈 공간을 읽게 하는 구도를 잡는다."],[90,"말풍선과 위치","호흡","한 번에 보일 문장을 스크롤로 늦추기","‘그 애는 늘 기다렸다.’ 아래로 내려가면 병원 복도가 보인다.","page","첫 문장과 의미를 확정하는 그림 사이에 스크롤 여백을 둔다."],[91,"장면 닫기와 이어 붙이기","전환","큰 장면을 생활 속 말로 닫기","[화해한다.] → “근데 네 떡볶이 다 불었어.”","ending","큰 감정이 지나간 뒤 그 자리에서 할 수 있는 생활 속 한마디를 붙인다."],[92,"장면 닫기와 이어 붙이기","전환","끝말에 다음 장면이 답하게 하기","“어디든 가고 싶어.” → 역무원 “어디까지 끊어 드릴까요?”","bridge","앞 장면 끝의 질문이나 바람을 다음 장면 인물의 말로 받는다."],[93,"장면 닫기와 이어 붙이기","전환","예전 말에 시간이 지나 답하기","“우리 어른 되면 뭐 할까?” → 몇 년 뒤 “일단 커피부터 마시자.”","bridge","과거에 질문을 먼저 보여 주고 현재의 작은 행동이나 대사로 답한다."],[94,"장면 닫기와 이어 붙이기","전환","정리하려다 남겨 둔 것으로 끝내기","‘빈 상자를 하나 더 꺼냈다.’ → [아직 벽에 걸린 둘의 사진.]","ending","정리한 것부터 그린 뒤 마지막에 남겨 둔 대상을 보여 준다."],[95,"장면 닫기와 이어 붙이기","전환","한 문장 늦게 감정을 말하기","[정류장, 귀가, 신발을 벗는다.] → “나 오늘 버림받은 기분이었구나.”","ending","행동과 장소가 바뀐 다음 인물이 뒤늦게 감정을 이름 붙인다."],[96,"장면 닫기와 이어 붙이기","전환","떠나는 장면을 도착하는 말로 넘기기","“다녀올게.” → [새 방에 불을 켠다.] “다녀왔어.”","bridge","떠나는 자리의 인사와 도착한 자리의 인사를 짝지어 놓는다."],[97,"장면 닫기와 이어 붙이기","전환","같은 질문에 달라진 대답으로 성장 보여 주기","“뭐 하고 싶어?” “아무거나.” → “오늘은 내가 정해도 돼?”","echo","앞뒤에 같은 질문을 놓고 마지막 대답에서 달라진 선택을 보여 준다."],[98,"장면 닫기와 이어 붙이기","전환","자기소개를 바꿔 변화를 보여 주기","“그냥 따라왔어요.” → “무대에 서고 싶어서 왔어요.”","echo","자기소개 형식은 유지하고 소개하는 이유나 동사만 달라지게 한다."],[99,"장면 닫기와 이어 붙이기","전환","장면이 끝난 여백 뒤에 글 남기기","[갈림길, 여백.] → [쪽지] ‘내일도 같은 시간에?’","ending","장면이 끝난 듯 여백을 둔 뒤 작은 글 하나를 남긴다."],[100,"장면 닫기와 이어 붙이기","전환","처음 시작한 문장을 마지막에 완성하기","‘내가 꼭 하고 싶었던 말은’ → “나 너 덕분에 여기까지 왔어.”","bridge","처음에 문장을 열어 둔 뒤 한참 뒤 실제 대사로 문장을 완성한다."],[101,"말끝과 문장 구조","말투","명령을 허락으로 고치기","“거기 앉아.” → 고개를 숙인 아이를 보고 “여기 앉아도 돼.”","voice","명령형으로 시작하고 상대 반응을 본 뒤 허락이나 초대로 다시 말한다."],[102,"말끝과 문장 구조","말투","접속사에 걸림돌 남기기","“네 편이야. 그런데…” → 친구가 ‘그런데’에서 손을 뺀다.","split","앞말을 단정하고 접속사에서 끊어 상대의 반응을 본다."],[103,"말끝과 문장 구조","말투","조건절에서 바람 드러내기","“네가 내일도 이 버스 타면, 나도 한 정거장 더 갈 수 있어.”","subtext","먼저 상대가 할 수 있는 행동을 말하고 조건절 속에 자기 바람을 넣는다."],[104,"말끝과 문장 구조","말투","물음표 하나로 태도 바꾸기","문자 초안 ‘기다려.’ → 전송 ‘기다려?’","draft","초안과 전송본의 문장 부호만 바꾸어 마음의 차이를 보인다."],[105,"말끝과 문장 구조","말투","당연하다는 어미로 공통 기억 꺼내기","“비 오면 거기로 가잖아.” → [둘이 동시에 처마 쪽을 본다.]","voice","둘만 까닭을 아는 말끝을 쓰고 동시에 같은 곳을 보게 한다."],[106,"말끝과 문장 구조","말투","빈도 부사로 버릇 규정하기","“넌 꼭 다 끝난 다음에 와.” → [뒤늦게 도착한 아이가 보온병을 내려놓는다.]","voice","‘꼭’, ‘늘’, ‘또’ 같은 부사에서 인물이 쌓아 온 평가를 드러낸다."],[107,"말끝과 문장 구조","말투","주어를 늦춰 책임을 인정하기","“문이 열린 건 … 내가 열어 둬서야.”","rhythm","원인을 먼저 말하다가 자신의 책임을 나타내는 주어에서 잠깐 쉰다."],[108,"말끝과 문장 구조","말투","수동 표현에서 행위자를 되찾기","‘내 이름은 명단에서 지워졌다.’ → ‘담임이 내 이름을 지웠다.’","voice","결과만 적던 문장을 누가 했는지가 들어간 문장으로 바꾼다."],[109,"말끝과 문장 구조","말투","부정어의 범위로 여지 남기기","“다 잊은 건 아니야.” → [상자가 비었지만 사진 한 장만 들고 있다.]","subtext","부정하는 범위를 좁히고 제외한 것이 무엇인지 손에 남겨 둔다."],[110,"말끝과 문장 구조","말투","조사로 약속의 범위를 넓히기","“오늘은 여기 있을게.” → 다음 날 “오늘도 여기 있을게.”","echo","같은 말을 다시 쓰되 ‘은’과 ‘도’ 같은 조사로 약속의 범위를 바꾼다."],[111,"대화의 주도권","갈등","질문으로 상대의 정의 되묻기","“가족이면 그래야지.” → “가족이면 내 얘기도 들어야 하는 거 아니야?”","exchange","한 사람이 정한 단어의 뜻을 다른 사람이 질문으로 되돌려 준다."],[112,"대화의 주도권","갈등","선택지를 빼앗는 질문에 새 선택지 만들기","“연습할래, 그만둘래?” → “하루 쉬고 내일 다시 할래.”","exchange","주어진 두 선택지를 들려주고 상대가 세 번째 답을 만든다."],[113,"대화의 주도권","갈등","반복 질문으로 회피 드러내기","“언제부터 알았어?” → “그게 중요한 게…” → “언제부터 알았어?”","exchange","피한 질문만 그대로 되묻고 나머지 말은 반복하지 않는다."],[114,"대화의 주도권","갈등","끝까지 말할 권리를 요청하기","“네 말이 맞는데, 이번엔 나도 끝까지 말하게 해 줘.”","exchange","대사 내용보다 먼저 끝까지 들을 차례를 요청하게 한다."],[115,"대화의 주도권","갈등","상대 말을 받아 적듯 돌려주기","“별일이 아니었다고 했지.” → [탁자에 구겨진 신청서를 펼친다.]","exchange","상대의 말을 그대로 짧게 인용한 뒤 그 말과 관련된 것을 탁자에 놓는다."],[116,"대화의 주도권","갈등","답변 대신 근거를 먼저 요구하기","“다들 네가 그랬대.” → “‘다들’ 중에 직접 본 사람이 누군데?”","exchange","소문을 근거로 말하는 사람에게 실제로 본 사람이 누군지 묻는다."],[117,"대화의 주도권","갈등","질문을 받아칠수록 거리가 좁혀지기","“왜 왔어?” → “오면 안 돼?” → “다음엔 연락하고 와.”","exchange","질문만 이어 가다가 마지막에 다음 만남의 조건을 알려 준다."],[118,"대화의 주도권","갈등","한 사람만 대화 규칙 만들기","“대답은 하나만 해.” → [상대가 질문지 뒷면에 자기 질문을 쓴다.]","exchange","한 사람이 정한 규칙을 제시하고 상대가 자기 질문을 다른 매체에 적는다."],[119,"대화의 주도권","갈등","호칭 바꾸기로 권위에 균열 내기","모두가 “위원장님”이라 부를 때 오래된 친구만 “수현아.”","voice","다들 쓰는 직함 대신 과거를 아는 인물만 이름을 부르게 한다."],[120,"대화의 주도권","갈등","끝낼 권리를 가져오기","“이야기 아직 안 끝났어.” → “응. 나는 여기까지만 들을게.”","exchange","대화가 계속된다는 말에 듣는 사람이 자신의 종료를 알린다."],[121,"부탁과 협상","갈등","요청의 크기를 줄여 시작하기","“도와줘.”를 꺼내기 어려워 “이 상자 한쪽만 들어 줄래?”","exchange","큰 부탁을 바로 하지 않고 당장 해결할 수 있는 작은 일부터 부탁한다."],[122,"부탁과 협상","갈등","손해를 먼저 말하고 부탁하기","“같이 가면 너도 한 시간 늦어. 그래도 물어보고 싶었어.”","exchange","부탁하기 전에 상대에게 생기는 불편을 먼저 밝힌다."],[123,"부탁과 협상","갈등","상대가 거절할 자리를 남기기","“오늘 와 줬으면 좋겠어. 힘들면 내일 봐도 돼.”","exchange","부탁 문장 뒤에 언제 또는 어떻게 거절해도 되는지 여지를 남긴다."],[124,"부탁과 협상","갈등","조건으로 관계의 균형 재기","“내가 네 차례를 맡을게. 대신 다음엔 먼저 나한테 말해.”","exchange","한쪽이 해 줄 일과 반대쪽에 바라는 일을 한 쌍으로 보여 준다."],[125,"부탁과 협상","갈등","첫 제안을 일부러 작게 해 진짜 합의 보여 주기","“자리 하나 빌릴게.” → “네 동아리도 와. 책상 붙이면 돼.”","exchange","첫 제안은 작게 놓고 상대가 범위를 늘려 수락하게 한다."],[126,"부탁과 협상","갈등","부탁을 구체적인 행동으로 좁히기","“내 편 들어 줘.” → “선생님이 물으면 네가 본 것만 말해 줘.”","exchange","막연한 지지 대신 상대에게 딱 한 가지 행동을 부탁한다."],[127,"부탁과 협상","갈등","위임하는 말로 신뢰 보여 주기","[연극 소품 상자를 건넨다.] “어떻게 고칠지는 네가 정해.”","exchange","도구를 직접 건네는 컷에서 결정권도 함께 넘기는 말을 쓴다."],[128,"부탁과 협상","갈등","보류가 실제 약속이 되게 하기","“생각해 볼게.” → [달력에 원을 친다.] “수요일엔 꼭 답할게.”","exchange","생각해 보겠다는 말에 답할 날짜를 붙이고 달력으로 보여 준다."],[129,"부탁과 협상","갈등","대답 대신 손이 먼저 수락하게 하기","“같이 할래?” → [상대가 남는 붓을 들어 물에 적신다.] “몇 시까지야?”","exchange","대답을 바로 써 주지 않고 상대가 필요한 도구를 먼저 집어 든다."],[130,"부탁과 협상","갈등","요청의 방향이 되돌아오게 하기","“날 데리러 와 줄래?” → 비 오는 날 “이번엔 내가 너 데리러 갈까?”","echo","예전에 부탁하던 일을 뒤 장면에서 그 당사자가 먼저 제안한다."],[131,"사과와 화해","관계","사과에서 처음으로 잘못을 특정하기","“미안.” → “네가 비밀로 해 달랬는데 내가 먼저 말했어.”","exchange","짧은 사과 다음에 무엇을 했는지 한 가지를 구체적으로 말한다."],[132,"사과와 화해","관계","용서 시점을 상대에게 돌려주기","“나 이제 용서해도 돼?” → “그건 내가 준비되면 말할게.”","exchange","용서해 달라는 질문에 용서할 시점을 듣는 사람이 정한다고 답한다."],[133,"사과와 화해","관계","사과 속 변명을 스스로 걷어 내기","“나도 피곤해서…” → [숨을 고른다.] “네 말 중간에 끊어서 미안.”","voice","변명으로 시작한 문장을 끊고 자기 행동을 주어로 다시 시작한다."],[134,"사과와 화해","관계","화해를 받아들이되 상처를 말하기","“우리 다시 같이 가도 돼?” → “응. 그래도 그날은 많이 서운했어.”","exchange","다시 같이 할 수 있다는 대답 뒤에 여전히 남은 감정을 덧붙인다."],[135,"사과와 화해","관계","농담꾼이 끝까지 진지하게 말하기","평소엔 웃음으로 넘기던 아이가 “이번엔 웃으라고 한 말 아니야.”","contrast","웃으며 피하던 평소와 달리 농담을 마친 뒤 진지한 문장을 끝까지 쓴다."],[136,"사과와 화해","관계","사과가 늦은 이유를 생활로 보여 주기","“미안하단 말 늦어서.” → [두 사람이 나란히 선 처음 비어 있는 시간표.]","time","늦은 말 뒤에 두 사람에게 여유가 없던 시간을 일정이나 행동으로 보여 준다."],[137,"사과와 화해","관계","관계 회복을 한 칸의 거리로 표현하기","“옆에 앉아도 돼?” → [상대가 의자 하나를 당겨 빈칸을 없앤다.]","exchange","다가가도 되냐는 대사에 상대가 직접 자리를 내어 주는 행동으로 답한다."],[138,"사과와 화해","관계","용서보다 수습을 합의하기","“내가 어떻게 하면 좋겠어?” → “네가 말한 사람들한테 같이 가.”","exchange","누가 옳았는지 다시 말하는 대신 함께 수습할 일을 합의한다."],[139,"사과와 화해","관계","거절을 받아들이는 한마디 넣기","“오늘은 못 만나겠어.” → “알았어. 기다리라고 재촉 안 할게.”","exchange","지금은 안 된다는 말이 나오면 재촉 없이 물러나는 짧은 답을 둔다."],[140,"사과와 화해","관계","사과를 서로 다른 표현으로 주고받기","“내가 먼저 비웃었어.” → “나도 네가 말 끝낼 때까지 기다렸어야 했어.”","exchange","두 사람은 똑같은 사과를 반복하지 않고 각각 자기 몫의 행동을 말한다."],[141,"웃음과 말의 타이밍","유머","진지한 기대 뒤에 구체적인 하찮음 놓기","“내 생애 가장 큰 위기였다.” → [빨대가 포장 속에서 부러졌다.]","swerve","심각한 표현을 먼저 보여 준 뒤 실제 문제의 작고 구체적인 모습을 크게 잡는다."],[142,"웃음과 말의 타이밍","유머","세 번째만 규칙 깨기","“공책 챙겼고. 연필 챙겼고. … 가방을 놓고 왔어.”","swerve","두 번 같은 말의 형식을 만든 뒤 세 번째 내용만 규칙을 어긴다."],[143,"웃음과 말의 타이밍","유머","공식 말투를 엉뚱한 곳에 쓰기","[간식 바구니 앞] “쿠키 배분 협상을 개시하겠습니다.”","voice","일상적인 목적에 지나치게 공식적인 호칭과 어휘를 쓴다."],[144,"웃음과 말의 타이밍","유머","칭찬을 너무 정확히 따라 하기","“자유롭게 해 봐.” → [아이가 정확히 ‘자유롭게’라고 간판에 쓴다.]","swerve","글로 받은 지시를 지나치게 정확히 따른 행동을 다음 컷에서 보여 준다."],[145,"웃음과 말의 타이밍","유머","판정을 소리 없이 뒤집기","“이 방은 완벽히 정리됐어.” → [옷장 문이 열리고 양말 하나가 툭.]","contrast","스스로 내린 자신 있는 판정은 오른쪽에 두고 작은 반례가 내려앉는 그림으로 받는다."],[146,"웃음과 말의 타이밍","유머","대화의 예상 결론 한 단계 비켜가기","“나 때문에 잠을 못 잤어?” → “네가 보낸 영상 밑에 추천이 많아서.”","swerve","예상한 감정적 이유 대신 맞지만 사소한 이유로 대답하게 한다."],[147,"웃음과 말의 타이밍","유머","정색한 한 사람이 농담의 기준 만들기","모두 웃는 가운데 “웃을 일 아니야. 이거 내 마지막 푸딩이야.”","swerve","나머지가 웃는 컷 다음에 끝까지 진지한 한 사람의 이유를 붙인다."],[148,"웃음과 말의 타이밍","유머","말장난을 실제 행동으로 받기","“공 좀 살살 던져.” → [공을 내려놓고 바닥으로 천천히 밀어 준다.]","swerve","관용적인 표현을 듣고 그 말의 문자 그대로를 행동으로 받는다."],[149,"웃음과 말의 타이밍","유머","자기 평가와 남의 평점 엇갈리게 하기","‘유연하게 대처했다.’ → [동아리 톡] ‘회장님 12분째 같은 문장 보냄.’","view","같은 일을 설명하는 당사자의 서술과 주변의 실제 평가를 나란히 놓는다."],[150,"웃음과 말의 타이밍","유머","농담이 뒤 장면의 진짜 규칙 되기","“간식 가져온 사람이 회장이야.” → 다음 모임 [모두 양손 가득 과자를 들고 온다.]","bridge","앞에서 농담으로 만든 규칙 때문에 다음 장면의 사람들이 다르게 행동한다."],[151,"오해와 대화의 맥락","관점","같은 명사를 다른 대상으로 읽기","“별 봤어?” → 한 사람은 하늘을, 다른 사람은 배우가 지나간 길을 본다.","view","같은 단어를 서로 다른 대상으로 이해하는 시선을 그린다."],[152,"오해와 대화의 맥락","관점","대답만 먼저 들려 오해 만들기","“안 올 거야.” → 뒤늦게 보이는 앞 문장 “비 안 올 거야?”","reveal","대답을 먼저 떼어 보여 주고 그 대답이 달린 원래 질문을 나중에 읽힌다."],[153,"오해와 대화의 맥락","관점","누락된 호칭 복원하기","복도에서 들은 “보고 싶었어.” → 다음 컷 “할머니.”","reveal","호칭 직전에서 풍선을 끊고 다음 컷에서 이름으로 대상을 확정한다."],[154,"오해와 대화의 맥락","관점","대화의 단위를 다르게 잡기","“시간 있어?” “10분.” → [다른 쪽은 주말 여행표를 펼친다.]","view","같은 시간 질문을 잠깐의 여유와 긴 일정을 묻는 말로 각각 듣는다."],[155,"오해와 대화의 맥락","관점","같은 칭찬에 다른 경험 붙이기","“넌 낯을 안 가리네.” → 주인공에겐 매번 적응해야 했던 전학 첫날들.","view","칭찬을 들려준 다음 상대가 그 단어를 다르게 듣게 된 경험을 짧게 보여 준다."],[156,"오해와 대화의 맥락","관점","친절이 서로 방해하게 하기","둘 다 상대가 마지막 조각을 먹으라고 접시를 밀고, 포크는 그대로다.","exchange","둘 다 양보하는 말을 하고 같은 물건을 서로 밀어 주는 반복 동작을 쓴다."],[157,"오해와 대화의 맥락","관점","행동은 이해하고 이유만 틀리게 하기","[친구가 자리에서 일어난다.] ‘화났구나.’ → [열린 창문을 닫는다.]","view","처음 인물이 해석한 이유를 독백으로 쓰고 실제 행동에서 다른 이유를 보인다."],[158,"오해와 대화의 맥락","관점","관용구를 한 인물만 문자 그대로 받기","“손이 모자라.” → 손님이 조용히 의자 옆에서 오른손을 빌려준다.","swerve","익숙한 관용구를 한 사람만 말 그대로 받아 행동한다."],[159,"오해와 대화의 맥락","관점","보낸 상대를 오인하게 하기","‘힘내.’를 응원으로 읽는 주인공 → 다음 컷 [조별 과제방에서 전원이 받은 동일한 문자.]","clue","개인에게 온 듯 보인 짧은 말의 원래 수신 목록을 뒤에서 보여 준다."],[160,"오해와 대화의 맥락","관점","서로 알고 있다고 가정한 정보를 드러내기","“그 얘기 들었잖아.” → “난 네가 나한텐 말하기 싫은 줄 알았어.”","exchange","이미 안다고 가정한 말 뒤에 두 인물 사이에 전달되지 않은 정보가 있었음을 대화로 확인한다."],[161,"정보의 모양과 신뢰","단서","공식 표기와 현장 기록 대조하기","포스터 ‘공연 취소’ → 연습실 기록 ‘관객 3명 앞에서 끝까지 공연함.’","clue","사건을 정리한 공식 문구를 보여 주고 같은 사건의 현장 기록을 붙인다."],[162,"정보의 모양과 신뢰","단서","숫자의 분모를 뒤늦게 붙이기","‘9명이 찬성했다.’ → [명단 끝] ‘전체 120명.’","clue","처음엔 찬성 숫자만 읽히고 사람 수 전체를 다음 정보로 보인다."],[163,"정보의 모양과 신뢰","단서","각주 한 줄에서 규칙 뒤집기","‘혼자 참가할 수 있습니다.’ → 작은 글씨 ‘동반 신청이 완료된 경우.’","clue","본문을 먼저 읽힌 뒤 작게 붙은 예외가 행동을 막거나 허락한다."],[164,"정보의 모양과 신뢰","단서","소문의 확신이 전달마다 커지게 하기","“문 닫을지도 몰라.” → “닫는대.” → “이미 닫았대.”","echo","같은 소문의 문장을 여러 입에 거치며 확신을 키우는 단어만 바꾼다."],[165,"정보의 모양과 신뢰","단서","서로 어긋나는 증언 붙이기","“그 애가 먼저 웃었어.” → “먼저 웃은 건 나였어.” [같은 순간, 서로 가려진 얼굴.]","view","증언 둘을 같은 구도의 그림 위에 놓고 각자가 실제로 못 본 자리를 남긴다."],[166,"정보의 모양과 신뢰","단서","기록의 빠진 부분으로 질문 만들기","[복도 출입 장부] 8시, 8시 10분, [뜯긴 칸], 8시 30분.","clue","기록의 빠진 자리를 보여 주고 주인공이 그 시간대에서 멈추게 한다."],[167,"정보의 모양과 신뢰","단서","분류표에서 대상을 잘못 이해하게 하기","‘귀중품’이라 적힌 상자에서 학생증과 첫 팬레터가 나온다.","clue","물건에 붙은 분류를 먼저 보여 주고 안에 넣은 뜻밖의 대상을 보여 준다."],[168,"정보의 모양과 신뢰","단서","기록하는 사람의 목표 밝히기","‘지각 4회.’ 아래 작은 메모 ‘깨우는 전화 4회. 다음엔 시간을 바꿔 보기.’","clue","숫자만 적은 기록 아래에 그 기록을 남긴 실제 이유를 덧붙인다."],[169,"정보의 모양과 신뢰","단서","현재 문장과 초안 대조하기","공고 ‘공간 재정비.’ → 취소선으로 남은 초안 ‘우리가 감당할 수 없는 임대료.’","draft","완곡한 공고 옆에 취소선이 남아 있는 직접적인 표현을 함께 보여 준다."],[170,"정보의 모양과 신뢰","단서","한 단어의 정의를 두 버전으로 놓기","공지의 ‘무단결석’과 편지의 ‘허락받지 못한 간병’을 한 면에 놓는다.","view","같은 사건을 두 문서가 붙인 서로 다른 이름으로 부른다."],[171,"장소와 목소리","관점","장소의 호칭으로 소속감 드러내기","같은 골목을 주인공은 “우리 동네”, 부동산 안내문은 “정비 구역”이라 부른다.","view","같은 장소를 사는 사람과 공식 문서가 각자 부르는 이름으로 소개한다."],[172,"장소와 목소리","관점","첫 방문과 단골의 주문을 대비하기","“사장님, 따뜻한 차 하나요.” → 훗날 “오늘도 그걸로 주세요.”","voice","첫 방문의 구체적인 주문을 반복한 뒤 단골이 된 사람의 짧은 주문을 쓴다."],[173,"장소와 목소리","관점","바깥에서는 존댓말, 둘만 남으면 반말","“확인 부탁드립니다.” → 문 닫히자 “너 어제 울었지.”","voice","공적인 문 앞과 사적인 문 안에서 같은 두 사람의 높임말을 다르게 쓴다."],[174,"장소와 목소리","관점","낯선 말의 뜻을 행동으로 짐작하게 하기","손님이 ‘두레’라는 말을 듣고 쌀자루를 나르는 손들을 따라간다.","view","낯선 단어를 먼저 듣고 그 말에 반응해 움직이는 사람들을 따라간다."],[175,"장소와 목소리","관점","한 장소의 목소리를 다른 장소에 가져오기","집에서는 못 웃던 아이가 혼자 방에 와서 “환영합니다!” 하고 가게 인사를 연습한다.","bridge","한 장소에서 들은 표현을 다른 장소에서 혼자 연습하는 컷으로 건넨다."],[176,"장소와 목소리","관점","방언을 접촉의 신호로 돌려주기","낯선 동네에서 자기 고향 말투로 불리는 순간 발걸음을 멈춘다.","voice","낯선 환경에서 특정 말투가 들리는 순간 인물이 알아듣고 반응한다."],[177,"장소와 목소리","관점","장소마다 다르게 불리는 이름 모으기","집에선 “막내”, 연습실에선 “감독”, 병원 접수에선 “보호자님.”","voice","역할이 달라지는 장소마다 같은 인물을 부르는 이름을 따로 들려준다."],[178,"장소와 목소리","관점","제3자의 귀에만 들리는 암호 보여 주기","둘이 “비가 예보됐대”라고 말한다. 오래된 친구만 공연 일정을 보여 준다.","clue","겉보기에는 평범한 암호를 말하고 그 뜻을 아는 인물만 행동하게 한다."],[179,"장소와 목소리","관점","발음할 수 있게 이름을 적어 주기","“발음 틀려도 괜찮아.” → 작은 카드에 이름과 음절 표시를 건넨다.","exchange","이름을 부르는 데 망설이면 부를 수 있도록 표기가 적힌 물건을 건넨다."],[180,"장소와 목소리","관점","따라 배운 말투로 새 소속 보여 주기","처음 “나도 하면 돼요?” → 몇 달 뒤 신입에게 동아리 특유의 인사 “한 칸 붙을래?”","echo","새로 왔을 때 들은 말을 나중에 주인공이 신입에게 건넨다."],[181,"일 속에 들어가는 설명","호흡","설명 도중 실물로 단계 건너뛰기","“반죽이 이 정도 되면…” → [손가락으로 눌렀다 뗀 자리에 자국이 남는다.]","split","설명을 중간에 끊고 다음 컷에서는 결과가 남은 실물을 보여 준다."],[182,"일 속에 들어가는 설명","호흡","전문 용어를 질문으로 번역하기","“오늘 조수 간만 차 커.” → “그러면 우리가 밟는 길이 물에 잠겨?”","exchange","전문적인 답에 그 답이 지금 할 행동을 어떻게 바꾸는지 묻는다."],[183,"일 속에 들어가는 설명","호흡","아는 사람끼리는 설명을 생략하기","“작년처럼?” → “응, 이번엔 테이프 두 통.”","subtext","공통 경험을 한마디로 부른 뒤 추가로 필요한 것만 대사에 남긴다."],[184,"일 속에 들어가는 설명","호흡","자기 실수로 설명의 필요 만들기","[설명서는 읽지 않던 아이가 부품을 거꾸로 끼운다.] “첫 줄만 읽어 줘.”","exchange","인물의 시행착오가 보인 뒤 그 인물이 직접 필요한 설명을 요청한다."],[185,"일 속에 들어가는 설명","호흡","설명을 중요한 예외에서 시작하기","“이 빵은 아무 때나 꺼내도 돼. 호두 든 것만 집게 따로 써.”","tension","대체로 허용된 행동을 말한 뒤 이 장면에 걸리는 예외만 알려 준다."],[186,"일 속에 들어가는 설명","호흡","지시를 듣는 사람이 시범으로 확인하기","“처음은 천천히.” → [뛰려던 아이가 걸음으로 먼저 해 본다.]","exchange","받은 지시를 그대로 따라 하는 시범이 이해했는지 보여 준다."],[187,"일 속에 들어가는 설명","호흡","비교 기준 하나로 규모 전달하기","“물탱크는 이 교실 세 칸만 해.” → [주인공이 벽 세 개 너머를 상상한다.]","view","낯선 규모를 인물과 독자가 이미 본 물건의 몇 배인지로 설명한다."],[188,"일 속에 들어가는 설명","호흡","역할 교대를 설명의 검증으로 쓰기","“이번엔 네가 나한테 가르쳐 봐.” → 한 학생이 손짓으로 붓의 각도를 보여 준다.","exchange","배운 사람이 설명하는 쪽으로 바뀌고 직접 동작을 보여 준다."],[189,"일 속에 들어가는 설명","호흡","설명에 반론을 걸어 규칙 좁히기","“한 번 정하면 못 바꿔.” → “오타가 있어도?” → “…오타는 고칠 수 있어.”","exchange","규칙을 설명하면 상대가 예외를 묻고 실제 적용 범위가 좁아진다."],[190,"일 속에 들어가는 설명","호흡","설명을 되풀이하는 이유 드러내기","“끈 묶고, 손잡이 잡고.” → “엄마, 세 번째야.” → “알아. 나한테 하는 말이야.”","echo","반복하는 지시를 두 번 보여 주고 마지막에는 그 말이 향한 사람이 바뀐다."],[191,"기억과 회상의 연결","시간","소리 한 마디로 기억 속 장면 들어가기","현재 “한 번 더.” → 어린 시절 같은 말에 종이비행기를 다시 접는다.","time","현재 들린 한마디를 과거의 같은 말에 붙여 장면을 넘긴다."],[192,"기억과 회상의 연결","시간","회상에서 빠졌던 시야를 두 번째에 붙이기","첫 회상은 닫히는 문. 두 번째엔 문이 닫히기 직전 붙잡다 물러나는 손.","time","첫 기억에서 안 보인 손이나 표정을 나중에 같은 장면에서 드러낸다."],[193,"기억과 회상의 연결","시간","한 시절의 비유를 다음 시절에 수정하기","열 살 ‘집은 영원히 여기에 있다.’ → 스무 살 ‘주소록에선 아직 여기 있다.’","echo","옛날 화자의 비유를 보여 준 뒤 몇 년 뒤 바뀐 표현을 나란히 놓는다."],[194,"기억과 회상의 연결","시간","말의 잔상을 기억 장면에 겹치기","“너는 해낼 거야.”의 말풍선이 다 자란 주인공의 대기실 컷까지 걸친다.","time","과거의 말풍선이 현재 인물의 새 장면까지 걸치게 한다."],[195,"기억과 회상의 연결","시간","기억의 나이를 숫자로 확인하기","‘그때 엄마는 아주 어른 같았다.’ → [옛 사진 뒷면] ‘스물한 번째 생일.’","clue","기억 속 나이와 날짜가 적힌 사진이나 기록을 같은 면에 놓는다."],[196,"기억과 회상의 연결","시간","새 정보로 추억의 감정을 갱신하기","‘선물은 없었다.’ → [오래된 녹음] 밤새 천천히 반복해 들려준 축하 노래.","time","과거에 없었다고 기억한 것을 기록을 찾으면서 다시 해석한다."],[197,"기억과 회상의 연결","시간","기억하는 문장만 깔끔하게 남기기","축사 전체는 흐릿하고 “네가 서 있던 자리”만 선명하다.","placement","기억 속 문장 가운데 반복해서 남은 부분만 선명하게 읽힌다."],[198,"기억과 회상의 연결","시간","회상을 현재 질문으로 끊기","‘그때 우린 같이 떠났어야 했다.’ → “손님, 어디까지 가세요?”","bridge","회상의 독백 중간에 현재의 짧은 질문을 들려준다."],[199,"기억과 회상의 연결","시간","예상했던 문장과 실제 목소리 맞대기","‘나를 원망할 줄 알았다.’ → [녹음 재생] “잘 도착했니?”","contrast","예상했던 답을 서술한 뒤 상대의 실제 목소리를 따로 들려준다."],[200,"기억과 회상의 연결","시간","회상의 말투를 사건 이전으로 돌리기","지금은 늘 “아버지”라 하지만 기억 속 “아빠”에는 예전 글씨체를 쓴다.","voice","기억 속에서는 관계가 바뀌기 전의 호칭으로 부르게 한다."],[201,"기대와 예고","긴장","할 일을 먼저 말한 뒤 장애물 놓기","“늦어도 일곱 시엔 도착할 거야.” → [정류장의 임시 운휴 안내.]","tension","약속한 시각과 그 약속을 어렵게 하는 안내를 차례로 보여 준다."],[202,"기대와 예고","긴장","사소한 경고를 두 번째에 진지하게 읽게 하기","“닫힐 때까지 손 떼지 마.” → 나중에 닫히다 멈추는 오래된 서랍.","echo","첫 장면의 가벼운 경고가 다음 장면에서 실제 문제가 되는 순간을 잡는다."],[203,"기대와 예고","긴장","유효 시간을 사건에 붙이기","“이 얼음이 녹기 전에 가져다줘.” → [컵받침에 한 방울 떨어진다.]","tension","시계 대신 녹거나 줄거나 사라지는 물건으로 남은 시간을 보여 준다."],[204,"기대와 예고","긴장","선택의 대가를 먼저 알리기","“지금 건너면 연주는 놓쳐.” → [친구가 반대편에서 기다린다.]","tension","선택 직전에 한쪽을 고르면 놓치게 될 일을 대사로 알려 준다."],[205,"기대와 예고","긴장","누군가 모르는 약속을 독자에게만 알려 주기","“도착한 사람부터 문을 잠가요.” → 약속을 못 들은 사람이 엘리베이터에서 내린다.","view","독자에게만 규칙을 들려주고 그 말을 못 들은 사람이 다가오는 컷을 붙인다."],[206,"기대와 예고","긴장","당연한 답을 약속했다가 어긋나게 하기","“누르면 불이 들어와.” → [버튼이 빛나고, 방은 그대로 어둡다.]","contrast","작동할 것이라는 말 뒤에 실제로 움직인 부분과 움직이지 않은 부분을 보여 준다."],[207,"기대와 예고","긴장","남은 횟수를 말할 때마다 선택지 줄이기","“다시 해 볼 기회 세 번.” → “이제 두 번.” → [마지막에 연습을 멈추고 숨을 고른다.]","tension","횟수를 먼저 알려 주고 숫자가 줄 때마다 다음 선택이 좁아지는 모습을 그린다."],[208,"기대와 예고","긴장","아직 할 수 없는 고백에 기한 주기","‘그 말은 막차에서 내리기 전에 해야 했다.’ → [정류장 안내가 하나씩 지나간다.]","tension","말해야 할 마지막 장소나 시간을 독백으로 먼저 정한다."],[209,"기대와 예고","긴장","빈자리의 원래 주인을 미리 특정하기","“마지막 한 자리는 수아가 와야 채워져.” → [번호표가 하나만 남아 있다.]","tension","비어 있는 자리의 주인이 누군지 말하고 자리가 고정된 채 시간이 가게 한다."],[210,"기대와 예고","긴장","미완료 목록으로 다음 장의 질문 깔기","‘표 환불, 열쇠 반납, 준이한테 말하기.’ 맨 끝에만 네모가 비어 있다.","clue","해야 할 일을 여러 줄 읽히고 마지막 항목의 확인란만 비운다."],[211,"반전의 문장","공개","회수하는 순간에 한 글자를 더 보여 주기","처음엔 ‘…임’만 보인 이름표. 마지막에 ‘대타 임시’가 전부 보인다.","clue","처음 가려졌던 글자를 공개하는 컷에서 다시 읽히게 한다."],[212,"반전의 문장","공개","정체보다 관계를 공개하기","“사진 속 사람이 나야.” → 뒤집힌 사진에 쓰인 말 ‘내 첫 제자.’","reveal","먼저 누구인지 알린 다음 둘이 어떤 관계인지를 남은 정보로 보여 준다."],[213,"반전의 문장","공개","인물이 아니라 규칙이 바뀌었음을 공개하기","“네가 빠졌대.” → [개인 이름은 그대로, 대회 종목 전체가 삭제됐다.]","reveal","개인에게 일어난 일로 들리는 대사를 한 뒤 모두에게 달라진 규칙을 보여 준다."],[214,"반전의 문장","공개","대화 상대가 과거의 자신임을 보여 주기","‘잘 버텼어.’ → [미래에 보내는 편지의 받는 사람 칸에 자기 이름.]","reveal","상대에게 하는 말로 읽히던 문장 옆에 받는 사람으로 자신의 옛 이름을 놓는다."],[215,"반전의 문장","공개","‘끝’이라고 한 대상의 범위를 뒤집기","“오늘로 끝이야.” → [단체 활동은 끝나고 두 친구는 자기 연습실 열쇠를 꺼낸다.]","reveal","끝을 알리는 짧은 말 다음에 무엇이 끝났고 어떤 일이 남았는지 그린다."],[216,"반전의 문장","공개","원인으로 읽힌 일을 결과로 다시 보기","‘그 애가 늦어서 다들 기다렸다.’ → [전날 채팅] 모두가 깜짝 파티 때문에 시간을 늦추기로 했다.","reveal","원인이라고 했던 사건 앞의 기록을 드러내 순서를 다시 이해하게 한다."],[217,"반전의 문장","공개","중요해 보이지 않던 사정을 목표로 승격하기","“저쪽 문 쓰면 돼.” → 주인공이 대회장보다 그 문을 고치러 왔다는 걸 공개한다.","reveal","사소하게 들린 물건이나 부탁이 인물의 실제 목표였음을 뒤에서 보인다."],[218,"반전의 문장","공개","기존 대사의 주소를 바꾸기","‘돌아와.’가 친구에게 쓰인 줄 알았는데 [접힌 지도] 잃어버린 고양이에게 쓴 쪽지였다.","reveal","먼저 대사를 읽히고 문자나 쪽지가 향한 대상을 다음에 제시한다."],[219,"반전의 문장","공개","앞뒤 이름을 붙여 사건의 관계 밝히기","첫 장은 ‘발신인 미상’. 마지막 장의 발신함에는 가장 무뚝뚝했던 친구의 이름.","clue","보내는 사람이 왜 숨겨졌는지 알 수 있도록 발신 표시를 나중에 보여 준다."],[220,"반전의 문장","공개","반전 직후 평범한 말을 한 번 더 읽히기","“빗물이라니까.” 뒤에 [햇빛 아래 빈 화분에 떨어진 물방울.] 다음 컷 같은 말이 다시 들린다.","echo","새 정보를 본 직후 앞의 평범한 말을 그대로 다시 붙인다."],[221,"서술문과 거리","관점","관찰 기록에 편애가 새어 들게 하기","‘13시 10분, 대상 도착. 평소보다 빨리 걸었다. 좋은 신발을 샀나 보다.’","view","중립적인 관찰 문장에 대상에 대한 작은 바람이나 편애가 한 단어 섞인다."],[222,"서술문과 거리","관점","사건을 셈하면서 감정을 빼다 실패하기","‘편지 두 장, 사진 한 장, 잊기 어려운 목소리 하나.’","view","목록을 객관적으로 적다가 마지막에만 개인적으로 어려운 것을 센다."],[223,"서술문과 거리","관점","공동체의 목소리에서 개인을 꺼내기","‘우리는 장날엔 늘 노래를 불렀다.’ → ‘나는 엄마 돌아오는 길에만 불렀다.’","view","여럿을 대표하는 문장에서 한 사람만 그렇게 했던 이유로 좁힌다."],[224,"서술문과 거리","관점","문장을 인물보다 멀리 띄우기","[주인공이 우체통에 편지를 넣는다.] ‘같은 날, 바다 건너에서 누군가는 답장을 쓰고 있었다.’","view","주인공이 볼 수 없는 다른 장소의 일을 먼 서술 상자가 함께 알려 준다."],[225,"서술문과 거리","관점","내면을 사람 대신 방에 묻기","‘이 집은 저녁 여섯 시에 가장 조용했다.’ → [현관을 향한 빈 의자.]","subtext","빈 방의 시간과 물건을 말하며 그곳에 없는 사람을 떠올리게 한다."],[226,"서술문과 거리","관점","객관적인 보고에 평가 한 단어 끼우기","‘돌아오지 않은 물품. 접이식 우산, 머그컵, 아까운 손편지 한 통.’","voice","물품 보고의 건조한 문장 하나에 인물의 사적인 평가가 한 단어 들어간다."],[227,"서술문과 거리","관점","소개 문장이 훗날 과거형으로 바뀌기","‘민우는 이 가게의 점원이다.’ → 정리하는 날 ‘민우는 이 가게의 마지막 점원이었다.’","echo","소개 문장을 돌아오게 한 뒤 시제만 바꾸어 상황의 끝을 드러낸다."],[228,"서술문과 거리","관점","상대 곁을 따라가며 호칭 달리 쓰기","서술 상자에는 ‘도서관 직원’. 주인공이 찾아간 뒷방에서는 ‘언니’.","voice","서술자는 직책으로 부르고 직접 만나는 인물은 관계에서 쓰는 호칭으로 부른다."],[229,"서술문과 거리","관점","역순으로 이유의 층을 벗기기","‘나는 문을 닫았다. 벨이 울려서였다. 사실 벨이 안 울릴까 봐였다.’","outcome","행동을 먼저 말하고 이유를 한 층씩 바꾸어 맨 아래 감정을 드러낸다."],[230,"서술문과 거리","관점","스스로 모르는 것을 문장에 표시하기","‘나는 그날 등을 돌렸다. 그 뒤에 무슨 표정이었는지는 끝내 모른다.’","view","자기가 보지 않았거나 모르는 부분이 있음을 직접 서술한다."],[231,"감각과 사물의 비유","속마음","한 사물에 비유를 끝까지 유지하기","‘목소리가 접혔다.’ → ‘펼치려니 접힌 자국만 남았다.’","subtext","처음 고른 한 사물의 동사만 사용해 뒤의 감정까지 이어 쓴다."],[232,"감각과 사물의 비유","속마음","감정의 강도를 만져지는 크기로 바꾸기","‘부르면 대답할 수 있을 만큼만 서운했다.’","subtext","얼마나 슬픈지 대신 다시 할 수 있거나 아직 못 하는 행동의 크기로 쓴다."],[233,"감각과 사물의 비유","속마음","냄새와 공간으로 기다림 표현하기","‘국 냄새가 현관까지 갔다가 저녁 내 돌아오지 않았다.’","subtext","냄새나 소리 하나가 어느 자리까지 가는지 쓰고 기다리는 공간을 비운다."],[234,"감각과 사물의 비유","속마음","인물의 취미에서 비유 가져오기","뜨개질하는 아이 ‘우린 한 코를 놓친 채로 세 줄이나 더 갔다.’","voice","인물이 오래 해 온 일에서 자신에게만 자연스러운 비유를 빌린다."],[235,"감각과 사물의 비유","속마음","예고 없이 비유를 글자 그대로 되돌리기","‘그날은 바닥이 꺼지는 줄 알았다.’ → 나중에 낡은 무대의 푹 꺼진 판자를 밟는다.","echo","비유의 표현을 먼저 들려주고 훗날 그 동작이 실제 사물에 일어나게 한다."],[236,"감각과 사물의 비유","속마음","같은 장소의 온도를 다른 어휘로 말하기","초반 ‘미지근한 복도.’ → 화해 뒤 ‘손바닥만큼 따뜻한 복도.’","echo","같은 공간을 서술한 어휘를 기억해 두고 나중에는 감각 단어 하나만 바꾼다."],[237,"감각과 사물의 비유","속마음","말의 맛을 뒷맛으로 쓰기","“그래, 마음대로 해.” → [복도를 나간다.] ‘그 말은 나중에 더 썼다.’","subtext","대사가 끝난 뒤 인물이 그 말을 어떻게 느꼈는지 뒤늦은 감각으로 남긴다."],[238,"감각과 사물의 비유","속마음","시간을 물건의 마모로 재기","‘신발 밑창이 닳아 둥글어질 만큼 그 길을 걸었다.’","time","세월을 숫자로 말하기보다 계속 만진 사물의 닳은 자리를 쓴다."],[239,"감각과 사물의 비유","속마음","한 감각이 사라진 순간을 드러내기","‘초침 소리가 들리지 않았다.’ → [고장 난 시계 대신 누군가 멈춰 선 복도.]","contrast","평소의 소리가 사라졌다고 말한 뒤 실제로 다른 곳이 변한 것을 그린다."],[240,"감각과 사물의 비유","속마음","아무렇지 않은 날의 감각으로 복귀하기","‘오늘은 다시 밥에서 쌀 냄새가 났다.’","ending","선택이나 사건이 지나간 뒤 일상의 익숙한 감각이 되돌아온 한 컷을 둔다."],[241,"여러 사람의 말","관계","같은 질문에 여러 답을 이어 붙이기","“그 애 어떤 사람이었어?” → “늦는 애.” → “기다려 주는 애.”","view","같은 질문을 여러 사람에게 보낸 뒤 각 답을 그 사람의 기억과 짝지어 보여 준다."],[242,"여러 사람의 말","관계","언제나 먼저 말하던 사람이 마지막에 답하기","매번 대답을 끊던 반장이 토론 끝에 손을 든다. “이제 내 차례야?”","exchange","평소에 먼저 답하던 사람이 이번에만 다 듣고 자기 차례를 묻는다."],[243,"여러 사람의 말","관계","합창에서 한 단어만 어긋나게 하기","전원 “내일 봐!” → 혼자 작은 말풍선 “다음 달에 보자.”","placement","무리의 같은 말 가운데 한 사람의 마지막 단어를 작은 풍선으로 바꾼다."],[244,"여러 사람의 말","관계","중계하는 사람이 감정을 얹기","“지금 들어오고 있습니다.” → [친구를 알아본다.] “진짜로 왔어요!”","voice","객관적으로 중계하던 말끝이 특정 인물을 알아본 순간 바뀐다."],[245,"여러 사람의 말","관계","무리의 생각처럼 보인 말의 출처 밝히기","‘우리 다 그만하고 싶어.’ → [단체 채팅창에 같은 사람이 연속으로 친 메시지.]","clue","여럿의 뜻처럼 들린 말이 한 사람이 보낸 반복 메시지였음을 보여 준다."],[246,"여러 사람의 말","관계","한 사람의 말을 여러 입으로 완성하기","“첫째…” → “문 잠갔고.” → “둘째, 아까 한 말 취소 안 해.”","split","한 사람이 말의 순서를 열면 다른 목소리들이 각 항목의 일부를 완성한다."],[247,"여러 사람의 말","관계","대화에 끼지 못한 인물에게 다른 통로 주기","재잘대는 말풍선 옆에 [웃는 얼굴과 작게 접은 쪽지] ‘나도 가고 싶어.’","draft","대화 풍선에 들지 못한 말을 조용한 인물의 쪽지에 둔다."],[248,"여러 사람의 말","관계","한 인물의 말만 번역해 주는 친구","“쟤 그만 본대.” → “잠깐 쉬어야 한다는 뜻이야. 물 가져올까?”","exchange","한 인물의 서툰 표현을 그를 아는 사람이 구체적인 행동의 뜻으로 풀어 준다."],[249,"여러 사람의 말","관계","집단에게 하던 말을 한 사람에게 다시 하기","무대 “여러분 덕분입니다.” → 빈 객석 끝에서 “너 기다려 줘서 고마워.”","echo","무리에게 한 감사나 약속과 한 사람에게 따로 건넨 문장을 이어 읽힌다."],[250,"여러 사람의 말","관계","소문을 직접 확인하는 한마디 두기","뒷줄의 “울었대.” 뒤로 앞자리에서 “오늘 어땠어?”가 처음 들린다.","exchange","떠도는 말풍선을 뒤에 두고 당사자에게 건네는 열린 질문을 크게 읽힌다."],[251,"편지와 화면","단서","읽음 표시로 거리 드러내기","[같은 화면을 두 번 본다.] ‘1’은 사라졌고, 대화창에는 새 말이 없다.","clue","같은 메시지를 두 컷에 두되 읽음 표시만 바뀌고 대답은 비운다."],[252,"편지와 화면","단서","예약 발송으로 시간차 만들기","[이사한 다음 날] ‘지금쯤 아직 이삿짐 싸고 있겠지?’ 어제 예약한 문자.","time","메시지를 받는 장면과 보낸 시각을 나누어 어긋난 기대를 보여 준다."],[253,"편지와 화면","단서","답장과 원문의 시간 나란히 놓기","‘작년 9월, 갈 수 있어?’ → ‘오늘, 이제는 갈 수 있어.’","time","원문의 날짜와 한참 늦게 온 답의 날짜를 한 화면에 둔다."],[254,"편지와 화면","단서","음성메시지에서 말 밖의 장소 들리게 하기","“나 집이야.” 뒤에서 기차 출발 알림이 울린다.","clue","녹음 속 대사의 배경에서 장소를 알 수 있는 다른 소리가 겹친다."],[255,"편지와 화면","단서","편지의 서명을 여러 번 고치기","‘네 친구’에 취소선. ‘옆자리였던 재윤’에 또 취소선. 마지막엔 ‘재윤.’","draft","같은 서명 자리에 취소선 두 번과 마지막에 남긴 자기 이름을 보여 준다."],[256,"편지와 화면","단서","빈 받는 사람 칸 활용하기","편지 전체를 읽고 내려가면 주소도 이름도 아직 적히지 않았다.","clue","쓰인 글 전체를 보여 준 뒤 수신인 칸만 빈 상태로 컷을 닫는다."],[257,"편지와 화면","단서","자동완성이 인물의 습관 제안하기","‘오늘 어디…’를 입력하자 키보드 위에 ‘기다려’, ‘갈게’, ‘역 앞’이 뜬다.","clue","입력창의 자동완성이 전에 주고받던 말을 먼저 보여 주게 한다."],[258,"편지와 화면","단서","알림 제목과 본문 간극 쓰기","미리보기 ‘축하해…’ → 전문 ‘축하해 주려고 했는데, 먼저 네 얘기 듣고 싶어.’","reveal","알림에서 보인 문장 조각이 전체를 열었을 때 다른 뜻이 되게 한다."],[259,"편지와 화면","단서","애써 남긴 종이와 지워지는 화면 대비하기","채팅은 “삭제된 메시지입니다.” → 가방 속 구겨진 종이에 “오늘은 진짜 만나고 싶어.”","draft","화면에서 사라진 글을 종이에 적힌 비슷한 말로 다시 읽힌다."],[260,"편지와 화면","단서","녹음의 사소한 소리를 작별 뒤 되살리기","“그럼 간다.” 뒤에 몇 초 동안 의자가 끌린다. 재생을 반복하는 건 그 부분뿐이다.","time","나중에 듣는 녹음에서는 말 뒤의 작은 소리만 거듭 재생된다."],[261,"장면 사이 연결","전환","같은 단어를 다른 맥락에 걸치기","“다음 역은 종점입니다.” → [연습실] “종점부터 다시 춰 볼까?”","bridge","두 장면에 걸칠 같은 단어를 고르고 각 곳에서 다른 뜻으로 쓰게 한다."],[262,"장면 사이 연결","전환","질문의 답을 다른 시간대에서 주기","현재 “언제부터 혼자 왔어?” → 과거 [처음 혼자 들어가는 극장] “중학생 한 장이요.”","bridge","처음에는 질문만 하고 다음 장면의 다른 시간대에서 행동이나 말로 답한다."],[263,"장면 사이 연결","전환","대사의 동사를 다음 장면의 행동으로 넘기기","“이번엔 네가 열어.” → [다른 집, 주인공이 자기 방 창문을 연다.]","bridge","앞 장면에서 들린 동사를 새 장소의 행동으로 받는다."],[264,"장면 사이 연결","전환","뜻이 반대인 두 문장을 연달아 놓기","“여기서는 뛰지 마세요.” → [다음 날 운동장] “출발!”","bridge","한 장소의 금지나 지시를 다음 장면의 반대되는 지시와 이어 붙인다."],[265,"장면 사이 연결","전환","끝나지 않은 방송을 사적인 장면 위로 보내기","‘여러분의 새로운 출발을…’이 흐르는 동안 졸업생이 도서관 반납함을 닫는다.","bridge","공적인 방송은 계속 흐르는 동안 그림만 인물의 사적인 행동으로 바꾼다."],[266,"장면 사이 연결","전환","비슷한 인사에 장소만 바꾸기","매일 “어서 와.”를 듣던 아이가 새 동네에선 그 인사를 빵집에서 처음 듣는다.","bridge","같은 환영을 새 장소의 다른 목소리에서 듣고 반응하게 한다."],[267,"장면 사이 연결","전환","다음 장면의 소리를 먼저 보여 주기","[조용한 버스 안] “찬물부터 부어.” → [집의 부엌에서 동생이 요리 중이다.]","bridge","컷의 장소가 바뀌기 전에 다음 장소의 대사를 먼저 들려준다."],[268,"장면 사이 연결","전환","직전 인물의 말을 새 인물이 정정하기","“걘 아마 잤을걸.” → 다음 장소 [불 켜진 탁자] “나 지금 답장 쓰고 있어.”","bridge","한 인물이 짐작한 상태를 다음 장면의 실제 목소리가 정정한다."],[269,"장면 사이 연결","전환","한 문장을 멀리 있는 두 사람에게 걸치기","‘아침이 밝아 오고 있었다.’ 위로 누군가는 출근하고 누군가는 밤 근무를 마친다.","bridge","같은 문장을 두 장소에 걸치고 서로 다른 두 행동을 보여 준다."],[270,"장면 사이 연결","전환","한 컷에 전과 후의 말을 교차하기","왼쪽 손 “여기 사인하면 돼요.” → 오른쪽 같은 손 “여기 이름 쓰면 돌려받아요.”","bridge","화면을 나누어 닮은 동작 위에 앞과 뒤의 서로 다른 말을 배치한다."],[271,"성장과 선택의 말","관계","말을 먼저 고르던 인물이 듣기로 선택하기","“내가 설명할게.”가 버릇인 아이가 처음 “네가 본 것부터 말해 줘.”","exchange","늘 먼저 설명하던 인물이 이번에 상대의 설명을 부탁한다."],[272,"성장과 선택의 말","관계","자기에게 붙였던 명칭을 떼기","‘대타였던 나는’ → 무대 올라가기 직전 ‘오늘 연주는 내가 한다.’","voice","자신의 역할을 낮춰 부르던 말을 빼고 지금 맡은 행동을 직접 말한다."],[273,"성장과 선택의 말","관계","도움을 혼자 했다는 말에서 되찾기","“내가 만들었어요.” → 다음 발표 “우리가 만들었어요. 도면은 다은이가 그렸고요.”","voice","혼자 했다는 문장을 함께 했다는 문장으로 바꾸고 역할을 밝혀 준다."],[274,"성장과 선택의 말","관계","끝내 쓰지 않던 대답을 자기 입으로 하기","엄마가 대신 “조용한 애예요.” → 나중에 아이가 “말할 생각 좀 하고 있었어요.”","echo","남이 대신 대답하던 질문을 후반에는 당사자가 자기 말로 받는다."],[275,"성장과 선택의 말","관계","결정을 부탁에서 선언으로 바꾸기","“가도 돼?” → 마지막 갈림길 “나 저기로 갈게.”","voice","허락을 구하던 문장의 끝을 갈 곳을 정하는 선언으로 바꾼다."],[276,"성장과 선택의 말","관계","과거 자기 말을 다른 이에게 위로로 돌리기","스스로에겐 “틀렸어.”라고 하던 아이가 초심자에게 “처음엔 이렇게 되기도 해.”","echo","예전에는 자신을 다그치던 말에 붙었던 판단을 초심자에게 말할 때 고친다."],[277,"성장과 선택의 말","관계","정답 묻던 인물이 기준을 묻기","“이게 맞아요?” → 나중엔 “이 장면에서 우리가 꼭 지키려던 게 뭐였죠?”","exchange","정답을 묻던 질문 대신 무엇을 지키면 되는지 묻는다."],[278,"성장과 선택의 말","관계","예전 별명을 자기가 골라 되찾기","놀림으로 듣던 ‘느림보’를 자기 작업실 간판 ‘느림보 수선집’에 쓴다.","clue","남이 붙인 이름을 주인공이 고쳐 쓰거나 직접 간판에 붙인다."],[279,"성장과 선택의 말","관계","참지 않아도 된다는 문장으로 관계 바꾸기","“평소처럼 있어.” → “오늘은 평소처럼 안 해도 돼.”","voice","평소의 행동을 요구하던 표현을 이번엔 쉬어도 된다는 허락으로 바꾼다."],[280,"성장과 선택의 말","관계","비워 둔 목적어를 스스로 채우기","‘나는 이곳을 떠날 거야.’ → 마지막 ‘나는 내 방을 찾으러 갈 거야.’","echo","떠날 곳만 말하던 문장에 인물이 선택한 목적지를 처음 적는다."],[281,"여운과 마지막 문장","전환","아직 모르는 미래로 끝맺기","‘그 버스가 내일도 올지는 모르지만, 우리는 시간표를 외웠다.’","ending","해결된 결과 뒤에 아직 모르는 내일과 준비한 작은 행동을 남긴다."],[282,"여운과 마지막 문장","전환","마지막 글을 독자만 읽게 하기","인물들이 떠난 뒤, 둘이 앉던 책상 밑에 ‘좋았다’가 보인다.","ending","사람들이 모두 나간 후 그들이 못 본 곳에 남은 글을 독자에게 보여 준다."],[283,"여운과 마지막 문장","전환","마지막 대사를 미완의 질문으로 두기","[문 앞에서 잠깐 웃는다.] “우리 다음엔 어디서…”","ending","마지막 말풍선을 질문 중간에서 닫고 바로 다음 행동은 그리지 않는다."],[284,"여운과 마지막 문장","전환","다른 사람이 결말의 규칙을 넘겨받기","문 닫는 빵집에서 아이가 ‘오늘도 와 줘서 고마워요’를 자기 첫 가게에 걸어 둔다.","echo","떠나는 사람이 쓰던 문장을 이어받는 사람이 새 장소에 적는다."],[285,"여운과 마지막 문장","전환","본문의 목소리를 후기에 인계하기","마지막 컷은 주인공의 ‘나는 잘 도착했다.’ 다음 장은 가족의 ‘2019년, 엽서가 처음 왔다.’","ending","본문 마지막은 주인공의 말로 닫고 다음 면에 다른 사람의 날짜와 한 줄을 둔다."],[286,"여운과 마지막 문장","전환","딱 한 사람에게만 통하는 끝인사 쓰기","“문 닫는다.” → “두 번 잠가.” 이 말을 아는 두 사람이 웃는다.","ending","둘만 아는 끝인사를 주고받고 그 뜻을 설명하는 독백은 비운다."],[287,"여운과 마지막 문장","전환","첫 판단을 마지막에 정밀하게 고치기","처음 ‘이 마을은 조용하다.’ → 마지막 ‘이 마을은 이야기를 낮은 목소리로 한다.’","echo","첫 문장의 판단을 다시 놓고 마지막에는 그 이유를 더 구체적인 표현으로 적는다."],[288,"여운과 마지막 문장","전환","고유명사를 끝에서 처음 불러 주기","‘빈터’로만 불리던 곳에서 끝난 날, 아이가 표지판에 ‘바람마당’을 쓴다.","ending","끝까지 일반 명사로 부르던 장소를 마지막 글에서 처음 고유명사로 적는다."],[289,"여운과 마지막 문장","전환","새 일상의 첫 줄로 닫기","[기차가 떠난 이튿날] ‘오늘은 네가 없어서 창가에 내가 앉았다.’","ending","사건 바로 뒤부터 달라진 새 일상의 첫 행동에 짧은 문장을 붙인다."],[290,"여운과 마지막 문장","전환","익숙한 작별 다음에 작은 지속을 적기","“잘 가.” → 두 사람의 새 주소 아래 같은 메모 ‘일요일마다 전화.’","ending","작별 인사 다음에 반복해 지킬 일 하나를 별도의 메모로 남긴다."],[291,"문장의 형식 빌리기","말투","안내 방송처럼 독백하기","‘이번 정류장은 괜찮은 척입니다. 내리실 문은 오른쪽입니다.’","voice","안내 방송의 문장 구조를 독백에 빌려 인물의 감정을 장소처럼 표현한다."],[292,"문장의 형식 빌리기","말투","초대장으로 말 못 한 바람 쓰기","‘장소. 지난번 그 벤치. 준비물. 이번에는 갈 때 인사하기.’","clue","초대장의 장소와 준비물 항목에 인물이 직접 부탁 못 한 행동을 적는다."],[293,"문장의 형식 빌리기","말투","레시피에 관계의 변화를 기록하기","‘두 인분. 마지막에 반으로 나눠 한 그릇은 식기 전에 건넨다.’","clue","레시피 형식을 유지하다가 마지막 인분과 놓을 자리에서 관계를 드러낸다."],[294,"문장의 형식 빌리기","말투","문답집에서 질문만 인물의 목소리로 바꾸기","‘Q. 정리를 끝냈습니까?’ 밑에 손글씨 ‘Q. 오늘 꼭 끝내야 합니까?’","draft","문답 양식의 원래 질문 아래 인물이 정말 묻고 싶은 질문을 직접 적는다."],[295,"문장의 형식 빌리기","말투","관찰 일지의 양식이 깨지는 순간 보여 주기","‘색, 온도, 크기’ 아래 예정에 없던 항목 ‘놓아주고 싶은 시각.’","clue","기록의 기존 분류를 먼저 읽히고 마음이 움직인 순간 새 항목을 넣는다."],[296,"문장의 형식 빌리기","말투","가정법을 날짜별로 나열하기","‘월요일에 물었더라면.’ → ‘화요일에 기다렸더라면.’ → ‘수요일엔 그냥 물었다.’","time","날짜마다 하지 못한 가정 하나를 적고 마지막 날짜에는 한 행동을 긍정문으로 쓴다."],[297,"문장의 형식 빌리기","말투","자기에게 적용한 규칙에 예외 쓰기","‘다시 읽지 말 것.’ 바로 아래 ‘단, 네가 이름을 틀리게 쓴 줄만.’","clue","자기가 적은 금지 규칙 아래에 자기만 아는 작은 예외를 덧붙인다."],[298,"문장의 형식 빌리기","말투","번역문 옆에 원래 표현을 남기기","편지의 ‘보고 싶다’ 옆에 할머니가 자주 쓰던 말 ‘네 밥 냄새가 난다’가 그대로 남는다.","clue","이해하기 쉬운 번역 옆에 인물이 기억하는 원래 표현을 함께 남긴다."],[299,"문장의 형식 빌리기","말투","목차에서 지워진 장 하나 보여 주기","‘1. 출발 2. 도착 3. 돌아올 길’에서 3장 제목만 줄로 지워져 있다.","clue","목차를 먼저 읽히고 장 제목 하나를 지운 흔적으로 남겨 둔다."],[300,"문장의 형식 빌리기","말투","선택지 없이 확인란만 남기기","신청서의 ‘기타 의견’ 빈칸 끝에 아이가 네모를 하나 그리고 ‘아직 모르겠어요’라고 쓴다.","draft","인쇄된 빈칸에 인물이 직접 선택지를 만들고 확인 표시를 해 둔다."]];
+var DLGFX_PROFILES={"속마음":["숨긴 감정과 속뜻","숨기 속마음 긴장해서 외롭 서운 진심 말못 표정 감정",[1,51,8,53],"독자가 행동과 글을 비교하며 속뜻을 읽게 한다."],"호흡":["컷의 속도와 침묵","호흡 침묵 속도 망설 박자 정적 천천히",[13,11,19,17],"대사 앞뒤의 컷 수와 무언 컷으로 박자를 바꾼다."],"관계":["관계 변화와 화해","친구 이사 작별 화해 다퉜 싸운 오해 사이 다시 사과 재회 관계",[23,22,25,134],"같은 말이나 행동의 의미가 관계에 따라 달라지게 한다."],"시간":["시간의 흐름과 기억","회상 기억 과거 몇년 세월 시간 어린 기다린 다음날",[31,34,191,35],"시간이 지난 흔적을 글과 반복되는 화면으로 남긴다."],"관점":["서로 다른 시선","서로 관점 시점 화자 착각 기억 오해 오인",[41,46,157,48],"누가 보느냐에 따라 같은 사건의 뜻을 바꾼다."],"단서":["사물과 기록의 단서","단서 메모 문자 기록 쪽지 영수증 흔적 편지",[63,68,61,251],"그림 속에 읽을 수 있는 흔적을 놓는다."],"공개":["비밀과 뒤늦은 깨달음","늦게 뒤늦 반전 공개 숨겨 단서 비밀 깨달 그제야",[77,71,74,219],"독자가 처음 세운 해석을 나중에 새 정보로 바꾼다."],"전환":["장면 전환과 여운","여운 마지막 끝 전환 다음장면 마무리 엔딩",[92,99,95,280],"한 문장으로 앞뒤 장면의 의미를 연결한다."],"말투":["말투와 인물성","말투 어미 조사 말끝 존댓말 성격 반말 표현",[108,103,110,292],"단어 선택과 말끝에서 인물의 태도가 드러나게 한다."],"갈등":["갈등과 협상","갈등 협상 선택 요구 거절 부탁 반박 맞서",[113,116,123,125],"대화의 질문과 답을 통해 인물의 목표가 충돌하게 한다."],"유머":["유머와 반박자","농담 웃음 코미디 개그 유머 웃기",[141,142,145,146],"독자가 예상한 문장이나 결말을 짧게 비튼다."],"긴장":["긴장과 예고","긴장 조급 기한 마감 위기 불안 제한 쫓기",[201,203,207,210],"시간과 선택의 제약을 미리 보여 주고 반응을 기다리게 한다."]};   // 목표 키 → [이름, 키워드(공백 구분), 우선 번호 4개, 이유]
+var DLGFX_LABELS={"contrast":["겉으로 드러나는 모습","엇갈리는 단서"],"subtext":["상황에 맞는 말","말에 담긴 속뜻"],"view":["처음 본 사람의 시야","다른 시야"],"clue":["단서가 놓인 장면","글이 읽히는 컷"],"split":["문장 앞부분","문장이나 행동으로 완성"],"silence":["말을 건네는 순간","침묵 뒤의 반응"],"rhythm":["먼저 읽히는 말","호흡이 바뀌는 컷"],"tension":["미리 알리는 조건","조건이 영향을 주는 순간"],"echo":["처음 들려주는 말","되돌아오는 말"],"time":["기준이 되는 순간","시간이 옮겨간 컷"],"voice":["첫 말과 화자의 태도","말투나 화자가 달라지는 순간"],"draft":["쓰는 중인 문장","실제로 남은 문장"],"placement":["먼저 보이는 요소","다음으로 읽히는 요소"],"exchange":["첫 질문이나 부탁","상대의 답 또는 행동"],"swerve":["예상을 만드는 말","예상이 빗나가는 순간"],"reveal":["처음 알 수 있는 것","새 정보가 보이는 순간"],"page":["넘기기 직전","다음 면이나 화면"],"outcome":["결과부터 보여 주는 컷","과정이나 이유가 보이는 컷"],"bridge":["앞 장면의 말","그 말에 이어지는 장면"],"ending":["마지막 행동","여운을 남기는 글"]};   // 패턴 → [준비 컷 이름, 드러나는 컷 이름]
+// [[/DATA:dlgfx]]
+
+(function(){
+var normalize=function(t){ return String(t==null?'':t).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,''); };
+var words=function(t){ return new Set(String(t==null?'':t).normalize('NFC').toLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[]); };
+var PAT_KO={contrast:'엇갈림',subtext:'속뜻',view:'시선',clue:'단서',split:'끊기',silence:'침묵',rhythm:'박자',tension:'긴장',echo:'되풀이',time:'시간',voice:'말투',draft:'초안',placement:'배치',exchange:'주고받기',swerve:'비틀기',reveal:'공개',page:'넘김',outcome:'결과',bridge:'이음',ending:'끝맺음'};
+// 패턴 → 콘티 컷 역할([[MOD:c3role]]의 c3Role과 같은 낱말: 공간·화자·반응·손·소품·여운·이동). 장면을 넘기는 패턴(bridge·page·time)은 새 곳을 보여 주는 「공간」
+var ROLE={silence:'여운',rhythm:'여운',ending:'여운',clue:'손·소품',draft:'손·소품',reveal:'반응',contrast:'반응',view:'반응',bridge:'공간',page:'공간',time:'공간',
+  exchange:'화자',echo:'화자',voice:'화자',subtext:'화자',split:'화자',placement:'화자',tension:'화자',swerve:'화자',outcome:'화자'};
+var TECH=DLGFX_ROWS.map(function(r){ return {id:r[0],group:r[1],goal:r[2],title:r[3],example:r[4],pattern:r[5],direction:r[6],titleWords:words(r[3]),exampleWords:words(r[4])}; });
+var GOALS=Object.keys(DLGFX_PROFILES).map(function(k){ var p=DLGFX_PROFILES[k]; return {key:k,label:p[0],keywords:p[1].split(' ').map(normalize),priority:p[2],reason:p[3]}; });
+var EXACT_ECHO=/같은\s*(말|대사|문장)|그 말을 다시|같은 문자/;
+function plain(t){ return {id:t.id,group:t.group,goal:t.goal,title:t.title,example:t.example,pattern:t.pattern,direction:t.direction}; }
+function byId(id){ id=Number(id); return TECH[id-1]&&TECH[id-1].id===id?TECH[id-1]:null; }
+function scoreGoals(source0, ctx, requested){
+  var source=normalize([source0,ctx.goalText,ctx.clue].filter(Boolean).join(' ')), intent=normalize(ctx.goalText);
+  return GOALS.map(function(g){
+    var hit=g.keywords.filter(function(w){ return source.indexOf(w)>=0; }), emp=g.keywords.filter(function(w){ return intent.indexOf(w)>=0; }).length, sc=hit.length+emp*3;
+    return {key:g.key,label:g.label,priority:g.priority,hit:hit,score:requested===g.key?sc+25:sc};
+  }).sort(function(a,b){ return b.score-a.score||Number(b.key==='호흡')-Number(a.key==='호흡'); });
+}
+// comic.html findTechniques 규칙 그대로
+function recommend(sceneText, opt, n){
+  opt=opt||{}; n=n==null?6:n;
+  var ctx={goalText:opt.goalText||'',line:opt.line||'',clue:opt.clue||'',timing:opt.timing||'auto'};
+  var scene=String(sceneText||'');
+  var ranked=scoreGoals(scene,ctx,opt.goal||''), leading=ranked[0];
+  var source=[scene,ctx.line,ctx.clue,ctx.goalText].join(' '), sw=words(source), repeated=EXACT_ECHO.test(source);
+  var media=/편지|쪽지|안내|기록|문자|달력|메모|사진|팻말|수첩|간판|스크린|휴대폰|장부|영수증|채팅/u.test(source);
+  var res=TECH.map(function(e){
+    var target=ranked.filter(function(g){ return g.key===e.goal; })[0], pr=target.priority.indexOf(e.id);
+    var tm=[].concat(Array.from(e.titleWords)).filter(function(w){ return sw.has(w); }), xm=Array.from(e.exampleWords).filter(function(w){ return sw.has(w); });
+    var reasons=[].concat(tm.slice(0,2),xm.slice(0,2),target.hit.slice(0,3));
+    var score=(target===leading?9:0)+Math.min(target.score,16)*1.6;
+    score+=tm.length*3+xm.length*2.4;
+    if(pr>=0) score+=4-pr;
+    if(e.pattern==='clue') score+=media?3:-4;
+    if(e.pattern==='draft') score+=/쓰다|지운|전송|입력|편지|초안|문자/u.test(source)?3:-6;
+    if(e.pattern==='view'&&e.id===41) score+=/서로|두 사람|둘은|오해/u.test(source)?3:-4;
+    if(e.pattern==='bridge'||e.pattern==='page') score+=ctx.timing==='다음 장면'?7:ctx.timing==='auto'?-2:-35;
+    if(e.pattern==='outcome'&&ctx.timing!=='auto') score-=5;
+    if(e.id===23&&repeated) score+=19;
+    if(e.pattern==='echo'&&repeated) score+=3;
+    if(e.id===23&&!repeated&&!/예전|과거|가르쳤|늘 하던/u.test(source)) score-=7;
+    if(e.pattern==='time'&&/년 뒤|날이 지나|시간이 지나|회상|과거/u.test(source)) score+=4;
+    return {e:e,target:target,score:score,reasons:Array.from(new Set(reasons))};
+  }).sort(function(a,b){ return b.score-a.score||a.e.id-b.e.id; });
+  return res.slice(0,Math.max(0,n)).map(function(x){ var o=plain(x.e); o.score=Math.round(x.score*100)/100; o.reasons=x.reasons; o.goalLabel=x.target.label; return o; });
+}
+// inferTiming: 목표 키는 속마음·호흡·갈등… (없으면 장면 끝)
+function timing(entry, option, goalKey){
+  var e=typeof entry==='object'?entry:byId(entry); if(!e) return '장면 끝';
+  if(e.pattern==='page'||e.pattern==='bridge') return '다음 장면';
+  if(option && option!=='auto') return option;
+  if(goalKey==='갈등'||goalKey==='호흡') return '중간 컷';
+  return '장면 끝';
+}
+function promptLine(entry, tm, clue){
+  var e=typeof entry==='object'?entry:byId(entry); if(!e) return '';
+  var d=String(e.direction||'').replace(/[\s.]+$/,'');
+  var s='기법 #'+e.id+' 「'+e.title+'」('+(PAT_KO[e.pattern]||e.pattern)+') — '+d+'.';
+  if(tm) s+=' 드러나는 곳: '+tm+'.';
+  clue=String(clue||'').replace(/\s+/g,' ').trim();
+  if(clue) s+=' 단서: '+clue;
+  return s;
+}
+function roleOf(pattern){ return ROLE[pattern]||'화자'; }
+// 컷 계획 골격(글자 없이): comic.html arrangeGenerated의 순서 — 도입 → 준비 컷 → (침묵·박자면 사이 컷) → 드러나는 컷 [→ 중간 컷이면 마무리]. 장면 끝·다음 장면이면 드러나는 컷이 맨 뒤(다음 장면은 newScene)
+function panelPlan(entry, tm){
+  var e=typeof entry==='object'?entry:byId(entry); if(!e) return [];
+  var L=DLGFX_LABELS[e.pattern]||['준비 컷','드러나는 컷'], p=e.pattern, role=roleOf(p);
+  var openRole=(p==='clue'||p==='draft')?'손·소품':(p==='time'?'공간':'화자');
+  var out=[{label:'도입',role:'공간',key:'intro'},{label:L[0],role:openRole,key:'open'}];
+  if(p==='silence'||p==='rhythm') out.push({label:'사이 컷',role:'반응',key:'pause'});
+  var pay={label:L[1],role:role,key:'payoff'};
+  if(tm==='다음 장면') pay.newScene=true;
+  out.push(pay);
+  if(tm==='중간 컷') out.push({label:'마무리',role:'반응',key:'after'});
+  return out;
+}
+function groups(){ var m={},o=[]; TECH.forEach(function(t){ if(!m[t.group]){ m[t.group]={name:t.group,count:0}; o.push(m[t.group]); } m[t.group].count++; }); return o; }
+function goals(){ return GOALS.map(function(g){ return {key:g.key,label:g.label,reason:g.reason,priority:g.priority.slice(),count:TECH.filter(function(t){ return t.goal===g.key; }).length}; }); }
+
+// ── 화면: 「콘티 연출 색인」 페이지(#ctfx)의 「대사 연출 기법」 탭 ──
+var sec=document.getElementById('ctfx'), cr=document.getElementById('ctfx-root'), root=null, tabs=null, st={q:'',grp:'',goal:'',on:false,built:false};
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function matches(){
+  var q=st.q.trim().toLowerCase(), terms=q?q.split(/\s+/):[];
+  return TECH.filter(function(t){
+    if(st.grp&&t.group!==st.grp) return false; if(st.goal&&t.goal!==st.goal) return false;
+    for(var i=0;i<terms.length;i++){ var w=terms[i];
+      if(/^#?\d+$/.test(w)){ if(t.id!==Number(w.replace('#',''))) return false; continue; }
+      var hay=(t.title+' '+t.example+' '+t.direction+' '+t.group+' '+DLGFX_PROFILES[t.goal][0]+' '+t.goal+' '+(PAT_KO[t.pattern]||'')).toLowerCase();
+      if(hay.indexOf(w)<0) return false; }
+    return true; });
+}
+function cardHtml(t){
+  return '<article class="dx-card" data-id="'+t.id+'"><h4><span class="dx-n">#'+t.id+'</span> '+esc(t.title)+'</h4>'+
+    '<div class="cf-tags"><span class="cf-tag">'+esc(t.group)+'</span><span class="cf-tag">'+esc(DLGFX_PROFILES[t.goal][0])+'</span><span class="cf-tag m">'+esc(PAT_KO[t.pattern]||t.pattern)+'</span></div>'+
+    '<p class="dx-ex">'+esc(t.example)+'</p>'+
+    '<p class="dx-dir"><b>연출 방법</b> '+esc(t.direction)+'</p>'+
+    '<div class="cf-act"><button type="button" class="chip" data-dxcopy="'+t.id+'">요청문 한 줄 복사</button><span class="cf-msg"></span></div></article>';
+}
+function paint(){
+  if(!root||!st.built) return; var m=matches(), box=root.querySelector('.dx-list');
+  root.querySelector('.dx-count').textContent=m.length+'개 / 300개';
+  box.innerHTML=m.length?m.map(cardHtml).join(''):'<p class="small">맞는 기법이 없다. 검색어를 줄이거나 갈래·목표를 「전체」로 돌려 보자.</p>';
+}
+function build(){
+  if(st.built||!root) return; st.built=true;
+  var gs=groups(), go=goals();
+  root.innerHTML='<p class="small dx-intro">대사와 컷 순서로 읽는 맛을 만드는 기법 300개. 카드의 「요청문 한 줄 복사」는 AI에 붙여 넣는 한 줄이다.</p>'+
+    '<div class="filterbar cf-bar"><input type="search" class="cf-q dx-q" placeholder="이름·예시·번호 검색 (예: 침묵, 13)" aria-label="대사 연출 기법 검색"></div>'+
+    '<div class="filterbar cf-bar"><label class="cf-lab">갈래 <select class="dx-g" aria-label="갈래"><option value="">전체 ('+gs.length+')</option>'+gs.map(function(g){ return '<option value="'+esc(g.name)+'">'+esc(g.name)+' ('+g.count+')</option>'; }).join('')+'</select></label>'+
+    '<label class="cf-lab">목표 <select class="dx-t" aria-label="목표"><option value="">전체 ('+go.length+')</option>'+go.map(function(g){ return '<option value="'+esc(g.key)+'">'+esc(g.label)+' ('+g.count+')</option>'; }).join('')+'</select></label></div>'+
+    '<p class="small dx-count" role="status"></p><div class="dx-list"></div>';
+  root.querySelector('.dx-q').addEventListener('input',function(){ st.q=this.value; paint(); });
+  root.querySelector('.dx-g').addEventListener('change',function(){ st.grp=this.value; paint(); });
+  root.querySelector('.dx-t').addEventListener('change',function(){ st.goal=this.value; paint(); });
+  root.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-dxcopy]'); if(!b) return;
+    var t=byId(b.getAttribute('data-dxcopy')), line=promptLine(t,timing(t,'auto',t.goal),''), msg=b.parentNode.querySelector('.cf-msg');
+    function ok(){ if(msg) msg.textContent='복사했다'; } function no(){ if(msg) msg.textContent='복사하지 못했다 — 길게 눌러 직접 복사해 주세요'; try{ window.prompt('복사해 주세요',line); }catch(x){} }
+    try{ navigator.clipboard.writeText(line).then(ok,no); }catch(x){ no(); } });
+  paint();
+}
+function setTab(on){
+  if(!tabs) return; st.on=!!on; cr.hidden=st.on; root.hidden=!st.on;
+  [].slice.call(tabs.querySelectorAll('[data-dxtab]')).forEach(function(b){ var a=(b.getAttribute('data-dxtab')==='dlg')===st.on; b.classList.toggle('on',a); b.setAttribute('aria-pressed',String(a)); });
+  if(st.on) build();
+}
+function show(id){
+  if((location.hash||'')!=='#ctfx') location.hash='#ctfx';
+  setTab(true); if(!id) return true; var t=byId(id); if(!t) return false;
+  st.q=''; st.grp=''; st.goal=''; var q=root.querySelector('.dx-q'); if(q) q.value=''; var g=root.querySelector('.dx-g'); if(g) g.value=''; var tt=root.querySelector('.dx-t'); if(tt) tt.value=''; paint();
+  var cd=root.querySelector('.dx-card[data-id="'+t.id+'"]'); if(!cd) return false; cd.classList.add('cf-hit');
+  setTimeout(function(){ try{ cd.scrollIntoView({block:'center',behavior:'smooth'}); }catch(x){ try{ cd.scrollIntoView(); }catch(y){} } },90);
+  setTimeout(function(){ cd.classList.remove('cf-hit'); },2600); return true;
+}
+if(sec&&cr){
+  tabs=document.createElement('div'); tabs.className='filterbar cf-bar dx-tabs'; tabs.innerHTML='<button type="button" class="chip on" data-dxtab="cut" aria-pressed="true">컷 연출 색인</button><button type="button" class="chip" data-dxtab="dlg" aria-pressed="false">대사 연출 기법 (300)</button>';
+  root=document.createElement('div'); root.id='dlgfx-root'; root.hidden=true;
+  cr.parentNode.insertBefore(tabs,cr); cr.parentNode.insertBefore(root,cr.nextSibling);
+  tabs.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-dxtab]'); if(b) setTab(b.getAttribute('data-dxtab')==='dlg'); });
+}
+window.__dlgfx={list:function(){ return TECH.map(plain); }, get:function(id){ var t=byId(id); return t?plain(t):null; }, groups:groups, goals:goals,
+  recommend:recommend, timing:timing, promptLine:promptLine, panelPlan:panelPlan, roleOf:roleOf, patternName:function(p){ return PAT_KO[p]||p; }, show:show};
+})();
+// [[/MOD:dlgfx]]
+
 // [[MOD:gram3d]] 만화 연출 문법 — 같은 장면을 3D로 찍어 샷·앵글·반응 컷을 보여 주고, 직접 돌려 보게 한다(콘티 그림 창구 __ctCutData·__ctPortrait)
 (function(){
 var root=document.getElementById('gram3d'); if(!root) return;
@@ -30461,16 +30758,16 @@ function scLockHTML(e){ var B=scSplit(e&&e.script); if(!B.length) return ''; var
   return '<h4>장면 고정 <span class="small">'+(lk.length?'🔒 '+lk.length+'개 고정 — 새로 쓰기·고쳐 쓰기에서 안 바뀌어요':'마음에 드는 장면을 고정하면 새로 쓰기·고쳐 쓰기에서 안 바뀌어요')+'</span></h4><div class="sq-scenes">'+B.map(function(b,i){ var on=lk.indexOf(i)>-1;
     return '<div class="sq-card sq-scrow'+(on?' on':'')+'"><button type="button" class="chip'+(on?' on':'')+'" data-sclock="'+i+'" aria-pressed="'+on+'">'+(on?'🔒 고정됨':'🔓 고정')+'</button><details><summary class="small"><b>'+(i+1)+'.</b> '+E(scTitle(b))+'</summary><p class="small" style="white-space:pre-wrap">'+E(b)+'</p></details></div>'; }).join('')+'</div>'; }
 // 고정하지 않은 장면만 고치기(req가 있으면) 또는 새로 쓰기. 줄거리·캐릭터를 같이 보낸다
-function scRewrite(e, req){ var B=scSplit(e.script), lk=scLocked(e), k=P.eps.indexOf(e);
+function scRewrite(e, req, only){ var B=scSplit(e.script), lk0=scLocked(e), lk=lk0, k=P.eps.indexOf(e); if(only!=null) lk=B.map(function(_,i){ return i; }).filter(function(i){ return i!==only; });
   var who=castNow();
   return ask(SYS, ctx(8)+'\n\n'+(k+1)+'화 줄거리:\n'+(e.syn||e.sum||'(없음)')+'\n\n등장인물(대사 앞 이름은 이 이름 그대로): '+(who||'(아직 없음)')+'\n\n아래는 이 화의 만화 대본이다. 장면 번호가 붙어 있다. 위 줄거리·캐릭터와 어긋나지 않게 쓴다. 🔒 장면은 작가가 확정한 것이라 절대 고치지 않고, 다른 장면은 🔒 장면과 앞뒤가 이어지게 한다. '+
-    (req?'요청과 관계있는 장면만 고치고, 고친 장면만 돌려준다. 장면을 하나 더 넣어야 하면 바로 앞 장면의 text 끝에 [장면] 줄부터 이어 쓴다.\n요청: '+req:'🔒가 아닌 장면을 모두 새로 쓴다(장면 번호마다 하나씩 돌려준다).')+' 형식 유지([장면] 장소 · 때 / 행동 줄 / 이름: 대사). 마크다운 기호 없이.\n\n'+
+    (req?'요청과 관계있는 장면만 고치고, 고친 장면만 돌려준다. 장면을 하나 더 넣어야 하면 바로 앞 장면의 text 끝에 [장면] 줄부터 이어 쓴다.\n요청: '+req:'🔒가 아닌 장면을 모두 새로 쓴다(장면 번호마다 하나씩 돌려준다).')+' 형식 유지([장면] 장소 · 때 / 행동 줄 / 이름: 대사). 마크다운 기호 없이.'+dxPrompt(e,B,lk)+'\n\n'+
     B.map(function(b,i){ return '=== '+(i+1)+(lk.indexOf(i)>-1?' 🔒':'')+' ===\n'+b; }).join('\n\n')+'\n\nJSON만: {"changed":[{"no":장면번호,"text":"고친 장면 전체"}]}', 6000)
   .then(function(o){ var n=0, N=B.slice(); (o.changed||[]).forEach(function(c){ var i=(+c.no||0)-1; if(i<0||i>=B.length||lk.indexOf(i)>-1||!c.text||!String(c.text).trim()) return; N[i]=String(c.text).replace(/^\s*===.*===[ \t]*\n/,'').replace(/\s+$/,''); n++; });
     if(!n) throw new Error('고친 장면이 없어요. 요청을 조금 더 구체적으로 적어 주세요.');
     // 고친 글 안에 장면이 더 생겼으면 뒤의 고정 번호를 그만큼 민다
     var pos=0, map=N.map(function(t){ var p=pos; pos+=scSplit(t).length||1; return p; });
-    e.script=N.join('\n\n'); e.lock=lk.map(function(i){ return map[i]; }); return n; }); }
+    var oldTx=e.script; e.script=N.join('\n\n'); e.lock=lk0.map(function(i){ return map[i]; }); try{ dxRekey(e, oldTx, e.script, map); }catch(er){} return n; }); }
 var SPK_SKIP=/^(나레이션|내레이션|해설|효과음|SFX|자막|모두|일동|다같이|전원|목소리|소리|방송|TV|라디오)$/i;
 function spkUnknown(e){ if(!e||!e.script) return []; var have=P.cast.concat(P.extras||[]).map(function(c){ return c.name; }).filter(Boolean), out=[];
   e.script.split('\n').forEach(function(l){ var m=l.match(/^\s*([^\[\s:：(（][^:：]{0,14}?)\s*[:：]/); if(!m) return; var nm=m[1].replace(/[（(].*$/,'').trim(); if(!nm || SPK_SKIP.test(nm) || have.indexOf(nm)>-1 || out.some(function(x){ return x.n===nm; })) return;
@@ -30610,7 +30907,7 @@ syn:function(){ var e=ep(), first=!(P.eps[0]&&P.eps[0].syn), no=first?1:P.eps.le
       '<button type="button" class="chip ct-go" data-cand="'+i+'"'+(BUSY?' disabled':'')+'>'+(BUSY==='pick'+i?'⏳ 줄거리 쓰는 중…':'이걸로 줄거리 만들기')+'</button></div>'; }).join('')+'</div>':''); },
 script:function(){ var e=ep();
   return epSel()+(e?'<div class="filterbar">'+aiBtn('script', !e.script?'대사 글 쓰기':scLocked(e).length?'고정 빼고 새로 쓰기':'대사 글 전체 새로 쓰기')+'</div><p class="small">형식: [장면] 장소 · 때 / 행동 줄 / 이름: 대사 / (속마음) / 나레이션: …</p><textarea class="sq-ta" data-ep="'+P.cur+'" data-k="script" rows="16">'+E(e.script||'')+'</textarea>'+
-    versHTML()+'<div class="sq-lockbox">'+scLockHTML(e)+'</div>'+spkHTML(e)+'<div class="filterbar"><input class="sq-in" data-f="fix" value="'+E(P.fix||'')+'" placeholder="AI에게 고쳐 달라고 할 것 (예: 2장면 대사를 더 짧게)">'+aiBtn('fix','고쳐 쓰기')+'</div>':''); },
+    versHTML()+'<div class="sq-lockbox">'+scLockHTML(e)+'</div><div class="sq-techbox">'+dxHTML(e)+'</div>'+spkHTML(e)+'<div class="filterbar"><input class="sq-in" data-f="fix" value="'+E(P.fix||'')+'" placeholder="AI에게 고쳐 달라고 할 것 (예: 2장면 대사를 더 짧게)">'+aiBtn('fix','고쳐 쓰기')+'</div>':''); },
 scene:function(){ var e=ep();
   return epSel()+(e?'<div class="filterbar">'+aiBtn('scenes','장면 나누기')+((e.scenes||[]).length?'<button type="button" class="chip ct-go" data-bgall="1">🖼 체크한 장소 '+bgPlaces(e).length+'곳 파노라마 한 번에 요청</button><button type="button" class="chip" data-bgsel="all">전체 체크</button><button type="button" class="chip" data-bgsel="none">전체 해제</button><label class="chip sv-up">📥 받은 그림 한 번에 넣기<input type="file" accept="image/*" multiple hidden data-bgmulti="1"></label><button type="button" class="chip" data-bgsel="new">그림 없는 것만</button>':'')+'</div>'+((e.scenes||[]).length?'<p class="small">그림을 받으면 「받은 그림 한 번에 넣기」: 체크한 장소 수만큼 여러 장을 고르면 이름순으로 차례대로, 한 장(파노라마를 세로로 쌓은 것)이면 위에서부터 장소 수만큼 잘라 넣어요.</p><p class="small">배경은 3:1 파노라마로 그려요. 장면 앞 체크 상자로 이번에 같이 그릴 것만 고르면(같은 장소는 한 번만, 5~6곳씩 권장) 요청문 하나로 복사돼요. 그림이 이미 있는 장면은 처음에 체크가 빠져 있어요. 콘티에서 컷마다 다른 부분을 잘라 써요.</p><div class="sq-cards">'+e.scenes.map(function(s,i){ var art=s.art&&window.__ppArt?window.__ppArt.get(s.art):'';
     return '<div class="sq-card"><div class="filterbar"><label class="small"><input type="checkbox" data-bgck="'+i+'"'+(bgOn(s)?' checked':'')+'></label><b>'+(i+1)+'.</b><input class="sq-in" data-sc="'+i+'" data-k="place" value="'+E(s.place)+'" placeholder="장소"> <input class="sq-in" data-sc="'+i+'" data-k="time" value="'+E(s.time||'')+'" placeholder="때" style="width:6em"></div>'+
@@ -30654,7 +30951,7 @@ root.addEventListener('change', function(e){ var t=e.target, d=t.dataset;
   if(t.classList.contains('sq-open')){ var L=list(); if(t.value && L[t.value]){ save(true); P=Object.assign(blank(), sqV2(L[t.value])); save(true); render(); } return; }
   if(d.a==='cur'){ P.cur=+t.value; save(); render(); return; }
   if(d.k==='script' && d.ep!=null){ save(true); snap('직접 고침'); var vb=root.querySelector('.sq-vers'), op=vb&&vb.open, tmp=document.createElement('div'); tmp.innerHTML=versHTML(); if(vb){ vb.replaceWith(tmp.querySelector('.sq-vers')); if(op) root.querySelector('.sq-vers').open=true; } }
-  if(d.k==='script' && d.ep!=null){ var box=root.querySelector('.sq-lockbox'); if(box) box.innerHTML=scLockHTML(P.eps[+d.ep]); return; }
+  if(d.k==='script' && d.ep!=null){ var box=root.querySelector('.sq-lockbox'); if(box) box.innerHTML=scLockHTML(P.eps[+d.ep]); dxRefresh(); return; }
   if(d.c!=null && d.k==='role'){ P.cast[+d.c].role=t.value; save(); return; }
   if(d.fold!=null){ if(t.value==='extra'){ toExtra(+d.fold); } else if(P.cast[+d.fold]) P.cast[+d.fold].later=(t.value==='later'); save(); var note=root.querySelector('.sq-msg'), tx=note?note.textContent:''; render(); msg(tx); return; }
   if(d.pick!=null){ var x=P.found.items[+d.pick]; P.picks=P.picks.filter(function(p){ return !(p.n===x.n&&p.t===x.t); }); if(t.checked) P.picks.push({t:x.t, n:x.n, d:x.d, why:x.why}); save(); render(); return; }
@@ -30846,7 +31143,8 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
       if(l6){ if(l6>=n6){ msg('모든 장면이 고정돼 있어요. 새로 쓸 장면의 🔒를 풀어 주세요.'); return; }
         return run(a, function(){ return scRewrite(e6,'').then(function(n){ msg(n+'개 장면을 새로 썼어요. 고정한 장면은 그대로예요.'); }); }); }
       if(b.dataset.arm!=='1'){ b.dataset.arm='1'; b.textContent='전체가 바뀌어요 — 한 번 더'; return; } }
-    return run(a, function(){ return ask(SYS, ctx(8)+'\n\n'+(P.cur+1)+'화 줄거리:\n'+e6.syn+'\n\n등장인물(대사 앞 이름은 반드시 이 이름 그대로): '+(castNow()||'(아직 없음)')+'\n이 화에 꼭 필요한 새 인물만 새 이름을 붙여 쓴다(「남자1」「행인」처럼 이름 없이 두지 않는다).\n\n이 화를 만화 대본으로 쓴다. 형식(지켜서):\n[장면] 장소 · 때\n행동이나 화면 묘사 한 줄\n이름: 대사\n이름: (속마음)\n나레이션: …\n장면 4~8개, 대사는 짧게(말풍선 하나에 20자 안팎). 마크다운 기호 없이 본문만.', 4000, true).then(function(t){ e6.script=t; e6.lock=[]; }); }); }
+    var pk6=dxPicked(e6), px6=dxPromptAll(e6);
+    return run(a, function(){ return ask(SYS, ctx(8)+'\n\n'+(P.cur+1)+'화 줄거리:\n'+e6.syn+'\n\n등장인물(대사 앞 이름은 반드시 이 이름 그대로): '+(castNow()||'(아직 없음)')+'\n이 화에 꼭 필요한 새 인물만 새 이름을 붙여 쓴다(「남자1」「행인」처럼 이름 없이 두지 않는다).'+px6+'\n\n이 화를 만화 대본으로 쓴다. 형식(지켜서):\n[장면] 장소 · 때\n행동이나 화면 묘사 한 줄\n이름: 대사\n이름: (속마음)\n나레이션: …\n장면 4~8개, 대사는 짧게(말풍선 하나에 20자 안팎). 마크다운 기호 없이 본문만.', 4000, true).then(function(t){ e6.script=t; e6.lock=[]; try{ dxAdopt(e6, pk6); }catch(er){} }); }); }
   if(a==='fix'){ var e7=ep(); if(!e7.script||!P.fix){ msg('고칠 글과 요청을 적어 주세요.'); return; }
     if(scLocked(e7).length>=scSplit(e7.script).length){ msg('모든 장면이 고정돼 있어요. 고칠 장면의 🔒를 풀어 주세요.'); return; }
     return run(a, function(){ return scRewrite(e7, P.fix).then(function(n){ P.fix=''; msg(n+'개 장면을 고쳤어요. 나머지는 그대로예요.'); }); }); }
@@ -30858,10 +31156,60 @@ root.addEventListener('click', function(e){ var b=e.target.closest('button'); if
     var story=e9.script+(sc9.length?'\n\n[장소]\n'+sc9.map(function(s,i){ return (i+1)+'. '+s.place+(s.time?' · '+s.time:'')+(s.what?' — '+s.what:''); }).join('\n'):'');
     location.hash='#conti';
     setTimeout(function(){ if(!window.__ctFromSeq){ msg('콘티 구성기를 열지 못했어요.'); return; }
-      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[], faces:x.faces||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:sc9.map(function(s){ return {place:s.place, time:s.time, what:s.what, who:(s.who||[]).join(', '), lines:s.lines||[], art:s.art||''}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
+      var id=window.__ctFromSeq({props:(P.extras||[]).filter(function(x){ return x.name; }).map(function(x){ return {kind:'엑스트라', name:x.name, look:x.look||'', arts:x.arts||[], faces:x.faces||[]}; }), name:(P.name||'만화')+' '+(P.cur+1)+'화', story:story, total:total, scenes:sc9.map(function(s,i9){ var tc9=null; try{ tc9=dxForConti(e9, s, i9, sc9.length); }catch(er){} return {place:s.place, time:s.time, what:s.what, who:(s.who||[]).join(', '), lines:s.lines||[], art:s.art||'', tech:tc9||undefined}; }), fun:{logline:P.line.logline||'', goal:P.fun.goal||'', need:P.fun.need||'', obstacle:P.fun.obstacle||'', stakes:P.fun.stakes||'', fun:(P.fun.ids||[]).slice()}, chars:chars.map(function(c){ return {name:c.name, role:c.role, note:ap(c), sheet:{gender:c.gender, age:c.age, build:c.build, pers:c.pers, want:c.goal, fear:c.lack, look:ap(c), rel:c.rel}, sheetArt:c.art||''}; })});
       if(id && !/^error|^busy/.test(id)){ e9.sid=id; save(true); } else msg(String(id||'콘티로 넘기지 못했어요.').replace(/^error:|^busy:/,'')); }, 600); return; }
   if(a==='openconti'){ var e10=ep(); location.hash='#conti'; setTimeout(function(){ if(window.__ctStore && e10.sid) window.__ctStore.open(typeof e10.sid==='object'?e10.sid.id:e10.sid); }, 600); return; }
 });
+// [[MOD:seqtech]] 대사 연출 기법 붙이기 (2026-12-05) — 9단계 장면마다 기법 고르기. 저장: 화 객체 e.tech={장면 머리글: {id,timing,clue}}(머리글 첫 줄 글자로 짝, 같은 머리글이면 #2…), 대본 쓰기 전 미리 고른 것 e.techPre={문장번호: {…}}
+function dxOK(){ return !!(window.__dlgfx && window.__dlgfx.recommend); }
+function dxKeys(text){ var seen={}; return scSplit(text).map(function(b){ var k=String(b.split('\n').filter(function(l){ return l.trim(); })[0]||'').trim().slice(0,60); seen[k]=(seen[k]||0)+1; return seen[k]>1?k+'#'+seen[k]:k; }); }
+function dxEntry(e, i){ var ks=dxKeys(e.script); return (e.tech||{})[ks[i]]||null; }
+function dxSents(e){ return String(e.syn||'').split(/(?<=[.!?。…])\s+|\n+/).map(function(s){ return s.trim(); }).filter(function(s){ return s.length>=4; }).slice(0,14); }
+var DXT=[['auto','기법에 맞춰'],['중간 컷','중간 컷'],['장면 끝','장면 끝'],['다음 장면','다음 장면']];
+function dxRow(kind, i, text, cur, locked, e){ var rec=[]; try{ rec=window.__dlgfx.recommend(text, {goalText:String(e.syn||'').slice(0,300), clue:(cur&&cur.clue)||'', timing:(cur&&cur.timing)||'auto'}, 6)||[]; }catch(er){}
+  var id=cur&&cur.id, ids=rec.map(function(r){ return r.id; }), tag=kind+'|'+i;
+  if(id && id!=='none' && ids.indexOf(id)<0){ var g=window.__dlgfx.get(id); if(g) rec.push(g); }
+  var opt=function(v,t,sel){ return '<option value="'+v+'"'+(sel?' selected':'')+'>'+E(t)+'</option>'; };
+  var h='<div class="sq-dx"><label class="small">연출 기법 <select class="sq-in" data-dxsel="'+tag+'" aria-label="연출 기법">'+opt('','자동 추천 (정하지 않음)',!id)+rec.map(function(r){ return opt(r.id,'#'+r.id+' '+r.title+(r.pattern?' · '+window.__dlgfx.patternName(r.pattern):''), String(id)===String(r.id)); }).join('')+opt('none','없음',id==='none')+'</select></label> '+
+    '<label class="small">번호로 <input class="sq-in" type="number" min="1" max="300" data-dxnum="'+tag+'" style="width:4.5em" placeholder="1~300"></label>';
+  if(id && id!=='none'){ var g2=window.__dlgfx.get(id); h+='<p class="small sq-dxd">'+(g2?E(String(g2.direction||'').slice(0,110)):'')+'</p>'+
+    '<div class="filterbar"><label class="small">알아차릴 시점 <select class="sq-in" data-dxtim="'+tag+'">'+DXT.map(function(t){ return opt(t[0],t[1],(cur.timing||'auto')===t[0]); }).join('')+'</select></label>'+
+    '<input class="sq-in" data-dxclue="'+tag+'" value="'+E(cur.clue||'')+'" placeholder="나중에 보여 줄 단서 (선택)" style="flex:1;min-width:10em">'+(kind==='s'&&!locked?'<button type="button" class="chip" data-dxre="'+i+'"'+(BUSY?' disabled':'')+'>이 기법으로 다시 쓰기</button>':'')+'</div>'; }
+  return h+'</div>'; }
+function dxHTML(e){ if(!e||!dxOK()) return '';
+  if(e.script){ var B=scSplit(e.script); if(!B.length) return ''; var lk=scLocked(e), ks=dxKeys(e.script);
+    return '<h4>장면별 연출 기법 <span class="small">(고른 장면만 AI 요청에 들어가요 — 기법 이름이 글에 나오지 않고 대사·행동·침묵으로 풀려요)</span></h4><div class="sq-scenes">'+B.map(function(b,i){ return '<div class="sq-card"><b class="small">'+(i+1)+'. '+E(scTitle(b))+'</b>'+dxRow('s', i, b, (e.tech||{})[ks[i]], lk.indexOf(i)>-1, e)+'</div>'; }).join('')+'</div>'; }
+  var S=dxSents(e); if(!S.length) return '';
+  return '<details class="sq-dxpre"><summary class="small"><b>🎬 대사 글을 쓰기 전에 장면 기법 미리 고르기</b> (선택 — 줄거리 문장 기준, 「대사 글 쓰기」 요청에 순서대로 들어가요)</summary><div class="sq-scenes">'+S.map(function(s,i){ return '<div class="sq-card"><span class="small"><b>'+(i+1)+'.</b> '+E(s.slice(0,80))+'</span>'+dxRow('p', i, s, (e.techPre||{})[i], false, e)+'</div>'; }).join('')+'</div></details>'; }
+function dxRefresh(){ var bx=root.querySelector('.sq-techbox'), e=ep(); if(bx&&e) bx.innerHTML=dxHTML(e); }
+function dxLine(en){ if(!en||!en.id||en.id==='none'||!dxOK()) return ''; var tm=en.timing&&en.timing!=='auto'?en.timing:window.__dlgfx.timing(en.id,'auto',''); return window.__dlgfx.promptLine(en.id, tm, en.clue||''); }
+var DXRULE='연출 기법은 이름이나 번호를 글에 쓰지 말고 대사·행동·침묵 줄로만 구현한다. 대본 형식은 그대로.';
+// 장면 다시 쓰기·고치기 요청에 붙일 글: 기법이 정해진 (고정 아닌) 장면만
+function dxPrompt(e, B, lk){ if(!e||!e.tech||!dxOK()) return ''; var ks=dxKeys(e.script), L=[];
+  B.forEach(function(b,i){ if(lk.indexOf(i)>-1) return; var l=dxLine(e.tech[ks[i]]); if(l) L.push('장면 '+(i+1)+': '+l); }); return L.length?'\n\n[장면별 연출 기법]\n'+L.join('\n')+'\n'+DXRULE:''; }
+// 전체 새로 쓰기 요청: 지금 대본의 기법(장면 번호순) 또는 미리 고른 것(줄거리 문장 번호순)
+function dxPicked(e){ var o=[]; if(!e||!dxOK()) return o; if(e.script){ var ks=dxKeys(e.script); ks.forEach(function(k,i){ if(e.tech&&e.tech[k]) o.push({i:i, en:e.tech[k]}); }); } else Object.keys(e.techPre||{}).forEach(function(i){ o.push({i:+i, en:e.techPre[i]}); }); return o.filter(function(x){ return x.en&&x.en.id&&x.en.id!=='none'; }).sort(function(a,b){ return a.i-b.i; }); }
+function dxPromptAll(e){ var L=dxPicked(e).map(function(x){ var l=dxLine(x.en); return l?(e.script?'장면 '+(x.i+1):'줄거리 '+(x.i+1)+'번째 문장 부분의 장면')+': '+l:''; }).filter(Boolean); return L.length?'\n\n[장면별 연출 기법 — 적힌 장면에만]\n'+L.join('\n')+'\n'+DXRULE:''; }
+// 전체를 새로 쓴 뒤: 고른 기법을 같은 순서의 새 장면 머리글에 붙인다
+function dxAdopt(e, picked){ e.tech={}; delete e.techPre; if(!picked.length) return; var ks=dxKeys(e.script); picked.forEach(function(x){ if(ks[x.i]!=null) e.tech[ks[x.i]]=x.en; }); }
+// 고쳐 쓰기로 머리글이 바뀌어도 기법이 같은 장면을 따라가게 (옛 대본 → 새 대본, map: 옛 장면 → 새 장면 번호)
+function dxRekey(e, oldText, newText, map){ if(!e.tech) return; var A=dxKeys(oldText), N=dxKeys(newText), t={}; A.forEach(function(k,i){ var v=e.tech[k]; if(v && N[map[i]]!=null) t[N[map[i]]]=v; }); Object.keys(e.tech).forEach(function(k){ if(A.indexOf(k)<0) t[k]=e.tech[k]; }); e.tech=t; }
+// 콘티로 넘길 때 장면(sc)의 기법 {id,timing,clue}
+function dxForConti(e, sc, i, n){ if(!e||!e.tech||!dxOK()) return null; var ks=dxKeys(e.script), k=null;
+  if(ks.length===n) k=ks[i]; else if(sc&&sc.place){ for(var j=0;j<ks.length;j++) if(ks[j].indexOf(sc.place)>-1){ k=ks[j]; break; } }
+  var en=k!=null&&e.tech[k]; if(!en||!en.id||en.id==='none') return null; return {id:en.id, timing:(en.timing&&en.timing!=='auto')?en.timing:window.__dlgfx.timing(en.id,'auto',''), clue:en.clue||''}; }
+function dxSet(tag, fn){ var p=String(tag).split('|'), e=ep(); if(!e) return; var st=p[0]==='s'?(e.tech=e.tech||{}):(e.techPre=e.techPre||{}), key=p[0]==='s'?dxKeys(e.script)[+p[1]]:+p[1]; if(key==null) return;
+  var cur=st[key]; if(!cur) cur={id:'', timing:'auto', clue:''}; var r=fn(cur); if(r===null || !cur.id){ delete st[key]; } else st[key]=cur; save(); return true; }
+root.addEventListener('change', function(ev){ var t=ev.target, d=t.dataset; if(!d) return;
+  if(d.dxsel!=null){ dxSet(d.dxsel, function(c){ if(t.value==='' || t.value==='none') return null; c.id=+t.value; }); dxRefresh(); return; }
+  if(d.dxnum!=null){ var n=+t.value; if(n>=1 && n<=300 && window.__dlgfx.get(n)){ dxSet(d.dxnum, function(c){ c.id=n; }); dxRefresh(); } else msg('1~300 사이의 기법 번호를 넣어 주세요.'); return; }
+  if(d.dxtim!=null){ dxSet(d.dxtim, function(c){ c.timing=t.value; }); return; } });
+root.addEventListener('input', function(ev){ var t=ev.target, d=t.dataset; if(d&&d.dxclue!=null) dxSet(d.dxclue, function(c){ c.clue=t.value.slice(0,120); }); });
+root.addEventListener('click', function(ev){ var b=ev.target.closest('button'); if(!b||!root.contains(b)||b.dataset.dxre==null) return; var e=ep(), i=+b.dataset.dxre; if(!e||!e.script||BUSY) return;
+  var en=dxEntry(e,i); if(!en||!en.id||en.id==='none'){ msg('먼저 이 장면의 연출 기법을 골라 주세요.'); return; }
+  if(scLocked(e).indexOf(i)>-1){ msg('고정된 장면은 다시 쓰지 않아요. 🔒를 풀어 주세요.'); return; }
+  run('fix', function(){ return scRewrite(e, '장면 '+(i+1)+'만 아래 [장면별 연출 기법]에 맞게 다시 쓴다(줄거리와 앞뒤 장면의 흐름·사실은 그대로).', i).then(function(n){ msg('장면 '+(i+1)+'을(를) 고른 기법으로 다시 썼어요.'); }); }); });
+// [[/MOD:seqtech]]
 window.PAGE_ON=window.PAGE_ON||{}; var pon=PAGE_ON.seqwork; PAGE_ON.seqwork=function(){ if(pon) try{ pon(); }catch(e){} var L=J(localStorage.getItem(KEY)||'null', null); if(L&&L.id&&L.at>(P.at||0)) P=Object.assign(blank(), sqV2(L)); render(); };
 render();
 })();
