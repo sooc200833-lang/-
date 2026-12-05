@@ -14620,7 +14620,7 @@ function stgMoves(c, cast){
   })).some(function(pose){ return D3_TRAVEL.test(pose)||!!D3_CONTACT[pose]; });
 }
 function stgData(c, wl){ var x=stgScene(c.n); if(!x || /^(insert|pov|empty)$/.test(c.k||'')) return null; var G=stgGet(x); if(G.off || !G.names.length || (c.trGroup&&!wl.length)) return null;
-  var all=G.names.map(function(nm){ var w=null; wl.forEach(function(q){ if(q.name===nm) w=q; }); if(!w){ var ch=charOf(nm), ww=wpOf(c,nm,-1); w={name:nm, look:(ch&&ch.look)||{}}; if(ww) ['pose','emo','prop','pa'].forEach(function(q){ if(ww[q]) w[q]=ww[q]; }); }
+  var all=G.names.map(function(nm){ var w=null; wl.forEach(function(q){ if(q.name===nm) w=q; }); if(!w){ var ch=charOf(nm), ww=wpOf(c,nm,-1); w={name:nm, look:(ch&&ch.look)||{}}; if(ww) ['pose','emo','prop','pa'].forEach(function(q){ if(ww[q]) w[q]=ww[q]; }); try{ hpOff(c,nm,w); }catch(e){} }
     var p=G.pos[nm], up=((B.stg||{})[x.a]||{}).pos; return Object.assign({}, w, {sx:p.x, sz:p.z, syaw:p.yaw, su:(up&&up[nm])||w.x!=null?1:0}); });   // su = 사용자가 정한 자리
   var foc=wl.map(function(q){ return q.name; }).filter(function(nm){ return G.names.indexOf(nm)>=0; }), ots=null;
   var offset=c.n-x.a, candidates=0, lastOts=-Infinity, action=stgMoves(c,wl);
@@ -14676,6 +14676,50 @@ function stgUI(el, n, done){ var x=stgScene(n); if(!el) return; if(!x){ el.hidde
     if(k==='l'||k==='r'){ p.yaw=((p.yaw||0)+(k==='l'?30:-30)+540)%360-180; setPos(sel, p); return; }
     if(k==='face'){ var cx=0, cz=0, m=0; G.names.forEach(function(nm){ if(nm===sel) return; cx+=G.pos[nm].x; cz+=G.pos[nm].z; m++; }); if(!m){ cx=0; cz=3; m=1; } cx/=m; cz/=m; p.yaw=Math.round(Math.atan2(cx-p.x, cz-p.z)/D3_DEG); setPos(sel, p); } });
   paint(); }
+// [[MOD:holdpose]] 이어지는 자세를 장면 동안 인물별로 이어 간다 (2026-12-05): 앉기·기대기·무릎 꿇기를 장면 시작 컷부터 순서대로 읽어 기억하고,
+// 인서트·빈 컷·그 사람이 안 나오는 컷을 지나도 지우지 않는다. 화면 글에 일어남·걸어감·나감이 나오면 지운다. 저장하지 않고 렌더 때 계산(장면 단위 캐시, 판이 바뀌면 키가 달라져 새로 계산).
+var HP_LEAVE=/일어[나선섰났]|일어서|자리에서 (벗어|일어)|걸어(?!\s?있)|걸음을|나간다|나갔|나선다|나섰|떠난다|떠나|떠났|달려|뛰어(?!\s?오른)|돌아선|퇴장|서 있|서서|선다|섰다/g;
+var HP_SIT=/앉|걸터|쪼그/g, HP_LEAN=/기대[어고]|기댄|기대 선/g, HP_KNEEL=/무릎을? 꿇/g, HP_CACHE={};
+function hpIsHold(p){ return !!p && (C3_HOLD.test(p) || (typeof UP_HOLD==='object' && UP_HOLD && !!UP_HOLD[p])); }
+function hpLast(rx, s){ var m, at=-1; rx.lastIndex=0; while((m=rx.exec(s))) at=m.index; return at; }
+function hpTextEvent(seg){   // 글 조각 안에서 마지막으로 일어난 일: {clear:1} | {pose} | null
+  var lv=hpLast(HP_LEAVE,seg), sit=hpLast(HP_SIT,seg), ln=hpLast(HP_LEAN,seg), kn=hpLast(HP_KNEEL,seg), best=Math.max(sit,ln,kn);
+  if(lv<0 && best<0) return null; if(lv>best) return {clear:1};
+  return {pose:best===kn?'무릎 꿇기':best===ln?'기대기':'앉기'}; }
+function hpSceneStates(x){   // 장면의 컷마다 「그 컷이 끝났을 때」 인물별 자세. 인서트·빈 컷은 그대로 지나간다
+  var cuts=B.cuts.slice(x.a-1, x.b), names=stgNames(x), sig=x.a+'-'+x.b+'|'+cuts.map(function(c){ var w=[]; try{ w=whoOf(c); }catch(e){} return [c.n,c.k,c.scr,c.trGroup||'',w.map(function(q){ return q.name+':'+(q.pose||''); }).join(','),JSON.stringify(c.wp||'')].join('~'); }).join('^');
+  var hit=HP_CACHE[x.a]; if(hit && hit.sig===sig) return hit.arr;
+  var st={}, arr={}, from=x.a+trBundleAt(x.a);
+  cuts.forEach(function(c){
+    if(c.n<from || c.trGroup){ arr[c.n]=Object.assign({},st); return; }
+    var scr=String(c.scr||''), w=[]; try{ w=whoOf(c); }catch(e){}
+    names.forEach(function(nm){
+      var at=scr.indexOf(nm), seg='';
+      if(at>=0){ var end=at+nm.length+24, dot=scr.slice(at).search(/[.!?。\n]/); if(dot>=0) end=Math.min(end, at+dot+1);
+        names.forEach(function(o){ if(o!==nm){ var j=scr.indexOf(o, at+nm.length); if(j>=0) end=Math.min(end, j); } }); seg=scr.slice(at, end); }
+      else if(w.length===1 && w[0].name===nm && !names.some(function(o){ return o!==nm && scr.indexOf(o)>=0; })) seg=scr;   // 이름이 없고 이 컷에 이 사람만 있으면 글 전체
+      var ev=seg?hpTextEvent(seg):null; if(ev){ if(ev.clear) delete st[nm]; else st[nm]=ev.pose; }
+      var q=wpOf(c,nm,-1)||null, wi=-1; w.forEach(function(o,i){ if(o.name===nm) wi=i; }); if(!q && wi>=0) q=wpOf(c,nm,wi);
+      var p=q&&q.pose; if(p){ if(hpIsHold(p)) st[nm]=p; else if(D3_TRAVEL.test(p)) delete st[nm]; } });
+    arr[c.n]=Object.assign({},st); });
+  HP_CACHE[x.a]={sig:sig, arr:arr}; return arr; }
+function hpStateAt(c){ var x=stgScene(c.n); if(!x || !B.cuts[c.n-1]) return {}; var a=hpSceneStates(x); return a[c.n]||{}; }
+// 이 컷 인물의 자세 고르기: 직접 고른 자세·이어지는 자세 계열 AI 자세·움직임/닿는 자세가 우선. 비었거나 서 있는 일반 자세(AI·글 추정)면 지속 상태를 쓴다
+function hpPick(c, nm, cur, ai, textPose, st){
+  var hold=st[nm]; if(!hold || c.trGroup) return '';
+  if(cur){ if(!ai || hpIsHold(cur) || D3_TRAVEL.test(cur) || D3_CONTACT[cur]) return ''; }
+  else if(textPose && (D3_TRAVEL.test(textPose) || D3_CONTACT[textPose])) return '';
+  return hold; }
+function hpApply(c, wl){
+  if(!wl.length || !B || !B.cuts || B.cuts[c.n-1]!==c) return wl;
+  var st=hpStateAt(c); if(!Object.keys(st).length) return wl; var tp=autoPoses(c, wl, true);
+  return wl.map(function(a,i){ var q=wpOf(c,a.name,i)||{}, lp=a.look&&(a.look.pose3||a.look.pose), cur=a.pose||(lp&&(hpIsHold(lp)||D3_TRAVEL.test(lp)||D3_CONTACT[lp])?lp:''), ai=!!(a.pose && q.poseAi && q.pose===a.pose);
+    var p=hpPick(c, a.name, cur, ai, tp[i], st); return p?Object.assign({}, a, {pose:p}):a; }); }
+function hpOff(c, nm, w){   // 장면 공유 무대에서 화면에 안 잡히는 인물
+  if(!B || !B.cuts || B.cuts[c.n-1]!==c) return; var st=hpStateAt(c), q=wpOf(c,nm,-1)||{}, cur=w.pose||'';
+  var p=hpPick(c, nm, cur, !!(cur && q.poseAi && q.pose===cur), poseFromText(String(c.scr||'').indexOf(nm)>=0?String(c.scr).slice(String(c.scr).indexOf(nm), String(c.scr).indexOf(nm)+nm.length+16):''), st); if(p) w.pose=p; }
+window.__holdPose={at:function(n){ return B&&B.cuts&&B.cuts[n-1]?hpStateAt(B.cuts[n-1]):{}; }};
+// [[/MOD:holdpose]]
 // 컷마다 인물 자세·방향·자리 c.wp={이름:{pose,face,x}} (이름 없는 인물은 '#순번')
 function wpOf(c,n,i){ var W=c&&c.wp; if(!W || typeof W!=='object') return null; return (n && W[n]) || W['#'+i] || null; }
 function lookTags(lk){ return figTags(lk).map(function(x){ return '<span'+(x[1]?' class="un"':'')+'>'+cesc(x[0])+'</span>'; }).join(''); }
@@ -15865,7 +15909,7 @@ function c3AutoPick(c, used, k){
     if(e.cat==='frame' && !words) s-=3;
     s-=(used[e.id]||0)*6; s+=((c.n*7+i*13)%11)/10;      // 같은 구도가 되풀이되지 않게
     all.push({e:e, s:s}); if(s>bs){ bs=s; best=e; } });
-  if(k){ all.sort(function(p,q){ return q.s-p.s; }); return all.slice(0,k).map(function(x){ return x.e; }); }
+  if(k) return c3RolePick(all, c, text, hit, k);   // 2026-12-05 [[MOD:c3role]]
   return best;
 }
 function c3ApplyAutoShot(c, e){
@@ -15892,7 +15936,7 @@ function c3AutoRules(note){
   B.cuts.forEach(function(c){ if(c.s3) used[c.s3]=(used[c.s3]||0)+1; });
   B.cuts.forEach(function(c){
     if(c.s3lock||c.s3||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
-    var e=c3AutoPick(c, used); if(!e){ none++; return; }
+    var L8=c3AutoPick(c, used, 8), e=L8&&L8[0]; if(!e){ none++; return; }   // AI 경로와 같은 후보 1순위(MOD:c3role)
     used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); done++; });
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
   setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
@@ -15934,7 +15978,7 @@ function c3AutoApply(redo){
     return stat('넣을 컷이 없다 — '+(rs.join(' · ')||'컷이 없다')+'.'+(why.s3&&!redo?' 구도가 있는 컷을 바꾸려면 「🔁 구도 다시 고르기」를 누른다.':'')+(why.scr||why.who?' (화면 글과 인물이 있는 컷에만 넣는다)':'')); }
   window.__c3Busy=1; var btns=['ct-c3auto'].map(function(i){ return document.getElementById(i); }).filter(Boolean), btxt=btns.map(function(b){ return b.textContent; }), lastErr='';
   var bset=function(t){ btns.forEach(function(b){ b.disabled=true; b.textContent=t; }); }; bset('⏳ AI가 고르는 중… (0/'+T.length+'컷)');
-  var SYS3='당신은 웹툰 콘티 연출가다. 컷마다 후보 3D 구도 하나, 배경, 구도의 자리마다 설 인물, 인물마다의 자세와 표정을 주어진 목록 안에서 고른다. 화면 글·대사에 적힌 상황과 다르면 안 된다. 줄거리·장면(장소·분위기)·앞뒤 컷의 사건과 감정의 흐름, 컷에 나오는 인물을 모두 고려하고, 앞뒤 컷과 시선·거리의 흐름이 이어지게 하고, 가까운 컷에서 같은 구도를 되풀이하지 않는다. 글에 없는 무기·마법·소품이 든 구도는 고르지 않는다. JSON만 답한다.';
+  var SYS3='당신은 웹툰 콘티 연출가다. 컷 줄의 「역할」(공간·화자·반응·손·소품·여운·이동)에 맞는 구도를 우선 고른다. 컷마다 후보 3D 구도 하나, 배경, 구도의 자리마다 설 인물, 인물마다의 자세와 표정을 주어진 목록 안에서 고른다. 화면 글·대사에 적힌 상황과 다르면 안 된다. 줄거리·장면(장소·분위기)·앞뒤 컷의 사건과 감정의 흐름, 컷에 나오는 인물을 모두 고려하고, 앞뒤 컷과 시선·거리의 흐름이 이어지게 하고, 가까운 컷에서 같은 구도를 되풀이하지 않는다. 글에 없는 무기·마법·소품이 든 구도는 고르지 않는다. JSON만 답한다.';
   var finish=function(){ window.__c3Busy=0; btns.forEach(function(b,i){ b.disabled=false; b.textContent=btxt[i]; }); if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
     if(!done) return stat('넣을 컷이 없다.');
     setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
@@ -15944,13 +15988,13 @@ function c3AutoApply(redo){
     var part=T.slice(i,i+CH); stat('AI가 3D 구도를 고르는 중… ('+Math.min(i+CH,T.length)+'/'+T.length+'컷)'); bset('⏳ AI가 고르는 중… ('+i+'/'+T.length+'컷 끝남)');
     var txt=part.map(function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).map(function(name,i){ var w=wpOf(c,name,i); return name+(w&&w.pose?'('+w.pose+')':''); }).join(', ');
       var sc0=null; try{ sc0=scenesFor(c.n,c.n)[0]; }catch(er){} var pv=B.cuts[c.n-2], nx=B.cuts[c.n];
-      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):'')+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); }).join('\n');
+      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):'')+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); }).join('\n');
     var VOC='[배경 키]\nnone(없음), '+D3_SETS.map(function(x){ return x[0]+'('+x[1]+')'; }).join(', ')+'\n[표정 키]\n'+D3_EMO_KO.map(function(x){ return (x[0]||'""')+'('+x[1]+')'; }).join(', ')+'\n[자세 이름 — 이 안에서만]\n'+Object.keys(POSE3).filter(function(k){ return !/^모캡/.test(k); }).join(', ');
     var prevTxt=T.slice(Math.max(0,i-3),i).map(function(t){ return t.c.n+'번 → '+(t.c.s3||''); }).join(', ');
     return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 대화·일상 컷에서는 인물의 공간상 자리를 유지하고 카메라 거리·높이·방향과 자세로 변화를 준다. 어깨 너머는 관계를 보여 줄 때 가끔만 쓰고, 투숏·비스듬한 중간 숏·듣는 쪽 반응을 섞는다. 실제 이동이나 몸이 부딪히는 액션에서만 배치를 바꾼다. 작은 손짓이나 고개 움직임, 앉거나 기대는 자세는 상황에 맞게 이어 간다.\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
       var j=[]; if(aiIsErr(r)) lastErr=String(r).slice(0,70); else { try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){ lastErr='응답을 읽지 못했다'; } }
       var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
-      part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok) c3Stage(t.c, x); });
+      part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok) c3Stage(t.c, x); c3OtsFace(t.c); });
       return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
   run(0);
 }
@@ -15961,6 +16005,73 @@ document.addEventListener('click', function(e){
   if(!has){ c3AutoApply(true); return after(); }
   if(t.dataset.arm!=='1'){ t.dataset.arm='1'; t.dataset.txt=t.dataset.txt||t.textContent; t.textContent='구도가 있는 컷 '+has+'개도 새로 골라요(📌 고정한 컷은 그대로) — 한 번 더'; setTimeout(function(){ if(t.dataset.arm){ delete t.dataset.arm; t.textContent=t.dataset.txt; } }, 6000); return; }
   delete t.dataset.arm; t.textContent=t.dataset.txt||t.textContent; c3AutoApply(true); after(); });
+// [[MOD:c3role]] 컷 역할 → 3D 구도 후보 구성 (2026-12-05) — 컷마다 역할 하나(공간·화자·반응·손·소품·여운·이동)를 규칙으로 정하고, 후보 8개를 그 역할에 맞는 구도에서 「화면이 서로 다른 것」으로 고른다. AI 입력 컷 줄에 「역할」을 붙인다
+var C3R_QUIET=/말이 없|말없이|침묵|여운|아무 말|고요|말을 잇지|입을 다/, C3R_REACT=/바라본|바라보며|쳐다|듣는|듣고|듣다|놀란|놀라|굳은|굳어|굳는|반응|멍하|눈을 (크게|동그랗)/, C3R_HAND=/손(이|을|가|끝|으로|목|등)|컵|잔[ ,.을이]|휴대폰|전화기|편지|열쇠|소품/, C3R_MOVE=/걷|걸어|걸으|달리|달려|뛰어|다가|들어온|들어선|나선다|나간다|이동|돌아선다/;
+// 구도 이름·자세·설명에 있으면 화면 글에도 있어야 하는 사물·장소 (없으면 후보에서 감점)
+var C3R_THING=[[/계단/,/계단/],[/선물|꽃다발/,/선물|꽃/],[/벤치/,/벤치/],[/간식|과자/,/간식|과자/],[/우산/,/우산|비가|빗/],[/병실|병문안|병원/,/병실|병원|입원/],[/편의점/,/편의점/],[/옥상/,/옥상/],[/교실/,/교실|수업/],[/식탁|아침/,/식탁|아침|밥/],[/지도/,/지도/],[/카운터/,/카운터|계산/],[/침대|잠들|졸며/,/침대|잠들|잠을|잠이|졸/],[/휴대폰|전화/,/휴대폰|전화|폰|문자/],[/도시락/,/도시락/],[/책 |책을|독서/,/책|독서/],[/배달|택배/,/배달|택배/]];
+function c3Speaker(c){ var m=/^\s*([^:：\n]{1,12})[:：]/.exec(String(c&&c.line||'').split('\n').filter(function(s){ return s.trim(); })[0]||''); return m?m[1].trim():''; }
+function c3Role(c){
+  if(!c) return '';
+  var scr=String(c.scr||''), line=String(c.line||'').trim(), who=ctWho(c).filter(function(x){ return x&&x!=='?'; }), k=c.k||'', spk=c3Speaker(c), sc0=null;
+  try{ sc0=scenesFor(c.n,c.n)[0]; }catch(e){}
+  if(/^(ls|els)$/.test(k)) return '공간';
+  if(sc0 && sc0.a===c.n && !/^(cu|ecu|bs|insert)$/.test(k)) return '공간';
+  if(k==='insert') return '손·소품';
+  if(!line && C3R_QUIET.test(scr)) return '여운';
+  if(C3R_REACT.test(scr)) return '반응';
+  if(line) return '화자';
+  if(C3R_MOVE.test(scr)) return '이동';
+  if(C3R_HAND.test(scr)) return '손·소품';
+  var prev='', cuts=(typeof B==='object'&&B&&B.cuts)||[];
+  for(var i=c.n-2;i>=0&&i>=c.n-5;i--){ var s=cuts[i]&&c3Speaker(cuts[i]); if(s){ prev=s; break; } }
+  if(prev && who.length && who[0]!==prev) return '반응';
+  return '여운';
+}
+// 어깨 너머 구도에서 얼굴이 보이는 쪽을 역할에 맞춘다 — 화자 컷은 말하는 사람, 반응 컷은 듣는(반응하는) 사람. 인물 칸 순서(c.who)만 바꿔 A→B / B→A가 컷마다 뒤집히게 한다
+function c3OtsFace(c){
+  var I=c&&c.s3i; if(!I||I.src!=='ai'||!I.ots||I.ots.length<2) return; var role=c3Role(c); if(role!=='화자'&&role!=='반응') return;
+  var w=(c.who||[]).slice(), spk=c3Speaker(c), face='', cuts=(typeof B==='object'&&B&&B.cuts)||[], prev='';
+  if(w.length<2 || I.ots[1]>=w.length || I.ots[0]>=w.length) return;
+  if(spk && w.indexOf(spk)>=0) face=spk;
+  else if(role==='반응'){ for(var i=c.n-2;i>=0&&i>=c.n-5;i--){ var s=cuts[i]&&c3Speaker(cuts[i]); if(s){ prev=s; break; } } face=w.filter(function(x){ return x!==prev; })[0]||''; }
+  var j=w.indexOf(face), tg=I.ots[1]; if(!face||j<0||w[tg]===face) return;
+  var t=w[tg]; w[tg]=w[j]; w[j]=t; c.who=w;
+}
+function c3RoleBonus(e, role, n){
+  var C=e.cam||{}, nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')+' '+(e.desc||''), talk=e.cat==='talk'||e.cat2==='talk', ots=!!C.ots, foc=!!C.t, wide=c3Band(c3Shot(e))===2, r=0;
+  if(role==='공간'){ if(wide) r+=8; if(e.o.length) r+=3; if(talk) r+=3; if(ots) r-=6; }
+  else if(role==='화자'){ if(talk) r+=6; if(ots&&n>=2) r+=7; if(foc&&n>=2) r+=2; if(wide) r-=3; }
+  else if(role==='반응'){ if(talk) r+=6; if(ots&&n>=2) r+=7; if(foc&&n>=2) r+=5; if(/반응|듣|얼굴|놀라|굳/.test(nm)) r+=6; if(wide) r-=4; }
+  else if(role==='손·소품'){ if(e.p.some(function(p){ return p.pr; }) || /손|잔|컵|휴대폰|전화|소품/.test(nm)) r+=8; if(/^(chest|waist|knee)$/.test(C.s)) r+=2; if(ots) r-=3; }
+  else if(role==='여운'){ if(/여백|침묵|등|뒷모습|나란히|거리|혼자|멀|어긋|엇갈/.test(nm)) r+=7; if(talk) r+=3; if(C.m>=1.3) r+=2; }
+  else if(role==='이동'){ if(/걷|달리|걸으|다가|따라|뒷모습|문/.test(nm)) r+=8; if(wide) r+=2; }
+  if(e.cat==='mine' && r>0) r+=6;     // 내 구도는 역할이 맞으면 우선
+  return r;
+}
+// 화면이 다른 정도 — 거리(숏 크기·배율)·돌림(좌우 각도 구간)·초점·어깨 너머(앞사람이 다르면 2) 중 몇 가지가 다른가
+function c3CamSig(e){ var C=e.cam||{}, a=(((+C.a||0)%360)+540)%360-180, ab=Math.abs(a), tb=ab<20?0:ab<60?1:ab<120?2:3; if(a<0) tb=-tb;
+  return {sz:(C.s||'full')+(C.m>=1.3?'+':C.m<=.8?'-':''), tn:tb, fc:C.t?C.t.join(''):'', ot:C.ots?C.ots.join(''):''}; }
+function c3CamDiff(A, B){ var d=0; if(A.sz!==B.sz) d++; if(A.tn!==B.tn) d++; if(A.fc!==B.fc) d++; if(A.ot!==B.ot) d+=(A.ot&&B.ot)?2:1; return d; }
+function c3RolePick(all, c, text, hit, k){
+  var role=c3Role(c), n=all.length?all[0].e.p.length:0, ctext=String(c.scr||'')+' '+String(c.line||'');
+  all.forEach(function(a){ var e=a.e, s=a.s;
+    var d=Math.abs(c3Band(c3Shot(e))-c3Band(c.k||'ms')); s-= d===0?5:d===1?-2:-7; if(c3Shot(e)===c.k) s-=3;   // 기존 숏과 같다는 가점은 뺀다(역할이 대신 정한다)
+    s+=c3RoleBonus(e, role, n);
+    var nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')+' '+(e.desc||'')+' '+e.o.join(' ');
+    var foreign=C3R_THING.some(function(q){ return q[0].test(nm) && !q[1].test(ctext); }); if(!foreign && e.o.some(function(o){ return /^stair/.test(o); }) && !/계단/.test(ctext)) foreign=true;
+    if(foreign){ s-=12; a.fx=1; }
+    if(n>=2 && e.cat!=='talk' && e.cat!=='mine' && hit.indexOf(e.cat)<0 && !(role==='공간'&&e.cat==='dist')) s-=6;
+    a.s=s; a.g=c3CamSig(e); });
+  all.sort(function(p,q){ return q.s-p.s; });
+  var out=[], ok=function(a,min){ return out.every(function(o){ return c3CamDiff(a.g,o.g)>=min; }); };
+  [2,1].forEach(function(min){ all.slice(0,k*2).forEach(function(a){ if(out.length<k && out.indexOf(a)<0 && !a.fx && ok(a,min)) out.push(a); }); });
+  [1,0].forEach(function(noFx){ all.forEach(function(a){ if(out.length<k && out.indexOf(a)<0 && !(noFx&&a.fx)) out.push(a); }); });
+  if((role==='화자'||role==='반응') && n>=2 && !out.some(function(a){ return a.e.cam&&a.e.cam.ots; })){
+    var o=all.filter(function(a){ return a.e.cam&&a.e.cam.ots && !a.fx && out.indexOf(a)<0; })[0];
+    if(o){ if(out.length>=k) out.pop(); out.push(o); } }
+  return out.slice(0,k).map(function(a){ return a.e; });
+}
+
 // ----- 3D 장면 -----
 function c3Objects(sc, list){
   var M=D3.M, box=function(par,w,h,d,x,y,z,m){ return d3Box(par, m||M.bg, w,h,d, x, y+h/2, z, true); };
@@ -17572,7 +17683,8 @@ function cutData(cv,c){
     cv.dataset.bph='1';
   }
   var wl=whoOf(c);
-  if(!c.s3 && wl.length && c.n>1){
+  try{ wl=hpApply(c,wl); }catch(e){}   // [[MOD:holdpose]] 장면 동안 이어지는 자세(앞 컷만 보던 아래 옛 코드를 대신한다)
+  if(false && !c.s3 && wl.length && c.n>1){
     var scene=stgScene(c.n), prev=B.cuts[c.n-2];
     if(scene&&c.n>scene.a+trBundleAt(scene.a)&&prev&&!prev.trGroup&&!c.trGroup){
       var last=whoOf(prev), previousPoses=autoPoses(prev,last,true), currentPoses=autoPoses(c,wl,true);
@@ -17939,6 +18051,22 @@ function perspBlock(c){
   return L.join('\n')+'\n';
 }
 window.__perspBlock=perspBlock;
+// [[MOD:s3iprompt]] 공유 무대 컷(c.s3i)의 카메라 의도를 GPT 요청문·구도 글에 옮긴다 — 구도 이름·뜻, 좌우 각도, 초점 인물, 어깨 너머. 자리 번호는 인물 칸 순서(whoOf)로 이름을 바꾼다(stgData의 slot과 같다)
+function c3iText(c){
+  var I=c&&c.s3i; if(!I || c.s3 || I.src!=='ai') return null; var e=C3_BY&&C3_BY[I.id]; if(!e) return null;
+  var nm=[]; try{ nm=whoOf(c).map(function(w){ return w.name; }); }catch(x){} if(!nm.length) nm=ctWho(c);
+  var nameOf=function(i){ return nm[i]||''; }, desc=e.desc?' — '+e.desc:'', head='3D layout "'+e.id+'"'+desc;
+  if(c.cam) return {en:'Framing idea ('+head+'): the camera angle was set by hand, keep the shot as described.', ko:'3D 구도 「'+e.id+'」'+desc+' (카메라는 손으로 잡음)'};
+  var A=Math.round(+I.a||0), side=Math.abs(A)<8?'':A>0?'right':'left', sideKo=side==='right'?'오른쪽':'왼쪽', m=+I.m||1;
+  var foc=(I.t||[]).map(nameOf).filter(Boolean), ots=I.ots&&c.ots3!==0&&nameOf(I.ots[0])&&nameOf(I.ots[1])&&nameOf(I.ots[0])!==nameOf(I.ots[1])?[nameOf(I.ots[0]),nameOf(I.ots[1])]:null;
+  var en=[], ko=[];
+  if(ots){ en.push('over '+ots[0]+"'s shoulder looking at "+ots[1]+' ('+ots[0]+' is in the foreground, back or shoulder toward us)'); ko.push(ots[0]+'의 어깨 너머로 '+ots[1]+' 쪽을 봄'); }
+  else if(side){ en.push('from the '+side+' side, about '+Math.abs(A)+'°'); ko.push(sideKo+'에서 비스듬히 약 '+Math.abs(A)+'°'); }
+  else { en.push('straight-on'); ko.push('정면'); }
+  if(foc.length && !ots){ en.push('focus on '+foc.join(' and ')+(foc.length===1&&nm.length>1?' (largest in frame)':'')); ko.push('초점 '+foc.join('·')); }
+  if(m<=.85){ en.push('camera close'); ko.push('가깝게'); } else if(m>=1.25){ en.push('camera pulled back'); ko.push('멀리서'); }
+  return {en:'Camera intent ('+head+'): '+en.join(', ')+'.', ko:'3D 구도 「'+e.id+'」'+desc+' — '+ko.join(', ')};
+}
 function compDesc(c){ if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Desc(c); var cp=compOf(c), z=''; try{ z=cutSize(c); }catch(e){} var ar=z==='wide'?'2:1 wide':z==='tall'?'9:16 tall':z==='half'?'3:4':'4:3';
   var sh=SHOTEN[c.k]||'medium shot', shk=(SHOTS.filter(function(q){ return q[0]===c.k; })[0]||[])[2]||'미디엄숏', an=ANGEN[c.ang||'']||ANGEN[''], ank=(ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0]||[])[2]||'앵글 보통';
   var bg=cp.bg, hasBg=!!bgUrlOf(c), lens=bg.z<=110?'wide lens, lots of environment':bg.z<=170?'normal lens':'telephoto feel, background compressed';
@@ -17956,6 +18084,7 @@ function compDesc(c){ if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Desc(c); var cp=
   if(c.cnote) en.push('- Director note: '+c.cnote);
   var ko=shk+' · '+ank+' · '+({'wide lens, lots of environment':'넓게','normal lens':'보통','telephoto feel, background compressed':'당겨서'})[lens]+(bpk.none?' · 배경 없음':hasBg?' · 배경 '+(bpk.own?'이 컷 그림':(bpk.x&&(c.comp&&c.comp.bgSrc||'').indexOf('scene:')===0?dispNm(bpk.x.name||'')+' ':'')+(bg.x<30?'왼쪽':bg.x>70?'오른쪽':'가운데'))+(bg.blur?' 흐림':''):'')+
     (cp.ppl.length?' | '+cp.ppl.map(function(p,i){ return p.nm+'('+viewOf(p).ko+', '+posKo(p.x)+', '+cropOf(p).ko+(depth[i]?', '+dk[depth[i]]:'')+')'; }).join(' · '):'')+(bal?' | 말풍선 자리 '+({'top right':'오른쪽 위','top left':'왼쪽 위','top':'위'})[free]:'')+(fxAllHas(cp.all)?' | 색감 '+((FX_MOODS.filter(function(q){ return q[0]===cp.all.mood; })[0]||[])[1]||'필터'):'')+(cp.ppl.some(function(p){ return fxHas(p.f); })||(cp.bg.f&&fxHas(cp.bg.f))?' | 층별 필터 있음':'');
+  var si=c3iText(c); if(si){ en.splice(2,0,'- '+si.en); ko+=' | '+si.ko; }   // 공유 무대 컷의 AI 구도(c.s3i) 이름·카메라
   return {en:en.join('\n'), ko:ko}; }
 function ctCompPrompt(c, k, n){ var kp=ctKeyPrompt(c,k,n); if(c.imagePoseArt){var legend=(c.imagePoseLegend||[]).map(function(item){return item.color+' = '+item.name;}).join(', ');return kp+'\n첨부 컷의 배경과 프레이밍을 유지하고, 덧그린 선의 인물 위치·자세·표정·시선을 반영하세요. 선 색은 인물 식별용입니다. '+legend+'\n';} if(c.s3){ var t=c3Prompt(c); if(t) kp=kp.replace(t+'\n',''); } return kp+compDesc(c).en+'\n(A layout reference image for this panel may be attached — follow its placement.)\n'; }
 function gptMode(){ try{ return localStorage.getItem('gptMode')||'all'; }catch(e){ return 'all'; } }
@@ -18784,7 +18913,7 @@ function ctLook(nm){ var sh=null; (B&&B.chars||[]).forEach(function(x){ if(x.nam
 // 컷에 고른 「한 칸 연출」(c.cdfx) — 그림 요청문에 붙는다
 function cdfxPrompt(c){ var e=c&&c.cdfx&&window.__cutDict&&window.__cutDict.get('one',c.cdfx); return e?'한 칸 연출 「'+e.name+'」을 이 컷에 쓴다: '+e.fx:''; }
 function cdfxOpts(cur){ var D=window.__cutDict; return '<option value="">없음</option>'+(D?D.groups.map(function(g){ return '<optgroup label="'+cesc(g[1])+'">'+D.list.filter(function(e){ return e.g===g[0]; }).map(function(e){ return '<option value="'+e.id+'"'+(cur===e.id?' selected':'')+'>'+cesc(e.name)+'</option>'; }).join('')+'</optgroup>'; }).join(''):''); }
-function stage3dPrompt(c){ return [layout3dPrompt(c), cdfxPrompt(c), shPrompt(c)].filter(Boolean).join('\n'); }
+function stage3dPrompt(c, ko){ var si=c3iText(c); return [layout3dPrompt(c), si&&(ko?si.ko:si.en), cdfxPrompt(c), shPrompt(c)].filter(Boolean).join('\n'); }
 function layout3dPrompt(c){
   var c3t=c3Prompt(c);
   if(!c.stage3d?.length) return c3t;
@@ -18837,9 +18966,9 @@ function ctPagePrompt(x, idx, tot){
     (bgOf(x)?bgLine(x):'')+(AIP?(bgOf(x)?'':'Setting: '+(AIP.setting||'')+'\n')+'Lighting & mood: '+(AIP.light||'')+'\n':'')+
     '\nPANELS:\n'+cuts.map(function(c,i){ var ap=AIP&&(AIP.panels||[]).filter(function(q){ return +q.n===c.n; })[0];
       if(ap){ var sh2=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an2=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], fc=ap.faces||{};
-        return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+(panelPrompt(c)?'['+panelPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh2?sh2[1]:'medium shot')+(an2&&an2[0]?', '+an2[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(ap.see||'')+(ap.staging&&!c.s3?' | Staging: '+ap.staging:'')+
+        return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(c3iText(c)?'['+c3iText(c).en+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+(panelPrompt(c)?'['+panelPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh2?sh2[1]:'medium shot')+(an2&&an2[0]?', '+an2[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(ap.see||'')+(ap.staging&&!c.s3?' | Staging: '+ap.staging:'')+
           (Object.keys(fc).length?' | Faces: '+Object.keys(fc).map(function(k){ return k+' '+fc[k]; }).join('; '):'')+(ap.emph?' | Emphasis: '+ap.emph:''); } var sh=SHOTS.filter(function(q){ return q[0]===c.k; })[0], an=ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0], w=ctWho(c);
-      return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+(panelPrompt(c)?'['+panelPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(c.scr||c.hint)+
+      return (i+1)+'. '+(c.s3&&c3Prompt(c)?'['+c3Prompt(c)+'] ':'')+(c3iText(c)?'['+c3iText(c).en+'] ':'')+(cdfxPrompt(c)?'['+cdfxPrompt(c)+'] ':'')+(panelPrompt(c)?'['+panelPrompt(c)+'] ':'')+szw(c)+gap(c)+', '+(sh?sh[1]:'medium shot')+(an&&an[0]?', '+an[2]:'')+(c.focus?', focus lines':'')+(c.flash?', flashback tint':'')+' — '+(c.scr||c.hint)+
         (w.length?' ['+w.join(', ')+']':'')+(c.line?' (mood: '+String(c.line).replace(/\n/g,' / ')+')':''); }).join('\n');
 }
 function ctAllPages(){ var L=sceneList(); if(!L.length && B && B.cuts.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -25998,7 +26127,7 @@ function batchPrompt(cuts,layout){
       if(c.gptVisualDirection) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 지정 장면 — '+c.gptVisualDirection+' / 인물 '+flowNames(c).join(', ');
       return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+[c.scr,compText(c),cutBgLine(c,sceneOfCut(c.n)).trim(),'인물 '+flowNames(c).join(', '),
         '표정 '+flowNames(c).map(function(n){return n+' '+cmp75Emotion(c,n);}).join(', '),
-        c.line&&'대사 참고 '+c.line,c.nar&&'내레이션 참고 '+c.nar,stage3dPrompt(c),c.s3?'':'카메라 '+JSON.stringify(c.cam||{})].filter(Boolean).join(' / ');
+        c.line&&'대사 참고 '+c.line,c.nar&&'내레이션 참고 '+c.nar,stage3dPrompt(c,1),c.s3||(!c.cam&&c3iText(c))?'':'카메라 '+JSON.stringify(c.cam||{})].filter(Boolean).join(' / ');
     }).join('\n');
 }
 async function batch3d(cuts,layout,width,preview){
