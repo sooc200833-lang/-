@@ -840,3 +840,9 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - `dcRoles()`: 드러나는 컷(장면 끝=마지막, 중간 컷=가운데, 다음 장면=다음 장면 첫 컷)에 `c.techRole=roleOf(패턴)`. 📌고정(`s3lock`) 컷은 건드리지 않음. `c3Role` 맨 앞이 `techRole`을 먼저 쓴다 → 6단계 AI 3D 요청 `| 역할:`에 반영. `applyLines`를 감싸 AI 결과가 들어오면 다시 계산, tech를 저장·삭제할 때도 계산. 한계: 컷·장면을 옮기면 다음 저장/쓰기 때까지 techRole 위치가 어긋날 수 있음.
 - 단편 만화 작업(`autoComic`): 콘티 초안 요청 글에 한 줄(장면마다 기법·드러나는 컷 앞에 준비 컷) 추가, 초안을 저장할 때 장면마다 `recommend` 1순위를 `tech`(timing 자동)와 `techRole`로 붙임. 콘티 구성기에서 바꿀 수 있다.
 - 시험 `/tmp/dlgconti/` (t1·t4·t5.js, 스크린샷 form.png·card.png).
+
+## 2026-12-05 만화 연출 반영 1단계 — 역할별 샷 크기 가점 (`[[MOD:c3manga]]`, docs/manga-3d-handoff 브랜치 `CONTI_3D_MANGA_HANDOFF.md` 1단계)
+- `C3_SHOTSTAT`: 만화 이미지 1,000개·4,549컷 익명 집계(역할×인원 → [n, wide, mid, close]). 원본은 브랜치의 `docs/codex/cut-reference/shot-distribution.json`
+- `c3RolePick`에서 `c3RoleBonus` 다음에 `c3MangaBonus` = min(2, 2×그 샷 수÷집단 수). 인원은 `ctWho(c)`, 표본 5개 미만이면 역할 전체(*), 도감 카메라 s가 wide→wide, full/knee/waist/chest→mid, face/eye→close, 그 밖 0
+- 6단계 「🧍 AI로 3D 구도 넣기」 옆 체크 「만화 연출 반영」 → localStorage `c3Manga`('1' 켬, **기본 끔** — 1차 비교 뒤 결정). 설정만으로 다시 그리거나 저장하지 않음
+- 카페 2인 6컷 고정 응답 비교: 끔 = 직전 main(3adf1e3)과 후보 8개 순서까지 같음, AI 호출 수 같음(2). 켬은 4번 반응 컷 후보 8번째 하나만 바뀜(넓은 「먼 거리에서 부르기」→ 「포옹 — 어깨에 묻은 얼굴」) — 가점이 작아 최종 선택은 같았다

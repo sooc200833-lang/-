@@ -3320,7 +3320,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div class="ct-step" data-st="6">
   <h3>6. 컷 제작·다듬기</h3>
   <p class="small">컷 그림은 모두 <b>3D 인형</b>이다. 컷의 <b>🎥</b>로 카메라·배치를 바꾸고, 컷을 눌러 화면·대사·구도를 고친다. 그린 그림을 올리고 자르는 일은 <b>7단계</b>에서 한다.</p>
-  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button></div>
+  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button><label class="chip" title="만화 컷 4,549개에서 관찰한 역할별 샷 크기로 3D 구도 후보 순서를 조금 바꾼다(다음 「AI로 3D 구도 넣기」부터). 켜고 꺼도 지금 컷은 그대로다"><input type="checkbox" id="ct-c3manga"> 만화 연출 반영</label></div>
   <div id="ct-aiadd"></div>
   <details class="sv-all ct-dckd"><summary><b>💬 대사 배정 점검</b> <span class="small">누가 말하는지·화면에 있는지·말투가 맞는지</span></summary><div class="sv-act"><button class="chip ct-go" type="button" id="sv-dckb">점검하기</button></div><div id="sv-dck"></div></details>
   <p class="small" id="ct-stage6-upload-status" role="status" hidden></p>
@@ -16028,6 +16028,8 @@ function c3AutoApply(redo){
       return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
   run(0);
 }
+document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-c3manga'){ try{ localStorage.setItem('c3Manga', e.target.checked?'1':'0'); }catch(er){} stat(e.target.checked?'만화 연출 반영을 켰다. 다음 「AI로 3D 구도 넣기」부터 후보 순서에 쓴다(지금 컷은 그대로).':'만화 연출 반영을 껐다.'); } });   // [[MOD:c3manga]]
+(function(){ var x=document.getElementById('ct-c3manga'); if(x) x.checked=c3MangaOn(); })();
 document.addEventListener('click', function(e){
   var t=e.target.closest&&e.target.closest('#ct-c3auto'); if(!t) return;
   var after=function(){ var n=0; (function wait(){ if(window.__c3Busy && n++<600) return setTimeout(wait,500); })(); };
@@ -16083,11 +16085,23 @@ function c3RoleBonus(e, role, n){
 function c3CamSig(e){ var C=e.cam||{}, a=(((+C.a||0)%360)+540)%360-180, ab=Math.abs(a), tb=ab<20?0:ab<60?1:ab<120?2:3; if(a<0) tb=-tb;
   return {sz:(C.s||'full')+(C.m>=1.3?'+':C.m<=.8?'-':''), tn:tb, fc:C.t?C.t.join(''):'', ot:C.ots?C.ots.join(''):''}; }
 function c3CamDiff(A, B){ var d=0; if(A.sz!==B.sz) d++; if(A.tn!==B.tn) d++; if(A.fc!==B.fc) d++; if(A.ot!==B.ot) d+=(A.ot&&B.ot)?2:1; return d; }
+// [[MOD:c3manga]] 만화 연출 반영(2026-12-05, 1단계 샷 크기만) — 만화 이미지 1,000개·4,549컷에서 직접 관찰한 역할·인원별 샷 크기 분포(익명 집계, docs/codex/cut-reference/shot-distribution.json)로
+// 기존 후보 8개 순서를 조금만 바꾼다. 가점 = 2 × (그 샷 관측 수 ÷ 집단 관측 수), 상한 2. 역할·인원 표본이 5개 미만이면 역할 전체(*)로, 샷이 불명확하면 0.
+// 켜고 끄기: localStorage c3Manga('1' 켬, 기본 끔 — 1차 비교 뒤 기본값 결정). 설정만 바꿔서는 컷을 다시 그리거나 저장하지 않는다.
+var C3_SHOTSTAT={"공간":{"*":[419,416,3,0],"0":[205,205,0,0],"1":[64,63,1,0],"2":[53,53,0,0],"3":[15,15,0,0],"4":[10,10,0,0],"5":[5,5,0,0]},"반응":{"*":[778,6,228,544],"0":[5,0,0,5],"1":[660,1,149,510],"2":[81,2,58,21],"3":[25,1,17,7]},"손·소품":{"*":[294,0,0,294],"0":[254,0,0,254],"1":[40,0,0,40]},"여운":{"*":[341,59,195,87],"0":[19,19,0,0],"1":[256,26,145,85],"2":[44,11,31,2],"3":[10,1,9,0]},"이동":{"*":[684,168,438,78],"0":[37,17,2,18],"1":[366,55,254,57],"2":[193,45,146,2],"3":[19,7,12,0]},"화자":{"*":[2022,143,1447,432],"0":[8,1,7,0],"1":[1065,23,641,401],"2":[673,54,590,29],"3":[166,20,145,1],"4":[25,7,18,0],"5":[7,3,4,0]}};   // {역할:{인원|*:[n, wide, mid, close]}}
+function c3MangaOn(){ try{ return localStorage.getItem('c3Manga')==='1'; }catch(e){ return false; } }
+function c3ShotBand3(e){ var s=(e.cam||{}).s; return s==='wide'?1:/^(full|knee|waist|chest)$/.test(s)?2:/^(face|eye)$/.test(s)?3:0; }
+function c3MangaBonus(e, role, people){ var R=C3_SHOTSTAT[role]; if(!R) return 0; var b=c3ShotBand3(e); if(!b) return 0;
+  var key=people>=5?'5':String(people), row=R[key]; if(!row || row[0]<5) row=R['*']; if(!row || !row[0]) return 0;
+  return Math.min(2, 2*row[b]/row[0]); }
+// [[/MOD:c3manga]]
 function c3RolePick(all, c, text, hit, k){
   var role=c3Role(c), n=all.length?all[0].e.p.length:0, ctext=String(c.scr||'')+' '+String(c.line||'');
+  var mg=c3MangaOn(), ppl=mg?ctWho(c).filter(function(x){ return x && x!=='?'; }).length:0;
   all.forEach(function(a){ var e=a.e, s=a.s;
     var d=Math.abs(c3Band(c3Shot(e))-c3Band(c.k||'ms')); s-= d===0?5:d===1?-2:-7; if(c3Shot(e)===c.k) s-=3;   // 기존 숏과 같다는 가점은 뺀다(역할이 대신 정한다)
     s+=c3RoleBonus(e, role, n);
+    if(mg) s+=c3MangaBonus(e, role, ppl);   // [[MOD:c3manga]]
     var nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')+' '+(e.desc||'')+' '+e.o.join(' ');
     var foreign=C3R_THING.some(function(q){ return q[0].test(nm) && !q[1].test(ctext); }); if(!foreign && e.o.some(function(o){ return /^stair/.test(o); }) && !/계단/.test(ctext)) foreign=true;
     if(foreign){ s-=12; a.fx=1; }
