@@ -846,3 +846,25 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - `c3RolePick`에서 `c3RoleBonus` 다음에 `c3MangaBonus` = min(2, 2×그 샷 수÷집단 수). 인원은 `ctWho(c)`, 표본 5개 미만이면 역할 전체(*), 도감 카메라 s가 wide→wide, full/knee/waist/chest→mid, face/eye→close, 그 밖 0
 - 6단계 「🧍 AI로 3D 구도 넣기」 옆 체크 「만화 연출 반영」 → localStorage `c3Manga`('1' 켬, **기본 끔** — 1차 비교 뒤 결정). 설정만으로 다시 그리거나 저장하지 않음
 - 카페 2인 6컷 고정 응답 비교: 끔 = 직전 main(3adf1e3)과 후보 8개 순서까지 같음, AI 호출 수 같음(2). 켬은 4번 반응 컷 후보 8번째 하나만 바뀜(넓은 「먼 거리에서 부르기」→ 「포옹 — 어깨에 묻은 얼굴」) — 가점이 작아 최종 선택은 같았다
+- (같은 날 이어서) 대립(복도)·고백(옥상) 장면까지 비교: 통계 가점은 샷 크기를 콘티가 이미 정한 컷(CU·LS 등)에서 정반대로 밀어(고백 CU → 「갸웃」 등) 오히려 나빠져서 **크기가 열린 컷(ms·two·빈칸)에서만** 쓰게 바꿈 → 세 장면 모두 켬/끔 최종 선택이 같다(효과 거의 없음, 2단계 흐름에서 쓰임새를 다시 본다)
+- `C3R_THING`에 글에 없는 **동작·자세** 감점 추가(포옹·키스·주먹/싸움·무릎 꿇기·업기·춤·달리기·손잡기·붙잡기·탁자·걷기·앉기). 대화 컷의 「포옹」, 복도 대립 첫 컷의 「탁자 마주 앉기」, 옥상 여운 컷의 「걷다가 한 명이 멈춤」이 빠졌다. 「멈춤」이 /춤/에 걸리던 것처럼 낱말이 겹치지 않게 주의
+- (12-06) 4,549컷 관찰로 `c3RoleBonus` 숫자 조정: 화자·반응의 어깨 너머 가점 7→3(후보 1개 넣기는 유지), 2인 화자·반응은 중간 샷(band 1) +2/+3, 1인 반응은 가까운 샷 +2, 여운은 중간 샷 +2. 대립 장면에서 어깨 너머 연속이 줄고 투숏·마주 서기가 섞였다. 옥상 고백 3번(「고개를 돌려 본다」)이 「뒤돌아선 채 대답」으로 바뀌는 어긋남은 남음(가짜 AI가 1순위만 고르는 시험 — 실제 AI는 글을 본다)
+- Codex 추가 판독 지시서: `docs/codex/MANGA_CUT_EXTRA_FEATURES.md`(각도·카메라 쪽·어깨 너머·초점·시선·두 사람 배치, 일치율, 앞 컷>이 컷 흐름)
+
+## 2026-12-06 GPT 컷 요청문: 앞뒤 컷 이어짐·컷 역할 [[MOD:gptflow]] (gpcont)
+- `gptx`에 3개 등록(`[[/MOD:gptx]]` 바로 아래): `side`(`gfSideLine`) · `hold`(`gfHoldLine`) · `role`(`gfRoleLine`). 요청문 함수는 그대로.
+- side: `gfSides(c)`가 `stgData`의 인물 자리(sx·sz·syaw)로 렌더와 같은 식(카메라=초점 인물 중심에서 `bx,bz` 방향 `dd`만큼, 어깨 너머는 앞사람 뒤)을 옮겨 화면 좌우(-1..1)를 계산. 화면 밖 인물은 뺀다. 2명 미만이면 줄 없음. 같은 장면 앞쪽 가장 가까운 좌우 컷(`gfPrevSides`)과 순서가 같으면 "(same sides as the previous panel)", 뒤집히면 "Camera crosses to the other side here — …". 어깨 너머는 앞사람(뒷모습)·보이는 사람 쪽. 계산 안 하는 경우: 도감 구도 `c.s3`·손 카메라 `c.cam`·손발/소품 클로즈업·옆으로 잡는 자세 1인.
+- hold: `window.__holdPose.at(n)`이 앞 컷에도 있던 사람만 "X is still seated (since earlier in this scene)."(앉기·기대기·무릎·눕기 등). 이 컷에 직접 정한 이어지는 자세가 있으면 그것을 쓴다.
+- role: `c3Role(c)`(대사 연출 `techRole` 우선) → 공간·화자·반응·손·소품·여운·이동 한 줄. 한국어판도.
+- 시험용 `window.__gptflow`(cuts·sides·lines·key). 시험 /tmp/gpcont (세 장면 컷별 줄 lines.txt, 스크린샷과 좌우 대조 일치).
+
+## 2026-12-06 GPT 요청문 「말풍선이 들어갈 자리」 `[[MOD:gptbub]]`
+- `gptx` 이름 'bubble'. `gptBubInfo(c)`가 실제 그려질 말풍선(`fxBubbles` + `bubDrawAll`의 자동 간격 + `bubLayout` 실제 크기, 사용자가 옮긴 `c.bp`·`c.np` 반영)의 중심을 칸 크기 대비 위/가운데/아래 × 왼/가운데/오른으로 나눠 센다. 한 줄: "Leave clear space for N speech bubbles at the top-left and the bottom-right; keep faces out of that area." 나레이션 상자는 "caption box along the top/bottom edge"(칸 사이 나레이션·칸 밖에 옮긴 풍선·「글자만」 효과음·숨김 풍선은 제외, 말풍선이 구워진 컷은 ''). 대사 없으면 ''.
+- 기준은 완성 콘티(최종 편집) 배치다. 6단계 미리보기 캔버스는 옛 방식(나레이션 기본 위)이라 나레이션 위치가 다르다. 얼굴 위치 보조 문구는 3D 머리 위치 계산이 없어 넣지 않았다.
+
+## 2026-12-06 GPT 요청문에 대사 연출 기법 그림 지시·장면 흐름 `[[MOD:gptech]]` (gptech)
+- 위치: `[[/MOD:dlgconti]]` 바로 뒤. `__gptx`에 'tech'·'beat' 등록(해당 없으면 ''). 장면 `tech`가 있을 때만 붙는다. 기법 번호·이름은 요청문에 쓰지 않고 그림 지시만.
+- 'tech': `gtRole(n)`이 컷을 준비/사이/드러나는 컷으로 정한다(`dcRoles`와 같은 규칙: 장면 끝=마지막, 중간 컷=가운데, 다음 장면=다음 장면 첫 컷. 준비=드러나는 컷 앞 컷, 사이=silence·rhythm일 때 준비와 드러남 사이). 그 밖 컷은 ''. 패턴 20종 문구 표 `GT_PAT`(준비·드러남 영어/한국어). 단서(`tech.clue`)가 있으면 준비 컷에 "작게", 드러나는 컷에 "분명히 그려라".
+- 'beat': 장면 첫 컷에만 `GT_ARC`(패턴별 분위기 흐름) + 핵심 컷 위치 한 줄("Scene mood arc: … The key panel is …").
+- `ctPagePrompt`(장면 러프)는 stage3dPrompt를 거치지 않아 감싸서(`_gtPP`) 이 두 줄만 각 컷 줄 끝에 ` | …`로 붙인다. 컷 요청·7단계 묶음은 창구로 붙는다.
+- 시험 `/tmp/gptech/`(t.js 컷별 표 lines.txt, t2.js 7단계 「복사」 요청문).
