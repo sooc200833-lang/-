@@ -1829,6 +1829,87 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 .ct-s3pick{display:grid; gap:.2rem; width:9.5rem; white-space:normal; font-size:.75rem; line-height:1.3; border-radius:6px}
 .ct-s3pick canvas{width:100%; aspect-ratio:4/3; background:var(--paper)}
 .ct-s3pick[aria-pressed="true"]{outline:3px solid var(--mark)}
+/* [[CSS:userposes]] 내가 만드는 3D 자세 */
+.up-bar{margin:.6rem 0 .8rem; padding:.5rem .6rem; border:1px dashed var(--rule-hard); background:var(--paper-2)}
+.up-list{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr)); gap:6px; margin-top:.4rem}
+.up-it{display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; border:1px solid var(--rule); padding:.25rem .4rem; background:var(--paper)}
+.up-it b{flex:1 1 5rem; min-width:0; font-size:.86rem; overflow-wrap:anywhere}
+.up-th{width:48px; height:64px; background:var(--paper-2); flex:none}
+.ct-newpose{margin-top:.3rem}
+html.up-lock{overflow:hidden}
+.up-ov{position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.5); display:flex; align-items:stretch; justify-content:center}
+.up-win{display:flex; flex-direction:column; width:100%; max-width:60rem; height:100dvh; background:var(--paper); color:var(--ink)}
+.up-hd,.up-ft{display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.45rem .7rem; border-bottom:1px solid var(--rule); flex:none}
+.up-ft{border-bottom:0; border-top:1px solid var(--rule); justify-content:flex-end; flex-wrap:wrap}
+.up-ft .up-msg{margin-right:auto}
+.up-body{flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column}
+.up-view{position:sticky; top:0; z-index:2; height:min(42vh,22rem); flex:none; background:var(--paper-2); border-bottom:1px solid var(--rule); display:flex; justify-content:center; padding:.3rem}
+.up-cv{height:100%; aspect-ratio:3/4; max-width:100%; background:var(--paper); touch-action:none; cursor:grab}
+.up-vb{position:absolute; right:.4rem; top:.4rem; display:flex; flex-direction:column; gap:3px}
+.up-ctl{padding:.5rem .7rem 1rem; display:grid; gap:.45rem}
+.up-row{display:flex; gap:.4rem; flex-wrap:wrap; align-items:center}
+.up-row label{display:flex; gap:.35rem; align-items:center; font-size:.85rem}
+.up-row select,.up-nm input{font:inherit; font-size:.88rem; padding:.25rem .4rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard); min-width:0}
+.up-nm{flex:1 1 12rem} .up-nm input{flex:1}
+.up-chk{display:flex; gap:.4rem; align-items:flex-start; font-size:.82rem}
+.up-g{border:1px solid var(--rule); padding:.2rem .5rem}
+.up-g summary{cursor:pointer; font-size:.88rem; font-weight:600; padding:.25rem 0}
+.up-sl{display:grid; grid-template-columns:6.5rem 1fr 3.2rem; gap:.4rem; align-items:center; font-size:.8rem; padding:.12rem 0}
+.up-sl input[type=range]{width:100%; min-width:0; height:2rem; touch-action:pan-y}
+.up-sl output{text-align:right; font-variant-numeric:tabular-nums}
+.up-sl select{grid-column:2/4}
+@media (min-width:760px){
+  .up-body{flex-direction:row}
+  .up-view{position:sticky; top:0; align-self:flex-start; width:44%; height:min(80vh,40rem); border-bottom:0; border-right:1px solid var(--rule)}
+  .up-ctl{flex:1 1 auto}
+}
+/* [[/CSS:userposes]] */
+/* [[CSS:userc3]] 그림에 맞춰 내 3D 구도 만들기 */
+.oc-bar{margin:.6rem 0 .8rem; padding:.5rem .6rem; border:1px dashed var(--rule-hard); background:var(--paper-2)}
+.oc-list{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr)); gap:6px; margin-top:.4rem}
+.oc-it{display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; border:1px solid var(--rule); padding:.25rem .4rem; background:var(--paper)}
+.oc-it b{flex:1 1 5rem; min-width:0; font-size:.86rem; overflow-wrap:anywhere}
+.oc-th{height:48px; background:var(--paper-2); flex:none}
+.oc-ov{position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.5); display:flex; align-items:stretch; justify-content:center}
+.oc-win{display:flex; flex-direction:column; width:100%; max-width:60rem; height:100dvh; background:var(--paper); color:var(--ink)}
+.oc-hd,.oc-ft{display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.45rem .7rem; border-bottom:1px solid var(--rule); flex:none}
+.oc-ft{border-bottom:0; border-top:1px solid var(--rule); justify-content:flex-end; flex-wrap:wrap}
+.oc-ft .oc-msg{margin-right:auto}
+.oc-body{flex:1 1 auto; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column}
+.oc-view{position:sticky; top:0; z-index:2; flex:none; background:var(--paper-2); border-bottom:1px solid var(--rule); display:flex; flex-direction:column; align-items:center; padding:.3rem; gap:.3rem}
+.oc-frame{position:relative; max-width:100%; background:var(--paper); overflow:hidden}
+.oc-cv,.oc-img{position:absolute; inset:0; width:100%; height:100%; display:block}
+.oc-img{object-fit:cover; pointer-events:none; opacity:.6}
+.oc-hit{position:absolute; inset:0; touch-action:none; cursor:grab}
+.oc-vb{display:flex; gap:4px; flex-wrap:wrap; justify-content:center}
+.oc-ctl{padding:.5rem .7rem 1rem; display:grid; gap:.45rem}
+.oc-row{display:flex; gap:.4rem; flex-wrap:wrap; align-items:center; font-size:.85rem; margin:.15rem 0}
+.oc-row select,.oc-row input[type=text],.oc-line{font:inherit; font-size:.88rem; padding:.25rem .4rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard); min-width:0; max-width:100%}
+.oc-row input[type=text]{flex:1 1 10rem}
+.oc-line{width:100%; box-sizing:border-box; font-family:monospace; font-size:.78rem}
+.oc-g{border:1px solid var(--rule); padding:.2rem .5rem}
+.oc-g summary{cursor:pointer; font-size:.88rem; font-weight:600; padding:.25rem 0}
+.oc-sl{display:grid; grid-template-columns:7.5rem 1fr 3rem; gap:.4rem; align-items:center; font-size:.78rem; padding:.1rem 0}
+.oc-sl input[type=range]{width:100%; min-width:0; height:2rem; touch-action:pan-y}
+.oc-sl output{text-align:right; font-variant-numeric:tabular-nums}
+.oc-foc label{margin-right:.5rem}
+@media (min-width:760px){
+  .oc-body{flex-direction:row}
+  .oc-view{align-self:flex-start; width:50%; top:0}
+  .oc-ctl{flex:1 1 auto}
+}
+/* [[/CSS:userc3]] */
+/* [[CSS:panels]] 칸 모양 — 겹친 칸·칸 밖 인물·컷 편집 「칸 모양」 */
+.ct-cut.ct-over{grid-column:1/-1; z-index:3}
+.ct-cut.ct-over > canvas:not(.ct-pop){width:var(--ov-w,40%); justify-self:start; position:relative; z-index:3; box-shadow:0 0 0 5px var(--paper),0 3px 10px rgba(0,0,0,.28)}
+.ct-cut.ct-over.ov-r > canvas:not(.ct-pop){justify-self:end}
+.ct-cut canvas.ct-pop{position:absolute; pointer-events:none; z-index:4; display:block; aspect-ratio:auto; width:auto}
+.ct-shp-in{display:grid; gap:.35rem}
+.ct-shp-k{margin:0}
+.ct-shp-k .chip.on{background:var(--ink); color:var(--paper); font-weight:700}
+.ct-shp-pv{width:120px; height:80px; border:1px solid var(--rule-hard); background:var(--paper)}
+.ct-shp-r[hidden]{display:none}
+.ct-shp-r output{font-variant-numeric:tabular-nums; color:var(--ink-3); margin-left:.3em}
 /* [[CSS:cutdict]] */
 .cd-cv{display:block; width:100%; max-width:15rem; aspect-ratio:4/3; background:var(--paper); border:1px solid var(--rule)}
 .cd-cv[hidden]{display:none}
@@ -7253,7 +7334,7 @@ function saveFile(name, text, type){
   }catch(e){ return false; }
 }
 function stampName(){ var d=new Date(); return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2); }
-var BK_KEYS=['seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks'];
+var BK_KEYS=['seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks','userPoses','userC3'];
 function bkDump(){
   var o={app:'manga-cliche-dictionary', v:1, dataVer:DATA_VER, at:new Date().toISOString(), data:{}};
   BK_KEYS.forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!==null) o.data[k]=v; }catch(e){} });
@@ -7355,9 +7436,9 @@ function bkRestore(text){
 // ----- 구글 드라이브 동기화 -----
 var GD={cid:'417231648429-1nvh529u0ueum3n5k199t4dlu7u7p8jt.apps.googleusercontent.com', scope:'https://www.googleapis.com/auth/drive.appdata', file:'manga-sync.json',
   token:null, exp:0, client:null, fileId:null, busy:false, timer:null, applying:false, pending:false};
-var GD_KEYS=['seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','seqWork','seqWorks'];
+var GD_KEYS=['seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','seqWork','seqWorks','userPoses','userC3'];
 // 기록 묶음 형식 {items:{id:{…, at:ms}}, gone:{id:ms}} — 등장인물(mangaCast)·글 보관함(mangaTexts)
-var REC_KEYS=['mangaCast','mangaTexts','mangaCuts','contiSaved'];
+var REC_KEYS=['mangaCast','mangaTexts','mangaCuts','contiSaved','userPoses','userC3'];
 function recLoad(key){ var o=null; try{ o=JSON.parse(localStorage.getItem(key)||'null'); }catch(e){}
   if(!o||typeof o!=='object') o={}; if(!o.items||typeof o.items!=='object') o.items={}; if(!o.gone||typeof o.gone!=='object') o.gone={}; return o; }
 function recSave(key,o){ if(window.__stale) return; try{ localStorage.setItem(key, JSON.stringify(o)); }catch(e){} }
@@ -15763,7 +15844,7 @@ function c3AutoPick(c, used, k){
   var text=[c.scr,c.line].concat(poses).filter(Boolean).join(' '), hit=C3_AUTOKEY.filter(function(k){ return k[1].test(text); }).map(function(k){ return k[0]; });
   var base=n===1?['solo','dist','angle','frame']:n===2?['talk']:['trio','group'], best=null, bs=-1e9, all=[];
   C3_LIST.forEach(function(e,i){
-    if(e.p.length!==n) return; var inHit=hit.indexOf(e.cat)>-1, inBase=base.indexOf(e.cat)>-1; if(!inHit && !inBase && !(k && e.cat!=='space')) return; if(k && (e.cam.pov || /^(insert|pov)$/.test(c3Shot(e)))) return;   // AI가 고를 때(k)는 인원이 맞는 모든 갈래(공간 빼고)를 후보 풀에 넣는다 — 새로 넣은 구도도 쓰이게
+    if(e.p.length!==n) return; var inHit=hit.indexOf(e.cat)>-1||(!!e.cat2&&hit.indexOf(e.cat2)>-1), inBase=base.indexOf(e.cat)>-1||(!!e.cat2&&base.indexOf(e.cat2)>-1); if(!inHit && !inBase && !(k && e.cat!=='space')) return; if(k && (e.cam.pov || /^(insert|pov)$/.test(c3Shot(e)))) return;   // AI가 고를 때(k)는 인원이 맞는 모든 갈래(공간 빼고)를 후보 풀에 넣는다 — 새로 넣은 구도도 쓰이게
     var words=0, seen={}; (e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')).split(/[^가-힣]+/).forEach(function(w){ if(w.length<2||seen[w]||C3_STOP[w]) return; seen[w]=1; if(text.indexOf(w)>-1) words+=1; });
     var s=words*4+(inHit?5:0), nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ');
     C3_SYN.forEach(function(q){ if(q[0].test(text) && q[1].test(nm)){ s+=8; words++; } });
@@ -15814,7 +15895,7 @@ function c3AutoRules(note){
 // AI가 고른 배경·자리 순서·자세·표정을 컷에 넣는다. 목록에 없는 값은 버린다. 직접 고른 배경(setAi 없는 c.set)은 그대로
 // 이어지는 자세(앉기·기대기·눕기 등) 위에 서 있는 자세를 덮으면 자리에서 일어난 것처럼 보인다 → 새 제안도 같은 무리일 때만 바꾼다
 var C3_HOLD=/앉|기대|누워|눕|무릎|웅크|엎드|쪼그/;
-function c3KeepPose(old, nw){ return C3_HOLD.test(old||'') && !C3_HOLD.test(nw||''); }
+function c3KeepPose(old, nw){ var hd=function(x){ return C3_HOLD.test(x||'') || !!(typeof UP_HOLD==='object' && UP_HOLD && UP_HOLD[x]); }; return hd(old) && !hd(nw); }   // 내가 만든 자세 중 「이어지는 자세」로 체크한 것도 같은 무리(MOD:userposes)
 function c3Stage(c, x){
   var sk=String(x.set||''); if(sk && (!c.set || c.setAi) && (sk==='none' || D3_SETS.some(function(q){ return q[0]===sk; }))){ c.set=sk; c.setAi=1; }
   var have=ctWho(c).concat(c.who||[]).filter(function(n,i,a){ return n && n!=='?' && a.indexOf(n)===i; }), got=(Array.isArray(x.who)?x.who:[]).filter(function(w,i,a){ return w && have.indexOf(w.name)>-1 && a.findIndex(function(q){ return q&&q.name===w.name; })===i; });
@@ -16011,13 +16092,262 @@ function c3Suggest(text, n, limit){
   var t=String(text||''); if(!t.trim() && !n) return [];
   return C3_LIST.map(function(e,i){ var s=0, words=(e.id+' '+e.desc+' '+e.p.map(function(p){ return p.p; }).join(' ')).split(/[^가-힣A-Za-z]+/), seen={};
     words.forEach(function(w){ if(w.length<2||seen[w]) return; seen[w]=1; if(t.indexOf(w)>-1) s+=3; else if(w.length>2 && t.indexOf(w.slice(0,2))>-1) s+=1; });
-    C3_KEY.forEach(function(k){ if(e.cat===k[0] && k[1].test(t)) s+=2; });
+    C3_KEY.forEach(function(k){ if((e.cat===k[0]||e.cat2===k[0]) && k[1].test(t)) s+=2; });
     if(n){ s+= e.p.length===n?2.5:Math.abs(e.p.length-n)===1?0:-4; }
     return [s,i,e]; }).filter(function(x){ return x[0]>0; }).sort(function(a,b){ return b[0]-a[0]||a[1]-b[1]; }).slice(0,limit||8).map(function(x){ return x[2]; });
 }
 function c3Opts(cur){ return '<option value="">없음 (구도·앵글 칸대로)</option>'+C3_CATS.map(function(c){ return '<optgroup label="'+c3Esc(c[1])+'">'+C3_LIST.filter(function(e){ return e.cat===c[0]; }).map(function(e){ return '<option value="'+c3Esc(e.id)+'"'+(cur===e.id?' selected':'')+'>'+c3Esc(e.id)+' ('+e.p.length+'명)</option>'; }).join('')+'</optgroup>'; }).join(''); }
 window.__c3={list:C3_LIST, cats:C3_CATS, get:function(id){ return C3_BY[id]; }, mount:c3Mount, suggest:c3Suggest};
 // [[/MOD:comp3d]]
+// [[MOD:userposes]] 내가 만드는 3D 자세 (2026-12-05) — 관절 슬라이더로 만들어 localStorage.userPoses에 저장하고, 시작할 때 POSE3에 합친다
+// 저장 형식: 기록 묶음 {items:{이름:{id,name,hold,P,at}}, gone:{이름:ms}} (recPut/recDel — 드라이브 동기화는 REC_KEYS의 recMerge)
+// P = {la,ra:[앞뒤,벌림,팔꿈치,비틀기], ll,rl:[앞뒤,벌림,무릎], rt,sp,hd:[x,y,z], dy, prop}. hold = 이어지는 자세(c3KeepPose가 UP_HOLD를 본다)
+var UP_KEY='userPoses', UP_NAMES=Object.create(null), UP_HOLD=Object.create(null), UP_TMP='모캡·편집중', UP_GROUP='내 자세', UP_PROPS=[['','없음'],['seat','의자'],['hug','안은 것'],['sword','검'],['bow','활'],['magic','마법 구슬']];
+var UP_SL=[['왼팔','la',[['앞뒤',0,-180,90],['벌림',1,-40,170],['팔꿈치',2,-150,10],['비틀기',3,-90,90]]],['오른팔','ra',[['앞뒤',0,-180,90],['벌림',1,-40,170],['팔꿈치',2,-150,10],['비틀기',3,-90,90]]],
+  ['왼다리','ll',[['앞뒤',0,-130,60],['벌림',1,-30,60],['무릎',2,-10,160]]],['오른다리','rl',[['앞뒤',0,-130,60],['벌림',1,-30,60],['무릎',2,-10,160]]],
+  ['몸통','sp',[['앞으로 숙임',0,-40,90],['돌림',1,-80,80],['옆으로 기울임',2,-50,50]]],['머리','hd',[['앞으로 숙임',0,-60,60],['돌림',1,-90,90],['갸웃',2,-45,45]]],
+  ['몸 전체','rt',[['앞뒤로 기울임',0,-90,90],['돌림',1,-180,180],['옆으로 눕힘',2,-90,90]]]];
+var UP_LEN={la:4,ra:4,ll:3,rl:3,rt:3,sp:3,hd:3};
+function upNorm(P){ P=P||{}; var o={}; Object.keys(UP_LEN).forEach(function(k){ var a=Array.isArray(P[k])?P[k]:(k==='la'||k==='ra'?[2,8,-12]:[]); o[k]=[]; for(var i=0;i<UP_LEN[k];i++){ var v=+a[i]; o[k][i]=isFinite(v)?Math.max(-360,Math.min(360,Math.round(v))):0; } });
+  var dy=+P.dy; o.dy=isFinite(dy)?Math.max(-1.2,Math.min(.6,Math.round(dy*100)/100)):0; o.prop=UP_PROPS.some(function(q){ return q[0]===P.prop; })?P.prop:''; return o; }
+function upPose(P){ var n=upNorm(P), o={}; Object.keys(UP_LEN).forEach(function(k){ o[k]=n[k].slice(); if(k==='ll'||k==='rl'||k==='rt'||k==='sp'||k==='hd'){ if(!o[k].some(function(v){ return v; })) delete o[k]; } }); if(n.dy) o.dy=n.dy; if(n.prop) o.prop=n.prop; return o; }
+function upLoad(){   // 저장된 내 자세를 POSE3·고르기 칸 목록(「3D 자세 · 내 자세」)에 합친다. 이름이 기존 자세와 겹치면 기존 것이 우선
+  Object.keys(UP_NAMES).forEach(function(k){ delete POSE3[k]; delete UP_NAMES[k]; delete UP_HOLD[k]; });
+  var g=[], L=[]; try{ L=recList(UP_KEY); }catch(e){} L.sort(function(a,b){ return (a.at||0)-(b.at||0); });
+  L.forEach(function(it){ var nm=it&&it.name; if(!nm || POSE3[nm]) return; POSE3[nm]=upPose(it.P); UP_NAMES[nm]=it; if(it.hold) UP_HOLD[nm]=1; g.push(nm); });
+  if(g.length) POSE_X_G[UP_GROUP]=g; else delete POSE_X_G[UP_GROUP]; }
+function upNameErr(nm, orig){ nm=String(nm||'').trim(); if(!nm) return '이름을 쓴다.'; if(nm.length>20) return '이름은 20자까지다.'; if(/[|;,=<>"'\\\/]/.test(nm)) return '이름에 | ; , = < > " \' / \\ 는 쓸 수 없다.'; if(/^[-~+@#\d.]/.test(nm)) return '이름은 글자로 시작한다.';
+  if(nm!==orig && POSE3[nm]) return UP_NAMES[nm]?'내 자세에 같은 이름이 있다.':'기존 자세 이름과 겹친다. 다른 이름을 쓴다.'; return ''; }
+function upPut(nm, hold, P){ recPut(UP_KEY, {id:nm, name:nm, hold:hold?1:0, P:upNorm(P)}); if(typeof gdIntent==='function') gdIntent(); }
+var UPU={bar:null, S:null, ov:null};
+function upClone(S){ return JSON.stringify({P:S.P, hold:S.hold}); }
+function upDraw(){ var S=UPU.S; if(!S) return; POSE3[UP_TMP]=upPose(S.P); if(S.cv.isConnected) queue(S.cv); }
+function upSyncUI(){ var S=UPU.S, ov=UPU.ov; if(!S||!ov) return;
+  [].slice.call(ov.querySelectorAll('input[type=range]')).forEach(function(r){ var k=r.getAttribute('data-k'), v=k==='dy'?S.P.dy:S.P[k][+r.getAttribute('data-i')]; r.value=v; r.nextElementSibling.textContent=k==='dy'?v.toFixed(2):v+'°'; });
+  ov.querySelector('.up-hold').checked=!!S.hold; ov.querySelector('.up-prop').value=S.P.prop; ov.querySelector('.up-undo').disabled=!S.hist.length; }
+function upCamSet(v){ var cv=UPU.S.cv; cv.dataset.cam=JSON.stringify(v); queue(cv); }
+function upSceneData(){ return JSON.stringify({p:[{p:UP_TMP,x:0,z:0,ry:0}], c:{s:'full',a:0,e:0,r:0,f:30,m:1,x:0,y:0,w:'t'}, o:[]}); }
+function upThumb(cv, nm){ cv.dataset.k='ms'; cv.dataset.style='3d'; cv.dataset.nolabel='1'; cv.dataset.nob='1'; cv.dataset.seed='7'; cv.dataset.set='none';
+  cv.dataset.scene3=JSON.stringify({p:[{p:nm,x:0,z:0,ry:0}], c:{s:'full',a:0,e:0,r:0,f:30,m:1,x:0,y:0,w:'t'}, o:[]}); queue(cv); }
+function upOpen(opt){
+  opt=opt||{}; if(UPU.ov) return; var orig=opt.name||'', it=orig?UP_NAMES[orig]:null;
+  var S=UPU.S={P:upNorm(it?it.P:POSE3['']), hold:!!(it&&it.hold), orig:orig, hist:[], drag:0, saved:false, onSave:opt.onSave, cv:null, snap0:null};
+  var ov=UPU.ov=document.createElement('div'); ov.className='up-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','자세 만들기');
+  var starts='<option value="">기본 서기</option>', grp={기본:[],캡처:[],내:[]}; Object.keys(POSE3).forEach(function(k){ if(!k||k===UP_TMP) return; (UP_NAMES[k]?grp.내:/^모캡/.test(k)?grp.캡처:grp.기본).push(k); });
+  [['기본 자세',grp.기본],['내 자세',grp.내],['모션 캡처',grp.캡처]].forEach(function(g){ if(g[1].length) starts+='<optgroup label="'+g[0]+'">'+g[1].map(function(k){ return '<option value="'+c3Esc(k)+'">'+c3Esc(k)+'</option>'; }).join('')+'</optgroup>'; });
+  var sl=UP_SL.map(function(g,gi){ return '<details class="up-g"'+(gi<2?' open':'')+'><summary>'+g[0]+'</summary>'+g[2].map(function(r){ return '<label class="up-sl"><span>'+r[0]+'</span><input type="range" data-k="'+g[1]+'" data-i="'+r[1]+'" min="'+r[2]+'" max="'+r[3]+'" step="1" aria-label="'+g[0]+' '+r[0]+'"><output></output></label>'; }).join('')+'</details>'; }).join('')+
+    '<details class="up-g"><summary>높이 · 소품</summary><label class="up-sl"><span>몸 높이</span><input type="range" data-k="dy" data-i="0" min="-1" max=".5" step=".01" aria-label="몸 높이"><output></output></label>'+
+    '<label class="up-sl"><span>소품</span><select class="up-prop">'+UP_PROPS.map(function(q){ return '<option value="'+q[0]+'">'+q[1]+'</option>'; }).join('')+'</select></label></details>';
+  ov.innerHTML='<div class="up-win"><div class="up-hd"><b>'+(orig?'자세 고치기':'새 자세 만들기')+'</b><button type="button" class="chip" data-up="close">닫기</button></div>'+
+    '<div class="up-body"><div class="up-view"><canvas class="up-cv" role="img" aria-label="3D 인형. 끌면 돌려 본다"></canvas><div class="up-vb"><button type="button" class="chip" data-up="v0">정면</button><button type="button" class="chip" data-up="v1">옆</button><button type="button" class="chip" data-up="v2">뒤</button><button type="button" class="chip" data-up="v3">위</button></div></div>'+
+    '<div class="up-ctl"><p class="small">그림을 끌면 돌아간다. 왼·오른은 인물 기준(화면에서는 반대쪽).</p>'+
+    '<div class="up-row"><label>시작점 <select class="up-start">'+starts+'</select></label><button type="button" class="chip" data-up="load">불러와서 시작</button></div>'+
+    '<div class="up-row"><label class="up-nm">이름 <input type="text" class="up-name" maxlength="20" placeholder="예: 컵 들고 한숨" value="'+c3Esc(orig)+'"></label></div>'+
+    '<label class="up-chk"><input type="checkbox" class="up-hold"> 이어지는 자세 (앉음·기댐·누움 등 — AI가 새 자세를 제안해도 이 자세를 서 있는 자세로 덮지 않는다)</label>'+
+    '<div class="up-row up-tools"><button type="button" class="chip up-undo" data-up="undo">되돌리기</button><button type="button" class="chip" data-up="l2r">왼쪽 → 오른쪽 복사</button><button type="button" class="chip" data-up="r2l">오른쪽 → 왼쪽 복사</button><button type="button" class="chip" data-up="swap">좌우 바꾸기</button></div>'+sl+'</div></div>'+
+    '<div class="up-ft"><span class="small up-msg" role="status"></span><button type="button" class="chip up-save" data-up="save">저장</button>'+(orig?'<button type="button" class="chip" data-up="del">지우기</button>':'')+'</div></div>';
+  document.body.appendChild(ov); document.documentElement.classList.add('up-lock');
+  S.cv=ov.querySelector('.up-cv'); var cv=S.cv; cv.dataset.k='ms'; cv.dataset.style='3d'; cv.dataset.nolabel='1'; cv.dataset.nob='1'; cv.dataset.seed='7'; cv.dataset.set='none'; cv.dataset.scene3=upSceneData(); c3Drag(cv);
+  S.snap0=upClone(S); if(!D3.st) d3Load(); upSyncUI(); upDraw(); setTimeout(upDraw,60);
+  var msg=function(t){ ov.querySelector('.up-msg').textContent=t||''; };
+  var push=function(){ S.hist.push(upClone(S)); if(S.hist.length>60) S.hist.shift(); };
+  ov.addEventListener('input', function(e){ var t=e.target; if(t.classList.contains('up-name')) msg('');
+    if(t.type==='range'){ if(!S.drag){ push(); S.drag=1; } var k=t.getAttribute('data-k'), v=+t.value; if(k==='dy') S.P.dy=v; else S.P[k][+t.getAttribute('data-i')]=v; t.nextElementSibling.textContent=k==='dy'?v.toFixed(2):v+'°'; ov.querySelector('.up-undo').disabled=false; upDraw(); } });
+  ov.addEventListener('change', function(e){ var t=e.target; S.drag=0;
+    if(t.classList.contains('up-prop')){ push(); S.P.prop=t.value; upSyncUI(); upDraw(); }
+    else if(t.classList.contains('up-hold')){ push(); S.hold=t.checked; upSyncUI(); } });
+  var close=function(force){ if(!force && !S.saved && upClone(S)!==S.snap0 && !confirm('저장하지 않은 변경이 있다. 닫을까?')) return; delete POSE3[UP_TMP]; ov.remove(); document.documentElement.classList.remove('up-lock'); UPU.ov=null; UPU.S=null; document.removeEventListener('keydown', onKey); };
+  var onKey=function(e){ if(e.key==='Escape') close(); }; document.addEventListener('keydown', onKey);
+  ov.addEventListener('click', function(e){ var b=e.target.closest('[data-up]'); if(!b) return; var a=b.getAttribute('data-up');
+    if(a==='close') return close();
+    if(a==='undo'){ var h=S.hist.pop(); if(h){ var o=JSON.parse(h); S.P=o.P; S.hold=o.hold; upSyncUI(); upDraw(); } return; }
+    if(a==='v0') return upCamSet({y:0,p:0,d:1}); if(a==='v1') return upCamSet({y:90,p:0,d:1}); if(a==='v2') return upCamSet({y:180,p:0,d:1}); if(a==='v3') return upCamSet({y:0,p:70,d:1});
+    if(a==='load'){ var k=ov.querySelector('.up-start').value, src=POSE3[k]||POSE3['']; push(); S.P=upNorm(src); S.hold=!!(UP_HOLD[k]||(k&&C3_HOLD.test(k))); upSyncUI(); upDraw(); msg('「'+(k||'기본 서기')+'」에서 시작한다.'); return; }
+    if(a==='l2r'||a==='r2l'||a==='swap'){ push(); var P=S.P, L=a==='r2l'?['ra','la']:['la','ra'], M=a==='r2l'?['rl','ll']:['ll','rl'];
+      if(a==='swap'){ var t1=P.la; P.la=P.ra; P.ra=t1; var t2=P.ll; P.ll=P.rl; P.rl=t2; } else { P[L[1]]=P[L[0]].slice(); P[M[1]]=P[M[0]].slice(); } upSyncUI(); upDraw(); return; }
+    if(a==='save'){ var nm=ov.querySelector('.up-name').value.trim().replace(/\s+/g,' '), er=upNameErr(nm, S.orig); if(er){ msg(er); ov.querySelector('.up-name').focus(); return; }
+      if(S.orig && nm!==S.orig){ recDel(UP_KEY, S.orig); } upPut(nm, S.hold, S.P); upLoad(); S.saved=true; upRefresh(); if(S.onSave) try{ S.onSave(nm); }catch(er2){} msg('저장했다: '+nm); close(true); return; }
+    if(a==='del'){ if(!confirm('「'+S.orig+'」 자세를 지울까? 이 자세를 쓴 컷은 기본 자세로 보인다.')) return; recDel(UP_KEY, S.orig); upLoad(); S.saved=true; upRefresh(); close(true); } });
+  setTimeout(function(){ var n=ov.querySelector('.up-name'); if(n && !orig) n.focus(); },50);
+}
+function upSyncSelects(sel){   // 열려 있는 컷 편집의 자세 칸에도 새 이름을 넣는다
+  var done=0;   // 새로 만든 자세는 자세가 비어 있는 첫 인물에만 고른다
+  [].slice.call(document.querySelectorAll('select.ct-wpp, select[data-g="pose"]')).forEach(function(s){ var cur=s.value, g=[].slice.call(s.children).filter(function(o){ return o.tagName==='OPTGROUP' && o.label==='3D 자세 · '+UP_GROUP; })[0]; if(g) g.remove();
+    if(POSE_X_G[UP_GROUP]){ var og=document.createElement('optgroup'); og.label='3D 자세 · '+UP_GROUP; POSE_X_G[UP_GROUP].forEach(function(k){ var o=document.createElement('option'); o.value=k; o.textContent=k; og.appendChild(o); });
+      var first=[].slice.call(s.children).filter(function(o){ return o.tagName==='OPTGROUP'; })[0]; s.insertBefore(og, first&&/3D 자세/.test(first.label)?first:null); }
+    if(cur && POSE3[cur]) s.value=cur; if(sel && !done && s.classList.contains('ct-wpp') && !cur){ s.value=sel; done=1; } }); }
+function upRefresh(){ var b=UPU.bar; if(b) upBarRender(); upSyncSelects(); }
+function upBarRender(){ var b=UPU.bar, L=(POSE_X_G[UP_GROUP]||[]).slice(); b.querySelector('.up-n').textContent=L.length?'내 자세 '+L.length+'개':'아직 없다';
+  var box=b.querySelector('.up-list'); box.innerHTML=''; L.forEach(function(nm){ var d=document.createElement('div'); d.className='up-it'; d.setAttribute('data-nm',nm);
+    d.innerHTML='<canvas class="up-th" role="img" aria-label="'+c3Esc(nm)+'"></canvas><b>'+c3Esc(nm)+'</b>'+(UP_HOLD[nm]?'<span class="small">이어지는 자세</span>':'')+'<button type="button" class="chip" data-upb="edit">고치기</button><button type="button" class="chip" data-upb="del">지우기</button>'; box.appendChild(d); upThumb(d.querySelector('canvas'), nm); }); }
+function upBar(el){ if(el.querySelector('.up-bar')) return; var lede=el.querySelector('.lede'); if(!lede) return;
+  var b=UPU.bar=document.createElement('div'); b.className='up-bar';
+  b.innerHTML='<div class="filterbar"><button type="button" class="chip" data-upb="new">＋ 새 자세 만들기</button><button type="button" class="chip" data-upb="exp">내 자세 내보내기</button><button type="button" class="chip" data-upb="imp">가져오기</button><span class="small up-n"></span></div><div class="up-list"></div><p class="small up-bmsg" role="status"></p><input type="file" accept=".json,application/json" hidden>';
+  lede.insertAdjacentElement('afterend', b); upBarRender();
+  var say=function(t){ b.querySelector('.up-bmsg').textContent=t; };
+  b.addEventListener('click', function(e){ var t=e.target.closest('[data-upb]'); if(!t) return; var a=t.getAttribute('data-upb'), nm=(t.closest('.up-it')||{getAttribute:function(){ return ''; }}).getAttribute('data-nm');
+    if(a==='new') return upOpen({}); if(a==='edit') return upOpen({name:nm});
+    if(a==='del'){ if(confirm('「'+nm+'」 자세를 지울까? 이 자세를 쓴 컷은 기본 자세로 보인다.')){ recDel(UP_KEY, nm); upLoad(); upRefresh(); say('지웠다: '+nm); } return; }
+    if(a==='exp'){ var L=(POSE_X_G[UP_GROUP]||[]).map(function(k){ return {name:k, hold:UP_HOLD[k]?1:0, P:upNorm(UP_NAMES[k].P)}; }); if(!L.length) return say('내보낼 자세가 없다.');
+      var u=URL.createObjectURL(new Blob([JSON.stringify({kind:'userPoses', v:1, poses:L}, null, 1)], {type:'application/json'})), a2=document.createElement('a'); a2.href=u; a2.download='내자세.json'; document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },2000); return say(L.length+'개를 내려받았다.'); }
+    if(a==='imp') return b.querySelector('input[type=file]').click(); });
+  b.querySelector('input[type=file]').addEventListener('change', function(e){ var f=e.target.files[0]; e.target.value=''; if(!f) return;
+    f.text().then(function(tx){ var j=JSON.parse(tx), L=Array.isArray(j)?j:(j&&j.poses); if(!Array.isArray(L)) throw 0; var ok=0, skip=[]; L.forEach(function(x){ var nm=String(x&&x.name||'').trim().replace(/\s+/g,' '); if(!x||!x.P||upNameErr(nm,'')){ skip.push(nm||'?'); return; } upPut(nm, x.hold, x.P); upLoad(); ok++; });
+      upRefresh(); say(ok+'개를 가져왔다.'+(skip.length?' 이름이 겹치거나 맞지 않아 건너뜀 '+skip.length+'개: '+skip.slice(0,4).join(', ')+(skip.length>4?'…':''):'')); }).catch(function(){ say('자세 파일을 읽지 못했다.'); }); }); }
+upLoad();
+(function(){ var m0=window.__c3&&window.__c3.mount; if(m0) window.__c3.mount=function(el){ m0(el); try{ upBar(el); }catch(e){} };
+  document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('.ct-newpose'); if(!t) return; upOpen({onSave:function(nm){ upSyncSelects(nm); }}); }, true); })();   // 컷 편집 칸이 클릭을 막으므로 캡처 단계에서 받는다
+window.__userPoses={open:upOpen, reload:upLoad, names:function(){ return Object.keys(UP_NAMES); }, pose:function(n){ return POSE3[n]; }, hold:function(n){ return !!UP_HOLD[n]; }, keep:c3KeepPose, state:function(){ return UPU.S; }};
+// [[/MOD:userposes]]
+// [[MOD:userc3]] 그림에 맞춰 내 3D 구도 만들기 (2026-12-05) — 참고 그림을 반투명으로 깔고 인형·카메라를 맞춘 뒤 C3_SRC와 같은 한 줄 문자열로 localStorage.userC3에 저장한다
+// 저장 형식: 기록 묶음 {items:{이름:{id,name,cat,line,at}}, gone:{}} (recPut/recDel — 동기화는 REC_KEYS). line = 「이름|카메라|인물|의도|사물」(C3_SRC 한 줄과 같다). cat = 개발자가 C3_SRC에 붙일 때의 갈래 키(예: talk). 그림은 저장하지 않는다
+// 시작할 때 ocLoad()가 C3_LIST·C3_BY에 「내 구도」 갈래(OC_CAT='mine')로 합친다 → 도감·콘티 컷 편집 「3D 구도」·AI 3D 구도 후보에 그대로 나온다. e.cat2 = 고른 갈래(c3AutoPick·c3Suggest가 같이 본다)
+var OC_KEY='userC3', OC_CAT='mine', OC_CATNAME='내 구도', OC_NAMES=Object.create(null), OC_SHOTS=['wide','full','knee','waist','chest','face','eye'];
+function ocF(v){ v=Math.round((+v||0)*100)/100; return String(v===0?0:v); }
+function ocEntry(line){ var f=String(line==null?'':line).split('|'); if(f.length<3 || !String(f[0]).trim()) return null;
+  return {id:f[0], cat:'', cam:c3CamParse(f[1]||''), p:(f[2]||'').split(';').filter(Boolean).map(c3Person), desc:f[3]||'', o:(f[4]||'').split(';').filter(Boolean)}; }
+function ocBlank(){ return {name:'', cat:'talk', desc:'', o:[], cam:{s:'full',a:0,e:0,r:0,fov:0,m:1,x:0,y:0,w:'n',t:null,ots:null,pov:null}, p:[{p:'',x:0,z:0,ry:0,y:0,e:'',pr:''}]}; }
+function ocFromEntry(e, cat){ var C=e.cam; return {name:e.id, cat:cat||e.cat2||e.cat||'talk', desc:e.desc||'', o:(e.o||[]).slice(),
+  cam:{s:C.s,a:C.a,e:C.e,r:C.r,fov:C.ff?C.f:0,m:C.m,x:C.x,y:C.y,w:C.w,t:C.t?C.t.slice():null,ots:C.ots?C.ots.slice():null,pov:C.pov?C.pov.slice():null},
+  p:e.p.map(function(q){ return {p:q.p||'',x:q.x||0,z:q.z||0,ry:q.ry||0,y:q.y||0,e:q.e||'',pr:q.pr||''}; })}; }
+function ocLine(S){ var C=S.cam, t=[C.s];
+  if(C.a) t.push('a'+ocF(C.a)); if(C.e) t.push('e'+ocF(C.e)); if(C.r) t.push('r'+ocF(C.r)); if(C.fov) t.push('f'+ocF(C.fov)); if(C.m!==1) t.push('m'+ocF(C.m)); if(C.x) t.push('x'+ocF(C.x)); if(C.y) t.push('y'+ocF(C.y));
+  if(C.t && C.t.length) t.push('@'+C.t.join('')); if(C.ots) t.push('ots'+C.ots.join('')); if(C.pov) t.push('pov'+C.pov.join('')); t.push(C.w);
+  var P=S.p.map(function(q){ var a=[q.p||'-', ocF(q.x), ocF(q.z), ocF(q.ry)]; if(q.y) a.push(ocF(q.y)); if(q.e) a.push('~'+q.e); if(q.pr) a.push('+'+q.pr); return a.join(' '); });
+  return [String(S.name||'이름').replace(/[|;]/g,' '), t.join(' '), P.join(';'), String(S.desc||'').replace(/[|\n\r]/g,' ').replace(/'/g,'’'), (S.o||[]).join(';')].join('|'); }
+function ocRound(line){ var e=ocEntry(line); if(!e) return false; var S=ocFromEntry(e,'talk'), L=ocLine(S), e2=ocEntry(L), norm=function(x){ return JSON.stringify({p:x.p,c:x.cam,o:x.o,d:x.desc}); };
+  return !!e2 && norm(e)===norm(e2) && ocLine(ocFromEntry(e2,'talk'))===L; }
+function ocLoad(){   // 저장된 내 구도를 도감 목록(C3_LIST·C3_BY)에 「내 구도」 갈래로 합친다. 이름이 기존 구도와 겹치면 기존 것이 우선
+  Object.keys(OC_NAMES).forEach(function(k){ var i=C3_LIST.indexOf(C3_BY[k]); if(i>-1) C3_LIST.splice(i,1); if(C3_BY[k] && C3_BY[k].cat===OC_CAT) delete C3_BY[k]; delete OC_NAMES[k]; });
+  for(var i=C3_CATS.length-1;i>=0;i--) if(C3_CATS[i][0]===OC_CAT) C3_CATS.splice(i,1);
+  var L=[]; try{ L=recList(OC_KEY); }catch(e){} L.sort(function(a,b){ return (a.at||0)-(b.at||0); });
+  L.forEach(function(it){ var nm=it&&it.name; if(!nm || C3_BY[nm]) return; var e=ocEntry(it.line); if(!e) return; e.id=nm; e.cat=OC_CAT; e.cat2=String(it.cat||''); C3_LIST.push(e); C3_BY[nm]=e; OC_NAMES[nm]=it; });
+  if(Object.keys(OC_NAMES).length) C3_CATS.push([OC_CAT, OC_CATNAME]); if(C3U && C3U.cat===OC_CAT && !Object.keys(OC_NAMES).length) C3U.cat=''; }
+function ocNameErr(nm, orig){ nm=String(nm||'').trim(); if(!nm) return '이름을 쓴다.'; if(nm.length>24) return '이름은 24자까지다.'; if(/[|;,=<>"'\\\/]/.test(nm)) return '이름에 | ; , = < > " \' / \\ 는 쓸 수 없다.';
+  if(nm!==orig){ if(OC_NAMES[nm]) return '내 구도에 같은 이름이 있다.'; if(C3_BY[nm]) return '기존 구도 이름과 겹친다. 다른 이름을 쓴다.'; } return ''; }
+function ocPut(nm, cat, line){ recPut(OC_KEY, {id:nm, name:nm, cat:cat||'talk', line:line}); if(typeof gdIntent==='function') gdIntent(); }
+function ocPoseOk(k){ return !!k && k!==UP_TMP && !/[|;]/.test(k) && !/^[~+@]/.test(k) && !k.split(/\s+/).some(c3Num); }
+function ocNearW(ar){ var best='n', bd=1e9; Object.keys(C3_RATIO).forEach(function(k){ var d=Math.abs(Math.log(ar/C3_RATIO[k])); if(d<bd){ bd=d; best=k; } }); return best; }
+var OCU={bar:null, S:null, ov:null};
+var OC_WN={w:'가로 16:9',n:'가로 4:3',s:'정사각형',t:'세로 3:4',v:'세로 9:16',p:'아주 넓게 3:1'};
+var OC_SL={cam:[['a','돌림(옆으로)',-180,180,1,'°'],['e','높이(위에서 내려다봄 +)',-85,85,1,'°'],['r','기울임',-45,45,1,'°'],['fov','화각(0 = 자동)',0,90,1,'f'],['m','거리 배수',.4,3,.05,''],['x','인물 화면 위치 좌우',-.6,.6,.01,''],['y','인물 화면 위치 상하',-.6,.6,.01,'']],
+  p:[['x','좌우 자리',-5,5,.05,''],['z','앞뒤 자리(+ 카메라 쪽)',-6,6,.05,''],['ry','방향(0 카메라 쪽, 90 오른쪽)',-180,180,1,'°'],['y','높이(계단·단 위)',0,3,.05,'']]};
+function ocShow(k,v,u){ if(u==='°') return Math.round(v)+'°'; if(u==='f') return v?String(Math.round(v)):'자동'; return (+v).toFixed(2); }
+function ocGet(S,path){ var a=path.split('.'); return a[0]==='cam'?S.cam[a[1]]:S.p[S.sel][a[1]]; }
+function ocSet(S,path,v){ var a=path.split('.'); if(a[0]==='cam') S.cam[a[1]]=v; else S.p[S.sel][a[1]]=v; }
+function ocSave1(S){ return JSON.stringify({n:S.name,c:S.cat,d:S.desc,l:ocLine(S)}); }
+function ocThumb(cv, e){ cv.dataset.k='ms'; cv.dataset.style='3d'; cv.dataset.nolabel='1'; cv.dataset.nob='1'; cv.dataset.seed='7'; cv.dataset.set=(e.o&&e.o.length)?'none':'none'; cv.dataset.scene3=c3Data(e); var ar=C3_RATIO[e.cam.w]||4/3; cv.style.aspectRatio=String(ar); cv.style.width=Math.round(48*ar)+'px'; queue(cv); }
+function ocDraw(){ var S=OCU.S; if(!S||!OCU.ov) return; var ov=OCU.ov, line=ocLine(S), e=ocEntry(line); if(!e) return;
+  var ar=C3_RATIO[S.cam.w]||4/3, fr=ov.querySelector('.oc-frame'); fr.style.aspectRatio=String(ar); fr.style.width='min(100%, calc(40vh * '+ar.toFixed(3)+'))';
+  S.cv.dataset.scene3=c3Data(e); queue(S.cv); var ta=ov.querySelector('.oc-line'); if(ta && document.activeElement!==ta) ta.value=line; }
+function ocSync(){ var S=OCU.S, ov=OCU.ov; if(!S||!ov) return;
+  [].slice.call(ov.querySelectorAll('[data-ocs]')).forEach(function(r){ var p=r.getAttribute('data-ocs'), v=ocGet(S,p);
+    if(r.type==='range'){ r.value=v; var o=r.nextElementSibling; if(o) o.textContent=ocShow(v, +r.value, r.getAttribute('data-u')); } else { if(r.tagName==='SELECT' && v && ![].some.call(r.options,function(o){ return o.value===v; })){ var op=document.createElement('option'); op.value=v; op.textContent=v; r.appendChild(op); } r.value=v==null?'':v; } });
+  ov.querySelector('.oc-shot').value=S.cam.s; ov.querySelector('.oc-w').value=S.cam.w;
+  [].slice.call(ov.querySelectorAll('.oc-pc')).forEach(function(b){ b.setAttribute('aria-pressed', String(+b.getAttribute('data-i')===S.sel)); });
+  ov.querySelector('[data-oc="padd"]').disabled=S.p.length>=4; ov.querySelector('[data-oc="pdel"]').disabled=S.p.length<=1;
+  ov.querySelector('.oc-name').value=S.name; ov.querySelector('.oc-cat').value=S.cat; ov.querySelector('.oc-desc').value=S.desc;
+  ov.querySelector('.oc-op').value=S.img?S.op:60; ov.querySelector('.oc-op').nextElementSibling.textContent=(S.img?S.op:60)+'%'; ov.querySelector('.oc-img').style.opacity=String((S.img?S.op:0)/100);
+  var n=S.p.length, ph='<option value="">없음</option>'; for(var a=0;a<n;a++) for(var b=0;b<n;b++) if(a!==b) ph+='<option value="ots'+a+b+'">어깨 너머: '+(a+1)+'번 뒤에서 '+(b+1)+'번을 봄</option>'; for(a=0;a<n;a++) for(b=0;b<n;b++) if(a!==b) ph+='<option value="pov'+a+b+'">1인칭: '+(a+1)+'번의 눈으로 '+(b+1)+'번을 봄</option>';
+  var sel=ov.querySelector('.oc-ots'); sel.innerHTML=ph; sel.value=S.cam.ots?'ots'+S.cam.ots.join(''):S.cam.pov?'pov'+S.cam.pov.join(''):'';
+  ov.querySelector('.oc-foc').innerHTML='<span class="small">초점 인물(고르면 이 인물만 칸에 맞춤)</span>'+S.p.map(function(q,i){ return '<label><input type="checkbox" data-foc="'+i+'"'+(S.cam.t&&S.cam.t.indexOf(i)>-1?' checked':'')+'> '+(i+1)+'번</label>'; }).join('');
+  ov.querySelector('.oc-pn').textContent='인물 '+n+'명 · 지금 '+(S.sel+1)+'번';
+  ov.querySelectorAll('.oc-md').forEach(function(b){ b.setAttribute('aria-pressed', String(b.getAttribute('data-md')===S.mode)); }); }
+function ocClean(S){ var n=S.p.length, C=S.cam; if(C.t){ C.t=C.t.filter(function(i){ return i<n; }); if(!C.t.length) C.t=null; } if(C.ots&&(C.ots[0]>=n||C.ots[1]>=n||C.ots[0]===C.ots[1])) C.ots=null; if(C.pov&&(C.pov[0]>=n||C.pov[1]>=n||C.pov[0]===C.pov[1])) C.pov=null; if(S.sel>=n) S.sel=n-1; }
+function ocFitImg(){ var S=OCU.S; if(!S||!S.img) return; var im=OCU.ov.querySelector('.oc-img'); if(im.naturalWidth) S.cam.w=ocNearW(im.naturalWidth/im.naturalHeight); }
+function ocOpen(opt){
+  opt=opt||{}; if(OCU.ov) return; var orig=opt.name||'', it=orig?OC_NAMES[orig]:null, S;
+  if(it){ var e0=ocEntry(it.line); S=ocFromEntry(e0, it.cat); S.name=orig; } else if(opt.from && C3_BY[opt.from]){ S=ocFromEntry(C3_BY[opt.from]); S.name=''; } else S=ocBlank();
+  S.sel=0; S.mode='cam'; S.img=''; S.op=60; S.orig=orig; S.saved=false; S.onSave=opt.onSave; S.drag=null;
+  OCU.S=S; var ov=OCU.ov=document.createElement('div'); ov.className='oc-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','그림에 맞춰 구도 만들기');
+  var poses={기본:[],내:[],캡처:[]}; Object.keys(POSE3).forEach(function(k){ if(!ocPoseOk(k)) return; (UP_NAMES[k]?poses.내:/^모캡/.test(k)?poses.캡처:poses.기본).push(k); });
+  var po='<option value="">그냥 서기</option>'+[['기본 자세',poses.기본],['내 자세',poses.내],['모션 캡처',poses.캡처]].map(function(g){ return g[1].length?'<optgroup label="'+g[0]+'">'+g[1].map(function(k){ return '<option value="'+c3Esc(k)+'">'+c3Esc(k)+'</option>'; }).join('')+'</optgroup>':''; }).join('');
+  var st='<option value="">기존 구도에서 시작…</option>'+C3_CATS.map(function(c){ return '<optgroup label="'+c3Esc(c[1])+'">'+C3_LIST.filter(function(e){ return e.cat===c[0]; }).map(function(e){ return '<option value="'+c3Esc(e.id)+'">'+c3Esc(e.id)+' ('+e.p.length+'명)</option>'; }).join('')+'</optgroup>'; }).join('');
+  var sl=function(grp,path){ return OC_SL[grp].map(function(r){ return '<label class="oc-sl"><span>'+r[1]+'</span><input type="range" data-ocs="'+path+'.'+r[0]+'" data-u="'+r[5]+'" min="'+r[2]+'" max="'+r[3]+'" step="'+r[4]+'" aria-label="'+r[1]+'"><output></output></label>'; }).join(''); };
+  ov.innerHTML='<div class="oc-win"><div class="oc-hd"><b>'+(orig?'내 구도 고치기':'그림에 맞춰 구도 만들기')+'</b><button type="button" class="chip" data-oc="close">닫기</button></div>'+
+   '<div class="oc-body"><div class="oc-view"><div class="oc-frame"><canvas class="oc-cv" role="img" aria-label="3D 인형 화면"></canvas><img class="oc-img" alt="" hidden><div class="oc-hit" aria-hidden="true"></div></div>'+
+   '<div class="oc-vb"><button type="button" class="chip oc-md" data-md="cam" aria-pressed="true">끌면 카메라 돌리기</button><button type="button" class="chip oc-md" data-md="ppl" aria-pressed="false">끌면 인물 옮기기</button></div></div>'+
+   '<div class="oc-ctl">'+
+   '<details class="oc-g" open><summary>1 · 참고 그림</summary><div class="oc-row"><button type="button" class="chip" data-oc="pick">그림 고르기</button><button type="button" class="chip" data-oc="noimg">그림 치우기</button><input type="file" class="oc-file" accept="image/*" hidden></div>'+
+   '<label class="oc-sl"><span>그림 투명도</span><input type="range" class="oc-op" min="0" max="100" step="1" value="60" aria-label="그림 투명도"><output></output></label>'+
+   '<label class="oc-row">칸 모양 <select class="oc-w" data-ocs="cam.w">'+Object.keys(OC_WN).map(function(k){ return '<option value="'+k+'">'+OC_WN[k]+'</option>'; }).join('')+'</select></label>'+
+   '<p class="small">그림은 이 기기에서만 쓴다. 어디로도 보내지 않고, 저장하지 않는다(저작권). 저장되는 건 구도 한 줄뿐이다. 그림을 고르면 비율에 가장 가까운 칸 모양으로 맞춘다.</p></details>'+
+   '<details class="oc-g" open><summary>2 · 인물 (1~4명)</summary><div class="oc-row oc-pcs">'+[0,1,2,3].map(function(i){ return '<button type="button" class="chip oc-pc" data-i="'+i+'" aria-pressed="false">'+(i+1)+'번</button>'; }).join('')+'<button type="button" class="chip" data-oc="padd">＋ 인물</button><button type="button" class="chip" data-oc="pdel">－ 이 인물</button></div><p class="small oc-pn"></p>'+
+   '<label class="oc-row">자세 <select data-ocs="p.p">'+po+'</select></label><label class="oc-row">표정 <select data-ocs="p.e">'+D3_EMO_KO.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('')+'</select></label>'+
+   '<label class="oc-row">소품 <select data-ocs="p.pr">'+D3_PROP_KO.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('')+'</select></label>'+sl('p','p')+'</details>'+
+   '<details class="oc-g" open><summary>3 · 카메라</summary><label class="oc-row">거리 <select class="oc-shot">'+OC_SHOTS.map(function(k){ return '<option value="'+k+'">'+C3_SHOTS[k]+'</option>'; }).join('')+'</select></label>'+sl('cam','cam')+
+   '<label class="oc-row">시점 <select class="oc-ots"></select></label><div class="oc-row oc-foc"></div></details>'+
+   '<details class="oc-g"><summary>시작점 · 한 줄 불러오기</summary><label class="oc-row"><select class="oc-start">'+st+'</select></label><button type="button" class="chip" data-oc="load">불러와서 시작</button>'+
+   '<p class="small">아래 한 줄은 지금 화면의 구도다. 다른 곳에서 복사한 한 줄을 붙여 넣고 「한 줄로 화면 만들기」를 누르면 같은 화면이 된다.</p><textarea class="oc-line" rows="3" spellcheck="false" aria-label="구도 한 줄"></textarea><button type="button" class="chip" data-oc="parse">한 줄로 화면 만들기</button></details>'+
+   '<details class="oc-g" open><summary>4 · 이름 · 갈래 · 의도</summary><label class="oc-row">이름 <input type="text" class="oc-name" maxlength="24" placeholder="예: 교실 창가 두 사람"></label>'+
+   '<label class="oc-row">갈래 <select class="oc-cat">'+C3_CATS.filter(function(c){ return c[0]!==OC_CAT; }).map(function(c){ return '<option value="'+c[0]+'">'+c3Esc(c[1])+'</option>'; }).join('')+'</select></label>'+
+   '<label class="oc-row">의도 <input type="text" class="oc-desc" maxlength="60" placeholder="이 구도로 보여 주려는 것"></label>'+
+   '<p class="small">갈래는 한 줄을 개발자 목록(C3_SRC)에 붙일 때 쓰는 분류다. 내 화면에서는 「내 구도」에 모인다.</p></details></div></div>'+
+   '<div class="oc-ft"><span class="small oc-msg" role="status"></span><button type="button" class="chip" data-oc="copy">한 줄 복사</button><button type="button" class="chip" data-oc="save">저장</button>'+(orig?'<button type="button" class="chip" data-oc="del">지우기</button>':'')+'</div></div>';
+  document.body.appendChild(ov); document.documentElement.classList.add('up-lock');
+  S.cv=ov.querySelector('.oc-cv'); var cv=S.cv; cv.dataset.k='ms'; cv.dataset.style='3d'; cv.dataset.nolabel='1'; cv.dataset.nob='1'; cv.dataset.seed='7'; cv.dataset.set='none';
+  var img=ov.querySelector('.oc-img'), msg=function(t){ ov.querySelector('.oc-msg').textContent=t||''; };
+  S.snap0=ocSave1(S); if(!D3.st) d3Load(); ocClean(S); ocSync(); ocDraw(); setTimeout(ocDraw,60);
+  var rd=function(){ ocClean(S); ocSync(); ocDraw(); };
+  ov.addEventListener('input', function(e){ var t=e.target, p=t.getAttribute&&t.getAttribute('data-ocs'); msg('');
+    if(t.classList.contains('oc-op')){ S.op=+t.value; t.nextElementSibling.textContent=t.value+'%'; img.style.opacity=String(S.op/100); return; }
+    if(t.classList.contains('oc-shot')){ S.cam.s=t.value; return ocDraw(); }
+    if(t.classList.contains('oc-name')){ S.name=t.value; return ocDraw(); } if(t.classList.contains('oc-desc')){ S.desc=t.value; return ocDraw(); } if(t.classList.contains('oc-cat')){ S.cat=t.value; return; }
+    if(t.classList.contains('oc-ots')){ var v=t.value; S.cam.ots=null; S.cam.pov=null; if(v){ var pr=[+v[3],+v[4]]; S.cam[v.slice(0,3)]=pr; } return ocDraw(); }
+    if(t.hasAttribute&&t.hasAttribute('data-foc')){ var ids=[].slice.call(ov.querySelectorAll('[data-foc]')).filter(function(c){ return c.checked; }).map(function(c){ return +c.getAttribute('data-foc'); }); S.cam.t=ids.length?ids:null; return ocDraw(); }
+    if(!p) return; var v2=t.type==='range'?+t.value:t.value; ocSet(S,p,v2); if(t.type==='range') t.nextElementSibling.textContent=ocShow(p,v2,t.getAttribute('data-u')); if(p==='cam.w') S.wManual=1; ocDraw(); });
+  img.addEventListener('load', function(){ img.hidden=false; if(!S.wManual){ ocFitImg(); } ocSync(); ocDraw(); msg('그림 비율에 맞춰 칸 모양을 「'+OC_WN[S.cam.w]+'」으로 정했다. 바꾸려면 칸 모양에서 고른다.'); });
+  ov.querySelector('.oc-file').addEventListener('change', function(e){ var f=e.target.files[0]; e.target.value=''; if(!f) return; if(!/^image\//.test(f.type)) return msg('그림 파일을 고른다.'); if(S.img) URL.revokeObjectURL(S.img); S.img=URL.createObjectURL(f); S.wManual=0; img.src=S.img; });
+  var hit=ov.querySelector('.oc-hit'), last=null;
+  hit.addEventListener('pointerdown', function(e){ last={x:e.clientX,y:e.clientY,id:e.pointerId}; try{ hit.setPointerCapture(e.pointerId); }catch(x){} });
+  hit.addEventListener('pointermove', function(e){ if(!last||last.id!==e.pointerId) return; var dx=e.clientX-last.x, dy=e.clientY-last.y; last.x=e.clientX; last.y=e.clientY; var C=S.cam;
+    if(S.mode==='cam'){ C.a=Math.round(((C.a-dx*.5+540)%360)-180); C.e=Math.max(-85,Math.min(85,Math.round(C.e+dy*.35))); }
+    else { var q=S.p[S.sel], W=hit.getBoundingClientRect().width||300, k=4/W*Math.max(.5,C.m), az=C.a*Math.PI/180, ex=Math.cos(az), ez=-Math.sin(az), bx=Math.sin(az), bz=Math.cos(az);   // 화면 오른쪽·카메라 쪽 방향으로
+      q.x=Math.max(-5,Math.min(5,Math.round((q.x+dx*k*ex+dy*k*bx)*20)/20)); q.z=Math.max(-6,Math.min(6,Math.round((q.z+dx*k*ez+dy*k*bz)*20)/20)); }
+    ocSync(); ocDraw(); });
+  var up=function(){ last=null; }; hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up);
+  var close=function(force){ if(!force && !S.saved && ocSave1(S)!==S.snap0 && !confirm('저장하지 않은 변경이 있다. 닫을까?')) return; if(S.img) URL.revokeObjectURL(S.img); ov.remove(); document.documentElement.classList.remove('up-lock'); OCU.ov=null; OCU.S=null; document.removeEventListener('keydown', onKey); };
+  var onKey=function(e){ if(e.key==='Escape') close(); }; document.addEventListener('keydown', onKey);
+  var copy=function(txt){ return (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).catch(function(){ var ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;left:-999px'; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(x){} ta.remove(); if(!ok) throw 0; }); };
+  ov.addEventListener('click', function(e){ var m=e.target.closest('[data-md]'); if(m){ S.mode=m.getAttribute('data-md'); return ocSync(); }
+    var pc=e.target.closest('.oc-pc'); if(pc){ var i=+pc.getAttribute('data-i'); if(i<S.p.length){ S.sel=i; ocSync(); } return; }
+    var b=e.target.closest('[data-oc]'); if(!b) return; var a=b.getAttribute('data-oc');
+    if(a==='close') return close();
+    if(a==='pick') return ov.querySelector('.oc-file').click();
+    if(a==='noimg'){ if(S.img) URL.revokeObjectURL(S.img); S.img=''; img.removeAttribute('src'); img.hidden=true; ocSync(); return; }
+    if(a==='padd'){ if(S.p.length>=4) return; var n=S.p.length+1; S.p.forEach(function(q,i){ q.x=Math.round((i-(n-1)/2)*1.1*20)/20; }); S.p.push({p:'',x:Math.round(((n-1)-(n-1)/2)*1.1*20)/20,z:0,ry:0,y:0,e:'',pr:''}); S.sel=n-1; return rd(); }
+    if(a==='pdel'){ if(S.p.length<=1) return; S.p.splice(S.sel,1); S.cam.t=null; S.cam.ots=null; S.cam.pov=null; S.sel=Math.max(0,S.sel-1); return rd(); }
+    if(a==='load'){ var id=ov.querySelector('.oc-start').value; if(!id||!C3_BY[id]) return msg('시작할 구도를 고른다.'); var o=ocFromEntry(C3_BY[id]); S.cam=o.cam; S.p=o.p; S.o=o.o; S.cat=o.cat; if(!S.desc) S.desc=''; S.sel=0; S.wManual=0; ocClean(S); if(S.img) ocFitImg(); ocSync(); ocDraw(); return msg('「'+id+'」에서 시작한다.'); }
+    if(a==='parse'){ var e1=ocEntry(ov.querySelector('.oc-line').value.trim().replace(/^\s*\/\/.*\n/,'').replace(/^'|',?$/g,'')); if(!e1||!e1.p.length) return msg('한 줄을 읽지 못했다. 「이름|카메라|인물|의도|사물」 모양이어야 한다.'); var o2=ocFromEntry(e1, S.cat); S.cam=o2.cam; S.p=o2.p.slice(0,4); S.o=o2.o; S.name=o2.name==='이름'?S.name:o2.name; S.desc=o2.desc||S.desc; S.sel=0; S.wManual=1; ocClean(S); ocSync(); ocDraw(); return msg('한 줄로 화면을 만들었다.'); }
+    if(a==='copy'){ ocDraw(); var txt="// C3_SRC의 「"+S.cat+"」 갈래 배열에 붙여 넣는다\n'"+ocLine(S)+"',"; return copy(txt).then(function(){ msg('한 줄을 복사했다.'); }, function(){ ov.querySelector('.oc-line').closest('details').open=true; ov.querySelector('.oc-line').select(); msg('복사하지 못했다. 위 「한 줄」 칸에서 직접 복사한다.'); }); }
+    if(a==='save'){ var nm=S.name.trim().replace(/\s+/g,' '), er=ocNameErr(nm,S.orig); if(er){ msg(er); ov.querySelector('.oc-name').focus(); return; } S.name=nm; if(!S.p.length) return msg('인물이 없다.');
+      if(S.orig && nm!==S.orig) recDel(OC_KEY, S.orig); ocPut(nm, S.cat, ocLine(S)); ocLoad(); S.saved=true; ocRefresh(); if(S.onSave) try{ S.onSave(nm); }catch(x){} close(true); return; }
+    if(a==='del'){ if(!confirm('「'+S.orig+'」 구도를 지울까? 이 구도를 쓴 컷은 구도 없이 보인다.')) return; recDel(OC_KEY, S.orig); ocLoad(); S.saved=true; ocRefresh(); close(true); } });
+}
+function ocRemount(){ var el=C3U&&C3U.el; if(!el||!el.isConnected||!window.__c3) return; C3U.el=null; window.__c3.mount(el); }
+function ocRefresh(){ ocRemount(); }
+function ocBarRender(){ var b=OCU.bar; if(!b||!b.isConnected) return; var L=Object.keys(OC_NAMES); b.querySelector('.oc-n').textContent=L.length?'내 구도 '+L.length+'개':'아직 없다';
+  var box=b.querySelector('.oc-list'); box.innerHTML=''; L.forEach(function(nm){ var d=document.createElement('div'); d.className='oc-it'; d.setAttribute('data-nm',nm); var e=C3_BY[nm];
+    d.innerHTML='<canvas class="oc-th" role="img" aria-label="'+c3Esc(nm)+'"></canvas><b>'+c3Esc(nm)+'</b><span class="small">'+e.p.length+'명</span><button type="button" class="chip" data-ocb="edit">고치기</button><button type="button" class="chip" data-ocb="copy">한 줄 복사</button><button type="button" class="chip" data-ocb="del">지우기</button>'; box.appendChild(d); ocThumb(d.querySelector('canvas'), e); }); }
+function ocBar(el){ if(el.querySelector('.oc-bar')) return; var anchor=el.querySelector('.up-bar')||el.querySelector('.lede'); if(!anchor) return;
+  var b=OCU.bar=document.createElement('div'); b.className='oc-bar';
+  b.innerHTML='<div class="filterbar"><button type="button" class="chip" data-ocb="new">＋ 그림에 맞춰 구도 만들기</button><button type="button" class="chip" data-ocb="exp">내 구도 내보내기</button><button type="button" class="chip" data-ocb="imp">가져오기</button><span class="small oc-n"></span></div><div class="oc-list"></div><p class="small oc-bmsg" role="status"></p><input type="file" accept=".json,application/json" hidden>';
+  anchor.insertAdjacentElement('afterend', b); ocBarRender();
+  var say=function(t){ b.querySelector('.oc-bmsg').textContent=t; };
+  b.addEventListener('click', function(e){ var t=e.target.closest('[data-ocb]'); if(!t) return; var a=t.getAttribute('data-ocb'), nm=(t.closest('.oc-it')||{getAttribute:function(){ return ''; }}).getAttribute('data-nm');
+    if(a==='new') return ocOpen({}); if(a==='edit') return ocOpen({name:nm});
+    if(a==='copy'){ var it=OC_NAMES[nm], txt="// C3_SRC의 「"+(it.cat||'talk')+"」 갈래 배열에 붙여 넣는다\n'"+it.line+"',"; var ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;left:-999px'; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(x){} ta.remove(); return say(ok?'한 줄을 복사했다.':'복사하지 못했다. 「고치기」 안의 한 줄 칸에서 복사한다.'); }
+    if(a==='del'){ if(confirm('「'+nm+'」 구도를 지울까? 이 구도를 쓴 컷은 구도 없이 보인다.')){ recDel(OC_KEY, nm); ocLoad(); ocRefresh(); } return; }
+    if(a==='exp'){ var L=Object.keys(OC_NAMES).map(function(k){ return {name:k, cat:OC_NAMES[k].cat||'talk', line:OC_NAMES[k].line}; }); if(!L.length) return say('내보낼 구도가 없다.');
+      var u=URL.createObjectURL(new Blob([JSON.stringify({kind:'userC3', v:1, items:L}, null, 1)], {type:'application/json'})), a2=document.createElement('a'); a2.href=u; a2.download='내구도.json'; document.body.appendChild(a2); a2.click(); a2.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },2000); return say(L.length+'개를 내려받았다.'); }
+    if(a==='imp') return b.querySelector('input[type=file]').click(); });
+  b.querySelector('input[type=file]').addEventListener('change', function(e){ var f=e.target.files[0]; e.target.value=''; if(!f) return;
+    f.text().then(function(tx){ var j=JSON.parse(tx), L=Array.isArray(j)?j:(j&&j.items); if(!Array.isArray(L)) throw 0; var ok=0, skip=[]; L.forEach(function(x){ var nm=String(x&&x.name||'').trim().replace(/\s+/g,' '), en=x&&ocEntry(x.line); if(!en||!en.p.length||en.p.length>8||en.id!==nm||ocNameErr(nm,'')){ skip.push(nm||'?'); return; } ocPut(nm, String(x.cat||'talk'), x.line); ocLoad(); ok++; });
+      ocRefresh(); say(ok+'개를 가져왔다.'+(skip.length?' 이름이 겹치거나 맞지 않아 건너뜀 '+skip.length+'개: '+skip.slice(0,4).join(', ')+(skip.length>4?'…':''):'')); }).catch(function(){ say('구도 파일을 읽지 못했다.'); }); }); }
+ocLoad();
+(function(){ var m0=window.__c3&&window.__c3.mount; if(m0) window.__c3.mount=function(el){ m0(el); try{ ocBar(el); }catch(e){} }; })();
+window.__userC3={open:ocOpen, reload:ocLoad, names:function(){ return Object.keys(OC_NAMES); }, line:ocLine, entry:ocEntry, round:ocRound, state:function(){ return OCU.S; }, fromEntry:ocFromEntry, near:ocNearW};
+// [[/MOD:userc3]]
 function d3PoseXOpts(cur){ return Object.keys(typeof POSE_X_G==='object'&&POSE_X_G||{}).map(function(g){ return '<optgroup label="3D 자세 · '+g+'">'+POSE_X_G[g].map(function(k){ return '<option value="'+k+'"'+(cur===k?' selected':'')+'>'+k+'</option>'; }).join('')+'</optgroup>'; }).join(''); }
 var D3_DEG=Math.PI/180;
 // 표정: eye dot·arc(웃는 눈)·wide(놀란 눈)·closed, brow 눈썹 기울기(+는 안쪽이 내려감=화남, -는 안쪽이 올라감=슬픔), mouth line·smile·frown·open·big, 덤(땀·눈물·홍조·핏대)
@@ -16651,9 +16981,10 @@ var D3_LOCO=/^(걷기|달리기|돌진|계단 오르기|뒷걸음질|모캡·(�
 function draw3d(D, kind){
   if(!d3Ready() || !d3Want(D.cv)) return false;
   var T=window.THREE, R=D3.R, w=D.w, h=D.h, o=D.opt, k=o.k||'ms', S=D3_SHOT[k]||D3_SHOT.ms, cast=D.cast||[];
+  var PEX=o.popLayer?(+o.popEx||0):0; if(PEX) h=D.h-PEX;   // [[MOD:panels]] 칸 밖 인물 층: 칸 높이는 위로 늘리기 전 높이
   var dpr=Math.min(D.dpr||1, 1.6), W=Math.max(2,Math.round(w*dpr)), H=Math.max(2,Math.round(h*dpr)); if(W>1500){ H=Math.round(H*1500/W); W=1500; }
   var setK=D.bgOn?'':d3SetOf(o), mood=o.trMood==null?null:+o.trMood, md=mood==null?d3Mood(o):{night:!!(mood&1), rain:!!(mood&2), snow:!!(mood&4)}, seed=+o.seed||1, stage=o.stage3d?JSON.parse(o.stage3d):[];
-  var sc=new T.Scene(); sc.background=D.bgOn?null:new T.Color(md.night?0x575652:(D.c.paper||'#f6f3ec'));
+  var sc=new T.Scene(); sc.background=(D.bgOn||o.popLayer)?null:new T.Color(md.night?0x575652:(D.c.paper||'#f6f3ec'));
   var L=D3.L; L.hemi.intensity=md.night?.75:1.5; L.sun.intensity=md.night?.95:(md.rain?1.7:2.4); sc.add(L.hemi); sc.add(L.sun); sc.add(L.sun.target);
   var fov=30, cam=new T.PerspectiveCamera(fov, w/h, .02, 300), d=S.vh/(2*Math.tan(fov*D3_DEG/2)), cy=S.cy, aspect=w/h, vw=S.vh*aspect;
   var ang=o.ang||'', pz=o.pz?String(o.pz).split('|'):[], wide=/^(els|ls|fs|stand|crowd|frame|empty|bird|high|low)$/.test(kind)||/^(els|ls|fs|stand|crowd|frame|empty)$/.test(k);
@@ -16779,12 +17110,16 @@ function draw3d(D, kind){
   sh.left=-ext; sh.right=ext; sh.top=ext; sh.bottom=-ext; sh.near=.5; sh.far=ext*4+12; sh.updateProjectionMatrix();
   cam.updateProjectionMatrix(); sc.updateMatrixWorld(true);
   if(CC&&(CC.x||CC.h)) cam.setViewOffset(W,H,(o.mir?-1:1)*CC.x*W,CC.h*H,W,H);
+  var EXPX=PEX?Math.round(PEX*W/w):0;   // [[MOD:panels]] 칸 밖 인물: 카메라를 올리고(pop), 인물 층은 위로 EXPX만큼 더 넓게 찍는다
+  if(o.pop||EXPX) cam.setViewOffset(W,H,(CC&&CC.x?(o.mir?-1:1)*CC.x*W:0),(CC&&CC.h?CC.h*H:0)+clamp((+o.pop||0)*.6/100,0,.6)*H-EXPX,W,H+EXPX);
   if(D.cv.classList.contains('ct-camcv')) D.cv.stageCamera=cam;
   if(o.hideActors) figs.forEach(function(F){F.root.visible=false;});
   if(o.hideActors){
     figureDetails.forEach(function(group){group.visible=false;});
     objG.forEach(function(group){if(group.userData.stageKind==='crowd') group.visible=false;});
   }
+  if(o.popLayer){ var keepS=new Set(figs.map(function(F){return F.root;}).concat(figureDetails, objG.filter(function(g){return g.userData&&g.userData.stageKind==='crowd';})));   // [[MOD:panels]] 인물 층: 배경·바닥·사물은 숨긴다
+    sc.children.forEach(function(ch){ if(!ch.isLight && ch!==L.sun.target && !keepS.has(ch)) ch.visible=false; }); }
   var actorColors=o.actorColors?JSON.parse(o.actorColors):[], brushMaterials=[];
   if(!o.hideActors&&actorColors.length){
     figs.forEach(function(F){
@@ -16799,11 +17134,11 @@ function draw3d(D, kind){
       });
     });
   }
-  R.setSize(W, H, false); R.render(sc, cam);
+  R.setSize(W, H+EXPX, false); R.render(sc, cam);
   brushMaterials.forEach(function(material){material.dispose();});
   var mir=!!o.mir; if(mir){ D.ctx.save(); D.ctx.translate(w,0); D.ctx.scale(-1,1); }
-  D.ctx.drawImage(R.domElement, 0, 0, w, h); if(mir) D.ctx.restore();
-  d3Weather(D, md);
+  D.ctx.drawImage(R.domElement, 0, -PEX, w, h+PEX); if(mir) D.ctx.restore();
+  if(!o.popLayer) d3Weather(D, md);
   // 머리 자리(말풍선 꼬리)·이름표
   var v=new T.Vector3(), up=new T.Vector3();
   figs.forEach(function(F){ if(F.i<0 || !F.root.visible) return;
@@ -17059,6 +17394,7 @@ function tagFlush(D, q, BL){
 function drawCv(cv){
   if(!window.rough) return;
   var D=mk(cv); if(!D) return;
+  if(D.opt.popLayer) return shPopDraw(D,cv);   // [[MOD:panels]]
   var ctx=D.ctx, w=D.w, h=D.h, o=D.opt, k=o.k;
   D.dyn=clamp(+o.dyn||0,0,2);   // 역동 0 보통 · 1 역동 · 2 과장 (인물 look.dyn이 먼저)
   ctx.fillStyle=D.c.paper; ctx.fillRect(0,0,w,h);
@@ -17083,6 +17419,7 @@ function drawCv(cv){
   if(o.focus) focusLines(D);
   if(o.flash){ ctx.save(); ctx.globalAlpha=.09; ctx.fillStyle=D.c.ink; ctx.fillRect(0,0,w,h); ctx.restore(); }
   ctx.restore(); D.h=h;
+  if(o.shape) try{ shMask(D,o,band); }catch(e){}   // [[MOD:panels]] 사선 칸: 칸 밖을 비운다
   var tq=D.tagQ; D.tagQ=null;
   if(o.silent) label(D, w-10, 18+band, '무음', D.c.note, 'right');
   if(o.flash){ ctx.fillStyle=D.c.ink; ctx.fillRect(0,band,w,7); ctx.fillRect(0,h-7,w,7); ctx.fillRect(0,band,7,h-band); ctx.fillRect(w-7,band,7,h-band); D.obs.push([8,10+band,60,32+band]); }
@@ -17090,6 +17427,7 @@ function drawCv(cv){
   tagFlush(D, tq, BL);
   if(o.flash) nameTag(D, 12, 26+band, '회상', 'left');
   var ft=band||3;   // 컷 사이 나레이션이 있으면 칸 테두리는 그 아래에서 시작
+  if(o.shape){ try{ shBorder(D,o,ft); return did3; }catch(e){} }   // [[MOD:panels]]
   D.rc.rectangle(3,ft,w-6,h-3-ft, D.ink({strokeWidth:(o.hook?3:2)*D.sw, roughness:.5, bowing:.3, stroke:o.hook?D.c.mark:D.c.ink}));
   return did3;
 }
@@ -17204,6 +17542,7 @@ function cutData(cv,c){
   if(/놀라|충격|경악|얼어붙|굳어|소스라/.test(c.scr||'')) cv.dataset.shock='1';
   if(/실루엣|그림자만|역광/.test(c.scr||'')) cv.dataset.sil='1';
   if(c.silent) cv.dataset.silent='1';
+  try{ shData(cv,c); }catch(e){}   // [[MOD:panels]]
   if(c.hook) cv.dataset.hook='1';
   if(c.focus) cv.dataset.focus='1'; if(c.flash) cv.dataset.flash='1';
   var dy=+c.dyn; if(dy>0 && isFinite(dy)) cv.dataset.dyn=String(clamp(Math.round(dy),0,2));   // 역동 (없으면 0)
@@ -17993,10 +18332,10 @@ function fxEdgePad(cuts, hs, W, fz){
   });
   return {top:top, bot:bot}; }
 function buildStrip(withText){ var W=800, cuts=B.cuts.filter(function(c){ return c.scr || c.art; }), fz=(B.fz||100)/100;
-  return Promise.all(cuts.map(function(c){ return cutImg(c, W); })).then(function(cs){ var hs=cuts.map(function(c){ return Math.round(W*fxRatio(c)); }), gaps=cuts.map(function(c,i){ return fxGap(c, cuts[i-1]); }), ep=fxEdgePad(cuts, hs, W, fz); gaps[0]=Math.max(gaps[0]||0, ep.top);
+  return Promise.all(cuts.map(function(c){ return cutImg(c, W); })).then(function(cs){ var hs=cuts.map(function(c,i){ return Math.round(W*fxRatio(c)*shF(c,cuts[i-1])); }), gaps=cuts.map(function(c,i){ return shGap(c,cuts[i-1],hs[i],fxGap(c, cuts[i-1])); }), ep=fxEdgePad(cuts, hs, W, fz); gaps[0]=Math.max(gaps[0]||0, ep.top);
     var H=hs.reduce(function(a,h,i){ return a+h+gaps[i]; },0)+Math.max(80, ep.bot+40), out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0, ys=[];
-    cs.forEach(function(cv,i){ y+=gaps[i]; ys.push(y); var h=hs[i], k=Math.max(W/cv.width, h/cv.height), w2=cv.width*k, h2=cv.height*k; g.save(); g.beginPath(); g.rect(0,y,W,h); g.clip(); g.drawImage(cv,(W-w2)/2,y+(h-h2)/2,w2,h2); g.restore(); g.strokeStyle='#111'; g.lineWidth=3; g.strokeRect(1.5,y,W-3,h); y+=h; });
-    if(withText) cuts.forEach(function(c,i){ drawFx(g, c, W, hs[i], ys[i], fz); });
+    cs.forEach(function(cv,i){ y+=gaps[i]; ys.push(y); var h=hs[i]; shPaint(g,cuts[i],cuts[i-1],cv,W,y,h); y+=h; });
+    if(withText) cuts.forEach(function(c,i){ shFx(g, c, cuts[i-1], W, hs[i], ys[i], fz); });
     return out; }); }
 function dlCanvas(cv, name){ return new Promise(function(res){ cv.toBlob(function(b){ var f=new File([b], name, {type:'image/png'}); res(f); }, 'image/png'); }); }
 // [[MOD:strip-parts]] 완성 콘티를 파트로 나눠 만들기 (2026-11-28)
@@ -18009,7 +18348,7 @@ function spCuts(){ return B.cuts.filter(function(c){ return c.scr || c.art; }); 
 function spHash(s){ var h=5381; for(var i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0; return (h>>>0).toString(36)+s.length.toString(36); }
 function spScene(c){ try{ var x=sceneOfCut(c.n); return x?x.a:0; }catch(e){ return 0; } }
 function spPlan(){ var cuts=spCuts(), parts=[], cur=null, h=0;
-  cuts.forEach(function(c,i){ var ch=Math.round(SP_W*fxRatio(c)), gp=fxGap(c, cuts[i-1]), ns=i>0 && spScene(c)!==spScene(cuts[i-1]);
+  cuts.forEach(function(c,i){ var ch=Math.round(SP_W*fxRatio(c)*shF(c,cuts[i-1])), gp=shGap(c,cuts[i-1],ch,fxGap(c, cuts[i-1])), ns=i>0 && spScene(c)!==spScene(cuts[i-1]);
     if(!cur || h+gp+ch+40>SP_MAXH || (ns && h>SP_MAXH*.45)){
       var lead=ns&&(trAppliedBoundary(c)?.style==='gap'||(trAuto()&&trRule(sceneOfCut(c.n),cuts[i-1])))?gp:0;
       cur={cuts:[],lead:lead}; parts.push(cur); h=Math.max(40,lead);
@@ -18018,13 +18357,13 @@ function spPlan(){ var cuts=spCuts(), parts=[], cur=null, h=0;
   parts.forEach(function(p){ p.key=spHash(JSON.stringify([B.fz||100, p.cuts, p.cuts.map(function(c,i){ return i?fxGap(c,p.cuts[i-1]):p.lead; }), p.cuts.map(trBackgroundKey), 'pad3'])); p.a=p.cuts[0].n; p.b=p.cuts[p.cuts.length-1].n; });
   return parts; }
 function spBlob(cv){ return new Promise(function(res, rej){ try{ cv.toBlob(function(b){ if(b) res(b); else rej(Error('그림이 너무 크거나 메모리가 모자라다')); }, 'image/png'); }catch(e){ rej(e); } }); }
-async function spRender(p, onCut){ var W=SP_W, fz=(B.fz||100)/100, hs=p.cuts.map(function(c){ return Math.round(W*fxRatio(c)); }), ep=fxEdgePad(p.cuts, hs, W, fz), gaps=p.cuts.map(function(c,j){ return j?fxGap(c, p.cuts[j-1]):Math.max(ep.top,p.lead||0); });
+async function spRender(p, onCut){ var W=SP_W, fz=(B.fz||100)/100, hs=p.cuts.map(function(c,j){ return Math.round(W*fxRatio(c)*shF(c,p.cuts[j-1])); }), ep=fxEdgePad(p.cuts, hs, W, fz), gaps=p.cuts.map(function(c,j){ return shGap(c,p.cuts[j-1],hs[j],j?fxGap(c, p.cuts[j-1]):Math.max(ep.top,p.lead||0)); });
   var H=hs.reduce(function(a,h,j){ return a+h+gaps[j]; },0)+ep.bot, out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); if(!g) throw Error('그림판을 만들지 못했다');
   g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0, ys=[];
   for(var j=0;j<p.cuts.length;j++){ if(SP.stop) throw Error('멈춤'); y+=gaps[j]; ys.push(y); var h=hs[j], cv=await cutImg(p.cuts[j], W);
-    var k=Math.max(W/cv.width, h/cv.height), w2=cv.width*k, h2=cv.height*k; g.save(); g.beginPath(); g.rect(0,y,W,h); g.clip(); g.drawImage(cv,(W-w2)/2,y+(h-h2)/2,w2,h2); g.restore(); g.strokeStyle='#111'; g.lineWidth=3; g.strokeRect(1.5,y,W-3,h);
+    shPaint(g,p.cuts[j],p.cuts[j-1],cv,W,y,h);
     cv.width=cv.height=0; y+=h; if(onCut) onCut(); await new Promise(function(r){ setTimeout(r,0); }); }
-  var n=await spBlob(out); p.cuts.forEach(function(c,j){ drawFx(g, c, W, hs[j], ys[j], fz); }); var t=await spBlob(out); out.width=out.height=0;
+  var n=await spBlob(out); p.cuts.forEach(function(c,j){ shFx(g, c, p.cuts[j-1], W, hs[j], ys[j], fz); }); var t=await spBlob(out); out.width=out.height=0;
   return {t:t, n:n}; }
 function spName(i, total, withText){ return '콘티-'+(withText?'대사있음':'대사없음')+(total>1?'-'+String(i+1).padStart(2,'0'):'')+'.png'; }
 function spFiles(parts, which){ var out=[]; parts.forEach(function(p,i){ var r=SP.cache[p.key]; if(!r) return; if(which!=='n') out.push(new File([r.t], spName(i,parts.length,true), {type:'image/png'})); if(which!=='t') out.push(new File([r.n], spName(i,parts.length,false), {type:'image/png'})); }); return out; }
@@ -18192,6 +18531,7 @@ function cutFill(f,c){
   var cv0=cvFor(c); cv0.dataset.style='3d';
   cv0.dataset.actorColors=JSON.stringify(cutActorPalette(B,c));
   f.appendChild(cv0);
+  try{ shBoard(f,c,cv0); }catch(e){}   // [[MOD:panels]]
   var painted=CSTEP===6&&window.__ppArt?.get(c.imagePoseArt);
   if(painted){
     var pose=document.createElement('img');pose.className='ct-pose-preview';pose.src=painted;pose.alt=c.n+'번 컷 인물 브러시 결과';
@@ -18438,7 +18778,7 @@ function ctLook(nm){ var sh=null; (B&&B.chars||[]).forEach(function(x){ if(x.nam
 // 컷에 고른 「한 칸 연출」(c.cdfx) — 그림 요청문에 붙는다
 function cdfxPrompt(c){ var e=c&&c.cdfx&&window.__cutDict&&window.__cutDict.get('one',c.cdfx); return e?'한 칸 연출 「'+e.name+'」을 이 컷에 쓴다: '+e.fx:''; }
 function cdfxOpts(cur){ var D=window.__cutDict; return '<option value="">없음</option>'+(D?D.groups.map(function(g){ return '<optgroup label="'+cesc(g[1])+'">'+D.list.filter(function(e){ return e.g===g[0]; }).map(function(e){ return '<option value="'+e.id+'"'+(cur===e.id?' selected':'')+'>'+cesc(e.name)+'</option>'; }).join('')+'</optgroup>'; }).join(''):''); }
-function stage3dPrompt(c){ return [layout3dPrompt(c), cdfxPrompt(c)].filter(Boolean).join('\n'); }
+function stage3dPrompt(c){ return [layout3dPrompt(c), cdfxPrompt(c), shPrompt(c)].filter(Boolean).join('\n'); }
 function layout3dPrompt(c){
   var c3t=c3Prompt(c);
   if(!c.stage3d?.length) return c3t;
@@ -21100,7 +21440,7 @@ function openEdit(f,show3d){
   ed.innerHTML='<label>구도 <select class="ct-k">'+SHOTS.map(function(s){ return '<option value="'+s[0]+'"'+(s[0]===c.k?' selected':'')+'>'+s[2]+'</option>'; }).join('')+'</select></label>'+
     '<label>앵글 <select class="ct-a">'+ANGS.map(function(a){ return '<option value="'+a[0]+'"'+(a[0]===(c.ang||'')?' selected':'')+'>'+a[2]+'</option>'; }).join('')+'</select></label>'+
     '<div class="ct-chk"><label><input type="checkbox" class="ct-f"'+(c.focus?' checked':'')+'>집중선</label><label><input type="checkbox" class="ct-fl"'+(c.flash?' checked':'')+'>회상 테두리</label></div>'+
-    '<label>인물 (왼쪽부터, 쉼표 · 이름 없으면 ?) <input class="ct-w" type="text"></label><div class="ct-wp"></div>'+
+    '<label>인물 (왼쪽부터, 쉼표 · 이름 없으면 ?) <input class="ct-w" type="text"></label><div class="ct-wp"></div><button class="chip ct-newpose" type="button">＋ 새 자세 만들기</button>'+
     '<label class="ct-dynl">역동성 <select class="ct-dyn">'+[['0','보통'],['1','역동'],['2','과장']].map(function(d){ return '<option value="'+d[0]+'"'+(String(c.dyn||0)===d[0]?' selected':'')+'>'+d[1]+'</option>'; }).join('')+'</select></label>'+
     '<div class="ct-szrow"><label class="ct-szl">컷 크기 <select class="ct-sz">'+[['','자동'],['n','보통'],['wide','가로로 긴 한 컷']].concat(boardMode()==='webtoon'?[['tall','세로로 긴 한 컷'],['half','작게 (두 컷 나란히)']]:[]).map(function(d){ return '<option value="'+d[0]+'"'+(((c.size==='big'?'wide':c.size)||'')===d[0]?' selected':'')+'>'+d[1]+'</option>'; }).join('')+'</select></label>'+
     '<label class="ct-usel" hidden>쓰임 <select class="ct-use"></select></label>'+
@@ -21140,7 +21480,8 @@ function openEdit(f,show3d){
   }
   var dialogue=field('.ct-l');
   fold('장면 설명·대사',[field('.ct-s'),dialogue,dialogue?.nextElementSibling,ed.querySelector('.ct-nrow')],false);
-  fold('구도·인물·효과',[field('.ct-k'),field('.ct-a'),ed.querySelector('.ct-chk'),field('.ct-w'),ed.querySelector('.ct-wp'),field('.ct-dyn'),ed.querySelector('.ct-szrow'),ed.querySelector('.ct-used'),ed.querySelector('.ct-c3'),...ed.querySelectorAll('.ct-cdfx')],false);
+  fold('구도·인물·효과',[field('.ct-k'),field('.ct-a'),ed.querySelector('.ct-chk'),field('.ct-w'),ed.querySelector('.ct-wp'),ed.querySelector('.ct-newpose'),field('.ct-dyn'),ed.querySelector('.ct-szrow'),ed.querySelector('.ct-used'),ed.querySelector('.ct-c3'),...ed.querySelectorAll('.ct-cdfx')],false);
+  try{ shUI(ed,c,n); }catch(e){}   // [[MOD:panels]] 칸 모양
   fold('컷 관리',[ed.querySelector('.ct-add'),ed.querySelector('.ct-del'),ed.querySelector('.ct-mv'),ed.querySelector('.ct-redo-row'),ed.querySelector('.ct-bc'),ed.querySelector('.ct-bcbox')],false);
   var manage=ed.querySelector('.ct-add').closest('details');
   ed.append(manage);
@@ -21238,6 +21579,7 @@ function openEdit(f,show3d){
     var s3v=ed.querySelector('.ct-s3').value; if(s3v){ c.s3=s3v; c.use3d=1; delete c.s3i; if(ed.querySelector('.ct-s3m').checked) c.s3m=1; else delete c.s3m; } else { delete c.s3; delete c.s3m; }
     var sz=ed.querySelector('.ct-sz').value, uu=ed.querySelector('.ct-use').value; if(sz) c.size=sz; else delete c.size;
     var gq=ed.querySelector('.ct-gap'); if(gq){ if(gq.value==='') delete c.gap; else c.gap=+gq.value; }
+    try{ shApply(ed,c); }catch(e){}   // [[MOD:panels]]
     if(set3){
       if(set3.value!==initialSet) delete c.setAi;
       if(set3.value) c.set=set3.value; else delete c.set;
@@ -21389,7 +21731,7 @@ window.__ctInsertCuts=function(specs, opts){
    컷 연출 사전 「컷 배치 연출」 중 네모 칸 콘티 판으로 옮길 수 있는 것(25가지)을 컷 몇 개의 구도·크기·간격 틀로 바꾼다.
    장면 배정표에서 AI가 장면마다 하나를 고르거나(「배치」 칸), 장면 메뉴에서 작가가 고른다. 장면 객체 x.lay = {id, a, b}
    깔린 컷: c.lay=id, c.lz={size,use,gap,focus} (AI가 구도 칸에 크기·간격을 빠뜨려도 틀을 지킨다), c.hint=「배치 이름 i/n — 할 일」
-   사선·기우는 칸 모양, 겹친 칸, 한 배경 나누기, 칸 건너기, 쪽 넘김 펼침은 네모 격자 판에서 모양을 못 살려 넣지 않았다. */
+   사선 칸(c.shape)·겹친 작은 칸(c.over)·칸 밖으로 튀어나온 인물(c.pop)은 [[MOD:panels]]로 틀에 넣었다(S의 sh·ov·pop). 한 배경 나누기, 칸 건너기, 쪽 넘김 펼침은 네모 격자 판에서 모양을 못 살려 아직 넣지 않았다. */
 var CT_LAY=(function(){
   function S(k,o,h){ o=o||{}; o.k=k; o.h=h; return o; }
   function pick(arr, m){ if(m>=arr.length) return arr.slice(); var out=[]; for(var i=0;i<m;i++) out.push(arr[Math.round(i*(arr.length-1)/Math.max(1,m-1))]); return out; }
@@ -21436,6 +21778,12 @@ var CT_LAY=(function(){
     f:function(m){ var out=[]; for(var i=0;i<m;i++) out.push(S(i%2?'ots':'ots',{},(i%2?'오른쪽 인물이 받아친다':'왼쪽 인물이 말한다')+' ('+(i+1)+'/'+m+')')); return out; }},
   {id:'tilt', name:'점점 기우는 칸', fx:'앵글이 칸마다 더 기울어 정신이 흔들리는 것을 보여 준다', at:'tail', n:[3,4],
     f:function(m){ var a=[S('ms',{},'반듯한 칸 — 아직 괜찮다'),S('bs',{a:'dutch'},'조금 기운다'),S('cu',{a:'dutch'},'더 기운다'),S('ecu',{a:'dutch',f:1},'크게 기운다 — 무너진다')]; return m>=4?a:[a[0],a[2],a[3]]; }},
+  {id:'diagduel', name:'사선으로 쪼갠 대치', fx:'기운 칸 둘이 같은 사선을 나눠 쓰며 맞선 두 사람을 갈라 보여 주고, 마지막 칸은 사선 없이 둘 사이 거리로 푼다', at:'any', n:[3,4],
+    f:function(m,wt){ var a=[S('bs',{sh:[8,8]},'사선 칸 — 한쪽 인물, 시선은 상대를 향해'),S('bs',{sh:[8,8],g:0},'같은 사선을 나눠 쓰는 칸 — 맞선 상대'),S('cu',{sh:[8,8],g:0,f:1},'같은 사선 — 눈빛이 부딪친다'),S('stand',{z:'wide',u:'standoff'},'사선이 풀리며 둘 사이 거리')]; return m>=4?a:[a[0],a[1],a[3]]; }},
+  {id:'insetover', name:'겹친 인서트', fx:'큰 칸 위에 작은 칸을 겹쳐 얹어, 같은 순간의 디테일(손·시선·표정)을 한 눈에 같이 보여 준다', at:'any', n:[2,3],
+    f:function(m,wt){ var a=[S('ls',{z:'wide',u:'crowd'},'큰 칸 — 장면 전체'),S('insert',{ov:['r',38,70]},'큰 칸 오른쪽 아래에 겹친 작은 칸 — 손끝·물건'),S('ecu',{ov:['l',34,60],s:1},'겹친 작은 칸 — 반응하는 눈')]; return a.slice(0,m); }},
+  {id:'breakout', name:'칸을 뚫고 나오는 인물', fx:'평범한 칸들 뒤에 인물이 칸 위 테두리를 넘어 튀어나오는 칸을 놓아 기세·충격을 키운다', at:'tail', n:[3,4],
+    f:function(m,wt){ var a=[S('ms',{},'평범한 칸 — 평소 모습'),S('bs',{g:0},'평범한 칸 — 분위기가 바뀐다'),S('fs',{pop:22,f:1,d:2,a:'low',z:wt?'tall':'wide',u:wt?'entrance':'impact'},'인물이 칸 위 테두리를 뚫고 튀어나온다')]; return m>=3?a:[a[0],a[2]]; }},
   {id:'wt-gapwide', name:'간격이 점점 넓어지는 세로 칸', fx:'컷 사이 여백이 칸마다 넓어져 스크롤이 느려지고 여운이 길어진다', at:'tail', n:[3,4], wt:1,
     f:function(m){ var a=[S('bs',{g:1},'보통 간격'),S('back',{g:2,s:1},'여백이 넓어진다'),S('ls',{g:3,s:1},'긴 여백'),S('empty',{g:3,s:1,z:'tall',u:'pause'},'가장 긴 여백 — 빈 배경')]; return m>=4?a:[a[0],a[1],a[3]]; }},
   {id:'wt-gaptight', name:'간격 없이 몰아치는 세로 칸', fx:'컷 사이를 붙여 스크롤이 멈추지 않게 몰아친다', at:'any', n:[3,5], wt:1,
@@ -21448,6 +21796,132 @@ var CT_LAY=(function(){
   var by={}; L.forEach(function(x){ by[x.id]=x; });
   return {list:L, by:by, pick:pick};
 })();
+/* [[MOD:panels]] 칸 모양 — 사선 칸 · 겹친 칸 · 칸 밖으로 튀어나온 인물 (2026-12-05)
+   컷 필드(모두 없으면 예전 네모 칸 그대로):
+   c.shape={skT,skB}  위·아래 변의 기울기(칸 높이의 %, -12~12). 양수는 오른쪽이 올라가는 ↗, 음수는 ↘. 위·아래에 같은 값을 주면 평행사변형이고
+                      같은 값의 이웃 칸과는 틈이 일정하다
+   c.over={side,w,ov} 앞 컷 위로 겹치는 작은 칸. side 'l'|'r', w 폭 %(25~70), ov 자기 높이 중 앞 칸 위로 올라가는 %(20~100). 첫 컷은 앞 칸이 없어 안 쓴다
+   c.pop=4~40         인물이 칸 위 테두리를 넘는 정도(칸 높이의 %). 3D 장면을 같은 카메라로 한 번 더 그려 인물만(배경 없이) 뽑은 층을 칸 위로 겹친다
+   그리는 곳: 판 그림 drawCv(칸 모양 자르기·테두리, 칸 밖 인물은 data-pop 만큼 카메라를 올린다) · 칸 밖 인물 층은 판의 .ct-pop 캔버스(shBoard) ·
+   완성 콘티 buildStrip/spRender는 shPaint(칸 자르기·테두리·인물 층)·shGap/shF(간격·높이)·shFx(겹친 칸 안의 말풍선) */
+function shN(v,lo,hi){ v=+v; return isFinite(v)?Math.max(lo,Math.min(hi,v)):0; }
+function shShape(c){ var s=c&&c.shape; if(!s||typeof s!=='object') return null; var t=Math.round(shN(s.skT,-12,12)*10)/10, b=Math.round(shN(s.skB,-12,12)*10)/10; return (t||b)?{t:t,b:b}:null; }
+function shOver(c){ var o=c&&c.over; if(!o||typeof o!=='object') return null; return {side:o.side==='r'?'r':'l', w:Math.round(shN(o.w||40,25,70)), ov:Math.round(shN(o.ov||70,20,100))}; }
+function shPop(c){ var p=Math.round(shN(c&&c.pop,0,40)); return p>=4?p:0; }
+function shAny(c){ return !!(c&&(shShape(c)||shOver(c)||shPop(c))); }
+function shParse(v){ if(!v) return null; try{ var s=JSON.parse(v); return (s&&(s.t||s.b))?{t:+s.t||0,b:+s.b||0}:null; }catch(e){ return null; } }
+// 변 하나의 안쪽 밀림(칸 높이 대비 0~1): 위 변은 s>0이면 왼쪽이 내려오고, 아래 변은 s>0이면 오른쪽이 올라온다 (같은 부호면 평행)
+function shEdge(s,t,top){ var v=top?(s>0?s*(1-t):-s*t):(s>0?s*t:-s*(1-t)); return v/100; }
+function shPoly(sh,x,y,w,h){ return [[x,y+h*shEdge(sh.t,0,true)],[x+w,y+h*shEdge(sh.t,1,true)],[x+w,y+h-h*shEdge(sh.b,1,false)],[x,y+h-h*shEdge(sh.b,0,false)]]; }
+function shPath(g,P){ g.beginPath(); P.forEach(function(p,i){ if(i) g.lineTo(p[0],p[1]); else g.moveTo(p[0],p[1]); }); g.closePath(); }
+// 판 그림(cutData): 모양·칸 밖 정도를 그림판 data로
+function shData(cv,c){ var s=shShape(c); if(s) cv.dataset.shape=JSON.stringify(s); var p=shPop(c); if(p) cv.dataset.pop=String(p); }
+// drawCv: 그림을 그린 뒤(말풍선 전) 칸 밖을 비운다 / 칸 테두리를 사다리꼴로
+function shMask(D,o,band){ var sh=shParse(o.shape); if(!sh) return; var ft=Math.max(3,band||3), g=D.ctx;
+  g.save(); g.globalCompositeOperation='destination-in'; shPath(g, shPoly(sh,3,ft,D.w-6,D.h-3-ft)); g.fillStyle='#000'; g.fill(); g.restore(); }
+function shBorder(D,o,ft){ var sh=shParse(o.shape); if(!sh) throw Error('no shape');
+  D.rc.polygon(shPoly(sh,3,ft,D.w-6,D.h-3-ft), D.ink({strokeWidth:(o.hook?3:2)*D.sw, roughness:.5, bowing:.3, stroke:o.hook?D.c.mark:D.c.ink})); }
+// 칸 밖 인물 층: 같은 카메라로 인물만 그린다(배경·바닥·소품 없음). 칸 위로 ex만큼 더 높은 그림판이고, 테두리 근처 띠만 남긴다
+function shPopDraw(D,cv){ var o=D.opt, ex=Math.round(+o.popEx||0), g=D.ctx, w=D.w, hP=D.h-ex, k=o.k||'ms', kind=k;
+  g.clearRect(0,0,w,D.h); if(!d3Want(cv)) return false; if(!D3.st) d3Load(); if(!d3Ready()) return false;
+  if(o.ang==='high' && /^(fs|ls|els)$/.test(k)) kind='high'; if(o.ang==='low' && /^(fs|ls|els)$/.test(k)) kind='low';
+  var ok=false; g.save(); g.translate(0,ex);
+  if(o.ang==='dutch' && k!=='dutch'){ var h0=D.h; D.h=hP; tilt(D,-.2); D.h=h0; }
+  try{ ok=draw3d(D,kind); }catch(e){ window.__ctErr=(window.__ctErr||[]).concat('pop '+String(e&&e.stack||e).slice(0,300)).slice(-20); }
+  g.restore(); var keep=ex+Math.max(8,Math.round(hP*.03)); g.clearRect(0,keep,w,D.h-keep); return ok; }
+// 6단계 판: 겹친 칸(앞 컷 위로 끌어올림)·칸 밖 인물(.ct-pop 층)
+function shBoard(f,c,cv0){
+  if(f.__shSet){ f.style.marginTop=''; f.style.paddingTop=''; f.__shSet=0; }
+  f.classList.remove('ct-over','ov-l','ov-r','ct-shaped'); f.style.removeProperty('--ov-w');
+  var old=f.querySelector(':scope > canvas.ct-pop'); if(old){ if(ro) ro.unobserve(old); old.remove(); }
+  var sh=shShape(c), ov=c.n>1?shOver(c):null, pop=shPop(c); if(sh) f.classList.add('ct-shaped'); if(!ov&&!pop) return;
+  var pv=null;
+  if(ov){ f.classList.add('ct-over','ov-'+ov.side); f.style.setProperty('--ov-w', ov.w+'%'); }
+  if(pop){ pv=document.createElement('canvas'); cutData(pv,c); pv.dataset.style='3d'; pv.dataset.nob='1'; pv.dataset.nolabel='1';
+    delete pv.dataset.line; delete pv.dataset.nar; delete pv.dataset.bempty; delete pv.dataset.shape; pv.dataset.popLayer='1';
+    pv.dataset.actorColors=JSON.stringify(cutActorPalette(B,c)); pv.className='ct-pop'; pv.setAttribute('aria-hidden','true'); f.appendChild(pv); }
+  function place(){ if(!cv0.isConnected||cv0.hidden) return; var H=cv0.offsetHeight, Wd=cv0.offsetWidth; if(!H||!Wd) return;
+    if(ov){ f.style.marginTop=''; cv0.style.marginBottom=''; var pf=f.previousElementSibling; while(pf && !(pf.classList&&pf.classList.contains('ct-cut'))) pf=pf.previousElementSibling;
+      var pc=pf&&pf.querySelector('canvas'); if(pc){ var css=parseFloat(getComputedStyle(f).marginTop)||0, d=cv0.getBoundingClientRect().top-pc.getBoundingClientRect().bottom;
+        var up=d+H*ov.ov/100; f.style.marginTop=Math.round(css-up)+'px'; cv0.style.marginBottom=Math.max(0,Math.round(up-H))+'px'; f.__shSet=1; } }
+    if(pv){ var ex=Math.round(H*pop/100); f.style.paddingTop=ex+'px'; f.__shSet=1; pv.dataset.popEx=String(ex);
+      pv.style.cssText='left:'+cv0.offsetLeft+'px;top:'+(cv0.offsetTop-ex)+'px;width:'+Wd+'px;height:'+(H+ex)+'px';
+      if(ro) ro.observe(pv); else queue(pv); } }
+  if('ResizeObserver' in window) new ResizeObserver(place).observe(cv0);
+  requestAnimationFrame(place); setTimeout(place,400);
+}
+// 완성 콘티: 간격·높이·칸 그리기
+function shF(c,prev){ var ov=prev&&shOver(c); return ov?ov.w/100:1; }
+function shGap(c,prev,h,g0){ if(prev&&shOver(c)) return -Math.round(h*shOver(c).ov/100); var p=shPop(c); return p?Math.max(g0,Math.round(h*p/100)):g0; }
+function shPaint(g,c,prev,cv,W,y,h){
+  var sh=shShape(c), ov=prev&&shOver(c), pop=shPop(c)&&cv.__pop, w=W, x=0;
+  if(ov){ w=Math.round(W*ov.w/100); x=ov.side==='r'?W-w-8:8; }
+  var k=Math.max(w/cv.width, h/cv.height), w2=cv.width*k, h2=cv.height*k, P=sh&&shPoly(sh,x,y,w,h);
+  if(ov){ g.save(); g.fillStyle='#fff'; g.fillRect(x-6,y-6,w+12,h+12); g.restore(); }   // 앞 칸에서 떼는 흰 테두리
+  g.save(); if(P) shPath(g,P); else { g.beginPath(); g.rect(x,y,w,h); } g.clip(); g.drawImage(cv,x+(w-w2)/2,y+(h-h2)/2,w2,h2); g.restore();
+  g.strokeStyle='#111'; g.lineWidth=3; if(P){ g.save(); g.lineJoin='round'; shPath(g,P); g.stroke(); g.restore(); } else g.strokeRect(x+1.5,y,w-3,h);
+  if(pop){ var pp=cv.__pop, sc=pp.cv.height/(pp.H+pp.exH), bw=Math.max(8,pp.H*.03), top=(pp.exH+bw);
+    try{ g.drawImage(pp.cv,0,0,pp.cv.width,top*sc, x+(w-w2)/2, y+(h-h2)/2-pp.exH*k, w2, top*k); }catch(e){}
+    pp.cv.width=pp.cv.height=0; cv.__pop=null; } }
+function shFx(g,c,prev,W,H,y,fz){ var ov=prev&&shOver(c); if(!ov) return drawFx(g,c,W,H,y,fz);
+  var w=Math.round(W*ov.w/100); g.save(); g.translate(ov.side==='r'?W-w-8:8,0); drawFx(g,c,w,H,y,fz); g.restore(); }
+// cutImg: 칸 밖 인물이 있으면 인물 층을 같이 만들어 cv.__pop에 붙인다
+var shCutImg0=cutImg;
+cutImg=function(c,W){ var p=shCutImg0(c,W); if(!shPop(c)) return p;
+  return p.then(function(cv){ try{ if(!window.rough || (c.art && window.__ppArt && window.__ppArt.get(c.art))) return cv;
+    var H=cv.height, exH=Math.round(H*shPop(c)/100), tc=document.createElement('canvas'); cutData(tc,c); tc.dataset.style='3d'; tc.dataset.nob='1'; tc.dataset.nolabel='1';
+    delete tc.dataset.line; delete tc.dataset.nar; delete tc.dataset.bempty; delete tc.dataset.shape; tc.dataset.popLayer='1'; tc.dataset.popEx=String(exH/2);
+    tc.style.cssText='position:fixed;left:-99999px;top:0;width:'+cv.width/2+'px;height:'+(H+exH)/2+'px'; document.body.appendChild(tc);
+    var ok=false; try{ ok=drawCv(tc); }finally{ tc.remove(); } if(ok) cv.__pop={cv:tc,exH:exH,H:H}; }catch(e){} return cv; }); };
+// 7단계 GPT 요청문: 칸 모양 한 줄
+function shPrompt(c){ if(!shAny(c)) return ''; var o=[], s=shShape(c), v=shOver(c), p=shPop(c);
+  if(s) o.push('slanted frame (top edge '+(s.t>0?'rises':'falls')+' toward the right by '+Math.abs(s.t)+'% of height'+(s.b&&s.b!==s.t?', bottom edge '+(s.b>0?'rises':'falls')+' '+Math.abs(s.b)+'%':', bottom edge parallel')+') — keep faces away from the cut corners');
+  if(v && c.n>1) o.push('small inset panel overlapping the bottom '+(v.side==='r'?'right':'left')+' of the previous panel — compose tight and simple');
+  if(p) o.push('a character breaks out of the top frame — leave empty headroom above the head, the panel border will be drawn under the head');
+  return 'Panel shape (the frame itself is drawn by the layout, do not draw borders): '+o.join('; ')+'.'; }
+// 컷 편집 창 「칸 모양」
+function shUI(ed,c,n){
+  var sh=shShape(c), ov=shOver(c), S={dir:sh?((sh.t||sh.b)>0?1:-1):0, deg:sh?Math.abs(sh.t||sh.b):6, edges:sh&&sh.t&&!sh.b?'top':sh&&sh.b&&!sh.t?'bottom':'both',
+    over:!!ov, side:ov?ov.side:'r', w:ov?ov.w:40, ov:ov?ov.ov:70, pop:!!shPop(c), ph:shPop(c)||18}, first=n<=1;
+  var d=document.createElement('details'); d.className='ct-fold ct-shp'; d.open=!!(sh||ov||S.pop);
+  d.innerHTML='<summary>칸 모양'+((sh||ov||S.pop)?' (쓰는 중)':'')+'</summary><div class="ct-shp-in"><div class="filterbar ct-shp-k"></div><svg class="ct-shp-pv" viewBox="0 0 120 80" aria-hidden="true"></svg>'+
+    '<label class="ct-shp-r" data-r="deg">기울기 <output></output><input type="range" min="1" max="12" step="1" aria-label="사선 기울기"></label>'+
+    '<label class="ct-shp-r" data-r="edges">기우는 변 <select aria-label="기우는 변"><option value="both">위·아래 (평행)</option><option value="top">위만</option><option value="bottom">아래만</option></select></label>'+
+    '<label class="ct-shp-r" data-r="side">겹치는 쪽 <select aria-label="겹치는 쪽"><option value="l">왼쪽</option><option value="r">오른쪽</option></select></label>'+
+    '<label class="ct-shp-r" data-r="w">작은 칸 폭 <output></output><input type="range" min="25" max="70" step="5" aria-label="작은 칸 폭"></label>'+
+    '<label class="ct-shp-r" data-r="ov">앞 칸과 겹치는 정도 <output></output><input type="range" min="20" max="100" step="5" aria-label="앞 칸과 겹치는 정도"></label>'+
+    '<label class="ct-shp-r" data-r="ph">칸 밖으로 나오는 정도 <output></output><input type="range" min="6" max="40" step="2" aria-label="칸 밖으로 나오는 정도"></label>'+
+    '<p class="ct-hint ct-shp-h"></p></div>';
+  var K=[['none','네모'],['up','사선 ↗'],['down','사선 ↘'],['over','겹친 작은 칸'],['pop','인물이 칸 밖으로']], kb=d.querySelector('.ct-shp-k');
+  kb.innerHTML=K.map(function(q){ return '<button type="button" class="chip" data-k="'+q[0]+'" aria-pressed="false">'+q[1]+'</button>'; }).join('');
+  function rng(r){ return d.querySelector('[data-r="'+r+'"]'); }
+  function paint(){
+    kb.querySelectorAll('button').forEach(function(b){ var k=b.dataset.k, on=k==='none'?!(S.dir||S.over||S.pop):k==='up'?S.dir===1:k==='down'?S.dir===-1:k==='over'?S.over:S.pop; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    rng('deg').hidden=rng('edges').hidden=!S.dir; rng('side').hidden=rng('w').hidden=rng('ov').hidden=!S.over; rng('ph').hidden=!S.pop;
+    [['deg',S.deg,'%'],['w',S.w,'%'],['ov',S.ov,'%'],['ph',S.ph,'%']].forEach(function(q){ var r=rng(q[0]), i=r.querySelector('input'); i.value=q[1]; r.querySelector('output').textContent=q[1]+q[2]; });
+    rng('edges').querySelector('select').value=S.edges; rng('side').querySelector('select').value=S.side;
+    var t=0,b=0; if(S.dir){ var v=S.dir*S.deg; if(S.edges!=='bottom') t=v; if(S.edges!=='top') b=v; }
+    var svg=['<rect x="2" y="2" width="116" height="76" fill="none" stroke="#bbb" stroke-dasharray="3 3"/>'];
+    var P=shPoly({t:t,b:b},14,18,92,52).map(function(p){ return p.map(function(x){ return Math.round(x*10)/10; }).join(','); }).join(' ');
+    svg.push('<polygon points="'+P+'" fill="#f4efe4" stroke="#222" stroke-width="2"/>');
+    if(S.over) svg.push('<rect x="'+(S.side==='r'?106-92*S.w/100:14)+'" y="'+(70-52*S.w/100*.75*S.ov/100+10)+'" width="'+(92*S.w/100)+'" height="'+(52*S.w/100*.75)+'" fill="#fff" stroke="#222" stroke-width="2"/>');
+    if(S.pop) svg.push('<circle cx="60" cy="'+(18-S.ph/40*12)+'" r="9" fill="#e8c8a0" stroke="#222" stroke-width="2"/>');
+    d.querySelector('.ct-shp-pv').innerHTML=svg.join('');
+    d.querySelector('.ct-shp-h').textContent=(S.over&&first?'첫 컷은 겹칠 앞 컷이 없어 겹침이 적용되지 않는다. ':'')+(S.pop?'인물이 칸 위 테두리를 넘어 나온다 — 3D 장면에서 인물만 뽑아 겹쳐 그린다. 위 간격이 조금 넓어진다. ':'')+(S.dir?'이웃 컷에도 같은 사선을 주면 틈이 일정하다. ':'');
+  }
+  kb.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; var k=b.dataset.k;
+    if(k==='none'){ S.dir=0; S.over=false; S.pop=false; } else if(k==='up') S.dir=S.dir===1?0:1; else if(k==='down') S.dir=S.dir===-1?0:-1; else if(k==='over') S.over=!S.over; else S.pop=!S.pop; paint(); });
+  d.addEventListener('input',function(e){ var r=e.target.closest('[data-r]'); if(!r) return; var q=r.dataset.r, v=e.target.value; if(q==='edges'||q==='side') S[q]=v; else S[q]=+v; paint(); });
+  d.addEventListener('click',function(e){ e.stopPropagation(); });
+  var at=ed.querySelector('.ct-szrow'), box=at&&at.closest('details'); if(box) box.after(d); else ed.appendChild(d);
+  ed.__shS=S; paint();
+}
+function shApply(ed,c){ var S=ed.__shS; if(!S) return; var t=0,b=0;
+  if(S.dir){ var v=S.dir*S.deg; if(S.edges!=='bottom') t=v; if(S.edges!=='top') b=v; }
+  if(t||b) c.shape={skT:t,skB:b}; else delete c.shape;
+  if(S.over && c.n>1) c.over={side:S.side,w:S.w,ov:S.ov}; else delete c.over;
+  if(S.pop) c.pop=S.ph; else delete c.pop; }
+
 function layOk(id, wt){ var x=CT_LAY.by[id]; return !!x && (!x.wt || wt); }
 function layList(wt){ return CT_LAY.list.filter(function(x){ return !x.wt || wt; }); }
 // 이름(조금 달라도)으로 찾기
@@ -21468,13 +21942,14 @@ function layApply(sc, opt){
   var steps=P.f(m, wt), n=0;
   steps.forEach(function(st,j){ var c=B.cuts[s-1+j]; if(!c) return; if(!opt.force && (c.scr || c.line)) return;
     c.k=st.k; if(st.a) c.ang=st.a; else delete c.ang;
-    ['size','use','gap','focus','dyn','silent'].forEach(function(k){ delete c[k]; });
+    ['size','use','gap','focus','dyn','silent','shape','over','pop'].forEach(function(k){ delete c[k]; });
     var z=st.z && (wt || st.z==='wide') ? st.z : '';
     if(z){ c.size=z; if(st.u && useOf(st.u) && useOf(st.u)[1]===z) c.use=st.u; }
     if(wt && st.g!=null) c.gap=st.g;
+    if(st.sh) c.shape={skT:st.sh[0],skB:st.sh[1]}; if(st.ov) c.over={side:st.ov[0],w:st.ov[1],ov:st.ov[2]}; if(st.pop) c.pop=st.pop;
     if(st.f) c.focus=1; if(st.d) c.dyn=st.d; if(st.s){ c.silent=1; delete c.bal; delete c.balk; }
     c.hint=P.name+' '+(j+1)+'/'+steps.length+' — '+st.h; c.lay=P.id;
-    c.lz={}; ['size','use','gap','focus'].forEach(function(k){ if(c[k]!=null) c.lz[k]=c[k]; });
+    c.lz={}; ['size','use','gap','focus','shape','over','pop'].forEach(function(k){ if(c[k]!=null) c.lz[k]=c[k]; });
     n++; });
   lay.a=s; lay.b=s+steps.length-1;
   return n;
@@ -21482,7 +21957,7 @@ function layApply(sc, opt){
 // 장면 안의 옛 배치 표시를 지운다(배치를 바꾸거나 없앨 때)
 function layClear(a, b){ for(var n=a;n<=b;n++){ var c=B.cuts[n-1]; if(c && c.lay){ delete c.lay; delete c.lz; } } }
 // AI가 쓴 구도 칸이 배치 틀의 크기·간격·집중선을 빠뜨리면 틀대로 채운다
-function layKeep(c){ var z=c.lz; if(!z) return; if(z.size && !c.size){ c.size=z.size; if(z.use) c.use=z.use; } if(z.gap!=null && c.gap==null) c.gap=z.gap; if(z.focus && !c.focus) c.focus=1; }
+function layKeep(c){ var z=c.lz; if(!z) return; ['shape','over','pop'].forEach(function(k){ if(z[k]!=null && c[k]==null) c[k]=z[k]; }); if(z.size && !c.size){ c.size=z.size; if(z.use) c.use=z.use; } if(z.gap!=null && c.gap==null) c.gap=z.gap; if(z.focus && !c.focus) c.focus=1; }
 // 틀이 깔린 실제 컷 범위(컷을 옮기거나 넣어도 c.lay로 다시 찾는다)
 function layRange(x){ var id=x.lay&&x.lay.id, a=0, b=0; if(!id || !B || !B.cuts) return null;
   for(var n=x.a;n<=Math.min(x.b,B.cuts.length);n++){ var c=B.cuts[n-1]; if(c && c.lay===id){ if(!a) a=n; b=n; } }
