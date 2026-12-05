@@ -16000,6 +16000,22 @@ function c3Stage(c, x){
     if(w.emo && D3_EMO_KO.some(function(q){ return q[0]===w.emo; }) && (!o.emo || o.emoAi)){ o.emo=w.emo; o.emoAi=1; }
     c.wp[w.name]=o; });
 }
+// [[MOD:c3check]] AI 구도 결과 검사기(2026-12-06) — AI가 고른 뒤 규칙으로 한 번 본다: 글에 없는 큰 동작 · 글과 다른 자세 · 앞뒤 컷과 같은 구도 · 앞 컷과 좌우 뒤집힘. 걸린 컷만 AI에게 이유를 붙여 한 번 더 묻고, 그래도 걸리면 규칙으로 통과하는 후보를 넣는다. 좌우 뒤집힘은 좌우 반전(c.s3m)으로 바로 고친다
+function c3SameScene(a, b){ var x=stgScene(a), y=stgScene(b); return !!x && !!y && x.a===y.a; }
+function c3EntryOf(c){ var id=c&&(c.s3||(c.s3i&&c.s3i.id)); return id&&C3_BY[id]||null; }
+function c3TextGroup(c, name, n){ var s=String(c.scr||''), at=name?s.indexOf(name):-1; return c3PoseGroup(at>-1?s.slice(at, at+name.length+16):(n===1?s:'')); }
+function c3Check(c, e, used){ var R=[]; if(!c||!e) return R; var text=[c.scr,c.line].filter(Boolean).join(' '), nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')+' '+(e.desc||'');
+  (typeof C3R_THING!=='undefined'?C3R_THING:[]).forEach(function(q){ if(q[0].test(nm) && !q[1].test(text)){ var m=nm.match(q[0]); R.push('글에 없는 「'+(m?m[0]:'동작')+'」이 든 구도'); } });
+  if(c.s3){ var who=ctWho(c); who.forEach(function(name,i){ var tg=c3TextGroup(c, name, who.length); if(!tg) return; var w=c.wp&&c.wp[name], fg=c3PoseGroup((w&&w.pose)||(e.p[i]&&e.p[i].p)||''); if(fg!==tg) R.push(name+'은(는) 글에서 '+({lie:'누워/쓰러져',low:'무릎 꿇거나 쪼그려',sit:'앉아'}[tg])+' 있는데 구도 자세가 다르다'); }); }
+  [B.cuts[c.n-2]].forEach(function(o){ var oe=c3EntryOf(o); if(oe && oe.id===e.id && c3SameScene(o.n, c.n)) R.push('바로 앞 컷과 같은 구도'); });   // 뒤 컷만 바꾼다(둘 다 바뀌지 않게)
+  return R.filter(function(x,i,a){ return a.indexOf(x)===i; }); }
+// 도감 구도 컷의 화면 좌우(이름 → -1 왼쪽 / 1 오른쪽). c3Prompt와 같은 계산
+function c3Sides(c){ var e=c&&c.s3&&C3_BY[c.s3]; if(!e || e.p.length<2) return null; var C=e.cam||{}; if(C.ots||C.pov) return null; var cm=c.cam||{}, a=(C.a||0)+(+cm.y||0), rad=a*Math.PI/180, mir=c.s3m?-1:1, who=ctWho(c), cx=0, cz=0, S={};
+  e.p.forEach(function(p){ cx+=p.x; cz+=p.z; }); cx/=e.p.length; cz/=e.p.length;
+  e.p.forEach(function(p,i){ var sx=((p.x-cx)*Math.cos(rad)-(p.z-cz)*Math.sin(rad))*mir; if(who[i] && Math.abs(sx)>.2) S[who[i]]=sx<0?-1:1; }); return S; }
+function c3FixSides(c){ var p=B.cuts[c.n-2]; if(!p || !c3SameScene(p.n, c.n)) return false; var A=c3Sides(p), S=c3Sides(c); if(!A||!S) return false;
+  var both=Object.keys(S).filter(function(n){ return A[n]; }); if(both.length<2) return false;
+  if(both.every(function(n){ return A[n]!==S[n]; })){ if(c.s3m) delete c.s3m; else c.s3m=1; return true; } return false; }
 function c3AutoApply(redo){
   if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
   if(window.__c3Busy) return stat('AI가 3D 구도를 고르는 중이다. 끝난 뒤 다시 누른다.');
@@ -16022,16 +16038,32 @@ function c3AutoApply(redo){
   var finish=function(){ window.__c3Busy=0; btns.forEach(function(b,i){ b.disabled=false; b.textContent=btxt[i]; }); if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
     if(!done) return stat('넣을 컷이 없다.');
     setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
-    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. 어색한 컷은 눌러서 바꾼다.'); };
+    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'); };
   var apply=function(t, e, byAi){ var c=t.c; used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); done++; if(byAi) aiN++; else fb++; };
-  var run=function(i){ if(i>=T.length) return finish(); if(B!==bid){ return finish(); }
+  var nFix=0, nRe=0, nFlip=0;
+  var line1=function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', '); return c.n+'번 컷 | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' — '+c3CamText(e)+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); };
+  var putIn=function(t, e, x){ var c=t.c; c3ApplyAutoShot(c, e); if(x){ c3Stage(c, x); } if(c.s3) try{ c3SlotMatch(c, C3_BY[c.s3]); }catch(er){} try{ c3OtsFace(c); }catch(er){} };
+  var ruleFix=function(t){ var c=t.c, cur=c3EntryOf(c), ok=null; t.L.some(function(e){ if(cur && e.id===cur.id) return false; var keep=JSON.stringify(c); putIn(t, e, null); if(!c3Check(c, e).length){ ok=e; return true; } Object.keys(c).forEach(function(k){ delete c[k]; }); Object.assign(c, JSON.parse(keep)); return false; }); if(ok){ nFix++; return; }
+    if(c.s3){ var who=ctWho(c), fixed=0; who.forEach(function(name){ var tg=c3TextGroup(c, name, who.length); if(!tg) return; var s=String(c.scr||''), at=s.indexOf(name), pz=poseFromText(at>-1?s.slice(at, at+name.length+16):s); if(!pz && tg==='lie') pz='쓰러짐'; if(!pz || !Object.prototype.hasOwnProperty.call(POSE3,pz) || c3PoseGroup(pz)!==tg) return; c.wp=Object.assign({}, c.wp||{}); var o=Object.assign({}, c.wp[name]||{}); if(o.pose && !o.poseAi) return; o.pose=pz; o.poseAi=1; c.wp[name]=o; fixed=1; }); if(fixed) nFix++; } };   // 맞는 구도가 후보에 없으면 그 사람 자세만 글대로
+  var verify=function(){ if(B!==bid) return finish();
+    var bad=T.filter(function(t){ return c3Check(t.c, c3EntryOf(t.c)).length; });
+    var tail=function(){ T.forEach(function(t){ if(c3FixSides(t.c)) nFlip++; }); finish(); };
+    if(!bad.length) return tail();
+    var part=bad.slice(0, 16); bset('⏳ AI 결과 검사 — '+part.length+'컷 다시 고르는 중…');
+    var txt=part.map(function(t){ var e=c3EntryOf(t.c); t.L=t.L.filter(function(q){ return !e || q.id!==e.id; }); return line1(t)+'\n  ※ 앞서 고른 「'+(e?e.id:'')+'」는 안 된다 — '+c3Check(t.c, e).join(' · '); }).filter(function(s,i){ return part[i].L.length; }).join('\n');
+    if(!txt) { bad.forEach(ruleFix); return tail(); }
+    Promise.race([aiAsk(SYS3, '[다시 고르기] 아래 컷은 앞서 고른 구도가 화면 글과 맞지 않았다(이유를 붙였다). 같은 형식으로 다시 고른다. 자세가 글과 다르다고 한 컷은, 글에서 누운·앉은·꿇은 사람이 그 자세의 자리에 서게 who 순서와 pose를 맞춘다.\n\n'+txt+'\n\nJSON 배열만: [{"n":컷 번호,"pick":후보 번호,"who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}]', 3000, {json:true, temperature:0.3, job:'story'}), new Promise(function(res){ setTimeout(function(){ res('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
+      var j=[]; if(!aiIsErr(r)){ try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){} } var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
+      part.forEach(function(t){ var x=by[t.c.n], pk=x?+x.pick:0; if(pk>=1 && pk<=t.L.length){ putIn(t, t.L[pk-1], x); if(!c3Check(t.c, t.L[pk-1]).length){ nRe++; return; } } ruleFix(t); });
+      bad.slice(16).forEach(ruleFix); tail(); }).catch(function(){ bad.forEach(ruleFix); tail(); }); };
+  var run=function(i){ if(i>=T.length) return verify(); if(B!==bid){ return finish(); }
     var part=T.slice(i,i+CH); stat('AI가 3D 구도를 고르는 중… ('+Math.min(i+CH,T.length)+'/'+T.length+'컷)'); bset('⏳ AI가 고르는 중… ('+i+'/'+T.length+'컷 끝남)');
     var txt=part.map(function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).map(function(name,i){ var w=wpOf(c,name,i); return name+(w&&w.pose?'('+w.pose+')':''); }).join(', ');
       var sc0=null; try{ sc0=scenesFor(c.n,c.n)[0]; }catch(er){} var pv=B.cuts[c.n-2], nx=B.cuts[c.n];
       return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):'')+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); }).join('\n');
     var VOC='[배경 키]\nnone(없음), '+D3_SETS.map(function(x){ return x[0]+'('+x[1]+')'; }).join(', ')+'\n[표정 키]\n'+D3_EMO_KO.map(function(x){ return (x[0]||'""')+'('+x[1]+')'; }).join(', ')+'\n[자세 이름 — 이 안에서만]\n'+Object.keys(POSE3).filter(function(k){ return !/^모캡/.test(k); }).join(', ');
     var prevTxt=T.slice(Math.max(0,i-3),i).map(function(t){ return t.c.n+'번 → '+(t.c.s3||''); }).join(', ');
-    return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 대화·일상 컷에서는 인물의 공간상 자리를 유지하고 카메라 거리·높이·방향과 자세로 변화를 준다. 어깨 너머는 관계를 보여 줄 때 가끔만 쓰고, 투숏·비스듬한 중간 숏·듣는 쪽 반응을 섞는다. 실제 이동이나 몸이 부딪히는 액션에서만 배치를 바꾼다. 작은 손짓이나 고개 움직임, 앉거나 기대는 자세는 상황에 맞게 이어 간다.\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
+    return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+(c3MangaOn()?'\n\n[참고] 만화에서 관찰된 컷 흐름은 화자→반응→화자, 공간→화자→화자처럼 역할이 바뀌며 이어지는 경우가 많다. 같은 역할이 바로 이어지는 컷은 거리나 방향을 달리해 단조롭지 않게 한다(후보 순서에 이미 조금 반영했다).':'')+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 대화·일상 컷에서는 인물의 공간상 자리를 유지하고 카메라 거리·높이·방향과 자세로 변화를 준다. 어깨 너머는 관계를 보여 줄 때 가끔만 쓰고, 투숏·비스듬한 중간 숏·듣는 쪽 반응을 섞는다. 실제 이동이나 몸이 부딪히는 액션에서만 배치를 바꾼다. 작은 손짓이나 고개 움직임, 앉거나 기대는 자세는 상황에 맞게 이어 간다.\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
       var j=[]; if(aiIsErr(r)) lastErr=String(r).slice(0,70); else { try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){ lastErr='응답을 읽지 못했다'; } }
       var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
       part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok){ c3Stage(t.c, x); if(t.c.s3) try{ c3SlotMatch(t.c, C3_BY[t.c.s3]); }catch(er){} } c3OtsFace(t.c); });   // AI가 자리를 거꾸로 세워도 글의 자세(눕기·앉기·꿇기)와 맞게 한 번 더
@@ -16048,6 +16080,7 @@ document.addEventListener('click', function(e){
   if(!has){ c3AutoApply(true); return after(); }
   if(t.dataset.arm!=='1'){ t.dataset.arm='1'; t.dataset.txt=t.dataset.txt||t.textContent; t.textContent='구도가 있는 컷 '+has+'개도 새로 골라요(📌 고정한 컷은 그대로) — 한 번 더'; setTimeout(function(){ if(t.dataset.arm){ delete t.dataset.arm; t.textContent=t.dataset.txt; } }, 6000); return; }
   delete t.dataset.arm; t.textContent=t.dataset.txt||t.textContent; c3AutoApply(true); after(); });
+// [[/MOD:c3check]]는 c3AutoApply 안(verify) — 도움 함수는 c3AutoApply 바로 위
 // [[MOD:c3role]] 컷 역할 → 3D 구도 후보 구성 (2026-12-05) — 컷마다 역할 하나(공간·화자·반응·손·소품·여운·이동)를 규칙으로 정하고, 후보 8개를 그 역할에 맞는 구도에서 「화면이 서로 다른 것」으로 고른다. AI 입력 컷 줄에 「역할」을 붙인다
 var C3R_QUIET=/말이 없|말없이|침묵|여운|아무 말|고요|말을 잇지|입을 다/, C3R_REACT=/바라본|바라보며|쳐다|듣는|듣고|듣다|놀란|놀라|굳은|굳어|굳는|반응|멍하|눈을 (크게|동그랗)/, C3R_HAND=/손(이|을|가|끝|으로|목|등)|컵|잔[ ,.을이]|휴대폰|전화기|편지|열쇠|소품/, C3R_MOVE=/걷|걸어|걸으|달리|달려|뛰어|다가|들어온|들어선|나선다|나간다|이동|돌아선다/;
 // 구도 이름·자세·설명에 있으면 화면 글에도 있어야 하는 사물·장소 (없으면 후보에서 감점)
@@ -16109,15 +16142,31 @@ function c3ShotBand3(e){ var s=(e.cam||{}).s; return s==='wide'?1:/^(full|knee|w
 function c3MangaBonus(e, role, people){ var R=C3_SHOTSTAT[role]; if(!R) return 0; var b=c3ShotBand3(e); if(!b) return 0;
   var key=people>=5?'5':String(people), row=R[key]; if(!row || row[0]<5) row=R['*']; if(!row || !row[0]) return 0;
   return Math.min(2, 2*row[b]/row[0]); }
+// 2단계(2026-12-06) 카메라 가점 — 만화 1,000개 이미지 판독(docs/codex/cut-reference/camera-distribution.json, 일치율 70퍼센트 이상인 앵글·어깨 너머·초점만; 시선·좌우·두 사람 배치는 표본 부족·미판정이 많아 뺐다)에서 「역할|인원」별 분포를 줄여 넣었다.
+// 형식: 키 "역할|인원"(*=전체) → [앵글 [합,눈높이,내려다봄,올려다봄,조감], 어깨 너머 [합,있음], 초점 [합,없음,한 사람,둘 다]]. 그 줄의 표본이 5개 미만이면 0(쓰지 않음). 가점 = 앵글 0.8 + 어깨 너머 0.5 + 초점 0.7 각각 × (그 값의 관측 수 ÷ 그 줄에서 가장 흔한 값의 관측 수), 합계 상한 2.
+var C3_CAMSTAT={"이동|*":[[135,62,34,32,2],[141,4],[138,3,107,28]],"이동|1":[[73,28,18,22,1],[76,0],[76,0,76,0]],"이동|2":[[46,29,9,7,0],[48,3],[49,0,25,24]],"반응|*":[[151,130,11,5,1],[162,6],[162,0,149,13]],"반응|1":[[123,111,5,4,1],[134,0],[134,0,134,0]],"공간|*":[[98,42,26,21,8],[100,0],[98,50,17,31]],"공간|0":[[47,20,9,14,4],[49,0],[49,49,0,0]],"공간|1":[[10,3,3,3,0],[10,0],[10,0,10,0]],"화자|*":[[479,419,19,37,2],[488,60],[486,0,404,82]],"화자|2":[[147,136,8,1,1],[150,45],[150,0,77,73]],"손·소품|*":[[37,10,25,1,1],[41,1],[40,37,3,0]],"손·소품|0":[[32,10,21,0,1],[36,0],[36,36,0,0]],"화자|1":[[287,249,4,32,1],[293,0],[293,0,293,0]],"여운|*":[[63,44,12,6,1],[66,1],[65,1,58,6]],"여운|1":[[51,34,11,5,1],[54,0],[54,0,54,0]],"화자|3":[[23,14,6,3,0],[23,4],[23,0,16,7]],"반응|2":[[23,17,4,1,0],[23,4],[23,0,13,10]],"공간|2":[[14,4,5,3,2],[14,0],[14,0,2,12]],"화자|4":[[11,10,0,1,0],[11,5],[10,0,9,1]],"여운|2":[[9,7,1,1,0],[9,1],[8,0,3,5]],"공간|5":[[11,6,5,0,0],[11,0],[11,0,2,9]],"이동|3":[0,[5,0],[5,0,3,2]]};
+// 관찰된 컷 흐름(역할→역할, 그 흐름이 나온 이미지 수; docs/codex/cut-reference/observed-flows.json) — 같은 역할이 이어지는 흐름이 드문 경우에만 쓴다
+var C3_FLOWPAIR={"화자>화자":441,"화자>반응":316,"반응>화자":216,"화자>이동":152,"이동>화자":150,"공간>화자":147,"이동>반응":115,"화자>여운":101,"이동>이동":100,"화자>공간":99,"여운>화자":91,"반응>이동":86,"손·소품>화자":79,"반응>반응":78,"화자>손·소품":61,"손·소품>반응":43,"공간>공간":40,"공간>이동":39,"반응>손·소품":39,"반응>여운":39,"이동>공간":38,"공간>반응":34,"손·소품>이동":33,"여운>반응":32,"여운>여운":30,"여운>이동":30,"반응>공간":29,"이동>손·소품":26,"공간>여운":25,"여운>손·소품":25,"손·소품>손·소품":23,"이동>여운":23,"손·소품>여운":22,"공간>손·소품":21,"여운>공간":21,"손·소품>공간":18};
+function c3CamAng(e){ var C=e.cam||{}; if(C.e>=60) return 3; var a=c3Ang(e); return a==='dutch'?-1:a==='high'?1:a==='low'?2:0; }   // 0 눈높이·1 내려다봄·2 올려다봄·3 조감, -1 기울임(통계 없음)
+function c3CamBonus(e, role, people){ var key=people>=5?'5':String(people), R=C3_CAMSTAT[role+'|'+key], W=C3_CAMSTAT[role+'|*']; if(!R && !W) return 0; var C=e.cam||{}, s=0, v, g;
+  g=function(i){ var x=R&&R[i]; if(!x) x=W&&W[i]; return x||null; };   // 인원별 줄에 그 필드 표본이 모자라면 역할 전체 줄로
+  var ai=c3CamAng(e); if(ai>=0 && (v=g(0))) s+=.8*v[1+ai]/Math.max(v[1],v[2],v[3],v[4]);   // 비율을 그 줄의 가장 흔한 값으로 나눠(가장 흔하면 1) 후보끼리 차이가 나게 한다
+  if((v=g(1))) s+=.5*(C.ots?v[1]:v[0]-v[1])/Math.max(v[1], v[0]-v[1]);
+  if((v=g(2))){ var np=e.p.length, f=C.t?(C.t.length===1?2:3):(np>=2?3:np===1?2:1); s+=.7*v[f]/Math.max(v[1],v[2],v[3]); }
+  return Math.min(2, s); }
+// 앞 컷과 같은 역할이 이어지는데 그 흐름이 드물면(관찰 이미지 60개 미만: 공간→공간, 여운→여운, 손·소품→손·소품) 앞 컷과 같은 화면 구성(c3CamSig 같음)에 -1
+function c3FlowNudge(c, role){ try{ var pv=B.cuts[c.n-2]; if(!pv || !c3SameScene(pv.n, c.n)) return null; var pr=c3Role(pv); if(pr!==role || !(C3_FLOWPAIR[pr+'>'+role]<60)) return null; var pe=c3EntryOf(pv); return pe?c3CamSig(pe):null; }catch(er){ return null; } }
+function c3SameSig(A, B2){ return A.sz===B2.sz && A.tn===B2.tn && A.fc===B2.fc && A.ot===B2.ot; }
 // [[/MOD:c3manga]]
 function c3RolePick(all, c, text, hit, k){
   var role=c3Role(c), n=all.length?all[0].e.p.length:0, ctext=String(c.scr||'')+' '+String(c.line||'');
   // 콘티 글이 샷 크기를 따로 정한 컷(CU·LS 등)은 그 크기가 우선 — 통계는 크기가 열려 있는 컷(ms·투숏·빈칸)에서만 쓴다
-  var mg=c3MangaOn() && /^(|ms|two)$/.test(c.k||''), ppl=mg?ctWho(c).filter(function(x){ return x && x!=='?'; }).length:0;
+  var mgOn=c3MangaOn(), mg=mgOn && /^(|ms|two)$/.test(c.k||''), ppl=mgOn?ctWho(c).filter(function(x){ return x && x!=='?'; }).length:0, fnSig=mgOn?c3FlowNudge(c, role):null;
   all.forEach(function(a){ var e=a.e, s=a.s;
     var d=Math.abs(c3Band(c3Shot(e))-c3Band(c.k||'ms')); s-= d===0?5:d===1?-2:-7; if(c3Shot(e)===c.k) s-=3;   // 기존 숏과 같다는 가점은 뺀다(역할이 대신 정한다)
     s+=c3RoleBonus(e, role, n);
     if(mg) s+=c3MangaBonus(e, role, ppl);   // [[MOD:c3manga]]
+    if(mgOn){ s+=c3CamBonus(e, role, ppl); if(fnSig && c3SameSig(c3CamSig(e), fnSig)) s-=1; }   // [[MOD:c3manga]] 2단계: 카메라 가점·드문 같은 역할 연속 완화
     var nm=e.id+' '+e.p.map(function(p){ return p.p; }).join(' ')+' '+(e.desc||'')+' '+e.o.join(' ');
     var foreign=C3R_THING.some(function(q){ return q[0].test(nm) && !q[1].test(ctext); }); if(!foreign && e.o.some(function(o){ return /^stair/.test(o); }) && !/계단/.test(ctext)) foreign=true;
     if(foreign){ s-=12; a.fx=1; }
