@@ -16034,7 +16034,7 @@ function c3AutoApply(redo){
     return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 대화·일상 컷에서는 인물의 공간상 자리를 유지하고 카메라 거리·높이·방향과 자세로 변화를 준다. 어깨 너머는 관계를 보여 줄 때 가끔만 쓰고, 투숏·비스듬한 중간 숏·듣는 쪽 반응을 섞는다. 실제 이동이나 몸이 부딪히는 액션에서만 배치를 바꾼다. 작은 손짓이나 고개 움직임, 앉거나 기대는 자세는 상황에 맞게 이어 간다.\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
       var j=[]; if(aiIsErr(r)) lastErr=String(r).slice(0,70); else { try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){ lastErr='응답을 읽지 못했다'; } }
       var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
-      part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok) c3Stage(t.c, x); c3OtsFace(t.c); });
+      part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok){ c3Stage(t.c, x); if(t.c.s3) try{ c3SlotMatch(t.c, C3_BY[t.c.s3]); }catch(er){} } c3OtsFace(t.c); });   // AI가 자리를 거꾸로 세워도 글의 자세(눕기·앉기·꿇기)와 맞게 한 번 더
       return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
   run(0);
 }
