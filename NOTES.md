@@ -786,3 +786,15 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 완성 콘티: `buildStrip`/`spRender`/`spPlan`이 `shF`(겹친 칸 높이)·`shGap`(겹침은 음수 간격, pop은 위 간격 ≥ 튀어나온 만큼)·`shPaint`(클립·테두리·인물 층)·`shFx`(겹친 칸 안 말풍선)를 쓴다. 모양 없는 컷은 예전과 바이트까지 같은 그림. 8단계 「최종 편집」 미리보기는 사선(흰 모서리)만 보이고 겹침·칸 밖은 완성 PNG에서만 보인다.
 - `CT_LAY`: 「사선으로 쪼갠 대치」「겹친 인서트」「칸을 뚫고 나오는 인물」 추가(S의 `sh`·`ov`·`pop`), `layApply`/`layKeep`이 shape·over·pop도 다룬다. 7단계 GPT 요청문은 `stage3dPrompt`→`shPrompt` 한 줄.
 - 한계: 왼·오른 변 사선은 없다. 그림(c.art)이 있는 컷은 칸 밖 인물 층이 없다(사선·겹침은 됨). 겹친 칸 안 말풍선은 작은 칸 폭 기준이라 좁다. 판에서 겹친 칸은 앞 컷 설명 글 일부를 가린다.
+
+
+## 2026-12-05 5단계 「직접 전환 선택」 바로 적용 [[MOD:trdirect]]
+- `backgroundTransitionRow`의 select를 고르면 `trDirectChange`가 `trReplaceBundle(scene,style,detail)`을 바로 부른다(되돌리기·기존 묶음 confirm 그대로). 「대사 다리」는 입력칸이 비면 초안만 두고 안내, 「미정」은 이미 적용된 전환이 있으면 아무 것도 안 하고 안내(되돌리기는 6단계). 카드에 상태 한 줄(`trDirectState`)과 「6단계에서 보기」 단추. `trReplaceBundle`/`insertCuts`/`renumber`는 손대지 않음.
+
+
+## 2026-12-05 컷 그림판 고정·카메라 버튼 위치
+- 6단계 컷 카드의 「📌 고정」(`.ct-pin3`)·「🎥」(`.ct-cam3`)를 그림 위쪽 가운데에서 **그림 오른쪽 아래 구석**으로 옮김(반투명 .72, 36px 이상, ResizeObserver로 그림 높이 따라감). 고정 안 됨은 「📌」만, 고정되면 「📌 고정됨」(검은 바탕). 기능·s3lock 저장은 그대로.
+
+## 2026-12-05 인물 브러시 창 고침 (brush)
+- 「3D 배경 깔기」가 빈 화면이던 원인: `comicOpenSketch`의 `renderBase`가 `{...overlay.cut}` 복사본을 `batch3d`에 넘기는데, `cutPlace(c)`는 `B.cuts[n-1]===c`일 때만 장면 장소를 찾아서 「자동 (장소에서)」일 때 장소가 없어 3D 세트가 빈 방이 됐다. `_pl:cutPlace(overlay.cut)`을 shot에 넣어 고침. (캔버스 CSS 배경 자체는 정상)
+- `[[CSS:brushfix]]`: 그림판 얇은 테두리·옅은 격자(배경 없을 때, CSS만이라 저장 그림엔 안 들어감), 아래 「저장하고 닫기」 줄 sticky(`.ab-bar`), 창이 열린 동안 🔎 돋보기 숨김, 창 높이 제한.

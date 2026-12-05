@@ -1557,14 +1557,15 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-undo{display:inline-flex; flex-wrap:wrap; gap:.3rem; margin:-.4rem 0 .6rem}
 .ct-undo[hidden]{display:none}
 .ct-ed .ct-mv{align-items:center}
-.ct-cam3{position:absolute; right:8px; top:8px; z-index:2; width:2.3rem; height:2.3rem; border-radius:50%; border:1.5px solid var(--ink); background:var(--paper); font-size:1.05rem; line-height:1; cursor:pointer; box-shadow:2px 2px 0 var(--shadow); padding:0}
+.ct-cam3{position:absolute; right:8px; top:8px; z-index:2; width:2.3rem; height:2.3rem; border-radius:50%; border:1.5px solid var(--ink); background:var(--paper); opacity:.72; font-size:1.05rem; line-height:1; cursor:pointer; box-shadow:2px 2px 0 var(--shadow); padding:0}
 #ct-board .ct-col,#ct-board .ct-artimg,#ct-board [data-stage6-image]{display:none!important}
 #ct-flow .ct-stats,#ct-flow .ct-scenebar{display:none}
 .ct-ed .ct-cdfx,.ct-ed .ct-dynl,.ct-ed .ct-gpt,.ct-ed .ct-bc,.ct-ed .ct-bcbox{display:none!important}
 .a7-l{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.5rem;max-height:34rem;overflow:auto}.a7-l li{display:flex;gap:.6rem;align-items:flex-start;border-top:1px solid var(--rule-hard,#ccc);padding-top:.5rem}
 .a7-l img,.a7-no{width:96px;height:96px;flex:none;object-fit:contain;border:1px solid var(--rule-hard,#ccc);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--ink-3)}.a7-l li>div{min-width:0;flex:1}
-.ct-pin3{position:absolute; right:3.4rem; top:8px; z-index:2; height:2.3rem; padding:0 .6rem; border-radius:1.2rem; border:1.5px solid var(--ink); background:var(--paper); font:inherit; font-size:.76rem; cursor:pointer}
-.ct-pin3.on{background:var(--ink); color:var(--paper); font-weight:700}
+.ct-pin3{position:absolute; right:3.4rem; top:8px; z-index:2; height:2.3rem; min-width:2.3rem; padding:0 .45rem; border-radius:1.2rem; border:1.5px solid var(--ink); background:var(--paper); opacity:.72; font:inherit; font-size:.76rem; cursor:pointer}
+.ct-pin3.on{background:var(--ink); color:var(--paper); font-weight:700; opacity:.9}
+.ct-cam3:hover,.ct-cam3:focus-visible,.ct-pin3:hover,.ct-pin3:focus-visible{opacity:1}
 .ct-cam3:hover,.ct-cam3:focus-visible{background:var(--high)}
 .g3-h{margin-top:2rem}
 #gram3d h4{margin:1.1rem 0 .4rem}
@@ -1910,6 +1911,11 @@ html.up-lock{overflow:hidden}
 .ct-shp-pv{width:120px; height:80px; border:1px solid var(--rule-hard); background:var(--paper)}
 .ct-shp-r[hidden]{display:none}
 .ct-shp-r output{font-variant-numeric:tabular-nums; color:var(--ink-3); margin-left:.3em}
+/* [[CSS:brushfix]] 인물 브러시 창: 그림판 테두리·바탕 격자, 아래 버튼 줄 고정, 돋보기 버튼 숨김 */
+dialog[data-actor-sketch]{max-height:min(92vh,calc(100dvh - 110px));overflow:auto;padding-bottom:0}
+dialog[data-actor-sketch] canvas[data-brush-canvas]{border:1px solid #8a8a8a;box-sizing:border-box;background-color:#fdfcf8;max-width:100%}
+dialog[data-actor-sketch] .ab-bar{position:sticky;bottom:0;z-index:5;background:var(--paper,#fff);margin:0 -1px;padding:.5rem 0;border-top:1px solid #bbb}
+body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
 /* [[CSS:cutdict]] */
 .cd-cv{display:block; width:100%; max-width:15rem; aspect-ratio:4/3; background:var(--paper); border:1px solid var(--rule)}
 .cd-cv[hidden]{display:none}
@@ -18540,12 +18546,12 @@ function cutFill(f,c){
   }
   if(CSTEP===6) cv0.addEventListener('click',function(e){e.stopPropagation();ct3dOpen(f);}); f.insertAdjacentHTML('beforeend', cardHTML(c));
   var cb=document.createElement('button'); cb.type='button'; cb.className='ct-cam3'; cb.textContent='🎥'; cb.title=c.n+'번 컷 3D 카메라·배치'; cb.setAttribute('aria-label', c.n+'번 컷 3D 카메라·배치');
-  var place=function(){ if(cv0.isConnected) cb.style.top=((pose||cv0).offsetTop+8)+'px'; }; requestAnimationFrame(place); setTimeout(place, 400);
+  var place=function(){ if(cv0.isConnected) { var im=pose||cv0; cb.style.top=(im.offsetTop+im.offsetHeight-44)+'px'; } }; requestAnimationFrame(place); setTimeout(place, 400); try{ new ResizeObserver(place).observe(cv0); }catch(e){}
   cb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
   cb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); ct3dOpen(f); });
   f.appendChild(cb);
-  var pb=document.createElement('button'), on=!!c.s3lock; pb.type='button'; pb.className='ct-pin3'+(on?' on':''); pb.textContent=on?'📌 고정됨':'📌 고정'; pb.setAttribute('aria-pressed', String(on)); pb.title='고정하면 AI 쓰기·다시 쓰기·3D 구도 넣기·장면 글 지우기가 이 컷을 바꾸지 않는다';
-  var place2=function(){ if(cv0.isConnected) pb.style.top=((pose||cv0).offsetTop+8)+'px'; }; requestAnimationFrame(place2); setTimeout(place2, 400);
+  var pb=document.createElement('button'), on=!!c.s3lock; pb.type='button'; pb.className='ct-pin3'+(on?' on':''); pb.textContent=on?'📌 고정됨':'📌'; pb.setAttribute('aria-label', c.n+'번 컷 고정'); pb.setAttribute('aria-pressed', String(on)); pb.title='고정하면 AI 쓰기·다시 쓰기·3D 구도 넣기·장면 글 지우기가 이 컷을 바꾸지 않는다';
+  var place2=function(){ if(cv0.isConnected) { var im2=pose||cv0; pb.style.top=(im2.offsetTop+im2.offsetHeight-44)+'px'; } }; requestAnimationFrame(place2); setTimeout(place2, 400); try{ new ResizeObserver(place2).observe(cv0); }catch(e){}
   pb.addEventListener('pointerdown', function(e){ e.stopPropagation(); });
   pb.addEventListener('click', function(e){ e.stopPropagation(); e.preventDefault(); var q=B&&B.cuts[c.n-1]; if(!q) return; if(q.s3lock) delete q.s3lock; else q.s3lock=1; save(); refreshCut(q.n);
     stat(q.s3lock?q.n+'번 컷을 고정했다. AI와 자동 넣기가 바꾸지 않는다(직접 고치는 것은 된다).':q.n+'번 컷 고정을 풀었다.'); });
@@ -19628,6 +19634,40 @@ function wireTransitionGuide(card,field){
 function transitionBoundary(prev,scene,i){
   return '장면 '+i+' '+cesc(dispNm(prev.name||prev.place||''))+' → 장면 '+(i+1)+' '+cesc(dispNm(scene.name||scene.place||''));
 }
+/* [[MOD:trdirect]] 5단계 「직접 전환 선택」 — 고르면 바로 적용(trReplaceBundle), 상태 한 줄 */
+function trDirectApplied(scene){
+  var count=trBundleAt(scene.a), first=B.cuts[scene.a-1], style='';
+  if(count) style=first.trFx||'';
+  else if(first&&first.gpx===60) style='direct';
+  else if(first&&(first.gpx===100||first.gpx===200)) style='gap';
+  var record=first&&first.transitionApplied;
+  if(!count&&style&&first.transitionDraft?.style!==style) style='';
+  return {count:count,style:style};
+}
+function trDirectState(scene,draft){
+  var st=trDirectApplied(scene), want=draft?.style||'';
+  if(!want) return st.count?'<p class="small ct-tr-state">전환 컷 '+st.count+'개가 있어요 · <button type="button" class="chip" data-tr-go6="1">6단계에서 보기</button></p>':'';
+  var name=cesc(trPlanName(want)), go=' · <button type="button" class="chip" data-tr-go6="1">6단계에서 보기</button>';
+  if(st.style===want) return '<p class="small ct-tr-state"><b>'+name+'</b> · '+(st.count?'전환 컷 '+st.count+'개 적용됨':'적용됨')+go+'</p>';
+  return '<p class="small ct-tr-state"><b>'+name+'</b> · 아직 적용 안 됨'+(want==='bridge'?' (이어질 대사를 쓰면 적용돼요)':'')+'</p>';
+}
+function trDirectChange(scene,select,input,fromInput){
+  var cut=B.cuts[scene.a-1], old=cut.transitionDraft, st=trDirectApplied(scene);
+  var style=select.value, detail=input.value.trim();
+  var entry=trPlanCurrent(scene)?.entry; if(entry?.plan){ delete entry.plan; delete entry.revision; }
+  function back(){ if(old) cut.transitionDraft=old; else delete cut.transitionDraft; save(); renderBg(); }
+  if(!style){
+    if(st.count||st.style){ stat('이미 적용한 전환은 6단계에서 바꾸거나 되돌려요.'); return back(); }
+    delete cut.transitionDraft; save(); renderBg(); return;
+  }
+  if(fromInput&&(style!=='bridge'||st.style===style)){ cut.transitionDraft={style:style,detail:detail}; save(); renderBg(); return; }
+  if(!fromInput&&st.style===style&&(style!=='bridge'||st.count)) { cut.transitionDraft={style:style,detail:detail}; save(); renderBg(); return; }
+  if(style==='bridge'&&!detail){ cut.transitionDraft={style:style,detail:''}; save(); renderBg(); return stat('이어질 대사를 쓰면 바로 적용돼요.'); }
+  var ok=trReplaceBundle(scene,style,detail);
+  if(ok!==true) return back();
+  stat(trPlanName(style)+'을 적용했어요. 되돌리려면 6단계에서 되돌리기를 눌러요.');
+  if(CSTEP===5) renderBg();
+}
 function backgroundTransitionRow(scene,prev,i){
   if(!prev||scene.a<=prev.b) return '';
   var draft=transitionDraft(scene), boundary=trPlanBoundary(B,[prev,scene],1);
@@ -19637,6 +19677,7 @@ function backgroundTransitionRow(scene,prev,i){
     return key!==boundary.key&&key.endsWith(','+JSON.stringify(boundary.next.batchId)+']');
   }));
   return '<div class="ct-transition-card" data-transition-plan="'+scene.a+'"><b>'+transitionBoundary(prev,scene,i)+'</b><div class="ct-transition-fields"><label>직접 전환 선택 <select><option value="">미정</option>'+transitionOptions()+'</select></label> <label>동작·대사 <input type="text" maxlength="300" value="'+cesc(draft?.detail||'')+'"></label></div>'+
+    trDirectState(scene,draft)+
     (review?'<p class="small">앞뒤 장면을 다시 확인해 주세요.</p>':'')+
     (current?'<b class="small">저장한 AI 계획</b>'+trPlanPreview(plan)+'<button class="chip" type="button" data-tr-plan="edit">계획 수정</button>':'')+
     (ready&&(!current||JSON.stringify(plan)!==JSON.stringify(suggestion))?'<b class="small">AI 추천</b>'+trPlanPreview(suggestion)+
@@ -19858,11 +19899,11 @@ function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
     wireTransitionGuide(row,select);
     row.onchange=function(event){
       if(event.target!==select&&event.target!==input) return;
-      cut.transitionDraft={style:select.value,detail:input.value.trim()};
-      var entry=trPlanCurrent(scene)?.entry;
-      if(entry?.plan){ delete entry.plan; delete entry.revision; save(); renderBg(); }
-      else save();
+      trDirectChange(scene,select,input,event.target===input);
     };
+    row.querySelectorAll('[data-tr-go6]').forEach(function(go){
+      go.onclick=function(){ var b6=document.querySelector('.ct-stb[data-step="6"]'); if(b6) b6.click(); };
+    });
     row.querySelectorAll('[data-tr-plan]').forEach(function(button){
       button.onclick=function(){
         var boundary=trPlanCurrent(scene);
@@ -24876,8 +24917,11 @@ function comicOpenSketch(index,overlay){
   var sceneCam=overlay?.cut.cam??null;
   function showBase(){
     var url=comparing?comparison:baseImage?.src;
-    canvas.style.backgroundImage=url?'url("'+url+'")':'none';
-    canvas.style.backgroundSize='100% 100%';
+    if(url){canvas.style.backgroundImage='url("'+url+'")';canvas.style.backgroundSize='100% 100%';}
+    else{   // [[CSS:brushfix]] 배경이 없을 때는 옅은 격자(저장되는 그림에는 안 들어간다)
+      canvas.style.backgroundImage='linear-gradient(#0000001f 1px,transparent 1px),linear-gradient(90deg,#0000001f 1px,transparent 1px)';
+      canvas.style.backgroundSize='10% 10%,10% 10%';
+    }
   }
   var palette=overlay?.palette||(B?.imageComposer?imageActorPalette(B,(B.chars||[]).map(function(ch){return ch.name;})):[]);
   var extraForm, extraInfo, extraName, extraLook, extraConfirm, selectedExtra, extraBrush={name:'새 엑스트라',color:'#3d4046',key:'new-extra'};
@@ -24943,6 +24987,8 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
     };
     canvas.after(extraForm);
     dialog.dataset.actorSketch='1';dialog.querySelector('h3').textContent=overlay.cut.n+'번 컷 인물 브러시';
+    canvas.dataset.brushCanvas='1';canvas.style.background='';
+    get('save').parentNode.classList.add('ab-bar');
     get('next').hidden=true;get('ratio').closest('label').hidden=true;
     var settings=document.createElement('div');settings.className='filterbar';
     var setLabel=document.createElement('label'), setPick=document.createElement('select');
@@ -24963,7 +25009,7 @@ row.querySelectorAll('[aria-pressed]').forEach(function(b){b.setAttribute('aria-
       try{
         var set=withPeople?sceneSet:setPick.value;
         var cam=nextCam||sceneCam;
-        var shot={...overlay.cut,set:set,setAi:0,cam:cam};
+        var shot={...overlay.cut,set:set,setAi:0,cam:cam,_pl:cutPlace(overlay.cut)};   // 복사본은 장면을 못 찾으니 장소를 미리 넣는다(자동 배경이 빈 화면이던 원인)
         if(set) delete shot.bga;
         var frame=await batch3d([shot],{cols:1,rows:1},720,{ratio:canvas.height/canvas.width,hideActors:!withPeople,actorColors:palette});
         var url=frame.toDataURL('image/png');
