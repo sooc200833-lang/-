@@ -3162,6 +3162,8 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   #ct-batch-cuts{margin:.5rem 0}
   .batch-request{padding:.45rem .6rem;border:1px solid var(--rule);border-radius:8px}
   .batch-request .filterbar{gap:.35rem}
+  .batch-ask{margin-top:.45rem;padding:.45rem .55rem;border:1px solid var(--note);border-radius:6px}
+  .batch-ask textarea{width:100%;box-sizing:border-box;margin:.3rem 0;font-size:.85rem}
   .batch-result-paste{padding:.4rem .55rem;margin-top:.4rem;border:1px dashed var(--rule-hard);border-radius:6px}
   .batch-result-paste:focus,.batch-result-paste.is-dragging{outline:2px solid var(--note);outline-offset:1px}
   .batch-request .chip{min-height:40px;display:inline-flex;align-items:center}
@@ -27546,6 +27548,11 @@ function batchCopyPrompt(prompt){
   if(!navigator.clipboard?.writeText) return Promise.resolve(legacy());
   return navigator.clipboard.writeText(prompt).then(function(){return true;},legacy);
 }
+function batchCopyAsk(field){   // ②③ 요청문: 묶음 아래 칸에서 바로 복사. 막히면 글 전체를 선택해 둔다
+  function legacy(){ try{ field.focus(); field.select(); if(document.execCommand('copy')) return true; }catch(e){} try{ field.focus(); field.select(); }catch(e){} return false; }
+  if(!navigator.clipboard?.writeText) return Promise.resolve(legacy());
+  return navigator.clipboard.writeText(field.value).then(function(){return true;},legacy);
+}
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
     function(key,value){return key==='batchId'||key==='gptVisualDirection'?undefined:value;});
@@ -27727,9 +27734,27 @@ batchPanel.addEventListener('click',async function(e){
       if(!button.cuts||button.cuts.some(function(c){return !board.cuts.includes(c);})) throw Error('콘티 컷이 변경되었습니다.');
       var people=action==='ask-people', ask=batchLayerPrompt(people?'people':'background',button.cuts,batchResultLayout(board,button.cuts));
       document.getElementById('ct-batch-text').value=ask;
-      var copied=await batchCopyPrompt(ask);
-      batchStatus.textContent=(copied?(people?'② 인물만':'③ 배경만')+' 요청문을 복사했습니다. ':'「프롬프트 보기·복사」에서 요청문을 복사하세요. ')+
+      // 요청문은 누른 묶음 바로 아래에 펼쳐 보인다(아래쪽 접힌 「프롬프트 보기·복사」에만 넣으면 눌러도 아무 일 없는 것처럼 보였다)
+      var row=button.closest('.batch-request'), pane=row.querySelector('.batch-ask');
+      if(!pane){
+        pane=document.createElement('div');pane.className='batch-ask';
+        pane.innerHTML='<b class="small"></b><textarea readonly rows="6"></textarea><div class="filterbar"><button type="button" class="chip" data-ask-copy>다시 복사</button><button type="button" class="chip" data-ask-close>접기</button></div><p class="small" role="status"></p>';
+        row.querySelector('.filterbar').after(pane);
+        pane.querySelector('[data-ask-close]').addEventListener('click',function(){pane.hidden=true;});
+        pane.querySelector('[data-ask-copy]').addEventListener('click',function(){
+          batchCopyAsk(pane.querySelector('textarea')).then(function(ok){
+            pane.querySelector('[role=status]').textContent=ok?'복사했습니다. ChatGPT 대화에 붙여 넣으세요.':'자동 복사가 막혔습니다. 글을 선택해 두었으니 길게 눌러(또는 Ctrl+C) 복사하세요.';
+          });
+        });
+      }
+      var askField=pane.querySelector('textarea'), askSay=pane.querySelector('[role=status]');
+      pane.querySelector('b').textContent=(people?'② 인물만':'③ 배경만')+' 요청문';
+      askField.value=ask;pane.hidden=false;
+      var copied=await batchCopyAsk(askField);
+      askSay.textContent=(copied?'복사했습니다. ':'자동 복사가 막혔습니다. 위 글을 길게 눌러(또는 Ctrl+C) 복사하세요. ')+
         '①을 그린 ChatGPT 대화에 이어서 붙여 넣으세요(새 대화라면 받은 완성 격자를 첨부). 받은 그림은 이 묶음의 「'+(people?'인물만':'배경만')+' 격자 올리기」로 올립니다.';
+      batchStatus.textContent=askSay.textContent;
+      pane.scrollIntoView({block:'nearest'});
     }else if(action==='send'||action==='send-all'){
       var currentGroups=batchGroups(board.cuts);
       var groups=action==='send'?[button.cuts]:currentGroups;
