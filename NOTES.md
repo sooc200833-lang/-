@@ -905,3 +905,10 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 후보를 누르면(`c3AltPick`) 되돌리기 항목(`c3alt`)을 쌓고 구도를 바꾸며, 눌린 자리에 이전 구도 id를 넣어 다시 돌아갈 수 있다. 📌 고정한 컷은 안내 문구만 나오고 바뀌지 않는다. 창에서 쓰던 미저장 입력은 다시 열 때 사라진다.
 - 컷 고치기 저장 시 3D 구도 select 값이 바뀌거나 비워지면 `c.s3alt`를 지운다(장면 무대 컷의 `c.s3i`는 select가 비어 있어 그대로 유지).
 - 새 localStorage 키 없음(`contiBoard` 안의 컷 필드).
+
+## 로컬 Codex 연결·드라이브 재연결·AI 오류 안내 (2026-12-06, 검토 후 일부 적용)
+- 사용자 PC에만 있던 수정(`review/local-codex-wip` 브랜치의 패치)을 검토해 적용. `http://127.0.0.1`에서 열 때만(`localCodexHost`) AI 연결 페이지에 「로컬 Codex」 상자(`#ai-local-codex`)가 뜨고 `/__local-codex/models`·`/ask`(같은 출처)로 답을 받는다. 설정 localStorage `localCodexEnabled`·`localCodexModel`(새 키, 동기화 안 함). 공개 사이트에서는 아무것도 안 함. `aiReady()`=Codex 또는 API, `aiApiReady()`=API 키만(그림 분석 등). 로컬 서버 `local-preview.mjs`는 사용자 PC 전용이라 저장소에 넣지 않는다
+- AI 오류: 402(선불 잔액 소진)는 `geminiCreditError()` 안내, 429는 `Retry-After`·`retryDelay`·「retry in Ns」를 읽어(`aiRetryAfter(tx, header)`) 같은 모델로 한 번만 다시(65초 넘으면 바로 안내, 다른 모델로 넘기지 않음), `opts.onRateWait(ms)`로 기다림 표시. 자동 만화(`makeAutoComicPlan`·`ct-auto-form`)·아이디어 구성기가 `autoComicAiError`로 안내
+- 드라이브: 접근 토큰을 sessionStorage `gdDriveSession`에 둬서 같은 탭 새로고침 뒤 이어 동기화(`gdSetToken`/`gdHasToken`/`gdRestoreSession`). 토큰이 없으면 페이지를 열 때 팝업을 띄우지 않고 「구글 다시 연결」 안내(`gdReconnectStatus`)
+- 127.0.0.1에서만: 일괄 그림 요청 줄마다 결과 이미지 붙여넣기·끌어놓기 칸(`.batch-result-paste`)
+- **적용하지 않은 것**: 아이디어 구성기 구성안에서 소재·초반·중반·후반을 「선택 사항」으로 바꾸는 수정(`picked`/`optional`, 「빼기」, `plotPrompt`/`writePrompt`의 `optionalDevices`). AI가 고른 추천이 구성안에 들어가지 않아 「랜덤 구성기로 보내기」·자동 만화 구성안에 엔딩·주인공만 남았다. 사용자 결정 기록이 없어 뺐다(이유는 `docs/review/local-codex-wip/REVIEW_RESULT.md`)

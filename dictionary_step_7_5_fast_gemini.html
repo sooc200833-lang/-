@@ -3162,6 +3162,8 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   #ct-batch-cuts{margin:.5rem 0}
   .batch-request{padding:.45rem .6rem;border:1px solid var(--rule);border-radius:8px}
   .batch-request .filterbar{gap:.35rem}
+  .batch-result-paste{padding:.4rem .55rem;margin-top:.4rem;border:1px dashed var(--rule-hard);border-radius:6px}
+  .batch-result-paste:focus,.batch-result-paste.is-dragging{outline:2px solid var(--note);outline-offset:1px}
   .batch-request .chip{min-height:40px;display:inline-flex;align-items:center}
   #ct-comic-import [data-comic="cards"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:.5rem}
   #ct-comic-import article img{display:block;width:auto;max-width:100%;max-height:320px;margin:.35rem auto}
@@ -3670,6 +3672,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
 
 <section class="blk" id="ai">
   <h2 class="big">AI 연결</h2>
+  <div class="arcform" id="ai-local-codex" hidden></div>
   <p class="lede">구글 제미나이 API 키(또는 아래의 ChatGPT·Claude 키)를 넣으면 클리셰 비틀기·연관짓기·글쓰기(줄거리·컷별·웹소설)를 쓸 수 있다. 키는 <b>이 브라우저에만</b> 저장되며 파일에는 들어가지 않는다. 깃허브에 올려도 키가 노출되지 않는다.</p>
   <div class="warnbox"><b>기기마다 넣기 번거로우면</b> 즐겨찾기 페이지에서 <b>구글 드라이브 동기화</b>를 켜 둔다. 한 기기에서 넣은 키가 다른 기기로 넘어간다. ChatGPT·Claude 키는 넘어가지 않아 기기마다 넣는다.</div>
   <div class="warnbox"><b>주의.</b> 키를 넣은 뒤에도 파일 자체에는 아무것도 기록되지 않는다. 다만 공용 컴퓨터에서는 쓰고 나서 <b>키 지우기</b>를 누른다.</div>
@@ -3959,7 +3962,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
       <button class="chip" id="gd-off">연결 끊기</button>
     </div>
     <label class="small" style="display:block; margin:.2rem 0 .4rem"><input type="checkbox" id="gd-keys"> <b>AI 키도 함께 동기화</b> — 한 기기에서 넣은 제미나이 키가 다른 기기에도 들어간다. 내 드라이브의 숨겨진 앱 폴더에만 저장된다. 공용 기기를 쓴다면 끈다.</label>
-    <p class="small" id="gd-msg">연결되어 있지 않다.</p>
+    <p class="small" id="gd-msg" aria-live="polite">연결되어 있지 않아요.</p>
     <p class="small">그림은 자동 동기화하지 않아요. 예전에 올린 그림은 아래에서 내보내거나 삭제할 수 있어요.</p>
     <div class="filterbar"><button type="button" class="chip" data-gd-art="export">기존 드라이브 그림 백업 받기</button><button type="button" class="chip" data-gd-art="delete">기존 드라이브 그림 백업 삭제</button></div>
     <p id="gd-art-status" class="small" aria-live="polite"></p>
@@ -6708,7 +6711,83 @@ var EXT={oa:{name:'ChatGPT', key:'oaKey'}, cl:{name:'Claude', key:'clKey'}};
 function extProv(id){ var m=/^(oa|cl):/.exec(String(id||'')); return m?m[1]:''; }
 function extKey(p){ try{ return localStorage.getItem(EXT[p].key)||''; }catch(e){ return ''; } }
 function extLists(){ try{ var o=JSON.parse(localStorage.getItem('extModels')||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
-function aiReady(){ var p=extProv(AIMODEL); return p?!!extKey(p):!!AIKEY; }
+var localCodexHost=location.protocol==='http:'&&location.hostname==='127.0.0.1';
+var localCodexModels=[], localCodexModel='', localCodexEnabled=false;
+try{
+  if(localCodexHost){localCodexEnabled=localStorage.getItem('localCodexEnabled')!=='0';localCodexModel=localStorage.getItem('localCodexModel')||'';}
+}catch(e){}
+function aiApiReady(){ var p=extProv(AIMODEL); return p?!!extKey(p):!!AIKEY; }
+function aiReady(){ return !!(localCodexEnabled&&localCodexModel&&localCodexModels.length)||aiApiReady(); }
+async function localCodexFetch(action,body){
+  var headers={'X-Mancls-Preview':'1'};
+  if(body) headers['Content-Type']='application/json';
+  var result=await fetch('/__local-codex/'+action,{method:body?'POST':'GET',headers:headers,body:body?JSON.stringify(body):undefined});
+  var data=await result.json().catch(function(){throw Error('Codex가 연결된 로컬 미리보기 서버에서 열어 주세요.');});
+  if(!result.ok) throw Error(data.error||'로컬 Codex에 연결할 수 없어요.');
+  return data;
+}
+function localCodexCall(system,user,onText,maxTokens,opts){
+  onText('생각하는 중…');
+  var history=(opts.history||[]).filter(function(turn){return turn&&turn.content;}).map(function(turn){
+    return (turn.role==='assistant'||turn.role==='model'?'Assistant: ':'User: ')+String(turn.content);
+  }).join('\n\n');
+  localCodexFetch('ask',{model:localCodexModel,system:String(system||''),user:String(user||''),history:history,
+    maxTokens:Number.isSafeInteger(+maxTokens)?+maxTokens:undefined,json:!!opts.json,schema:opts.schema})
+    .then(function(result){onText(result.text);},function(error){onText('오류: '+error.message);});
+}
+(function(){
+  if(!localCodexHost) return;
+  var box=document.getElementById('ai-local-codex');
+  box.hidden=false;
+  box.innerHTML='<h3>로컬 Codex · 관리자 테스트용</h3><p class="small">이 PC의 로컬 미리보기에서 테스트하는 기능이에요.</p><label><span>텍스트 응답</span><select data-local-mode><option value="codex">ChatGPT 로그인으로 Codex 사용</option><option value="api">기존 API 사용</option></select></label>'+
+    '<label><span>Codex 모델</span><select data-local-model disabled></select></label>'+
+    '<div class="filterbar"><button class="chip" type="button" data-local-refresh>모델 목록 새로 받기</button><button class="chip" type="button" data-local-test disabled>Codex 응답 시험</button></div>'+
+    '<p class="small" data-local-status role="status">모델 목록을 읽는 중…</p><p class="small">웹 검색과 이미지 분석은 기존 API 설정을 사용해요.</p>';
+  var mode=box.querySelector('[data-local-mode]'), model=box.querySelector('[data-local-model]'), status=box.querySelector('[data-local-status]');
+  var refresh=box.querySelector('[data-local-refresh]'), test=box.querySelector('[data-local-test]');
+  mode.value=localCodexEnabled?'codex':'api';
+  function updateButtons(){
+    model.disabled=!localCodexModels.length;
+    test.disabled=!localCodexModel||!localCodexModels.length;
+  }
+  function refreshAiControls(){
+    [typeof aiBar==='function'&&aiBar, typeof favAiBar==='function'&&favAiBar,
+      typeof aiSlots==='function'&&aiSlots, typeof ideaWriteBar==='function'&&ideaWriteBar].forEach(function(update){
+      if(update) try{update();}catch(e){}
+    });
+  }
+  function saveLocal(){
+    try{localStorage.setItem('localCodexEnabled',localCodexEnabled?'1':'0');localStorage.setItem('localCodexModel',localCodexModel);}catch(e){}
+  }
+  async function load(){
+    refresh.disabled=true;status.textContent='모델 목록을 읽는 중…';
+    try{
+      var result=await localCodexFetch('models');
+      localCodexModels=result.models;
+      var chosen=localCodexModels.find(function(item){return item.id===localCodexModel;})||localCodexModels.find(function(item){return item.default;})||localCodexModels[0];
+      localCodexModel=chosen.id;
+      model.replaceChildren(...localCodexModels.map(function(item){return new Option(item.name,item.id);}));
+      model.value=localCodexModel;
+      saveLocal();
+      status.textContent='ChatGPT 계정 연결됨 · 모델 '+localCodexModels.length+'개';
+    }catch(error){
+      localCodexModels=[];
+      status.textContent=error.message||'로컬 서버를 확인해 주세요.';
+    }finally{refresh.disabled=false;updateButtons();refreshAiControls();}
+  }
+  mode.onchange=function(){localCodexEnabled=mode.value==='codex';saveLocal();refreshAiControls();};
+  model.onchange=function(){localCodexModel=model.value;saveLocal();};
+  refresh.onclick=load;
+  test.onclick=async function(){
+    test.disabled=true;status.textContent='응답 시험 중…';
+    try{
+      var result=await localCodexFetch('ask',{model:localCodexModel,system:'한국어로 답한다.',user:'연결 완료 라는 문구만 답해 주세요.',maxTokens:20});
+      status.textContent='Codex 응답 · '+String(result.text).slice(0,160);
+    }catch(error){status.textContent=error.message;}
+    finally{updateButtons();}
+  };
+  load();
+})();
 // 작업별 모델(2026-11-30): 「모델」은 기본(간단한 작업), 「이야기 모델」(aiStoryModel)은 opts.job==='story'인 호출만. 비었거나 그 키가 없으면 기본 모델로
 function aiStoryModel(){ var id=''; try{ id=localStorage.getItem('aiStoryModel')||''; }catch(e){} if(!id) return ''; var p=extProv(id); return (p?extKey(p):AIKEY)?id:''; }
 function aiSave(){ try{ localStorage.setItem('aiProv',PROV); localStorage.setItem(PROV+'Key',AIKEY); localStorage.setItem(PROV+'Model',AIMODEL); }catch(e){} try{ tierPaint(); }catch(e){} }
@@ -6956,10 +7035,21 @@ function aiAlt(except, kind){
   return ids[0]||'';
 }
 function aiShort(id){ return String(id||'').replace(/^models\//,'').replace(/^(oa|cl):/,''); }
-function aiRetryAfter(tx){
+function aiRetryAfter(tx, header){
+  var waits=[], raw=String(header||'').trim();
+  if(raw){
+    var ms=/^\d+(?:\.\d+)?$/.test(raw)?Number(raw)*1000:Date.parse(raw)-Date.now();
+    if(ms>0&&Number.isFinite(ms)) waits.push(ms);
+  }
   try{ var j=JSON.parse(tx), d=(j.error&&j.error.details)||[];
-    for(var i=0;i<d.length;i++){ if(d[i]&&d[i].retryDelay){ var s=parseFloat(String(d[i].retryDelay)); if(s>0) return s*1000; } } }catch(e){}
-  return 0;
+    d.forEach(function(info){
+      var match=/^(\d+(?:\.\d+)?)s$/.exec(String(info?.retryDelay||''));
+      if(match) waits.push(Number(match[1])*1000);
+    });
+  }catch(e){}
+  var text=/retry in\s+(\d+(?:\.\d+)?)\s*(ms|s)\b/i.exec(tx);
+  if(text) waits.push(Number(text[1])*(text[2].toLowerCase()==='ms'?1:1000));
+  return Math.max(0,...waits.filter(Number.isFinite));
 }
 // ----- 상단 「🔄 AI」: 키·모델 다시 읽고, 막힘 표시 풀고, 연결 확인 -----
 function aiRefresh(){
@@ -7121,7 +7211,12 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
   opts=opts||{};
   // 「JSON만」 달라는 요청은 JSON 모드로 받는다(앞뒤 군말·코드 울타리로 해석에 실패하던 것 방지). opts.json:false로 끌 수 있다
   if(opts.json==null && !opts.schema && /JSON만/.test(String(system)+'\n'+String(user))) opts.json=true;
-  if(!aiReady()){ onText('AI 연결 페이지에서 키를 먼저 넣어 주세요.'); return; }
+  if(localCodexEnabled&&!opts.web&&!(opts.images||[]).some(function(image){return image&&image.data;})){
+    if(localCodexModels.length&&localCodexModel) localCodexCall(system,user,onText,maxTok,opts);
+    else onText('오류: AI 연결에서 로컬 Codex 모델 목록을 새로 받거나 기존 API를 선택해 주세요.');
+    return;
+  }
+  if(!aiApiReady()){ onText(localCodexHost?'오류: AI 연결에서 사용할 Codex 또는 API를 설정해 주세요.':'AI 연결 페이지에서 키를 먼저 넣어 주세요.'); return; }
   // 이야기 작업은 「이야기 모델」로. 웹 검색은 제미나이만 되므로 기본 모델에 맡긴다
   if(opts.job==='story' && !opts.web && !opts._routed && !opts._alt){ var sm=aiStoryModel(); if(sm){ opts.model=sm; opts._routed=true; } }
   if(extProv(opts.model) && opts._routed){ extCall(opts.model, system, user, onText, maxTok, opts); return; }
@@ -7161,11 +7256,12 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
        if(r.status===400 && th && /thinking/i.test(m)){ var et=new Error('NO_THINK'); throw et; }
        if(r.status===400 && opts.web && /google_search|tool|grounding/i.test(m)){ var ew=new Error('NO_WEB'); throw ew; }
        if(r.status===400 && opts.schema && !opts._noSchema && /schema/i.test(m)){ var es=new Error('NO_SCHEMA'); throw es; }
+       if(r.status===402 && /prepay|credits.*depleted/i.test(m)) throw new Error(geminiCreditError());
        if(r.status===403) throw new Error('권한이 없다 (403). 키가 막혔거나 이 프로젝트에서 Generative Language API가 꺼져 있다. AI 스튜디오에서 새 키를 만든다.');
        if(r.status===429){
          if(/limit:\s*0\b/.test(tx)){ qMarkZero(model); var ez=new Error('ZERO'); throw ez; }
          if(/PerDay|per day|daily/i.test(tx)){ qMark(model); var ed=new Error('RETRY'); ed.kind='day'; throw ed; }
-         var eq=new Error('RETRY'); eq.kind='quota'; eq.wait=aiRetryAfter(tx); aiLastErr('「'+model+'」 분당 한도'); throw eq; }
+         var eq=new Error('RETRY'); eq.kind='quota'; eq.wait=aiRetryAfter(tx,r.headers?.get('Retry-After')); aiLastErr('「'+model+'」 요청 한도'); throw eq; }
        if(r.status===500||r.status===502||r.status===503||r.status===504||/overloaded|UNAVAILABLE|high demand/i.test(m+st)){ var eb=new Error('RETRY'); eb.kind='busy'; aiLastErr('「'+model+'」 구글 서버 붐빔'); throw eb; }
        if(r.status===404 || /not found|is not supported for generateContent|deprecated/i.test(m)){ var e404=new Error('MODEL_GONE'); e404.detail=m; throw e404; }
        throw new Error('오류 '+r.status+' — '+String(m).slice(0,160));
@@ -7196,12 +7292,19 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
      if(m==='ZERO'||m==='RETRY'){
        var n=opts._n||0, cur=model;
        // 다시 부르기는 아껴 쓴다. 예전엔 503 한 번에 같은 모델 3번 + 다른 모델 3번까지 불러 무료 한도를 스스로 소진했다.
-       // 붐빔(503): 2초 뒤 1번 → 다른 모델 1번(그 모델은 다시 부르지 않음). 분당 한도(429): 구글이 알려 준 시간만큼 기다렸다 최대 2번(기다리는 건 한도를 쓰지 않는다) → 다른 모델 1번
-       var cap=(e.kind==='quota')?2:1;
+       // 붐빔은 한 번 재시도 후 대체 모델을 고려한다. 요청 한도는 안내 시간 이후 같은 모델로 한 번 재시도한다.
+       var cap=1;
        if(m==='RETRY' && (e.kind==='busy'||e.kind==='quota') && n<cap && !opts._alt){
-         var wait=e.kind==='quota' ? Math.min(Math.max(e.wait||0, 6000*(n+1)), 60000) : 2000;
-         opts._n=n+1; onText('생각하는 중…');
-         setTimeout(function(){ aiCall(system,user,onText,maxTok,_retry,opts); }, wait); return;
+         var wait=e.kind==='quota' ? (e.wait?Math.ceil(e.wait)+1000:60000) : 2000;
+         if(wait<=65000){
+           opts._n=n+1; onText('생각하는 중…');
+           if(e.kind==='quota') opts.onRateWait?.(wait);
+           setTimeout(function(){ aiCall(system,user,onText,maxTok,_retry,opts); }, wait); return;
+         }
+       }
+       if(e.kind==='quota'){
+         onText('무료 요청 한도에 걸렸어요 (429). '+Math.ceil((e.wait||60000)/1000)+'초 뒤 이 단계만 다시 눌러 주세요.');
+         return;
        }
        if(!opts._alt){
          var alt=aiAlt(cur, e.kind);
@@ -7211,7 +7314,6 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
        }
        onText(m==='ZERO' ? '「'+cur+'」은 무료 등급에서 쓸 수 없는 모델이다. AI 연결에서 Flash 계열을 고른다.'
          : e.kind==='day' ? '오늘 쓸 수 있는 제미나이 무료 한도를 다 썼다. 한국 시간 오후 4~5시쯤 풀린다. AI 스튜디오에서 결제를 켜면 한도가 크게 늘어난다.'
-         : e.kind==='quota' ? '무료 한도에 걸렸다 (429). 1분쯤 기다렸다 다시 누른다. 자주 걸리면 AI 연결에서 Flash-Lite를 고르거나 결제를 켠다.'
          : '구글 서버가 지금 붐빈다 (503). 몇 번 다시 시도하고 다른 모델로도 해 봤지만 안 됐다. 잠시 뒤 다시 누른다.');
        return;
      }
@@ -7237,7 +7339,17 @@ function aiAsk(system,user,maxTok,opts){
   return new Promise(function(res){ aiCall(system,user,function(t){ if(t!=='생각하는 중…') res(t); },maxTok,false,opts); });
 }
 function aiIsErr(t){
-  return /^(「[^」]+」은 무료 등급에서 쓸 수 없는|OpenRouter 무료 모델의 하루 한도|오늘 쓸 수 있는 제미나이|이 모델은 지금 등급에서|키가 올바르지|한도에 걸렸다|무료 한도에 걸렸다|구글 서버가 지금 붐빈다|서버가 지금 붐빈다|요청 한도에 걸렸다|권한이 없다|오류 \d|오류:|연결이 차단|잔액이 부족|요청이 너무|모델을 쓸 수 없다|AI 연결 페이지에서 키를|구글이 이 요청을 막았다|응답이 비어|답이 길이 한도|답이 중간에 멈췄다|호출 실패)/.test(String(t||'').trim());
+  return /^(402\b|429\b|무료 요청 한도에 걸렸어요|「[^」]+」은 무료 등급에서 쓸 수 없는|OpenRouter 무료 모델의 하루 한도|오늘 쓸 수 있는 제미나이|이 모델은 지금 등급에서|키가 올바르지|한도에 걸렸다|무료 한도에 걸렸다|구글 서버가 지금 붐빈다|서버가 지금 붐빈다|요청 한도에 걸렸다|권한이 없다|오류 \d|오류:|연결이 차단|잔액이 부족|요청이 너무|모델을 쓸 수 없다|AI 연결 페이지에서 키를|구글이 이 요청을 막았다|응답이 비어|답이 길이 한도|답이 중간에 멈췄다|호출 실패)/.test(String(t||'').trim());
+}
+function geminiCreditError(){
+  return '오류 402 · 연결한 Gemini 프로젝트의 선불 잔액을 다 썼어요. AI Studio에서 프로젝트 상태를 확인하거나 AI 연결에서 사용 가능한 연결을 선택해 주세요.';
+}
+function autoComicAiError(reply){
+  var message=String(reply||'').trim();
+  if(/^(?:오류 )?402\b/i.test(message)&&/prepay|credits.*depleted/i.test(message)) return geminiCreditError();
+  return /^429\s+\{/.test(message)
+    ?'무료 요청 한도에 걸렸어요 (429). '+Math.ceil((aiRetryAfter(message.slice(message.indexOf('{')))||60000)/1000)+'초 뒤 이 단계만 다시 눌러 주세요.'
+    :message;
 }
 function webOn(){ try{ return localStorage.getItem('webOn')==='1'; }catch(e){ return false; } }
 function webPlot(title, media, hint){
@@ -7515,6 +7627,29 @@ function gdKeyList(){ return gdKeysOn()?GD_KEYS.concat(GD_AIKEYS):GD_KEYS; }
 function gdIntent(){ try{ localStorage.setItem('gdIntent',String(Date.now())); }catch(e){} }
 function gdIntentRecent(){ try{ var t=parseInt(localStorage.getItem('gdIntent')||'0',10); return t && Date.now()-t<10*60*1000; }catch(e){ return false; } }
 function gdLinked(){ try{ return localStorage.getItem('gdLinked')==='1'; }catch(e){ return false; } }
+var GD_SESSION='gdDriveSession';
+function gdSetToken(token,expiresAt){
+  GD.token=token;GD.exp=expiresAt||0;
+  try{
+    if(token) sessionStorage.setItem(GD_SESSION,JSON.stringify({token:token,exp:GD.exp}));
+    else sessionStorage.removeItem(GD_SESSION);
+  }catch(e){}
+}
+function gdHasToken(){return !!GD.token&&Date.now()<GD.exp-60000;}
+function gdReconnectStatus(){
+  var last=localStorage.getItem('gdLast');
+  gdStatus('재연결','warn','자동 동기화 설정을 기억하고 있어요. 「구글 다시 연결」을 누르면 이어서 동기화해요.'+
+    (last?' 마지막 동기화 '+new Date(last).toLocaleString():''));
+}
+function gdRestoreSession(){
+  if(!gdLinked()) return;
+  try{
+    var saved=JSON.parse(sessionStorage.getItem(GD_SESSION)||'null');
+    if(saved&&typeof saved.token==='string'&&Date.now()<saved.exp-60000){
+      GD.token=saved.token;GD.exp=saved.exp;
+    }else sessionStorage.removeItem(GD_SESSION);
+  }catch(e){}
+}
 function gdDevice(){
   try{ var d=localStorage.getItem('deviceId'); if(!d){ d=(/Mobi|Android|iPhone/i.test(navigator.userAgent)?'폰':'PC')+'-'+Math.random().toString(36).slice(2,6); localStorage.setItem('deviceId',d); } return d; }catch(e){ return '기기'; }
 }
@@ -7522,6 +7657,8 @@ function gdStatus(t, cls){
   var st=document.getElementById('sync-st'), dot=document.getElementById('sync-dot'), m=document.getElementById('gd-msg');
   if(st) st.textContent=t; if(dot) dot.className='synclink'+(cls?' '+cls:'');
   if(m && arguments[2]) m.textContent=arguments[2];
+  var connect=document.getElementById('gd-link');
+  if(connect) connect.textContent=gdLinked()?'구글 다시 연결':'구글로 연결';
 }
 function gdLocal(){
   var o={}; gdKeyList().forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!==null) o[k]=v; }catch(e){} }); return o;
@@ -7607,18 +7744,18 @@ function gdMerge(L,R,B){
 }
 function gdAuth(prompt){
   return new Promise(function(res,rej){
-    if(GD.token && Date.now()<GD.exp-60000){ res(GD.token); return; }
+    if(gdHasToken()){ res(GD.token); return; }
     if(location.protocol==='file:'){ rej(new Error('내 컴퓨터 파일로 열면 구글 연결이 안 된다. 인터넷 주소(https://…)로 연다')); return; }
     if(!window.google || !google.accounts || !google.accounts.oauth2){ rej(new Error('구글 로그인 스크립트를 불러오지 못했다. 광고·추적 차단 확장이 accounts.google.com 을 막고 있는지 확인하고 새로고침한다')); return; }
     GD.client=google.accounts.oauth2.initTokenClient({client_id:GD.cid, scope:GD.scope,
-      callback:function(r){ if(r&&r.access_token){ GD.token=r.access_token; GD.exp=Date.now()+(r.expires_in||3600)*1000; res(GD.token); } else { var er=String(r&&r.error||''); rej(new Error(er==='access_denied'?'구글 창에서 허용을 누르지 않았다(드라이브 권한 체크를 켜고 허용)':('로그인 실패'+(er?' ('+er+(r.error_description?': '+r.error_description:'')+')':'')))); } },
+      callback:function(r){ if(r&&r.access_token){ gdSetToken(r.access_token,Date.now()+(Number(r.expires_in)||3600)*1000); res(GD.token); } else { var er=String(r&&r.error||''); rej(new Error(er==='origin_mismatch'?'구글 OAuth 클라이언트의 승인된 자바스크립트 원본에 '+location.origin+' 을 추가해 주세요.':er==='access_denied'?'구글 창에서 허용을 누르지 않았다(드라이브 권한 체크를 켜고 허용)':('로그인 실패'+(er?' ('+er+(r.error_description?': '+r.error_description:'')+')':'')))); } },
       error_callback:function(e){ var ty=(e&&e.type)||''; rej(new Error(ty==='popup_closed'?'로그인 창이 닫혔다 (구글 창에 origin_mismatch 가 보였다면 구글 클라우드에서 '+location.origin+' 을 승인된 출처에 넣어야 한다)':ty==='popup_failed_to_open'?'로그인 창(팝업)이 막혔다. 주소창 오른쪽의 팝업 차단 표시에서 이 사이트를 「항상 허용」한 뒤 다시 누른다':'로그인 창을 열지 못했다'+(ty?' ('+ty+')':'')+'. 브라우저의 서드파티 쿠키·팝업 차단을 이 사이트만 풀어 본다')); }});
     GD.client.requestAccessToken({prompt:prompt||''});
   });
 }
 function gdFetch(url, opt){
   opt=opt||{}; opt.headers=opt.headers||{}; opt.headers.Authorization='Bearer '+GD.token;
-  return fetch(url,opt).then(function(r){ if(r.status===401){ GD.token=null; throw new Error('인증이 만료되었다'); } if(!r.ok) throw new Error('드라이브 오류 '+r.status); return r; });
+  return fetch(url,opt).then(function(r){ if(r.status===401){ gdSetToken(null); throw new Error('인증이 만료되었다'); } if(!r.ok) throw new Error('드라이브 오류 '+r.status); return r; });
 }
 function gdFind(){
   return gdFetch('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id,modifiedTime)&q='+encodeURIComponent("name='"+GD.file+"'"))
@@ -7743,10 +7880,17 @@ function gdSync(opts){
   opts=opts||{};
   if(!gdLinked()) return Promise.resolve();
   if(GD.busy){ if(opts.changed) GD.pending=true; return Promise.resolve(); }   // 동기화 중에 바뀐 것은 끝난 뒤 한 번 더
-  if(window.__dataNewer){ gdStatus('구버전','warn','이 기기의 사이트가 옛 버전이다. 새로고침한 뒤 동기화한다.'); return Promise.resolve(); }
+  if(window.__stale||window.__dataNewer){ gdStatus('구버전','warn','새로고침한 뒤 동기화해 주세요.'); return Promise.resolve(); }
+  if(!opts.interactive&&!gdHasToken()){
+    gdSetToken(null);gdReconnectStatus();return Promise.resolve();
+  }
   GD.busy=true; gdStatus('동기화','busy','동기화하는 중…');
   var local=gdLocal(), base=J(localStorage.getItem('gdBase'),null);
-  return gdAuth(opts.prompt).then(gdFind).then(gdDownload).then(function(pack){
+  return gdAuth(opts.prompt).then(function(){
+    if(!gdLinked()) throw new Error('동기화 연결이 꺼졌어요.');
+    return gdFind();
+  }).then(gdDownload).then(function(pack){
+    if(!gdLinked()){GD.busy=false;return;}
     var remote=(pack&&pack.current&&pack.current.data)||null, hist=(pack&&pack.history)||[];
     local=gdLocal();   // 받는 동안 이 기기에서 바뀐 것(방금 지운 폴더 등)을 놓치지 않는다
     // 첫 연결에 양쪽 다 있으면 선택
@@ -7787,7 +7931,10 @@ function gdSync(opts){
         gdApply(merged); window.__stale=true; gdStatus('✓ '+s,'ok', gotKey?'드라이브에서 AI 키를 받았다. 새로고침하면 바로 쓸 수 있다.':'다른 기기의 변경을 받았다. 새로고침한다.'); setTimeout(function(){ location.reload(); },700); }
     });
   }).catch(function(e){
-    GD.busy=false; gdStatus('!','warn',e.message+(/막혔|만료|로그인/.test(e.message)?' — 「구글로 연결」을 누른다.':''));
+    GD.busy=false;
+    if(!gdLinked()) return;
+    if(!opts.interactive&&!gdHasToken()&&/만료/.test(e.message)){gdReconnectStatus();return;}
+    gdStatus('!','warn',e.message+(/막혔|만료|로그인/.test(e.message)?' — 「구글 다시 연결」을 눌러 주세요.':''));
   }).then(function(){
     if(GD.pending && !GD.busy && !window.__stale){ GD.pending=false; clearTimeout(GD.timer); GD.timer=setTimeout(function(){ gdSync(); },900); }
   });
@@ -7841,18 +7988,18 @@ function gdHistory(){
 })();
 (function(){
   var ln=document.getElementById('gd-link'); if(!ln) return;
-  ln.addEventListener('click',function(){ try{ localStorage.setItem('gdLinked','1'); }catch(e){} gdSync({prompt:GD.token?'':'consent'}); });
-  document.getElementById('gd-now').addEventListener('click',function(){ if(!gdLinked()){ gdStatus('꺼짐','','먼저 「구글로 연결」을 누른다.'); return; } gdSync(); });
+  ln.addEventListener('click',function(){ try{ localStorage.setItem('gdLinked','1'); }catch(e){} gdSync({interactive:true,prompt:''}); });
+  document.getElementById('gd-now').addEventListener('click',function(){ if(!gdLinked()){ gdStatus('꺼짐','','먼저 「구글로 연결」을 누른다.'); return; } gdSync({interactive:true,prompt:''}); });
   document.getElementById('gd-hist').addEventListener('click',function(){ if(!gdLinked()){ gdStatus('꺼짐','','먼저 연결한다.'); return; } gdHistory(); });
   document.getElementById('gd-off').addEventListener('click',function(){
     try{ localStorage.removeItem('gdLinked'); localStorage.removeItem('gdBase'); }catch(e){}
     if(GD.token && window.google && google.accounts && google.accounts.oauth2) try{ google.accounts.oauth2.revoke(GD.token,function(){}); }catch(e){}
-    GD.token=null; gdStatus('꺼짐','','연결을 끊었다. 드라이브의 데이터는 그대로 남아 있다.'); });
+    gdSetToken(null); clearTimeout(GD.timer); GD.pending=false; gdStatus('꺼짐','','연결을 끊었어요.'); });
   if(gdLinked()){
     try{gdPaintStorage(JSON.parse(sessionStorage.getItem('gdStorageInfo')));gdArtStatus(sessionStorage.getItem('gdArtStatus')||'');}catch(e){}
-    var last=localStorage.getItem('gdLast');
-    gdStatus('연결됨','', '연결되어 있다.'+(last?' 마지막 동기화 '+new Date(last).toLocaleString():''));
-    var tries=0; (function wait(){ if(window.google&&google.accounts&&google.accounts.oauth2){ gdSync(); } else if(tries++<20){ setTimeout(wait,300); } })();
+    gdRestoreSession();
+    if(gdHasToken()) gdSync();
+    else gdReconnectStatus();
   }
   window.addEventListener('focus',function(){ if(gdLinked()) gdSync(); });
 })();
@@ -8085,9 +8232,10 @@ function ideaRec(box, field, state){
   var request=aiAsk('당신은 만화 기획 편집자다. 반드시 유효한 JSON만 짧게 출력한다.',
     '[작가가 그리고 싶은 만화]\n'+t+'\n\n① 이 아이디어의 핵심을 한 문장으로. ② 가장 잘 맞는 장르를 하나 고른다: '+GL.join(', ')+
     '. ③ 이 이야기를 만들 때 떠오르는 연관어 12개(감정·관계·사건·장소·물건 위주, 한두 단어씩, 아이디어에 없는 말도 좋다). ④ 사전에 없을 것 같지만 꼭 필요한 장치가 있으면 extra에 2개까지(없으면 빈 배열).\n'+
-    'JSON만: {"summary":"","genre":"","words":[""],"extra":[{"name":"","why":""}]}', 500)
+    'JSON만: {"summary":"","genre":"","words":[""],"extra":[{"name":"","why":""}]}', 500,{onRateWait:session.onRateWait})
   .then(function(r1){
     if(!current()) return;
+    if(aiIsErr(r1)&&(!standalone||/^(?:오류 )?402\b/.test(String(r1).trim()))) throw Error(autoComicAiError(r1));
     var j=null; try{ j=JSON.parse(String(r1).replace(/```json|```/g,'').trim().replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){}
     var loc=motifSeedInfo([t]);
     summary=j&&j.summary?String(j.summary):''; genre=j&&j.genre?String(j.genre).trim():'';
@@ -8104,9 +8252,10 @@ function ideaRec(box, field, state){
       '[작가가 그리고 싶은 만화]\n'+t+(summary?'\n[핵심] '+summary:'')+(standalone&&window.__castIdea?window.__castIdea(t):'')+'\n\n'+txt+
       (SEC.some(function(sc){ return (SL[sc.id]||[]).some(function(o){ return o.fp; }); })?'\n\n★는 작가가 즐겨찾기에 담아 둔 항목이다. 아이디어에 어긋나지 않으면 ★를 먼저 고른다.':'')+
       '\n\n묶음마다 적힌 개수만큼 고른다. 아이디어에 가장 맞고, 초반→중반→후반→엔딩이 이어지는 것을 고른다. 같은 항목을 두 묶음에 고르지 않는다. 이유는 짧게 한 문장.\n'+
-      'JSON만: {"m":[{"pick":번호,"why":""}],"early":[...],"mid":[...],"late":[...],"e":[...],"ch":[...]}', 900)
+      'JSON만: {"m":[{"pick":번호,"why":""}],"early":[...],"mid":[...],"late":[...],"e":[...],"ch":[...]}', 900,{onRateWait:session.onRateWait})
     .then(function(r2){
       if(!current()) return;
+      if(aiIsErr(r2)&&(!standalone||/^(?:오류 )?402\b/.test(String(r2).trim()))) throw Error(autoComicAiError(r2));
       var j2=null; try{ j2=JSON.parse(String(r2).replace(/```json|```/g,'').trim().replace(/^[^{]*/,'').replace(/[^}]*$/,'')); }catch(e){}
       var usedC={};   // 초반·중반·후반에 같은 클리셰가 겹치지 않게
       SEC.forEach(function(sc){
@@ -8147,7 +8296,7 @@ function ideaRec(box, field, state){
   };
   return request;
 }
-(function(){ var b=document.getElementById('id-rec'), o=document.getElementById('id-recout'); if(b&&o) b.addEventListener('click',function(){ ideaRec(o)?.catch(function(){o.textContent='구성안을 만들지 못했어요. 다시 시도해 주세요.';}); }); })();
+(function(){ var b=document.getElementById('id-rec'), o=document.getElementById('id-recout'); if(b&&o) b.addEventListener('click',function(){ ideaRec(o)?.catch(function(error){o.textContent=aiIsErr(error.message)?error.message:'구성안을 만들지 못했어요. 다시 시도해 주세요.';}); }); })();
 // 아이디어 구성기 글쓰기 (줄거리 / 컷별 / 웹소설)
 function ideaWriteBar(){
   var bar=document.getElementById('idw-bar'); if(!bar) return;
@@ -20399,8 +20548,10 @@ async function makeAutoComicPlan(){
   if(!field.value.trim()){status.textContent='만화 아이디어를 먼저 적어 주세요.';return '';}
   if(!aiReady()){status.textContent='AI 연결을 설정해 주세요.';return '';}
   button.disabled=true;status.textContent='';
+  autoComicPlan.onRateWait=function(wait){status.textContent='요청 한도에 도달했어요. '+Math.ceil(wait/1000)+'초 뒤 구성안을 다시 시도해요.';};
   try{
     await ideaRec(output,field,autoComicPlan);
+    status.textContent='';
     return autoComicPlan.plan?.()||'';
   }finally{button.disabled=false;}
 }
@@ -20408,7 +20559,7 @@ document.getElementById('ct-auto-plan').onclick=async function(){
   if(document.getElementById('ct-auto-comic').disabled) return;
   resetAutoComicWriting();
   try{await makeAutoComicPlan();}
-  catch(error){document.getElementById('ct-auto-plan-status').textContent='구성안을 만들지 못했어요. 다시 시도해 주세요.';}
+  catch(error){document.getElementById('ct-auto-plan-status').textContent=error.message||'구성안을 만들지 못했어요. 다시 시도해 주세요.';}
 };
 document.getElementById('ct-auto-idea').addEventListener('input',function(){
   autoComicPlan.tok=(autoComicPlan.tok||0)+1;
@@ -20498,6 +20649,7 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
   var form=document.getElementById('ct-auto-form'), locked=[...form.querySelectorAll('button,input,textarea')].filter(function(control){return !control.disabled;});
   locked.forEach(function(control){control.disabled=true;});
   autoComicPlan.locked=true;
+  function onRateWait(wait){status.textContent='요청 한도에 도달했어요. '+Math.ceil(wait/1000)+'초 뒤 이 단계를 다시 시도해요.';}
   try{
     status.textContent='구성안을 준비하는 중…';
     var plan=autoComicPlan.plan?.()||await makeAutoComicPlan();
@@ -20505,21 +20657,23 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
     if(!plot){
       status.textContent='줄거리를 쓰는 중…';
       var request=writePrompt('[선택한 구성안]\n'+plan+'\n\n[작가 아이디어 — 최우선]\n'+idea,'plot',count);
-      plot=await aiAsk('한국어 만화 각본가다. 줄거리만 쓴다.',request.prompt,request.maxTok,{job:'story',temperature:.5});
-      if(aiIsErr(plot)||!String(plot||'').trim()) throw Error('줄거리를 받지 못했어요.');
+      plot=await aiAsk('한국어 만화 각본가다. 줄거리만 쓴다.',request.prompt,request.maxTok,{job:'story',temperature:.5,onRateWait:onRateWait});
+      if(aiIsErr(plot)) throw Error(autoComicAiError(plot));
+      if(!String(plot||'').trim()) throw Error('줄거리를 받지 못했어요.');
       showAutoComicWriting('줄거리',plot);status.textContent='줄거리를 확인하거나 고친 뒤 웹소설로 이어가세요.';return;
     }
     if(!novel){
       status.textContent='줄거리를 웹소설로 풀어 쓰는 중…';
       var conversion=convPrompt(plot,'plot','novel',count,plan);
-      novel=await aiAsk('한국어 웹소설 작가다. 줄거리의 사건·등장인물·관계·결말을 유지한다.',conversion.prompt,conversion.maxTok,{job:'story',temperature:.5});
-      if(aiIsErr(novel)||!String(novel||'').trim()) throw Error('웹소설을 받지 못했어요.');
+      novel=await aiAsk('한국어 웹소설 작가다. 줄거리의 사건·등장인물·관계·결말을 유지한다.',conversion.prompt,conversion.maxTok,{job:'story',temperature:.5,onRateWait:onRateWait});
+      if(aiIsErr(novel)) throw Error(autoComicAiError(novel));
+      if(!String(novel||'').trim()) throw Error('웹소설을 받지 못했어요.');
       showAutoComicWriting('웹소설',novel);status.textContent='웹소설을 확인하거나 고친 뒤 콘티로 이어가세요.';return;
     }
     status.textContent='웹소설을 컷별 콘티로 바꾸는 중…';
     var reply=await aiAsk('한국어 만화 콘티 작가다. 완성한 웹소설의 사건·인물·결말을 유지하며 컷별 콘티로 바꾼다. JSON만 반환한다.',
-      '[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. 장면마다 대사 연출 기법 하나(침묵·단서 먼저 깔기·늦게 드러내기 같은 것)가 어울리게, 장면 끝이나 중간에 드러나는 컷을 두고 그 앞에 준비 컷을 둔다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5});
-    if(aiIsErr(reply)) throw Error(reply);
+      '[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. 장면마다 대사 연출 기법 하나(침묵·단서 먼저 깔기·늦게 드러내기 같은 것)가 어울리게, 장면 끝이나 중간에 드러나는 컷을 두고 그 앞에 준비 컷을 둔다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5,onRateWait:onRateWait});
+    if(aiIsErr(reply)) throw Error(autoComicAiError(reply));
     var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
     if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!comicText(data.story,6000)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
     var seen=new Set(), characters=(Array.isArray(data.chars)?data.chars:[]).flatMap(function(ch){
@@ -21058,7 +21212,7 @@ async function openLayerEditor(cut,source,trigger){
     status.textContent='정밀 분리를 적용했어요. 인물 실루엣을 확인하세요.';
   }
   async function locatePeople(){
-    if(!aiReady()) throw Error('자동 선택은 AI 연결에서 이미지 분석용 API를 설정해 주세요. 사각형 선택은 API 없이 쓸 수 있어요.');
+    if(!aiApiReady()) throw Error('자동 선택은 AI 연결에서 이미지 분석용 API를 설정해 주세요. 사각형 선택은 API 없이 쓸 수 있어요.');
     var panel=area(), ratio=Math.min(1,1024/Math.max(panel.w,panel.h)), ref=layerCanvas(Math.max(1,Math.round(panel.w*ratio)),Math.max(1,Math.round(panel.h*ratio)));
     var g=ref.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,ref.width,ref.height);g.drawImage(original,panel.x,panel.y,panel.w,panel.h,0,0,ref.width,ref.height);
     status.textContent='그림에서 인물 위치를 찾고 있어요.';
@@ -26586,6 +26740,27 @@ function renderBatch(){
     coverage.textContent='인물 '+counts[0]+'/'+numbers.length+' · 배경 '+counts[1]+'/'+numbers.length;
     controls.append(coverage,feedback);
     row.append(title,controls);
+    if(localCodexHost){
+      var paste=document.createElement('div');
+      paste.className='batch-result-paste small';paste.tabIndex=0;
+      paste.textContent='결과 이미지 끌어놓기 또는 여기를 눌러 Ctrl+V';
+      paste.setAttribute('aria-label',batchTitle(numbers)+' 결과 이미지 붙여넣기 영역');
+      function receive(data){
+        var images=Array.from(data?.files||[]).filter(function(file){
+          return file.type.startsWith('image/')||/\.(png|jpe?g|webp)$/i.test(file.name);
+        });
+        if(images.length!==1){
+          feedback.textContent=images.length?'이 묶음의 결과 격자 한 장만 넣어 주세요.':'ChatGPT에서 이미지를 복사하거나 내려받은 파일을 끌어놓으세요.';
+          return;
+        }
+        batchUpload(images[0],cuts,oldLayout,feedback);
+      }
+      paste.addEventListener('paste',function(event){event.preventDefault();receive(event.clipboardData);});
+      paste.addEventListener('dragover',function(event){event.preventDefault();paste.classList.add('is-dragging');});
+      paste.addEventListener('dragleave',function(){paste.classList.remove('is-dragging');});
+      paste.addEventListener('drop',function(event){event.preventDefault();paste.classList.remove('is-dragging');receive(event.dataTransfer);});
+      row.append(paste);
+    }
     if(!oldLayout) row.append(gptVisualEditor(board,cuts));
     list.appendChild(row);
   }
