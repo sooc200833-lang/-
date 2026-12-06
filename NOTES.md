@@ -979,3 +979,4 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - gsDialog 「ChatGPT 열기」: 사진이 있으면 `?q=` 미리 채우기를 하지 않는다(주소 요청문이 사진 없이 바로 보내질 수 있음).
 - 8단계 파트 목록에 「레이어 PSD ⬇」(data-spx=psd) — `window.__ctExportPsd({part:i+1})`로 그 파트의 클립스튜디오용 PSD를 받는다(파일명 `콘티-레이어[-NN].psd`). 파트가 하나면 완성 콘티를 한 번 만든 뒤에 목록이 보인다.
 - 3D 인형 옷(`_cloth`) 시도는 되돌렸다 — 사용자: 옷은 GPT 그림 때나 쓰는 것.
+- (같은 날 추가) ②③을 눌러도 「아무것도 안 나온다」 — 요청문이 맨 아래 접힌 「프롬프트 보기·복사」에만 들어가 버튼 근처에 변화가 없었다. 이제 누른 묶음 바로 아래에 `.batch-ask` 칸(요청문 textarea + 「다시 복사」·「접기」 + 결과 안내)을 펼친다. 복사는 `batchCopyAsk(field)`(writeText → execCommand → 전체 선택해 둠).
