@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fsSync from 'node:fs';
 import { createReadStream, promises as fs } from 'node:fs';
 import { createServer } from 'node:http';
@@ -415,7 +415,73 @@ async function apiKv(req, res, url) {
   return json(res,405,{error:'지원하지 않는 요청이에요.'});
 }
 
-// ───── 작업 대기열 (/api/jobs): CLI가 부탁하고 열린 화면이 가져가 처리한다
+// ───── 열린 화면(하트비트)과 헤드리스 작업 화면
+const viewerTtl = (Number(process.env.MANCLS_VIEWER_TTL) > 0 ? Number(process.env.MANCLS_VIEWER_TTL) : 20) * 1000;
+const viewers = new Map();   // 메모리에만 둔다
+const viewerId = /^[a-f0-9]{8,16}$/i;
+function viewerStats() {
+  const now = Date.now(), s = {count:0, visible:0, worker:0, contiShown:0, lastSeen:null};
+  for (const [id, v] of viewers) {
+    if (now - v.at > viewerTtl) { viewers.delete(id); continue; }
+    s.count++; if (v.visible) s.visible++; if (v.worker) s.worker++; if (v.contiShown) s.contiShown++;
+    if (s.lastSeen == null || v.at > s.lastSeen) s.lastSeen = v.at;
+  }
+  return s;
+}
+async function apiViewer(req, res) {
+  if (req.method !== 'POST') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+  if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+  const b = await readJson(req, 4096);
+  if (!b || typeof b !== 'object' || Array.isArray(b) || typeof b.id !== 'string' || !viewerId.test(b.id)) return json(res,400,{error:'id는 16진수 8~16자로 보내 주세요.'});
+  viewers.set(b.id.toLowerCase(), {at:Date.now(), visible:!!b.visible, contiShown:!!b.contiShown, dirty:!!b.dirty, boardHash:typeof b.boardHash === 'string' ? b.boardHash.slice(0, 40) : '', worker:!!b.worker});
+  if (viewers.size > 200) viewerStats();
+  return json(res,200,{ok:true});
+}
+const jobWaiters = new Map();
+function wakeJob(id) { const set = jobWaiters.get(id); if (set) { jobWaiters.delete(id); for (const f of [...set]) f(); } }
+let lastWork = Date.now(), worker = null;
+const touchWork = () => { lastWork = Date.now(); };
+const workerIdleMs = 10 * 60 * 1000;
+function findBrowser() {
+  if (process.env.MANCLS_BROWSER) return fsSync.existsSync(process.env.MANCLS_BROWSER) ? process.env.MANCLS_BROWSER : '';
+  const bases = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+  if (process.platform === 'win32') for (const r of ['Microsoft\\Edge\\Application\\msedge.exe', 'Google\\Chrome\\Application\\chrome.exe']) for (const base of bases) { const f = path.join(base, r); if (fsSync.existsSync(f)) return f; }
+  for (const f of ['/usr/bin/microsoft-edge', '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome']) if (fsSync.existsSync(f)) return f;
+  return '';
+}
+function stopWorker() {
+  const w = worker; worker = null;
+  if (!w) return;
+  try { if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(w.pid), '/T', '/F'], {windowsHide:true, stdio:'ignore'}); } catch {}
+  try { w.kill(); } catch {}
+}
+const workerInfo = () => ({running:!!worker, pid:worker ? worker.pid : null});
+async function apiWorker(req, res, url) {
+  if (req.method !== 'POST') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+  if (url.pathname === '/api/worker/stop') { stopWorker(); return json(res,200,{ok:true,worker:workerInfo()}); }
+  if (url.pathname !== '/api/worker/start') return json(res,404,{error:'지원하지 않는 요청이에요.'});
+  if (worker) { touchWork(); return json(res,200,{ok:true,already:true,worker:workerInfo()}); }
+  const exe = findBrowser();
+  if (!exe) return json(res,503,{error:'헤드리스로 띄울 Edge 또는 Chrome을 찾지 못했어요. 환경변수 MANCLS_BROWSER에 브라우저 실행 파일 경로를 넣어 주세요.'});
+  const profile = path.join(dataDir, 'worker-profile');
+  await fs.mkdir(profile, {recursive:true});
+  const child = spawn(exe, ['--headless=new', '--user-data-dir=' + profile, '--no-first-run', '--disable-extensions', origin + '/' + page + '?worker=1#conti'], {stdio:'ignore', windowsHide:true});
+  child.on('error', () => { if (worker === child) worker = null; });
+  child.on('exit', () => { if (worker === child) worker = null; });
+  worker = child; touchWork();
+  await new Promise(r => setTimeout(r, 400));   // 바로 죽는 경우를 알아챈다
+  if (worker !== child) return json(res,503,{error:'작업 화면 브라우저가 바로 꺼졌어요. MANCLS_BROWSER 경로를 확인해 주세요.'});
+  return json(res,200,{ok:true,already:false,worker:workerInfo()});
+}
+setInterval(() => {   // 대기 작업 없이 10분이면 헤드리스 화면을 닫는다
+  if (!worker) return;
+  const busy = [...jobs.values()].some(j => j.status === 'queued' || j.status === 'running');
+  if (busy) touchWork(); else if (Date.now() - lastWork > workerIdleMs) stopWorker();
+}, 30000).unref();
+process.on('exit', stopWorker);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(sig, () => process.exit(0));
+
+// ───── 작업 대기열 (/api/jobs):CLI가 부탁하고 열린 화면이 가져가 처리한다
 const jobs = new Map();   // 들어온 순서 유지
 const jobIdRe = /^[a-f0-9]{12}$/, maxJobBytes = 1024 * 1024, jobStale = 15 * 60 * 1000;
 try {
@@ -444,9 +510,19 @@ async function apiJobs(req, res, url) {
     const body = await readJson(req, maxJobBytes);
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.type !== 'string' || !body.type || body.type.length > 40 ||
         (body.args != null && (typeof body.args !== 'object' || Array.isArray(body.args)))) return json(res,400,{error:'{type:문자(40자 이내), args:객체} 형식으로 보내 주세요.'});
-    const job = {id:randomBytes(6).toString('hex'), type:body.type, args:body.args || {}, status:'queued', result:null, error:null, at:Date.now(), startedAt:null, doneAt:null};
-    jobs.set(job.id, job); await saveJob(job); await trimJobs();
-    return json(res,200,{id:job.id,status:'queued'});
+    if (body.type === 'build-conti') {   // 서버는 args를 해석하지 않지만 이 종류만 값 범위를 확인한다
+      const a = body.args || {};
+      if (typeof a.model === 'string' && /opus/i.test(a.model)) return json(res,400,{error:'Opus는 한도를 많이 써서 콘티 만들기에 쓸 수 없어요. sonnet 또는 haiku를 골라 주세요.'});
+      if (typeof a.story !== 'string' || !a.story.trim() || a.story.length > 8000) return json(res,400,{error:'story는 1~8000자 문자로 보내 주세요.'});
+      if (!Number.isSafeInteger(a.cuts) || a.cuts < 8 || a.cuts > 150) return json(res,400,{error:'cuts는 8~150 사이 정수로 보내 주세요.'});
+      if (a.provider != null && !['claude','codex'].includes(a.provider)) return json(res,400,{error:'provider는 claude 또는 codex예요.'});
+    }
+    const job = {id:randomBytes(6).toString('hex'), type:body.type, args:body.args || {}, status:'queued', result:null, error:null, progress:null, at:Date.now(), startedAt:null, doneAt:null};
+    jobs.set(job.id, job); await saveJob(job); await trimJobs(); touchWork();
+    const viewers = viewerStats();
+    const out = {id:job.id,status:'queued',viewers};
+    if (!viewers.count) out.notice = '열린 사전 화면이 없어 대기 중이에요. node local-preview.mjs --open 으로 화면을 열거나 mancls.mjs 의 --headless 를 쓰세요.';
+    return json(res,200,out);
   }
   if (parts[2] === 'next' && parts.length === 3) {
     if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
@@ -455,7 +531,7 @@ async function apiJobs(req, res, url) {
     for (const j of jobs.values()) if (j.status === 'running' && now - j.startedAt > jobStale) { j.status = 'queued'; j.startedAt = null; saveJob(j); }
     const job = [...jobs.values()].find(j => j.status === 'queued' && (!types.length || types.includes(j.type)));
     if (!job) { res.writeHead(204,{'Cache-Control':'no-store'}); return res.end(); }
-    job.status = 'running'; job.startedAt = now; await saveJob(job);   // 동기 구간이라 같은 일을 두 번 가져가지 않는다
+    job.status = 'running'; job.startedAt = now; touchWork(); wakeJob(job.id); await saveJob(job);   // 동기 구간이라 같은 일을 두 번 가져가지 않는다
     return json(res,200,job);
   }
   const id = parts[2];
@@ -463,7 +539,28 @@ async function apiJobs(req, res, url) {
   const job = jobs.get(id);
   if (parts.length === 3) {
     if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
-    return job ? json(res,200,job) : json(res,404,{error:'그 작업이 없어요.'});
+    if (!job) return json(res,404,{error:'그 작업이 없어요.'});
+    const waitSec = Math.min(60, Math.max(0, Number(url.searchParams.get('wait')) || 0));
+    if (waitSec && !['done','error'].includes(job.status)) {   // 상태나 진행 글이 바뀌면 바로, 아니면 최대 waitSec초 뒤 응답
+      await new Promise(resolve => {
+        let set = jobWaiters.get(id); if (!set) jobWaiters.set(id, set = new Set());
+        const done = () => { clearTimeout(timer); set.delete(done); resolve(); };
+        const timer = setTimeout(done, waitSec * 1000);
+        set.add(done); res.on('close', done);
+      });
+      if (res.destroyed) return;
+    }
+    return json(res,200,job);
+  }
+  if (parts.length === 4 && parts[3] === 'progress') {
+    if (req.method !== 'POST') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    if (!job) return json(res,404,{error:'그 작업이 없어요.'});
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+    const body = await readJson(req, maxJobBytes);
+    if (!body || typeof body !== 'object' || typeof body.text !== 'string' || body.text.length > 200) return json(res,400,{error:'{text:문자(200자 이내)} 형식으로 보내 주세요.'});
+    job.progress = body.text; touchWork();
+    await saveJob(job); wakeJob(id);
+    return json(res,200,{ok:true,id});
   }
   if (parts.length === 4 && parts[3] === 'result') {
     if (req.method !== 'POST') return json(res,405,{error:'지원하지 않는 요청이에요.'});
@@ -474,7 +571,7 @@ async function apiJobs(req, res, url) {
     job.status = body.ok ? 'done' : 'error'; job.doneAt = Date.now();
     job.result = body.ok && body.result != null ? body.result : null;
     job.error = body.ok ? null : String(body.error || '실패').slice(0, 2000);
-    await saveJob(job);
+    await saveJob(job); touchWork(); wakeJob(id);
     return json(res,200,{ok:true,id,status:job.status});
   }
   return json(res,404,{error:'지원하지 않는 요청이에요.'});
@@ -511,7 +608,9 @@ createServer(async (req, res) => {
     if (!tokenOk(req)) return json(res,401,{error:'토큰이 필요해요. Authorization: Bearer 토큰 또는 페이지를 서버 주소로 여세요.'});
     const controller = new AbortController(); res.on('close', () => controller.abort());
     try {
-      if (url.pathname === '/api/health') return json(res,200,{ok:true,administrator:!!administrator,time:Date.now(),data:path.relative(root, dataDir),tokenRequired:!!apiToken});
+      if (url.pathname === '/api/health') return json(res,200,{ok:true,administrator:!!administrator,time:Date.now(),data:path.relative(root, dataDir),tokenRequired:!!apiToken,viewers:viewerStats(),worker:workerInfo()});
+      if (url.pathname === '/api/viewer') return await apiViewer(req, res);
+      if (url.pathname.startsWith('/api/worker/')) return await apiWorker(req, res, url);
       if (url.pathname === '/api/art' || url.pathname.startsWith('/api/art/')) return await apiArt(req, res, url);
       if (url.pathname === '/api/kv' || url.pathname.startsWith('/api/kv/')) return await apiKv(req, res, url);
       if (url.pathname === '/api/jobs' || url.pathname.startsWith('/api/jobs/')) return await apiJobs(req, res, url);
@@ -545,6 +644,9 @@ createServer(async (req, res) => {
   if(process.argv.includes('--open')&&process.platform==='win32'){
     const browser=spawn('explorer.exe',[link],{stdio:'ignore',windowsHide:true});
     browser.on('error',()=>console.log('Local preview: '+link));
+    console.log('Local preview: '+link);
+  }else if(process.argv.includes('--open')){
+    spawn(process.platform==='darwin'?'open':'xdg-open',[link],{stdio:'ignore'}).on('error',()=>{});
     console.log('Local preview: '+link);
   }else console.log('Local preview: '+link);
 });
