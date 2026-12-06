@@ -16856,7 +16856,7 @@ function c3Objects(sc, list){
 function c3Figures(sc, S, cast, inferred){
   return S.p.map(function(p,i){ var c=cast[i]||null, has=c&&c.look&&Object.keys(c.look).some(function(q){ return q!=='pose'&&q!=='face'; }),
       lk=Object.assign({}, has?c.look:C3_LOOK[i%C3_LOOK.length]), pose=(c&&c.pose)||(c&&c.look&&(c.look.pose3||c.look.pose))||(inferred&&inferred[i])||p.p||'', emo=(c&&c.emo)||p.e||'', P0=POSE3[pose];
-    delete lk.pose; delete lk.face; lk._cloth=1; if(P0&&P0.mouth&&!emo) emo='shout';   // _cloth: 그림 전용(복사본이라 저장되지 않는다) — 옷을 안 정한 인물도 몸에 옷 재질을 쓴다
+    delete lk.pose; delete lk.face; if(P0&&P0.mouth&&!emo) emo='shout';
     var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:(c&&c.prop)||p.pr||'', face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa}), fc=c&&d3Face(c.face);
     F.root.position.set(p.x, p.y||0, p.z); F.root.rotation.y=(fc!=null?fc:p.ry)*D3_DEG; sc.add(F.root); F.c=c; F.i=c?i:-2; return F; });
 }
@@ -17331,7 +17331,7 @@ function d3Fig(look, pose, ex){
   var bs={작음:.86, 큼:1.1}[lk.build]||1, bw={마름:.84, 두꺼움:1.22, 큼:1.08}[lk.build]||1;
   root.scale.set(bs*bw, bs, bs*bw);
   var hips=d3Group(root, 0, .95+(P.dy||0), 0), rot=P.rt; if(rot) hips.rotation.set(rot[0]*D3_DEG, rot[1]*D3_DEG, rot[2]*D3_DEG);
-  var cloth=(lk.outfit||lk.collar||lk._cloth)?M.cloth:M.body;
+  var cloth=(lk.outfit||lk.collar)?M.cloth:M.body;
   // 관절 인형 몸통(2026-11-28): 골반·허리 관절·갈비뼈 모양 가슴·목. 마디 공은 한 톤 어두운 joint 재질
   // 블렌더 사람 몸(assets/3d/human/human.glb, 2026-11-28)이 받아져 있으면 몸통·팔다리는 그 피부(스키닝)로 — 아래 그룹들이 그대로 뼈가 된다. 아니면 관절 인형 부품
   var BD=d3Body(), bn={hips:hips}, mq=!BD;
@@ -19017,7 +19017,7 @@ function gsDialog(text, files, note){
     else if(k==='imgsave') savePng(i);
     else if(k==='zip') zipAll(b);
     else if(k==='share'){ var p=sharePayload(); navigator.share(p).then(function(){ say('text','공유 창을 열었어요'+(many&&!p.files?' (이 환경은 사진 공유를 못 해서 요청문만 보냈어요)':'')+'.'); },function(er){ if(er&&er.name==='AbortError') say('text','공유를 취소했어요.'); else say('text','앱 공유를 열지 못했어요 — 「요청문 복사」를 쓰세요.',true); }); }
-    else if(k==='open'){ var t=ta.value, enc=encodeURIComponent(t), pre=!gem&&t&&enc.length<=1800; b.href=(gem?'https://gemini.google.com/app':'https://chatgpt.com/')+(pre?'?q='+enc:'');
+    else if(k==='open'){ var t=ta.value, enc=encodeURIComponent(t), pre=!gem&&!many&&t&&enc.length<=1800;   // 사진이 있으면 미리 채우지 않는다(주소로 넣은 요청문은 사진 없이 바로 보내질 수 있다) b.href=(gem?'https://gemini.google.com/app':'https://chatgpt.com/')+(pre?'?q='+enc:'');
       say('open',AN+'를 새 탭으로 열었어요 — '+(pre?'요청문이 입력창에 미리 채워져요 (비어 있으면 붙여 넣으세요).':'입력창에 요청문을 붙여 넣으세요 (Ctrl+V).')+(copied||pre?'':' 요청문 복사도 함께 시도했어요.')); if(!copied&&!pre) copyText(); } });
   dlg.addEventListener('dragstart',function(e){ var im=e.target; if(!im||im.tagName!=='IMG'||!e.dataTransfer) return; var f=files[+im.dataset.i]; if(!f) return;
     try{ e.dataTransfer.effectAllowed='copy'; e.dataTransfer.items.add(f); }catch(x){} try{ e.dataTransfer.setData('DownloadURL',(f.type||'image/png')+':'+f.name+':'+im.src); }catch(y){} });
@@ -19537,12 +19537,18 @@ function spPaint(){ var box=document.getElementById('ct-sp'); if(!box||!B||!B.cu
     '<div class="sv-act">'+(SP.run?'<button class="chip" type="button" data-spx="stop">⏸ 멈춤</button>':(ok&&ok<parts.length?'<button class="chip ct-go" type="button" data-spx="go">▶ 이어서 만들기 ('+(parts.length-ok)+'파트 남음)</button>':''))+
     (ok?'<button class="chip" type="button" data-spx="zip">⬇ 만든 것 ZIP으로 받기</button>':'')+'</div>'+
     '<ol class="sp-l">'+parts.map(function(p,i){ var r=SP.cache[p.key], st=SP.cur===p.key?'⏳ 만드는 중':r?'✓':SP.err&&SP.err[p.key]?'⚠ '+cesc(SP.err[p.key]):'대기';
-      return '<li><b>파트 '+(i+1)+'</b> <span class="small">'+p.a+'~'+p.b+'번 컷 ('+p.cuts.length+'컷) · '+st+'</span> '+(r?'<button class="chip" type="button" data-spx="t" data-i="'+i+'">대사 있음 ⬇</button><button class="chip" type="button" data-spx="n" data-i="'+i+'">대사 없음 ⬇</button>':'')+(SP.run?'':'<button class="chip" type="button" data-spx="re" data-i="'+i+'">'+(r?'다시':'이 파트만 만들기')+'</button>')+'</li>'; }).join('')+'</ol>'; }
+      return '<li><b>파트 '+(i+1)+'</b> <span class="small">'+p.a+'~'+p.b+'번 컷 ('+p.cuts.length+'컷) · '+st+'</span> '+(r?'<button class="chip" type="button" data-spx="t" data-i="'+i+'">대사 있음 ⬇</button><button class="chip" type="button" data-spx="n" data-i="'+i+'">대사 없음 ⬇</button>':'')+(SP.run?'':'<button class="chip" type="button" data-spx="psd" data-i="'+i+'" title="클립스튜디오용: 나레이션·말풍선(효과음)·인물 선·인물 색·배경 선·배경 색·컷 흰바탕·바탕 + 숨김 원본">레이어 PSD ⬇</button><button class="chip" type="button" data-spx="re" data-i="'+i+'">'+(r?'다시':'이 파트만 만들기')+'</button>')+'</li>'; }).join('')+'</ol>'; }
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-spx]'); if(!b||!B) return; var k=b.dataset.spx, i=+b.dataset.i, parts=spPlan();
   if(k==='stop'){ SP.stop=1; stat('지금 컷을 마치고 멈춘다…'); return; }
   if(k==='go'){ spRun(); return; }
   if(k==='zip'){ spZip(parts); return; }
   if(k==='re'){ spRun(i); return; }
+  if(k==='psd'){ if(SP.run||!parts[i]||!window.__ctExportPsd) return; b.disabled=true; stat('파트 '+(i+1)+' 레이어 PSD 만드는 중…');
+    window.__ctExportPsd({part:i+1}, function(t){ stat('레이어 PSD · '+t); }).then(function(r){ var o=r.out&&r.out[0]; if(!o) throw Error('만든 파일이 없다');
+      dlFile(new File([o.blob], '콘티-레이어'+(parts.length>1?'-'+String(i+1).padStart(2,'0'):'')+'.psd', {type:'application/octet-stream'}));
+      stat('레이어 PSD를 저장했다'+(r.extra&&r.extra.warn?' · 주의: '+r.extra.warn.join(' / '):'')); },
+      function(err){ stat('레이어 PSD를 만들지 못했다: '+((err&&err.message)||err)); }).then(function(){ spPaint(); });
+    return; }
   if((k==='t'||k==='n') && parts[i] && SP.cache[parts[i].key]) dlFile(new File([SP.cache[parts[i].key][k]], spName(i, parts.length, k==='t'), {type:'image/png'})); });
 function exportStrips(){ spRun(); }
 function dlFile(f){ var a=document.createElement('a'); a.download=f.name; a.href=URL.createObjectURL(f); document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },2000); }
@@ -27353,7 +27359,9 @@ function renderBatch(){
       controls.appendChild(b);
     }
     if(!oldLayout){
-      addButton('GPT로 보내기','send');
+      addButton('① GPT로 보내기 (완성컷)','send');
+      addButton('② 인물만 요청','ask-people');
+      addButton('③ 배경만 요청','ask-bg');
       var status=document.createElement('span');
       status.className='small batch-prep-status';
       controls.appendChild(status);
@@ -27442,7 +27450,7 @@ function batchPrompt(cuts,layout){
     '인물과 배경의 색, 재질, 조명은 참고 시트를 따르고 인물의 윤곽을 또렷하게 그리세요.\n'+
     '정확히 '+layout.cols+'열 × '+layout.rows+'행을 위에서 아래로, 각 줄은 왼쪽에서 오른쪽으로 채우세요. '+
     '각 칸은 4:3, 전체 비율은 '+(layout.cols*4)+':'+(layout.rows*3)+'. 칸 사이와 바깥 여백, 테두리, 숫자, 글자, 말풍선 없이 출력하세요.\n'+
-    '이 묶음은 서로 위치가 정확히 맞는 격자 이미지 파일 3장으로 반환하세요. ① 컬러 완성컷. ② ①에서 인물과 손에 든 소품만 남긴 알파 투명 PNG. ③ ①에서 인물과 손에 든 소품을 지우고 가렸던 공간만 자연스럽게 메운 컬러 배경. ②와 ③은 ①을 바탕으로 편집하고 세 파일의 캔버스 크기, 칸 순서, 카메라, 위치, 스케일을 같게 유지하세요. 세 격자를 한 파일에 합치지 마세요. 한 번에 한 장만 반환할 수 있으면 ①부터 출력하고, 이어서 ②와 ③을 차례대로 반환하세요.\n'+
+    '이 묶음은 컬러 완성 격자 이미지 한 장으로 반환하세요.\n'+
     (cuts.length<layout.cols*layout.rows?'마지막 남는 칸은 비워 두세요.\n':'')+
     cuts.map(function(c,i){
       var legend=(c.imagePoseLegend||[]).map(function(entry){return entry.color+' = '+entry.name;}).join(', ');
@@ -27452,6 +27460,13 @@ function batchPrompt(cuts,layout){
         '표정 '+flowNames(c).map(function(n){return n+' '+cmp75Emotion(c,n);}).join(', '),
         c.line&&'대사 참고 '+c.line,c.nar&&'내레이션 참고 '+c.nar,stage3dPrompt(c,1),c.s3||(!c.cam&&c3iText(c))?'':'카메라 '+JSON.stringify(c.cam||{})].filter(Boolean).join(' / ');
     }).join('\n');
+}
+// 인물만·배경만 격자는 완성 격자를 받은 뒤 같은 ChatGPT 대화에서 따로 요청한다(한 요청에 그림 3장을 달라고 하면 한 장만 오거나 어긋난다)
+function batchLayerPrompt(kind,cuts,layout){
+  var head='방금 만든(또는 첨부한) 이 묶음의 컬러 완성 격자 '+batchTitle(cuts.map(function(c){return c.n;}))+' ('+layout.cols+'열 × '+layout.rows+'행)를 바탕으로 편집해 주세요. 새로 그리지 말고 그 그림을 고치세요.\n';
+  var keep='캔버스 크기, 칸 순서, 카메라, 위치, 크기는 완성 격자와 똑같이 유지하세요. 칸 사이 여백, 테두리, 숫자, 글자, 말풍선 없이 한 장으로 반환하세요.';
+  if(kind==='people') return head+'인물과 인물이 손에 든 소품만 남기고 배경·바닥·하늘·가구 등 나머지는 모두 지운 알파 투명 PNG로 만드세요. 흰색이나 체크무늬로 채우지 말고 실제 투명으로 저장하세요. 인물의 자세·표정·옷·색은 바꾸지 마세요.\n'+keep;
+  return head+'인물과 인물이 손에 든 소품을 지우고, 가려져 있던 공간을 주변 배경과 자연스럽게 이어지게 메운 컬러 배경으로 만드세요. 사람의 흔적·그림자 윤곽·글자를 남기지 말고 원근·색·조명은 바꾸지 마세요.\n'+keep;
 }
 async function batch3d(cuts,layout,width,preview){
   d3Load();
@@ -27522,11 +27537,14 @@ function batchOpenChat(){
 }
 function batchCopyPrompt(prompt){
   var box=document.getElementById('ct-batch-prompt');
-  box.querySelector('textarea').value=prompt;
-  return Promise.resolve(navigator.clipboard?.writeText(prompt)).then(function(){
-    if(navigator.clipboard?.writeText) return true;
+  var field=box.querySelector('textarea');
+  field.value=prompt;
+  function legacy(){   // 클립보드 API가 막히면 예전 방식(선택 후 복사)으로 한 번 더 시도하고, 그래도 안 되면 요청문 칸을 펼쳐 둔다
+    try{ box.open=true; field.focus(); field.select(); if(document.execCommand('copy')) return true; }catch(e){}
     box.open=true; return false;
-  },function(){box.open=true;return false;});
+  }
+  if(!navigator.clipboard?.writeText) return Promise.resolve(legacy());
+  return navigator.clipboard.writeText(prompt).then(function(){return true;},legacy);
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
@@ -27691,8 +27709,9 @@ async function batchBrowserSend(pack,copying,opened){
   var url=URL.createObjectURL(pack.file);
   batchDownload(url,pack.file.name);
   setTimeout(function(){URL.revokeObjectURL(url);},1000);
+  var copied=await copying;   // 복사가 끝난 뒤 새 탭을 연다
   if(!opened) batchOpenChat();
-  batchStatus.textContent=(await copying)?
+  batchStatus.textContent=copied?
     '격자와 참고 시트를 한 파일로 저장했습니다. ChatGPT에 파일을 첨부하고 복사된 프롬프트를 붙여 넣으세요.':
     '격자와 참고 시트를 한 파일로 저장했습니다. ChatGPT에 파일을 첨부하고 「프롬프트 보기·복사」의 요청문을 붙여 넣으세요.';
 }
@@ -27704,7 +27723,14 @@ batchPanel.addEventListener('click',async function(e){
   batchBusy=true;
   button.disabled=true;
   try{
-    if(action==='send'||action==='send-all'){
+    if(action==='ask-people'||action==='ask-bg'){
+      if(!button.cuts||button.cuts.some(function(c){return !board.cuts.includes(c);})) throw Error('콘티 컷이 변경되었습니다.');
+      var people=action==='ask-people', ask=batchLayerPrompt(people?'people':'background',button.cuts,batchResultLayout(board,button.cuts));
+      document.getElementById('ct-batch-text').value=ask;
+      var copied=await batchCopyPrompt(ask);
+      batchStatus.textContent=(copied?(people?'② 인물만':'③ 배경만')+' 요청문을 복사했습니다. ':'「프롬프트 보기·복사」에서 요청문을 복사하세요. ')+
+        '①을 그린 ChatGPT 대화에 이어서 붙여 넣으세요(새 대화라면 받은 완성 격자를 첨부). 받은 그림은 이 묶음의 「'+(people?'인물만':'배경만')+' 격자 올리기」로 올립니다.';
+    }else if(action==='send'||action==='send-all'){
       var currentGroups=batchGroups(board.cuts);
       var groups=action==='send'?[button.cuts]:currentGroups;
       var second=currentGroups[1];
@@ -27737,7 +27763,7 @@ batchPanel.addEventListener('click',async function(e){
       var shareFile=pack?.file||prepared?.file||new File([''],'콘티.png',{type:'image/png'});
       var nativeShare=!!navigator.share&&!!navigator.canShare?.({files:[shareFile],text:prompt});
       var copying=nativeShare?null:batchCopyPrompt(prompt);
-      if(!nativeShare) batchOpenChat();
+      if(!nativeShare){ await copying; batchOpenChat(); }   // 복사가 끝난 뒤 새 탭을 연다(먼저 열면 이 화면이 포커스를 잃어 브라우저가 복사를 거절한다)
       fallback.hidden=true;
       if(!pack){
         batchPackage=null;
