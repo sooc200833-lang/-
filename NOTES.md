@@ -971,3 +971,11 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 창: ① 요청문 textarea(고칠 수 있음) + 「요청문 복사」(writeText → 실패하면 execCommand('copy') → 그래도 안 되면 전체 선택 + Ctrl+C 안내) ·「앱으로 공유」(navigator.share가 있을 때만) ② 「ChatGPT 열기」(`<a target=_blank>`; 요청문 인코딩 1800자 이하는 `?q=` 미리 채움, 길거나 Gemini면 주소만 열고 복사 시도) ③ 사진마다 썸네일(draggable, dragstart에서 dataTransfer.items.add(File)+DownloadURL) · 「이 사진 복사」(ClipboardItem image/png, JPEG는 canvas로 PNG 변환) · 「PNG 받기」, 「사진 모두 ZIP으로 받기」(zipArchive, `그림요청-사진.zip`). 단계마다 role=status 글(성공·실패 이유: 보안 컨텍스트 아님/권한 거부/미지원). 닫기 단추·Esc, 닫히면 열기 전 포커스로 되돌리고 blob 주소를 반납한다.
 - 사진 5장 제한은 기존 cap5(남는 것은 refSheet 한 장으로 묶음)가 그대로 맡는다. `imgAIOpen`·`ctCopy`는 그대로.
 - 시험 메모: 127.0.0.1은 보안 컨텍스트라 Clipboard API가 열리지만, Claude 브라우저 패널은 clipboard-write 권한이 denied라 패널 안에서는 복사 성공을 못 봤다(실패 안내·execCommand 대체는 확인). 실제 Chrome에서 사진 복사→ChatGPT 붙여넣기와 끌어다 놓기는 사용자가 한 번 확인해야 한다.
+
+## 2026-12-06 — 7단계 GPT 요청을 세 번으로 나눔 + PC 복사 순서 + 8단계 레이어 PSD 단추 (Opus 정리)
+- 사용자 결정: 한 요청문에 「완성·인물만·배경만 세 장」을 다 넣으니 길고 ChatGPT가 제대로 못 따라 했다. **요청을 세 번으로 나눈다.** 묶음 줄 단추: `① GPT로 보내기 (완성컷)`(data-batch=send, 기존 흐름: 격자+참고 시트 파일 + 요청문) · `② 인물만 요청`(ask-people) · `③ 배경만 요청`(ask-bg). batchPrompt는 이제 「컬러 완성 격자 한 장」만 요청한다.
+- ②③은 `batchLayerPrompt(kind,cuts,layout)`가 만든 짧은 요청문을 #ct-batch-text에 넣고 복사만 한다(새 탭 안 염). 문구: ①에서 받은 완성 격자를 편집 — 인물만은 알파 투명 PNG, 배경만은 인물을 지우고 메운 배경. 캔버스·칸 순서·위치 그대로. 받은 그림은 기존 「인물만/배경만 격자 올리기」(batchUpload kind people/background)로 올린다 → 8단계 레이어 PSD가 쓴다.
+- PC 복사 실패 원인: ChatGPT 새 탭을 먼저 열면 사전 화면이 포커스를 잃어 Chrome이 clipboard.writeText를 거절한다. 이제 **복사가 끝난 뒤** batchOpenChat(send 경로, batchBrowserSend 모두). batchCopyPrompt는 writeText 실패 시 프롬프트 상자를 열고 선택해 execCommand('copy') 대체.
+- gsDialog 「ChatGPT 열기」: 사진이 있으면 `?q=` 미리 채우기를 하지 않는다(주소 요청문이 사진 없이 바로 보내질 수 있음).
+- 8단계 파트 목록에 「레이어 PSD ⬇」(data-spx=psd) — `window.__ctExportPsd({part:i+1})`로 그 파트의 클립스튜디오용 PSD를 받는다(파일명 `콘티-레이어[-NN].psd`). 파트가 하나면 완성 콘티를 한 번 만든 뒤에 목록이 보인다.
+- 3D 인형 옷(`_cloth`) 시도는 되돌렸다 — 사용자: 옷은 GPT 그림 때나 쓰는 것.
