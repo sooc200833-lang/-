@@ -16,6 +16,11 @@ node "D:\조롱이\local-preview.mjs" --open
 - 데이터 폴더: 기본 `local/data/`, 콘티 파일은 `local/data/boards/*.json`. 바꾸려면 환경변수 `MANCLS_DATA_DIR`.
 - 설정 파일: `local/config.json` (git에 안 올라간다). `local/config.example.json`을 복사해 `{"administrator": "내 계정 이메일"}`로 고친다. 환경변수 `MANCLS_ADMIN_EMAIL`로도 줄 수 있다. 비어 있으면 AI 연결(Codex·Claude)만 거절되고 콘티 파일 API는 된다.
 
+## 작업 종류와 한 줄 도구
+- `export-strips` `{which:'both'|'t'|'n'}`, `build-conti` `{story, cuts, provider:'claude'|'codex', model, export}`. 결과는 `{files:[그림 아이디], boardHash, parts, cuts}`.
+- `node local/mancls.mjs status` · `export [--which both] [--out 폴더]` · `make "스토리" [--cuts 12] [--model haiku|sonnet] [--provider claude] [--headless]`. 서버 주소는 `MANCLS_URL`(기본 `http://127.0.0.1:8765`), 토큰은 `MANCLS_TOKEN` 또는 `local/config.json`. 결과 그림은 `local/data/out/<작업id>/`에 저장한다. `--model`은 sonnet·haiku만(기본 haiku, opus 거절).
+- 화면이 없으면 `node local-preview.mjs --open`으로 열거나 `--headless`를 붙인다.
+
 ## 접근 범위 (어디까지 열려 있나)
 **문은 이 PC 안에만 있다.** 그 안에서는 암호가 없다.
 1. 서버가 `127.0.0.1`에만 귀를 연다. 밖에서는 연결 자체가 안 된다.
@@ -42,14 +47,17 @@ node "D:\조롱이\local-preview.mjs" --open
 
 | 요청 | 하는 일 |
 |---|---|
-| `GET /api/health` | `{ok, administrator(설정됐는지 true/false), time, data(데이터 폴더, 저장소 기준 상대경로), tokenRequired}` |
+| `GET /api/health` | `{ok, administrator, time, data(데이터 폴더), tokenRequired, viewers:{count, visible, worker, contiShown, lastSeen}, worker:{running, pid}}` |
+| `POST /api/viewer` | 열린 화면의 하트비트. 본문 `{id(16진 8~16자), visible, contiShown, dirty, boardHash, worker}`. 잘못된 id는 400. 20초(환경변수 `MANCLS_VIEWER_TTL`, 초) 소식이 없으면 끊긴 것으로 친다. 메모리에만 저장 |
+| `POST /api/worker/start` | 헤드리스 작업 화면(Edge·Chrome)을 하나 띄운다. 이미 있으면 `already:true`. 브라우저는 `MANCLS_BROWSER` 또는 기본 경로에서 찾고 없으면 503. 전용 프로필 `<data>/worker-profile`, 디버깅 포트 없음. 대기 작업 없이 10분 또는 서버 종료 시 닫힘 |
+| `POST /api/worker/stop` | 그 작업 화면을 닫는다 |
 | `GET /api/art` | 그림 목록 `{art:[{id, bytes, at, type}]}` |
 | `PUT /api/art/:id` | 그림 저장(본문은 원본 바이트). `Content-Type`은 image/png·jpeg·webp, application/zip, application/octet-stream만(아니면 415). 40MB 초과 413. 아이디 `[A-Za-z0-9_.-]{1,80}`, 점으로 시작·`..`·`.type`/`.tmp` 끝 불가(400). `If-None-Match: *`면 이미 있을 때 409. `<data>/art/<id>` + `<id>.type` |
 | `GET /api/art/:id` · `/meta` | 원본 바이트(저장한 타입으로) · `{id, bytes, at, type}`. 없으면 404. 지우기 없음 |
 | `GET /api/kv` | 다른 localStorage 키 목록 `{keys:[{key, bytes, at}]}` |
 | `GET /api/kv/:key` · `/meta` | 값(JSON, `X-Board-Hash` 머리글) · `{key, hash, bytes, at}` |
 | `PUT /api/kv/:key` | 아무 JSON 값(문자열·배열 포함) 저장, 10MB까지, `Content-Type: application/json`. `If-Match` 낡으면 409. 키 `[A-Za-z0-9_-]{1,60}`이고 이름에 key·token·secret·auth·password(대소문자 무관)가 들어가면 400(비밀이 디스크에 안 가게). `<data>/kv/<key>.json` |
-| `POST /api/jobs` | `{type(40자 이하), args(객체)}` → `{id, status:'queued'}`. 종류는 자유 문자열(서버는 해석 안 함). 본문 1MB까지 |
+| `POST /api/jobs` | `{type(40자 이하), args(객체)}` → `{id, status:'queued', viewers, notice?}`. 열린 화면이 없으면 `notice`에 안내가 붙는다. 종류는 자유 문자열(서버는 해석 안 함). 본문 1MB까지. 예외: `build-conti`는 `story`(1~8000자)·`cuts`(8~150 정수)를 검사하고 `model`에 opus가 들어 있으면 400 |
 | `GET /api/jobs` | 최근 50건 `{jobs:[{id, type, status, at}]}` |
 | `GET /api/jobs/:id` | `{id, type, args, status(queued\|running\|done\|error), result, error, at, startedAt, doneAt}` |
 | `GET /api/jobs/next?types=a,b` | (화면이 부른다) 그 종류의 가장 오래된 대기 작업을 running으로 바꿔 돌려줌. 없으면 204. running이 15분 넘게 끝나지 않으면 다시 queued |
@@ -112,6 +120,7 @@ Invoke-RestMethod "$b/ai?provider=claude" -Method Post -Headers $h -ContentType 
 $env:MANCLS_DATA_DIR="$env:TEMP\mancls-test"; $env:MANCLS_PREVIEW_PORT=8767; node D:\조롱이\local-preview.mjs
 node D:\조롱이\local\test-api.mjs http://127.0.0.1:8767
 ```
+시험 옵션: 서버를 `MANCLS_VIEWER_TTL=2`로 켜고 `--ttl 2`, `MANCLS_BROWSER=없는경로`로 켜고 `--no-browser`를 주면 끊김·503 시험도 한다.
 토큰 시험: 서버를 `$env:MANCLS_TOKEN='16자이상문자열'`로 켜고 `node local\test-api.mjs 주소 --token 16자이상문자열`.
 
 ## 크기 초과

@@ -941,3 +941,11 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - `c3SlotMatch` 네 사람 이상(최대 8): 자세가 정해진 자리부터 같은 자세 묶음 사람을 앉히고 나머지는 원래 순서
 - 또 같은 사고 3번: 한 줄에 `// 주석`을 넣고 뒤에 코드가 이어져 선언이 사라짐(cp·pick·baseY is not defined). 줄 중간 주석은 `/* */`로
 - 2026-12-06 [[MOD:localsync]] 확장(127.0.0.1에서만): 10초마다 그림 거울(__ppArt.ids로 IndexedDB↔/api/art, If-None-Match, export- 접두 그림은 가져오지 않음), GD_KEYS(contiBoard·key/token/secret/auth/password 이름 제외)↔/api/kv 거울(마지막 해시는 localStorage localMirrorKv, 충돌은 #ls-banner), 3초마다 /api/jobs/next?types=export-strips를 받아 conti 모듈의 window.__ctExportStrips(spPlan·spRender 재사용)로 export-<작업>-<text|plain>-NN.png를 /api/art에 올림. 상태 한 줄에 그림·키·작업 대기 수 표시. 401이면 조용히 전부 멈춤.
+
+## 2026-12-06 명령 창구 업그레이드 (로컬 미리보기 전용, 사전 본문만)
+- 하트비트: `[[MOD:localsync]]`이 5초마다(숨은 탭 포함) `POST /api/viewer` {id(sessionStorage `localViewerId`), visible, contiShown, dirty, boardHash, worker}. dirty = 화면의 contiBoard가 마지막 동기화 문자열과 다름(at 무시).
+- 파일 자동 반영: localStorage `localMirrorAuto`(기본 켬, 상태 줄 체크박스). ready·dirty 아님·`__ctCanSwitch()` 참·배너 없음·오래된 화면 아님이면 새로고침 대신 `__ctReloadBoard()`(snapUndo → load → 열려 있으면 renderAll)로 반영하고 「파일에서 불러왔어요(되돌리기 가능)」. 하나라도 안 맞으면 예전 충돌 배너 그대로.
+- conti 모듈: `__ctEnsure`(판만 읽음), `__ctReloadBoard`, `__ctIsShown`, `__ctBuild(args,progress)`(「새로 하기」 버튼 재사용 → 이야기·컷 수 → writeAll → 끝날 때까지 최대 20분 → save → `__lmPush` → export면 `__ctExportStrips('both')`). `__ctExportStrips(which,onProg)`는 첫머리에서 `__ctEnsure()`, 파트마다 진행 알림, 결과 배열에 `.parts`·`.cuts`.
+- build-conti는 로컬 Claude·Codex 경로만. 모델은 모델 목록에서 찾아 메모리에서만 지정(저장 안 함). 목록에 없음·opus·Gemini API 경로면 실패 처리하고 다른 모델로 대체하지 않는다(요금 원칙).
+- 작업 루프(`jobCycle`)는 숨은 탭에서도 돈다. 작업 전 `jobSync`로 파일과 맞춤(dirty면 「화면에 저장 안 된 변경이 있어요」). 결과 {files, boardHash, parts, cuts}.
+- 작업 화면 `?worker=1`(`WORKER`): 그림·kv는 받기만, 판은 build-conti 결과만 올림, 구글 드라이브 동기화 끔(`gdLinked`가 거짓), 충돌 배너 없음.

@@ -1,11 +1,11 @@
 // 로컬 서버 API 자동 시험. 의존성 없음.
-// 사용: node local/test-api.mjs [주소(기본 http://127.0.0.1:8765)] [--force]
+// 사용: node local/test-api.mjs [주소(기본 http://127.0.0.1:8765)] [--force] [--token 값] [--ttl 초(서버 MANCLS_VIEWER_TTL과 같게)] [--no-browser(서버 MANCLS_BROWSER를 없는 경로로 켰을 때)]
 // 반드시 임시 데이터 폴더로 켠 서버에서만 돌린다:
 //   $env:MANCLS_DATA_DIR="$env:TEMP\mancls-test"; $env:MANCLS_PREVIEW_PORT=8767; node local-preview.mjs
 // 건드리는 콘티는 `_selftest` 하나뿐이다.
 const args = process.argv.slice(2);
 const force = args.includes('--force');
-const base = (args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--token') || 'http://127.0.0.1:8765').replace(/\/$/, '');
+const base = (args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--token' && args[i - 1] !== '--ttl') || 'http://127.0.0.1:8765').replace(/\/$/, '');
 const ti = args.indexOf('--token'), token = ti >= 0 ? args[ti + 1] : '';   // 토큰을 켠 서버에는 --token 값을 준다
 const auth = token ? {Authorization: 'Bearer ' + token} : {};
 const H = {'X-Mancls-Preview': '1'};
@@ -137,6 +137,71 @@ ok((await jpost({ok: 'x'}, '/api/jobs/' + j2.data.id + '/result')).status === 40
 ok((await req('/api/jobs')).data?.jobs?.some(j => j.id === j1.data.id), 'job 목록');
 ok((await req('/api/jobs/abc')).status === 400, 'job 잘못된 번호 400');
 ok((await req('/api/jobs/aaaaaaaaaaaa')).status === 404, 'job 없는 번호 404');
+
+// ───── 화면 하트비트·wait·progress·작업 화면·build-conti 검사
+const ttlI = args.indexOf('--ttl'), ttl = ttlI >= 0 ? Number(args[ttlI + 1]) : 0;   // 서버를 MANCLS_VIEWER_TTL=초 로 켰을 때 같은 값을 준다
+const hb = (body, p = '/api/viewer') => jpost(body, p);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+ok(health.data?.worker && typeof health.data.worker.running === 'boolean' && health.data.viewers && 'count' in health.data.viewers, 'health에 viewers·worker 있음', health.text);
+const noView = (await req('/api/health')).data?.viewers?.count === 0;
+if (noView) {
+  const jn = await jpost({type: '_selftest_notice'});
+  ok(jn.status === 200 && /열린 사전 화면이 없어/.test(jn.data?.notice || '') && jn.data.viewers?.count === 0, '화면 없으면 job 응답에 notice', jn.text);
+} else console.log('- 이미 열린 화면이 있어 notice 시험은 건너뜀');
+for (const bad of [{}, {id: 'zz'}, {id: 'abc'}, {id: 'g'.repeat(10)}, {id: 'a'.repeat(17)}, {id: 5}]) ok((await hb(bad)).status === 400, '하트비트 잘못된 id 400: ' + JSON.stringify(bad.id));
+const vid = 'ab12cd34ef56';
+const h1 = await hb({id: vid, visible: true, contiShown: true, dirty: false, boardHash: 'abc', worker: false});
+ok(h1.status === 200 && h1.data?.ok, '하트비트 200', h1.text);
+const hv = (await req('/api/health')).data?.viewers;
+ok(hv?.count >= 1 && hv.visible >= 1 && hv.contiShown >= 1 && hv.lastSeen > 0, 'health에 하트비트 반영', JSON.stringify(hv));
+const jv = await jpost({type: '_selftest_notice2'});
+ok(jv.status === 200 && !jv.data?.notice && jv.data?.viewers?.count >= 1, '화면 있으면 notice 없음', jv.text);
+ok((await req('/api/viewer')).status === 405, '/api/viewer GET 405');
+if (ttl > 0) {
+  await sleep(ttl * 1000 + 700);
+  ok((await req('/api/health')).data?.viewers?.count === 0, 'TTL(' + ttl + '초) 뒤 count 0');
+}
+
+// wait: 결과를 올리는 즉시 반환
+const jw = await jpost({type: '_selftest_wait'});
+await req('/api/jobs/next?types=_selftest_wait');
+const t0 = Date.now();
+const waiting = req('/api/jobs/' + jw.data.id + '?wait=30');
+await sleep(500);
+const jp = await jpost({text: '진행 3/10'}, '/api/jobs/' + jw.data.id + '/progress');
+ok(jp.status === 200, 'progress 200', jp.text);
+const wp = await waiting;
+ok(wp.data?.progress === '진행 3/10' && wp.data.status === 'running' && Date.now() - t0 < 5000, 'wait가 progress 바뀌면 즉시 반환', wp.text);
+const t1 = Date.now();
+const waiting2 = req('/api/jobs/' + jw.data.id + '?wait=30');
+await sleep(500);
+await jpost({ok: true, result: {files: [], boardHash: 'h', parts: 1, cuts: 8}}, '/api/jobs/' + jw.data.id + '/result');
+const w2 = await waiting2;
+ok(w2.data?.status === 'done' && w2.data.progress === '진행 3/10' && Date.now() - t1 < 5000, 'wait가 결과 올리는 즉시 반환', w2.text);
+const t2 = Date.now();
+ok((await req('/api/jobs/' + jw.data.id + '?wait=30')).data?.status === 'done' && Date.now() - t2 < 2000, '이미 끝난 작업은 wait 없이 바로');
+ok((await jpost({text: 'x'.repeat(201)}, '/api/jobs/' + jw.data.id + '/progress')).status === 400, 'progress 201자 400');
+ok((await jpost({text: 5}, '/api/jobs/' + jw.data.id + '/progress')).status === 400, 'progress 형식 400');
+ok((await jpost({text: 'a'}, '/api/jobs/aaaaaaaaaaaa/progress')).status === 404, 'progress 없는 작업 404');
+
+// build-conti 검사
+const okConti = {story: '용사가 길을 잃는다', cuts: 12, provider: 'claude', model: 'haiku', export: true};
+ok((await jpost({type: 'build-conti', args: okConti})).status === 200, 'build-conti 정상 200');
+ok((await jpost({type: 'build-conti', args: {...okConti, model: 'opus'}})).status === 400, 'build-conti opus 400');
+ok((await jpost({type: 'build-conti', args: {...okConti, model: 'claude-OPUS-4'}})).status === 400, 'build-conti opus(대소문자) 400');
+ok((await jpost({type: 'build-conti', args: {...okConti, cuts: 7}})).status === 400, 'build-conti cuts 7 400');
+ok((await jpost({type: 'build-conti', args: {...okConti, cuts: 151}})).status === 400, 'build-conti cuts 151 400');
+ok((await jpost({type: 'build-conti', args: {...okConti, story: 'a'.repeat(8001)}})).status === 400, 'build-conti story 8001자 400');
+ok((await jpost({type: 'build-conti', args: {...okConti, provider: 'x'}})).status === 400, 'build-conti provider 400');
+ok((await jpost({type: 'export-strips', args: {which: 'both'}})).status === 200, 'export-strips 그대로 200');
+
+// 작업 화면
+const wk = await jpost({}, '/api/worker/start');
+if (!args.includes('--no-browser')) console.log('- worker/start 는 서버를 MANCLS_BROWSER=없는경로 로 켜고 --no-browser 를 줄 때만 시험 (현재 ' + wk.status + ')');
+else ok(wk.status === 503, 'MANCLS_BROWSER 없는 경로면 worker/start 503', wk.status + ' ' + wk.text);
+if (wk.status === 200) await jpost({}, '/api/worker/stop');   // 실제 브라우저가 떠 버렸으면 바로 끈다
+ok((await req('/api/worker/start')).status === 405, 'worker/start GET 405');
+ok((await req('/api/kv/gmKey')).status === 400, 'kv gmKey 여전히 400');
 
 console.log(fail ?'\n실패 ' + fail + '건' : '\n모두 통과');
 process.exitCode = fail ? 1 : 0;   // process.exit를 쓰면 Windows Node가 끝날 때 오류 메시지를 낸다

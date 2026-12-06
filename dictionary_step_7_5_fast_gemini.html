@@ -6713,6 +6713,7 @@ function extProv(id){ var m=/^(oa|cl):/.exec(String(id||'')); return m?m[1]:''; 
 function extKey(p){ try{ return localStorage.getItem(EXT[p].key)||''; }catch(e){ return ''; } }
 function extLists(){ try{ var o=JSON.parse(localStorage.getItem('extModels')||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
 var localCodexHost=location.protocol==='http:'&&location.hostname==='127.0.0.1';
+var WORKER=localCodexHost&&/[?&]worker=1(&|$)/.test(location.search);   // 작업 화면 모드(?worker=1): 그림·kv는 받기만, 판은 build-conti 결과만 올림, 구글 드라이브 동기화 끔
 var localCodexModels=[], localCodexModel='', localCodexEnabled=false, localClaudeModels=[], localClaudeModel='', localClaudeEnabled=false;
 try{
   if(localCodexHost){
@@ -6809,7 +6810,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
 (function(){
   if(!localCodexHost) return;
   var KH='localMirrorHash', HD={'X-Mancls-Preview':'1'}, U='/api/boards/current';
-  var lastStr='', ready=false, fails=0, pauseTo=0, busy=false, bkey='', dismissed='', stEl=null, at='';
+  var lastStr='', ready=false, fails=0, pauseTo=0, busy=false, bkey='', dismissed='', stEl=null, at='', autoEl=null;
   function lsGet(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
   function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
   function localBoard(){
@@ -6821,10 +6822,20 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   function status(t){
     var box=document.getElementById('ai-local-codex'); if(!box) return;
     if(!stEl||!stEl.parentNode){ stEl=document.createElement('p'); stEl.className='small'; stEl.setAttribute('role','status'); box.appendChild(stEl); }
-    stEl.textContent='콘티 파일 동기화: 켜짐'+(at?' · 마지막 저장 '+at:'')+(t?' · '+t:'');
+    stEl.textContent='콘티 파일 동기화: 켜짐'+(WORKER?' (작업 화면)':'')+(at?' · 마지막 저장 '+at:'')+(t?' · '+t:'');
+    if(!WORKER&&(!autoEl||!autoEl.parentNode)){
+      autoEl=document.createElement('label'); autoEl.className='small';
+      var cb=document.createElement('input'); cb.type='checkbox'; cb.checked=autoOn();
+      cb.onchange=function(){ lsSet('localMirrorAuto',cb.checked?'1':'0'); };
+      autoEl.appendChild(cb); autoEl.appendChild(document.createTextNode(' 파일이 바뀌면 자동으로 불러오기(되돌리기 가능)'));
+      stEl.parentNode.insertBefore(autoEl,stEl.nextSibling);
+    }
   }
+  function autoOn(){ return lsGet('localMirrorAuto')!=='0'; }
+  function dirtyNow(){ var s=localBoard(); return !!s&&!same(s,lastStr); }
   function hideBanner(){ var b=document.getElementById('ls-banner'); if(b) b.remove(); bkey=''; }
   function banner(key,msg,btns){
+    if(WORKER) return;
     if(bkey===key&&document.getElementById('ls-banner')) return;
     hideBanner(); bkey=key;
     var b=document.createElement('div'); b.id='ls-banner'; b.setAttribute('role','alert');
@@ -6848,23 +6859,31 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   }
   async function push(force,keep){
     var s=localBoard(); if(!s||window.__stale||busy||(!force&&same(s,lastStr))) return;
-    busy=true;
+    busy=true; pushOk=false;
     try{
       var h=Object.assign({'Content-Type':'application/json'},HD), lh=lastHash();
       if(!force&&lh) h['If-Match']=lh;
       var r=await fetch(U,{method:'PUT',headers:h,body:s,keepalive:s.length<60000});
       if(r.status===409){ fails=0; conflict(); return; }
       if(!r.ok) throw 0;
-      var d=await r.json(); lsSet(KH,d.hash||''); lastStr=s; ready=true; fails=0; hideBanner();
+      var d=await r.json(); lsSet(KH,d.hash||''); lastStr=s; ready=true; fails=0; pushOk=true; hideBanner();
       var n=new Date(); at=('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2); status('');
     }catch(e){ fail(); }
     finally{ busy=false; }
   }
+  var pushOk=false;
+  // 작업(build-conti)용: 지금 판을 파일에 올리고 성공할 때까지 기다린다. 작업 화면은 덮어쓰기, 일반 화면은 충돌이면 실패
+  window.__lmPush=async function(){
+    for(var k=0;k<50&&busy;k++) await new Promise(function(r){ setTimeout(r,200); });
+    await push(WORKER);
+    if(!pushOk||dirtyNow()) throw Error('판을 파일에 올리지 못했어요');
+    return lastHash();
+  };
   function conflict(){
     banner('c:'+Date.now(),'파일과 이 화면의 콘티가 둘 다 바뀌었어요.',[['파일에서 불러오기',pull],['이 화면 내용으로 덮어쓰기',function(){ push(true); }]]);
   }
   async function check(){
-    if(busy||document.hidden||Date.now()<pauseTo) return;
+    if(busy||jobBusy||(document.hidden&&!WORKER)||Date.now()<pauseTo) return;
     busy=true; var meta=null, missing=false;
     try{
       var r=await fetch(U+'/meta',{headers:HD,cache:'no-store'});
@@ -6873,7 +6892,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     }catch(e){ busy=false; fail(); return; }
     busy=false;
     var local=localBoard();
-    if(missing){ if(local) push(true); return; }
+    if(missing){ if(local&&!WORKER) push(true); return; }
     if(!meta||!meta.hash) return;
     var lh=lastHash();
     if(meta.hash===lh){
@@ -6886,21 +6905,37 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
         if(g.ok&&same(t,local)){ lsSet(KH,meta.hash); lastStr=local; ready=true; return; }
       }catch(e){ fail(); return; }
     }
-    if(!local||(ready&&same(local,lastStr))){
+    if(!local||(WORKER&&!ready)||(ready&&same(local,lastStr))){
+      if(await autoApply(meta.hash)) return;
       if(dismissed===meta.hash) return;
       banner('p:'+meta.hash,'파일에서 고친 콘티가 있어요',[['불러오기',pull],['나중에',function(){ dismissed=meta.hash; hideBanner(); }]]);
     }else{
       banner('b:'+meta.hash,'파일과 이 화면의 콘티가 서로 달라요.',[['파일에서 불러오기',pull],['이 화면 내용으로 덮어쓰기',function(){ push(true); }]]);
     }
   }
+  // 파일이 바뀌었을 때 조건이 모두 맞으면 새로고침 없이 판만 다시 읽는다(콘티 쓰는 중·저장 안 된 변경·배너·오래된 화면이면 하지 않고 기존 배너를 둔다)
+  async function autoApply(hash){
+    if(!WORKER&&(!autoOn()||!ready)) return false;
+    function okNow(){ return !window.__stale&&!bannerOpen()&&window.__ctReloadBoard&&window.__ctCanSwitch&&window.__ctCanSwitch()&&!(ready&&dirtyNow()); }
+    if(!okNow()) return false;
+    busy=true;
+    try{
+      var g=await fetch(U,{headers:HD,cache:'no-store'}); if(!g.ok) throw 0;
+      var t=await g.text(), h=g.headers.get('X-Board-Hash')||hash, o=JSON.parse(t); if(!o||typeof o!=='object'||Array.isArray(o)) throw 0;
+      if(!okNow()) return false;   // 받는 동안 화면이 바뀌었을 수 있다
+      lsSet('contiBoard',t); lsSet(KH,h); lastStr=t; ready=true; hideBanner();
+      window.__ctReloadBoard('파일에서 불러왔어요(되돌리기 가능)'); status('파일에서 불러왔어요'); return true;
+    }catch(e){ fail(); return false; }
+    finally{ busy=false; }
+  }
   function tick(){
-    if(document.hidden||Date.now()<pauseTo) return;
+    if(WORKER||document.hidden||Date.now()<pauseTo) return;
     var s=localBoard();
     if(ready&&s&&!same(s,lastStr)&&!document.getElementById('ls-banner')) push(false);
   }
   setInterval(tick,4000); setInterval(check,5000);
   window.addEventListener('focus',check);
-  function flush(){ var s=localBoard(); if(ready&&s&&!same(s,lastStr)&&!document.getElementById('ls-banner')) push(false); }
+  function flush(){ if(WORKER) return; var s=localBoard(); if(ready&&s&&!same(s,lastStr)&&!document.getElementById('ls-banner')) push(false); }
   document.addEventListener('visibilitychange',function(){ if(document.hidden) flush(); else check(); });
   window.addEventListener('pagehide',flush);
   /* --- 그림(IndexedDB) · 다른 키(localStorage) · 작업 거울 (2026-12-06). 서버가 401이면 조용히 모두 멈춘다 --- */
@@ -6935,7 +6970,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
       var list=(await r.json()).art||[], onSrv={}, n=0, pulled=0;
       list.forEach(function(x){ onSrv[x.id]=x; }); cA=list.length;
       var ids=P.ids();
-      for(var i=0;i<ids.length&&n<20&&!dead;i++){
+      for(var i=0;i<ids.length&&n<20&&!dead&&!WORKER;i++){
         var id=ids[i]; if(onSrv[id]||artSkip[id]||!okId(id)) continue;
         var u=P.get(id); if(typeof u!=='string'){ artSkip[id]=1; continue; }
         var b=null; try{ b=dataBlob(u); }catch(e){}
@@ -6976,6 +7011,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     banner('kvp:'+k+h,'「'+k+'」을(를) 파일에서 불러왔어요',[['새로고침',function(){ location.reload(); }],['닫기',hideBanner]]);
   }
   function kvAsk(k,msg){
+    if(WORKER){ kvPull(k,true).catch(function(){}); return; }
     banner('kvc:'+k+':'+Date.now(),msg,[['파일에서 불러오기',function(){ kvPull(k,true).catch(function(){}); }],['이 화면 내용으로 덮어쓰기',function(){ kvPut(k,true).catch(function(){}); }]]);
   }
   async function kvCycle(){
@@ -6987,12 +7023,12 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
       var m=kvMap(), KVKEYS=kvKeys();
       for(var i=0;i<KVKEYS.length&&!dead;i++){
         var k=KVKEYS[i], loc=lsGet(k), lh=m[k]||'';
-        if(!srv[k]){ if(loc){ await kvPut(k,true); } continue; }
+        if(!srv[k]){ if(loc&&!WORKER){ await kvPut(k,true); } continue; }
         var mr=await api('/api/kv/'+k+'/meta'); if(!mr.ok) throw 0;
         var sh=(await mr.json()).hash||'';
         if(sh===lh){
           if(kvLast[k]===undefined){ kvLast[k]=loc; continue; }
-          if(loc&&loc!==kvLast[k]){ if(await kvPut(k,false)===409&&!bannerOpen()) kvAsk(k,'「'+k+'」이(가) 파일과 이 화면 둘 다 바뀌었어요.'); }
+          if(!WORKER&&loc&&loc!==kvLast[k]){ if(await kvPut(k,false)===409&&!bannerOpen()) kvAsk(k,'「'+k+'」이(가) 파일과 이 화면 둘 다 바뀌었어요.'); }
           continue;
         }
         if(bannerOpen()) continue;
@@ -7010,27 +7046,70 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     }catch(e){ if(!dead) fail(); }
     finally{ kvBusy=false; }
   }
+  function jobProg(job){ var last=''; return function(t){ t=String(t||'').slice(0,200); if(!t||t===last) return; last=t; api('/api/jobs/'+job.id+'/progress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).catch(function(){}); }; }
+  // 작업 시작 전 파일과 맞춘다: 파일이 바뀌었고 화면이 깨끗하면 반영, 저장 안 된 변경이 있으면 실패
+  async function jobSync(){
+    var r=await api(U+'/meta'); if(r.status===404) return; if(!r.ok) throw Error('파일 상태를 읽지 못했어요');
+    var meta=await r.json(); if(!meta||!meta.hash) return;
+    var local=localBoard();
+    if(meta.hash===lastHash()){ if(!ready){ lastStr=local; ready=true; } return; }
+    var g=await api(U); if(!g.ok) throw Error('파일을 읽지 못했어요');
+    var t=await g.text(), h=g.headers.get('X-Board-Hash')||meta.hash, o; try{ o=JSON.parse(t); }catch(e){ o=null; }
+    if(!o||typeof o!=='object'||Array.isArray(o)) throw Error('파일 내용이 올바르지 않아요');
+    if(!ready&&local&&same(t,local)){ lsSet(KH,h); lastStr=local; ready=true; return; }
+    if(ready?dirtyNow():(!!local&&!WORKER)) throw Error('화면에 저장 안 된 변경이 있어요');
+    lsSet('contiBoard',t); lsSet(KH,h); lastStr=t; ready=true; hideBanner();
+    if(window.__ctReloadBoard) window.__ctReloadBoard('파일에서 불러왔어요(되돌리기 가능)');
+    status('');
+  }
   async function jobCycle(){
-    if(jobBusy||dead||document.hidden||Date.now()<pauseTo) return;
+    if(jobBusy||dead||Date.now()<pauseTo) return;   // 숨은 탭에서도 돈다
+    if(window.__ctCanSwitch&&!window.__ctCanSwitch()) return;   // 콘티 화면이 다른 일을 하는 중이면 작업을 받지 않는다
     jobBusy=true;
     try{
-      var r=await api('/api/jobs/next?types=export-strips'); if(r.status===204) return; if(!r.ok) throw 0;
-      var job=await r.json(), files=[], err='';
+      var r=await api('/api/jobs/next?types=export-strips,build-conti'); if(r.status===204) return; if(!r.ok) throw 0;
+      var job=await r.json(), files=[], err='', extra={}, pg=jobProg(job);
       try{
-        if(!window.__ctExportStrips) throw Error('콘티 화면을 열어 주세요');
-        var w=job.args&&job.args.withText, which=w===false?'n':(w===true?'t':'both');
-        var out=await window.__ctExportStrips(which);
-        for(var i=0;i<out.length;i++){
-          var id='export-'+job.id+'-'+(out[i].text?'text':'plain')+'-'+('0'+(out[i].i+1)).slice(-2)+'.png';
-          var pr=await api('/api/art/'+id,{method:'PUT',headers:{'Content-Type':'image/png'},body:out[i].blob});
-          if(!pr.ok) throw Error('그림 올리기 실패 '+pr.status);
-          files.push(id);
+        await jobSync();
+        var a=job.args||{}, out;
+        if(job.type==='build-conti'||a.story!=null){
+          var res=await window.__ctBuild(a,pg); extra.cuts=res.cuts; out=res.out;
+        }else{
+          var w=a.withText, which=w===false?'n':(w===true?'t':(a.which||'both'));
+          if(which!=='t'&&which!=='n') which='both';
+          if(!window.__ctExportStrips) throw Error('콘티 화면을 열어 주세요');
+          out=await window.__ctExportStrips(which,pg); extra.cuts=out.cuts;
+        }
+        if(out){
+          extra.parts=out.parts;
+          for(var i=0;i<out.length;i++){
+            var id='export-'+job.id+'-'+(out[i].text?'text':'plain')+'-'+('0'+(out[i].i+1)).slice(-2)+'.png';
+            var pr=await api('/api/art/'+id,{method:'PUT',headers:{'Content-Type':'image/png'},body:out[i].blob});
+            if(!pr.ok) throw Error('그림 올리기 실패 '+pr.status);
+            files.push(id);
+          }
         }
       }catch(e){ err=(e&&e.message)||'실패'; }
-      await api('/api/jobs/'+job.id+'/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(err?{ok:false,error:err}:{ok:true,result:{files:files}})});
+      var rs=err?{ok:false,error:err}:{ok:true,result:{files:files,boardHash:lastHash()||undefined,parts:extra.parts||0,cuts:extra.cuts||0}};
+      await api('/api/jobs/'+job.id+'/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rs)});
     }catch(e){ if(!dead) fail(); }
     finally{ jobBusy=false; }
   }
+  // 살아 있다는 신호(숨은 탭에서도 5초마다)
+  function vid(){
+    var id=''; try{ id=sessionStorage.getItem('localViewerId')||''; }catch(e){}
+    if(!/^[0-9a-f]{8,16}$/.test(id)){
+      id=''; var ar=new Uint8Array(8); if(window.crypto&&crypto.getRandomValues) crypto.getRandomValues(ar); else for(var i=0;i<8;i++) ar[i]=Math.floor(Math.random()*256);
+      for(var j=0;j<8;j++) id+=('0'+ar[j].toString(16)).slice(-2);
+      try{ sessionStorage.setItem('localViewerId',id); }catch(e){}
+    }
+    return id;
+  }
+  async function beat(){
+    if(dead) return;
+    try{ await api('/api/viewer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:vid(),visible:!document.hidden,contiShown:!!(window.__ctIsShown&&window.__ctIsShown()),dirty:dirtyNow(),boardHash:lastHash()||undefined,worker:WORKER})}); }catch(e){}
+  }
+  setInterval(beat,5000); setTimeout(beat,1200);
   async function qCount(){
     if(dead||document.hidden) return;
     try{ var r=await api('/api/jobs'); if(r.ok){ cJ=((await r.json()).jobs||[]).filter(function(j){ return j.status==='queued'; }).length; status(''); } }catch(e){}
@@ -7880,7 +7959,7 @@ function gdKeysOn(){ try{ return localStorage.getItem('gdKeys')!=='0'; }catch(e)
 function gdKeyList(){ return gdKeysOn()?GD_KEYS.concat(GD_AIKEYS):GD_KEYS; }
 function gdIntent(){ try{ localStorage.setItem('gdIntent',String(Date.now())); }catch(e){} }
 function gdIntentRecent(){ try{ var t=parseInt(localStorage.getItem('gdIntent')||'0',10); return t && Date.now()-t<10*60*1000; }catch(e){ return false; } }
-function gdLinked(){ try{ return localStorage.getItem('gdLinked')==='1'; }catch(e){ return false; } }
+function gdLinked(){ if(typeof WORKER!=='undefined'&&WORKER) return false; try{ return localStorage.getItem('gdLinked')==='1'; }catch(e){ return false; } }
 var GD_SESSION='gdDriveSession';
 function gdSetToken(token,expiresAt){
   GD.token=token;GD.exp=expiresAt||0;
@@ -19260,15 +19339,17 @@ async function spRun(only){ if(SP.run) return; if(!B||!B.cuts||!B.cuts.length) r
   if(ok===parts.length){ B.exported=1; save(); stepNav(); if(only==null) return spDeliver(parts); stat('파트 '+(only+1)+'을(를) 다시 만들었다'); return; }
   stat((stopped?'멈췄다 — ':'')+ok+'/'+parts.length+' 파트 완료'+(fail?' · '+fail+'파트 실패':'')+' — 「이어서 만들기」를 누르면 남은 파트부터 한다'); }
 // 로컬 서버 작업(export-strips)용: 완성 콘티 파트를 만들어(이미 만든 파트는 재사용) PNG 덩어리로 돌려준다. 화면 상태는 건드리지 않는다
-window.__ctExportStrips=async function(which){
+window.__ctExportStrips=async function(which,onProg){
+  if(window.__ctEnsure) window.__ctEnsure();   // 콘티 화면을 안 열어도 판을 읽는다
   if(SP.run) throw Error('완성 콘티를 이미 만들고 있어요');
   if(!B||!B.cuts||!B.cuts.length) throw Error('콘티가 없어요');
   var parts=spPlan(); if(!parts.length) throw Error('그릴 컷이 없어요');
   try{ d3Load(); var t0=Date.now(); while(D3.st===1 && Date.now()-t0<45000) await new Promise(function(r){ setTimeout(r,200); }); }catch(e){}   // 3D 모듈을 처음 쓸 때 다 불러올 때까지 기다린다(안 그러면 「3D 불러오는 중」 자리표시가 그림에 찍힌다)
   var todo=parts.filter(function(p){ return !SP.cache[p.key]; }); SP.run=1; SP.stop=0;
-  try{ for(var i=0;i<todo.length;i++) SP.cache[todo[i].key]=await spRender(todo[i]); } finally{ SP.run=0; SP.cur=''; SP.prog=''; }
+  try{ for(var i=0;i<todo.length;i++){ SP.cache[todo[i].key]=await spRender(todo[i]); if(onProg) try{ onProg('파트 '+(i+1)+'/'+todo.length+' 완성'); }catch(e){} } } finally{ SP.run=0; SP.cur=''; SP.prog=''; }
   var out=[]; parts.forEach(function(p,i){ var r=SP.cache[p.key]; if(!r) return; if(which!=='n') out.push({text:true,i:i,blob:r.t}); if(which!=='t') out.push({text:false,i:i,blob:r.n}); });
   try{ spPaint(); }catch(e){}
+  out.parts=parts.length; out.cuts=spCuts().length;
   return out;
 };
 function spPaint(){ var box=document.getElementById('ct-sp'); if(!box||!B||!B.cuts) return; var parts=spPlan(), ok=parts.filter(function(p){ return SP.cache[p.key]; }).length;
@@ -29177,6 +29258,64 @@ async function confirmSheet(c,button){
 
 var shown=false;
 window.__ctCanSwitch=function(mode){return mode===ctImageMode||!(running||redoBusy||FLOW_FIXING||flowBusy||batchBusy||sheetCutBusy||grokBusy||comicBusy||comicCropDialog||imageComposeBusy);};
+window.__ctIsShown=function(){return shown;};
+// 로컬 작업용(2026-12-06): 콘티 화면을 안 열어도 판 B를 읽어 둔다(화면은 안 그린다)
+window.__ctEnsure=function(){ if(shown||B) return; load(); };
+// 파일에서 받은 판을 화면에 반영(되돌리기 가능). 화면이 열려 있으면 다시 그린다
+window.__ctReloadBoard=function(msg){
+  snapUndo('파일에서 불러오기 전으로 되돌리기','파일에서 불러오기 전 판으로 되돌렸다.');
+  load();
+  if(shown&&B){
+    document.getElementById('ct-story').value=B.story||''; if(ctKeepImportedPlan(B)) totalSet(B.target||B.total,true); else tsel.value=String(B.total);
+    if(window.__ctModeSync) window.__ctModeSync();
+    renderAll();
+  }
+  if(msg) try{ stat(msg); }catch(e){}
+};
+// 로컬 작업 build-conti: 새 판 → 이야기·컷 수 → AI로 콘티 쓰기 → 파일에 올림 → (export) 완성 콘티 내보내기. 로컬 Claude·Codex 경로만, 모델은 메모리에서만 지정(저장 안 함). 다른 모델로 자동 대체하지 않는다(요금 원칙)
+window.__ctBuild=async function(a,progress){
+  a=a||{}; progress=progress||function(){};
+  var story=String(a.story||'').trim(), n=Math.round(+a.cuts), prov=a.provider, want=String(a.model||'');
+  if(!localCodexHost) throw Error('로컬 미리보기에서만 쓸 수 있어요');
+  if(!story||story.length>8000) throw Error('이야기는 1~8000자여야 해요');
+  if(!(n>=8&&n<=150)) throw Error('컷 수는 8~150이어야 해요');
+  if(prov!=='claude'&&prov!=='codex') throw Error('AI는 로컬 Claude·Codex만 쓸 수 있어요(Gemini API 경로는 쓰지 않아요)');
+  if(!window.__ctCanSwitch()) throw Error('콘티가 다른 작업 중이에요');
+  if(!window.__lmPush) throw Error('파일 동기화가 꺼져 있어요');
+  var list=((await localAiFetch(prov,'models')).models)||[], pick=want||(prov==='claude'?localClaudeModel:localCodexModel), hit=list.filter(function(x){ return x&&x.id===pick; })[0];
+  if(!hit) throw Error(want?'모델 목록에 없는 모델이에요: '+want:'쓸 모델이 정해지지 않았어요. AI 연결에서 모델을 고르거나 모델을 지정해 주세요');
+  if(/opus/i.test(hit.id+' '+(hit.name||''))) throw Error('opus 모델은 요금 때문에 쓰지 않아요');
+  var old=[localCodexEnabled,localClaudeEnabled,localCodexModels,localCodexModel,localClaudeModels,localClaudeModel];
+  function restore(){ localCodexEnabled=old[0]; localClaudeEnabled=old[1]; localCodexModels=old[2]; localCodexModel=old[3]; localClaudeModels=old[4]; localClaudeModel=old[5]; }
+  localClaudeEnabled=prov==='claude'; localCodexEnabled=prov==='codex';
+  if(prov==='claude'){ localClaudeModels=list; localClaudeModel=hit.id; } else { localCodexModels=list; localCodexModel=hit.id; }
+  var statEl=document.getElementById('ct-stat');
+  try{
+    if(!shown||ctImageMode) window.__contiShow(false,false);
+    var before=B; document.getElementById('ct-project-new').click();
+    if(!B||B===before||(B.cuts&&B.cuts.length)) throw Error('새 판을 만들지 못했어요: '+(statEl?statEl.textContent:''));
+    var ta=document.getElementById('ct-story'); ta.value=story; ta.dispatchEvent(new Event('input'));
+    totalSet(n); tsel.dispatchEvent(new Event('change'));
+    if(!B.cuts||!B.cuts.length) throw Error('컷 틀을 만들지 못했어요');
+    progress('콘티 쓰는 중…'); writeAll(0);
+    if(!running) throw Error('AI로 콘티 쓰기를 시작하지 못했어요: '+(statEl?statEl.textContent:''));
+    var t0=Date.now(), last='';
+    while(running){
+      if(Date.now()-t0>20*60000) throw Error('20분이 지나도 콘티 쓰기가 끝나지 않았어요');
+      await new Promise(function(r){ setTimeout(r,500); });
+      var s=statEl?statEl.textContent:''; if(s&&s!==last){ last=s; progress(s); }
+    }
+    var miss=B.cuts.filter(function(c){ return !c.comicArt&&!c.scr; }).length;
+    if(miss) throw Error('AI가 중간에 멈췄어요('+miss+'컷 비어 있음): '+(statEl?statEl.textContent:''));
+    save(); progress('판을 파일에 올리는 중…'); await window.__lmPush();
+    var res={cuts:B.cuts.length};
+    if(a.export) res.out=await window.__ctExportStrips('both',progress);
+    return res;
+  } finally {
+    if(running){ var w=setInterval(function(){ if(!running){ clearInterval(w); restore(); } },2000); }   // 시간 초과로 빠져나와도 쓰는 중인 AI는 같은 모델로 끝내게 둔다
+    else restore();
+  }
+};
 window.__contiShow=function(fromMenu,mode){
   if(typeof mode==='boolean'&&ctImageMode!==mode){
     ctImageMode=mode;root.classList.toggle('ct-image-mode',mode);
