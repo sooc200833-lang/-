@@ -6903,6 +6903,141 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   function flush(){ var s=localBoard(); if(ready&&s&&!same(s,lastStr)&&!document.getElementById('ls-banner')) push(false); }
   document.addEventListener('visibilitychange',function(){ if(document.hidden) flush(); else check(); });
   window.addEventListener('pagehide',flush);
+  /* --- 그림(IndexedDB) · 다른 키(localStorage) · 작업 거울 (2026-12-06). 서버가 401이면 조용히 모두 멈춘다 --- */
+  var cA=null, cK=null, cJ=null, dead=false, artBusy=false, kvBusy=false, jobBusy=false, artSkip={}, kvLast={}, kvMapMem=null, kvDone={};
+  var SECRET=/key|token|secret|auth|password/i, MAXB=40*1024*1024;
+  function kvKeys(){ return (typeof GD_KEYS!=='undefined'&&GD_KEYS||[]).filter(function(k){ return k!=='contiBoard'&&!SECRET.test(k)&&/^[A-Za-z0-9_-]{1,60}$/.test(k); }); }
+  var baseStatus=status;
+  status=function(t){
+    baseStatus(t);
+    if(stEl&&cA!==null) stEl.textContent+=' · 그림 '+cA+'개 · 키 '+(cK||0)+'개 · 작업 대기 '+(cJ||0);
+  };
+  async function api(u,o){
+    o=o||{}; o.headers=Object.assign({},HD,o.headers||{}); o.cache='no-store';
+    var r=await fetch(u,o);
+    if(r.status===401){ dead=true; pauseTo=Infinity; throw 0; }
+    return r;
+  }
+  function okId(id){ return /^[A-Za-z0-9_.-]{1,80}$/.test(id)&&id.charAt(0)!=='.'&&id.indexOf('..')<0&&!/\.(type|tmp)$/.test(id); }
+  function dataBlob(u){
+    var i=u.indexOf(','); if(u.slice(0,5)!=='data:'||i<0) return null;
+    var head=u.slice(5,i), type=head.split(';')[0], bin=/;base64/.test(head)?atob(u.slice(i+1)):decodeURIComponent(u.slice(i+1));
+    if(!/^image\/(png|jpeg|webp)$/.test(type)) return null;
+    var a=new Uint8Array(bin.length); for(var j=0;j<bin.length;j++) a[j]=bin.charCodeAt(j);
+    return new Blob([a],{type:type});
+  }
+  function blobData(b){ return new Promise(function(res,rej){ var f=new FileReader(); f.onload=function(){ res(f.result); }; f.onerror=rej; f.readAsDataURL(b); }); }
+  async function artCycle(){
+    var P=window.__ppArt; if(artBusy||dead||document.hidden||!P||!P.ids||!P.ok()) return;
+    artBusy=true;
+    try{
+      var r=await api('/api/art'); if(!r.ok) throw 0;
+      var list=(await r.json()).art||[], onSrv={}, n=0, pulled=0;
+      list.forEach(function(x){ onSrv[x.id]=x; }); cA=list.length;
+      var ids=P.ids();
+      for(var i=0;i<ids.length&&n<20&&!dead;i++){
+        var id=ids[i]; if(onSrv[id]||artSkip[id]||!okId(id)) continue;
+        var u=P.get(id); if(typeof u!=='string'){ artSkip[id]=1; continue; }
+        var b=null; try{ b=dataBlob(u); }catch(e){}
+        if(!b||b.size>MAXB){ artSkip[id]=1; continue; }
+        var pr=await api('/api/art/'+encodeURIComponent(id),{method:'PUT',headers:{'Content-Type':b.type,'If-None-Match':'*'},body:b});
+        if(pr.status===409){ onSrv[id]=1; continue; }
+        if(pr.status>=400&&pr.status<500){ artSkip[id]=1; continue; }
+        if(!pr.ok) throw 0;
+        n++; cA++;
+      }
+      for(var j=0;j<list.length&&n<20&&!dead;j++){
+        var x=list[j]; if(!x.id||x.id.indexOf('export-')===0||artSkip[x.id]||P.has(x.id)||!/^image\/(png|jpeg|webp)$/.test(x.type||'')||x.bytes>MAXB) continue;
+        var g=await api('/api/art/'+encodeURIComponent(x.id)); if(!g.ok){ artSkip[x.id]=1; continue; }
+        var d=await blobData(await g.blob());
+        if(!P.has(x.id)){ await P.put(x.id,d); pulled++; }
+        n++;
+      }
+      if(pulled&&window.__ppDeco) window.__ppDeco();
+      fails=0; status('');
+    }catch(e){ if(!dead) fail(); }
+    finally{ artBusy=false; }
+  }
+  function kvMap(){ try{ var o=JSON.parse(lsGet('localMirrorKv')||'{}'); return (o&&typeof o==='object'&&!Array.isArray(o))?o:{}; }catch(e){ return {}; } }
+  function kvSet(k,h){ var m=kvMap(); m[k]=h; lsSet('localMirrorKv',JSON.stringify(m)); }
+  function bannerOpen(){ return !!document.getElementById('ls-banner'); }
+  async function kvPut(k,force){
+    var s=lsGet(k), m=kvMap(), h={'Content-Type':'application/json'};
+    if(!force&&m[k]) h['If-Match']=m[k];
+    var r=await api('/api/kv/'+k,{method:'PUT',headers:h,body:JSON.stringify(s)});
+    if(r.status===409) return 409;
+    if(!r.ok) throw 0;
+    var d=await r.json(); kvSet(k,d.hash||''); kvLast[k]=s; if(bkey.indexOf('kvc:'+k+':')===0) hideBanner(); return 200;
+  }
+  async function kvPull(k,notice){
+    var r=await api('/api/kv/'+k); if(!r.ok) throw 0;
+    var v=await r.json(), h=r.headers.get('X-Board-Hash')||'';
+    lsSet(k,typeof v==='string'?v:JSON.stringify(v)); kvSet(k,h); kvLast[k]=lsGet(k);
+    banner('kvp:'+k+h,'「'+k+'」을(를) 파일에서 불러왔어요',[['새로고침',function(){ location.reload(); }],['닫기',hideBanner]]);
+  }
+  function kvAsk(k,msg){
+    banner('kvc:'+k+':'+Date.now(),msg,[['파일에서 불러오기',function(){ kvPull(k,true).catch(function(){}); }],['이 화면 내용으로 덮어쓰기',function(){ kvPut(k,true).catch(function(){}); }]]);
+  }
+  async function kvCycle(){
+    if(kvBusy||dead||document.hidden||Date.now()<pauseTo) return;
+    kvBusy=true;
+    try{
+      var r=await api('/api/kv'); if(!r.ok) throw 0;
+      var srv={}, cnt=0; ((await r.json()).keys||[]).forEach(function(x){ srv[x.key]=1; cnt++; }); cK=cnt;
+      var m=kvMap(), KVKEYS=kvKeys();
+      for(var i=0;i<KVKEYS.length&&!dead;i++){
+        var k=KVKEYS[i], loc=lsGet(k), lh=m[k]||'';
+        if(!srv[k]){ if(loc){ await kvPut(k,true); } continue; }
+        var mr=await api('/api/kv/'+k+'/meta'); if(!mr.ok) throw 0;
+        var sh=(await mr.json()).hash||'';
+        if(sh===lh){
+          if(kvLast[k]===undefined){ kvLast[k]=loc; continue; }
+          if(loc&&loc!==kvLast[k]){ if(await kvPut(k,false)===409&&!bannerOpen()) kvAsk(k,'「'+k+'」이(가) 파일과 이 화면 둘 다 바뀌었어요.'); }
+          continue;
+        }
+        if(bannerOpen()) continue;
+        if(!lh){   // 처음 맞추는 경우: 같은지 먼저 본다
+          var g=await api('/api/kv/'+k); if(!g.ok) throw 0;
+          var v=await g.json(), t=typeof v==='string'?v:JSON.stringify(v);
+          if(t===loc){ kvSet(k,sh); kvLast[k]=loc; continue; }
+          if(!loc){ lsSet(k,t); kvSet(k,sh); kvLast[k]=t; banner('kvp:'+k+sh,'「'+k+'」을(를) 파일에서 불러왔어요',[['새로고침',function(){ location.reload(); }],['닫기',hideBanner]]); continue; }
+          kvAsk(k,'「'+k+'」이(가) 파일과 이 화면에서 서로 달라요.'); continue;
+        }
+        if(kvLast[k]!==undefined&&loc===kvLast[k]) await kvPull(k,true);
+        else kvAsk(k,'「'+k+'」이(가) 파일과 이 화면 둘 다 바뀌었어요.');
+      }
+      fails=0; status('');
+    }catch(e){ if(!dead) fail(); }
+    finally{ kvBusy=false; }
+  }
+  async function jobCycle(){
+    if(jobBusy||dead||document.hidden||Date.now()<pauseTo) return;
+    jobBusy=true;
+    try{
+      var r=await api('/api/jobs/next?types=export-strips'); if(r.status===204) return; if(!r.ok) throw 0;
+      var job=await r.json(), files=[], err='';
+      try{
+        if(!window.__ctExportStrips) throw Error('콘티 화면을 열어 주세요');
+        var w=job.args&&job.args.withText, which=w===false?'n':(w===true?'t':'both');
+        var out=await window.__ctExportStrips(which);
+        for(var i=0;i<out.length;i++){
+          var id='export-'+job.id+'-'+(out[i].text?'text':'plain')+'-'+('0'+(out[i].i+1)).slice(-2)+'.png';
+          var pr=await api('/api/art/'+id,{method:'PUT',headers:{'Content-Type':'image/png'},body:out[i].blob});
+          if(!pr.ok) throw Error('그림 올리기 실패 '+pr.status);
+          files.push(id);
+        }
+      }catch(e){ err=(e&&e.message)||'실패'; }
+      await api('/api/jobs/'+job.id+'/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(err?{ok:false,error:err}:{ok:true,result:{files:files}})});
+    }catch(e){ if(!dead) fail(); }
+    finally{ jobBusy=false; }
+  }
+  async function qCount(){
+    if(dead||document.hidden) return;
+    try{ var r=await api('/api/jobs'); if(r.ok){ cJ=((await r.json()).jobs||[]).filter(function(j){ return j.status==='queued'; }).length; status(''); } }catch(e){}
+  }
+  setInterval(function(){ artCycle(); kvCycle(); qCount(); },10000);
+  setInterval(jobCycle,3000);
+  setTimeout(function(){ var p=window.__ppArt; (p&&p.ready?Promise.resolve(p.ready()):Promise.resolve()).then(function(){ artCycle(); kvCycle(); qCount(); }); },2500);
   status(''); setTimeout(check,800);
 })();
 // 작업별 모델(2026-11-30): 「모델」은 기본(간단한 작업), 「이야기 모델」(aiStoryModel)은 opts.job==='story'인 호출만. 비었거나 그 키가 없으면 기본 모델로
@@ -19124,6 +19259,17 @@ async function spRun(only){ if(SP.run) return; if(!B||!B.cuts||!B.cuts.length) r
   var ok=parts.filter(function(p){ return SP.cache[p.key]; }).length;
   if(ok===parts.length){ B.exported=1; save(); stepNav(); if(only==null) return spDeliver(parts); stat('파트 '+(only+1)+'을(를) 다시 만들었다'); return; }
   stat((stopped?'멈췄다 — ':'')+ok+'/'+parts.length+' 파트 완료'+(fail?' · '+fail+'파트 실패':'')+' — 「이어서 만들기」를 누르면 남은 파트부터 한다'); }
+// 로컬 서버 작업(export-strips)용: 완성 콘티 파트를 만들어(이미 만든 파트는 재사용) PNG 덩어리로 돌려준다. 화면 상태는 건드리지 않는다
+window.__ctExportStrips=async function(which){
+  if(SP.run) throw Error('완성 콘티를 이미 만들고 있어요');
+  if(!B||!B.cuts||!B.cuts.length) throw Error('콘티가 없어요');
+  var parts=spPlan(); if(!parts.length) throw Error('그릴 컷이 없어요');
+  var todo=parts.filter(function(p){ return !SP.cache[p.key]; }); SP.run=1; SP.stop=0;
+  try{ for(var i=0;i<todo.length;i++) SP.cache[todo[i].key]=await spRender(todo[i]); } finally{ SP.run=0; SP.cur=''; SP.prog=''; }
+  var out=[]; parts.forEach(function(p,i){ var r=SP.cache[p.key]; if(!r) return; if(which!=='n') out.push({text:true,i:i,blob:r.t}); if(which!=='t') out.push({text:false,i:i,blob:r.n}); });
+  try{ spPaint(); }catch(e){}
+  return out;
+};
 function spPaint(){ var box=document.getElementById('ct-sp'); if(!box||!B||!B.cuts) return; var parts=spPlan(), ok=parts.filter(function(p){ return SP.cache[p.key]; }).length;
   if(parts.length<2 && !ok && !SP.run){ box.innerHTML=''; return; }
   box.innerHTML='<p class="small">컷 '+spCuts().length+'개를 <b>'+parts.length+'파트</b>로 나눠 차례로 만든다(장면이 바뀌는 곳에서 끊고, 한 파트는 세로 '+SP_MAXH+'px 이하). 끝난 파트 '+ok+'/'+parts.length+(SP.run&&SP.prog?' · 지금 '+SP.prog:'')+'</p>'+
@@ -32321,7 +32467,7 @@ root.addEventListener('pointerdown', function(e){ var b=e.target.closest('.pp-bb
 root.addEventListener('pointermove', function(e){ if(!DR) return; var x=Math.max(5,Math.min(95,(e.clientX-DR.fr.left)/DR.fr.width*100)), y=Math.max(2,Math.min(92,(e.clientY-DR.fr.top)/DR.fr.height*100)); DR.b.style.left=x+'%'; DR.b.style.top=y+'%'; DR.x=x; DR.y=y; });
 root.addEventListener('pointerup', function(){ if(!DR) return; if(DR.x!=null){ var n=+DR.b.dataset.n, cs=cutSet(n), pos=Object.assign({},cs.pos||{}); pos[DR.b.dataset.i]={x:Math.round(DR.x),y:Math.round(DR.y)}; cutSave(n,{pos:pos}); } DR=null; });
 
-window.__ppArt={ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file){ return loadCanvas(file).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36), u=o.toDataURL('image/jpeg',.86); ART[id]=u; return put('art',{id:id,u:u}).then(function(){ return id; }); }); }};
+window.__ppArt={ids:function(){ return Object.keys(ART); }, ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file){ return loadCanvas(file).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36), u=o.toDataURL('image/jpeg',.86); ART[id]=u; return put('art',{id:id,u:u}).then(function(){ return id; }); }); }};
 window.__ppDeco=function(){ try{ deco(); }catch(e){ console.error(e); } };
 
 // 캐릭터 시트 한 장(윗줄 전신 4 · 아랫줄 표정 6) → 전신·표정 자동 자르기 (2026-11-21)

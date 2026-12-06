@@ -940,3 +940,4 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 사람 없는 사물 인서트: 놓인 곳(바닥·현관·계단 → 바닥 높이, 받침 없음 / 의자·침대·소파 위 → .45m / 그 밖 탁자), 사물 더(노트북·액자·신발·안경·모자·공·인형·총·약). 「노트북」이 책으로 잡히던 것 `노트(?!북)`
 - `c3SlotMatch` 네 사람 이상(최대 8): 자세가 정해진 자리부터 같은 자세 묶음 사람을 앉히고 나머지는 원래 순서
 - 또 같은 사고 3번: 한 줄에 `// 주석`을 넣고 뒤에 코드가 이어져 선언이 사라짐(cp·pick·baseY is not defined). 줄 중간 주석은 `/* */`로
+- 2026-12-06 [[MOD:localsync]] 확장(127.0.0.1에서만): 10초마다 그림 거울(__ppArt.ids로 IndexedDB↔/api/art, If-None-Match, export- 접두 그림은 가져오지 않음), GD_KEYS(contiBoard·key/token/secret/auth/password 이름 제외)↔/api/kv 거울(마지막 해시는 localStorage localMirrorKv, 충돌은 #ls-banner), 3초마다 /api/jobs/next?types=export-strips를 받아 conti 모듈의 window.__ctExportStrips(spPlan·spRender 재사용)로 export-<작업>-<text|plain>-NN.png를 /api/art에 올림. 상태 한 줄에 그림·키·작업 대기 수 표시. 401이면 조용히 전부 멈춤.
