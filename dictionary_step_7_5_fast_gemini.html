@@ -27537,21 +27537,64 @@ async function batchReferenceGrid(cuts,layout,width){
 function batchOpenChat(){
   imgAIOpen('');
 }
+// 누른 그 순간(다른 작업·await보다 먼저) 복사한다. 앞에서 무거운 준비가 돌거나 비동기로 넘어가면 브라우저가 「사용자 동작이 아님」으로 보고 복사를 거절한다.
+// 숨긴 칸 + execCommand(권한 정책·iframe에도 됨)와 Clipboard API를 같은 순간에 함께 시도하고, 둘 다 안 되면 false.
+function batchCopyNow(text){
+  var ok=false, active=document.activeElement, ta=document.createElement('textarea');
+  ta.value=text;ta.setAttribute('aria-hidden','true');
+  ta.style.cssText='position:fixed;left:0;top:0;width:2em;height:2em;padding:0;border:0;opacity:0;font-size:16px';
+  document.body.appendChild(ta);
+  try{ ta.focus({preventScroll:true}); ta.select(); ta.setSelectionRange(0,text.length); ok=document.execCommand('copy'); }catch(e){}
+  ta.remove();
+  try{ if(active&&active!==document.body&&active.focus) active.focus({preventScroll:true}); }catch(e){}
+  var api=navigator.clipboard?.writeText?navigator.clipboard.writeText(text).then(function(){return true;},function(){return false;}):Promise.resolve(false);
+  return api.then(function(apiOk){return ok||apiOk;});
+}
 function batchCopyPrompt(prompt){
   var box=document.getElementById('ct-batch-prompt');
   var field=box.querySelector('textarea');
   field.value=prompt;
-  function legacy(){   // 클립보드 API가 막히면 예전 방식(선택 후 복사)으로 한 번 더 시도하고, 그래도 안 되면 요청문 칸을 펼쳐 둔다
-    try{ box.open=true; field.focus(); field.select(); if(document.execCommand('copy')) return true; }catch(e){}
-    box.open=true; return false;
-  }
-  if(!navigator.clipboard?.writeText) return Promise.resolve(legacy());
-  return navigator.clipboard.writeText(prompt).then(function(){return true;},legacy);
+  return batchCopyNow(prompt).then(function(ok){   // 그래도 안 되면 요청문 칸을 펼쳐 전체 선택해 둔다
+    if(!ok){ box.open=true; try{ field.focus(); field.select(); }catch(e){} }
+    return ok;
+  });
 }
-function batchCopyAsk(field){   // ②③ 요청문: 묶음 아래 칸에서 바로 복사. 막히면 글 전체를 선택해 둔다
-  function legacy(){ try{ field.focus(); field.select(); if(document.execCommand('copy')) return true; }catch(e){} try{ field.focus(); field.select(); }catch(e){} return false; }
-  if(!navigator.clipboard?.writeText) return Promise.resolve(legacy());
-  return navigator.clipboard.writeText(field.value).then(function(){return true;},legacy);
+function batchCopyAsk(field){   // ②③ 요청문: 막히면 묶음 아래 칸의 글 전체를 선택해 둔다
+  return batchCopyNow(field.value).then(function(ok){
+    if(!ok){ try{ field.focus(); field.select(); }catch(e){} }
+    return ok;
+  });
+}
+// ②③은 글만 만들어 복사하므로 ①의 첨부 준비(batchBusy)와 상관없이 언제든 누를 수 있다.
+// (①이 그림을 만드는 동안이나 준비가 멈췄을 때 ②③이 잠겨서 눌러도 아무 일 없고 복사도 안 됐다)
+function batchAsk(button,action){
+  var board=B, people=action==='ask-people';
+  if(!button.cuts||button.cuts.some(function(c){return !board.cuts.includes(c);})){ batchStatus.textContent='콘티 컷이 변경되었습니다. 화면을 다시 열어 주세요.'; return; }
+  var ask=batchLayerPrompt(people?'people':'background',button.cuts,batchResultLayout(board,button.cuts));
+  var copying=batchCopyNow(ask);   // 다른 일보다 먼저 복사
+  document.getElementById('ct-batch-text').value=ask;
+  var row=button.closest('.batch-request'), pane=row.querySelector('.batch-ask');
+  if(!pane){
+    pane=document.createElement('div');pane.className='batch-ask';
+    pane.innerHTML='<b class="small"></b><textarea readonly rows="6"></textarea><div class="filterbar"><button type="button" class="chip" data-ask-copy>다시 복사</button><button type="button" class="chip" data-ask-close>접기</button></div><p class="small" role="status"></p>';
+    row.querySelector('.filterbar').after(pane);
+    pane.querySelector('[data-ask-close]').addEventListener('click',function(){pane.hidden=true;});
+    pane.querySelector('[data-ask-copy]').addEventListener('click',function(){
+      batchCopyAsk(pane.querySelector('textarea')).then(function(ok){
+        pane.querySelector('[role=status]').textContent=ok?'복사했습니다. ChatGPT 대화에 붙여 넣으세요.':'자동 복사가 막혔습니다. 글을 선택해 두었으니 Ctrl+C(폰은 길게 눌러 복사)로 복사하세요.';
+      });
+    });
+  }
+  var askField=pane.querySelector('textarea'), askSay=pane.querySelector('[role=status]');
+  pane.querySelector('b').textContent=(people?'② 인물만':'③ 배경만')+' 요청문';
+  askField.value=ask;pane.hidden=false;
+  pane.scrollIntoView({block:'nearest'});
+  copying.then(function(copied){
+    if(!copied){ try{ askField.focus(); askField.select(); }catch(e){} }
+    askSay.textContent=(copied?'복사했습니다. ':'자동 복사가 막혔습니다. 위 글을 선택해 두었으니 Ctrl+C(폰은 길게 눌러 복사)로 복사하세요. ')+
+      '①을 그린 ChatGPT 대화에 이어서 붙여 넣으세요(새 대화라면 받은 완성 격자를 첨부). 받은 그림은 이 묶음의 「'+(people?'인물만':'배경만')+' 격자 올리기」로 올립니다.';
+    batchStatus.textContent=askSay.textContent;
+  });
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
@@ -27725,44 +27768,19 @@ async function batchBrowserSend(pack,copying,opened){
 
 batchPanel.addEventListener('click',async function(e){
   var button=e.target, action=button.dataset.batch;
+  if((action==='ask-people'||action==='ask-bg')&&B){ batchAsk(button,action); return; }   // 잠금과 상관없이 바로 복사
   if(!action || batchBusy || batchImageModal || !B) return;
   var board=B, fallback=document.getElementById('ct-batch-browser');
   batchBusy=true;
   button.disabled=true;
   try{
-    if(action==='ask-people'||action==='ask-bg'){
-      if(!button.cuts||button.cuts.some(function(c){return !board.cuts.includes(c);})) throw Error('콘티 컷이 변경되었습니다.');
-      var people=action==='ask-people', ask=batchLayerPrompt(people?'people':'background',button.cuts,batchResultLayout(board,button.cuts));
-      document.getElementById('ct-batch-text').value=ask;
-      // 요청문은 누른 묶음 바로 아래에 펼쳐 보인다(아래쪽 접힌 「프롬프트 보기·복사」에만 넣으면 눌러도 아무 일 없는 것처럼 보였다)
-      var row=button.closest('.batch-request'), pane=row.querySelector('.batch-ask');
-      if(!pane){
-        pane=document.createElement('div');pane.className='batch-ask';
-        pane.innerHTML='<b class="small"></b><textarea readonly rows="6"></textarea><div class="filterbar"><button type="button" class="chip" data-ask-copy>다시 복사</button><button type="button" class="chip" data-ask-close>접기</button></div><p class="small" role="status"></p>';
-        row.querySelector('.filterbar').after(pane);
-        pane.querySelector('[data-ask-close]').addEventListener('click',function(){pane.hidden=true;});
-        pane.querySelector('[data-ask-copy]').addEventListener('click',function(){
-          batchCopyAsk(pane.querySelector('textarea')).then(function(ok){
-            pane.querySelector('[role=status]').textContent=ok?'복사했습니다. ChatGPT 대화에 붙여 넣으세요.':'자동 복사가 막혔습니다. 글을 선택해 두었으니 길게 눌러(또는 Ctrl+C) 복사하세요.';
-          });
-        });
-      }
-      var askField=pane.querySelector('textarea'), askSay=pane.querySelector('[role=status]');
-      pane.querySelector('b').textContent=(people?'② 인물만':'③ 배경만')+' 요청문';
-      askField.value=ask;pane.hidden=false;
-      var copied=await batchCopyAsk(askField);
-      askSay.textContent=(copied?'복사했습니다. ':'자동 복사가 막혔습니다. 위 글을 길게 눌러(또는 Ctrl+C) 복사하세요. ')+
-        '①을 그린 ChatGPT 대화에 이어서 붙여 넣으세요(새 대화라면 받은 완성 격자를 첨부). 받은 그림은 이 묶음의 「'+(people?'인물만':'배경만')+' 격자 올리기」로 올립니다.';
-      batchStatus.textContent=askSay.textContent;
-      pane.scrollIntoView({block:'nearest'});
-    }else if(action==='send'||action==='send-all'){
+    if(action==='send'||action==='send-all'){
       var currentGroups=batchGroups(board.cuts);
       var groups=action==='send'?[button.cuts]:currentGroups;
       var second=currentGroups[1];
       var isSecond=function(cuts){return second&&cuts.length===second.length&&cuts.every(function(c,i){return c===second[i];});};
       if(!groups.length || groups.flat().some(function(c){return !board.cuts.includes(c);})) throw Error('콘티 컷이 변경되었습니다.');
       var layouts=groups.map(function(cuts){return batchRequest(board,cuts);});
-      batchSaveRequests(board);
       batchPanel.querySelectorAll('[data-batch="send"]').forEach(function(send){
         var layoutIndex=groups.findIndex(function(cuts){return batchGroupKey(cuts)===batchGroupKey(send.cuts);});
         if(layoutIndex<0) return;
@@ -27778,6 +27796,8 @@ batchPanel.addEventListener('click',async function(e){
       var prompt=sections.length===1?sections[0]:
         '묶음별로 별도의 격자 이미지 한 장을 만들어 주세요. 여러 장을 지원하면 한 번에 생성하고, 한 장씩만 가능하면 첫 번째부터 만들고 「다음」을 기다리세요. 묶음을 합쳐 한 장으로 그리지 마세요.\n\n'+sections.join('\n\n');
       document.getElementById('ct-batch-text').value=prompt;
+      var copying=batchCopyPrompt(prompt);   // 저장·첨부 준비(무거움)보다 먼저, 누른 순간 복사한다. 공유 창을 쓰는 기기도 요청문이 빠지면 붙여 넣을 수 있게 복사해 둔다
+      batchSaveRequests(board);
       var prep=batchPreparation(board), signature=prep.signature;
       var pack=batchPackage;
       if(!pack||pack.board!==board||pack.key!==key||pack.signature!==signature) pack=null;
@@ -27786,8 +27806,8 @@ batchPanel.addEventListener('click',async function(e){
         batchStatus.textContent='GPT 첨부 준비 중 · 컷 격자 '+i+'/'+total;
       });
       var shareFile=pack?.file||prepared?.file||new File([''],'콘티.png',{type:'image/png'});
-      var nativeShare=!!navigator.share&&!!navigator.canShare?.({files:[shareFile],text:prompt});
-      var copying=nativeShare?null:batchCopyPrompt(prompt);
+      // 공유 창은 폰에서만. Windows 크롬·엣지도 navigator.share가 있어 PC가 공유 경로로 빠지면 ChatGPT에 아무것도 안 넘어갔다 → PC는 복사 + 파일 저장 + ChatGPT 열기
+      var nativeShare=(typeof gsPhone!=='function'||gsPhone())&&!!navigator.share&&!!navigator.canShare?.({files:[shareFile],text:prompt});
       if(!nativeShare){ await copying; batchOpenChat(); }   // 복사가 끝난 뒤 새 탭을 연다(먼저 열면 이 화면이 포커스를 잃어 브라우저가 복사를 거절한다)
       fallback.hidden=true;
       if(!pack){

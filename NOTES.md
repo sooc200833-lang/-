@@ -980,3 +980,8 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 8단계 파트 목록에 「레이어 PSD ⬇」(data-spx=psd) — `window.__ctExportPsd({part:i+1})`로 그 파트의 클립스튜디오용 PSD를 받는다(파일명 `콘티-레이어[-NN].psd`). 파트가 하나면 완성 콘티를 한 번 만든 뒤에 목록이 보인다.
 - 3D 인형 옷(`_cloth`) 시도는 되돌렸다 — 사용자: 옷은 GPT 그림 때나 쓰는 것.
 - (같은 날 추가) ②③을 눌러도 「아무것도 안 나온다」 — 요청문이 맨 아래 접힌 「프롬프트 보기·복사」에만 들어가 버튼 근처에 변화가 없었다. 이제 누른 묶음 바로 아래에 `.batch-ask` 칸(요청문 textarea + 「다시 복사」·「접기」 + 결과 안내)을 펼친다. 복사는 `batchCopyAsk(field)`(writeText → execCommand → 전체 선택해 둠).
+- (같은 날 추가 2) 사용자 보고는 「요청문이 복사가 안 된다」였다. 원인과 처리:
+  - ①을 누르면 첨부 그림을 만드는 동안 `batchBusy`로 7단계 단추가 다 잠겨 ②③을 눌러도 아무 일이 없었다(준비가 멈추면 계속 잠김). → ②③은 잠금 전에 `batchAsk()`로 따로 처리.
+  - ①은 저장·첨부 준비(무거움)를 먼저 하고 복사해서, 누른 직후가 아니라고 브라우저가 거절할 수 있었다 → 프롬프트를 만들자마자 `batchCopyPrompt` 먼저.
+  - Windows 크롬·엣지도 navigator.share가 있어 PC가 폰용 공유 경로로 빠졌고, 그 경로는 복사를 아예 안 했다 → 공유는 `gsPhone()`일 때만, 복사는 기기와 상관없이 항상.
+  - 복사 함수 `batchCopyNow(text)`: 숨긴 칸 + execCommand('copy')와 Clipboard API를 누른 순간 함께 시도. 시험: 실제 클릭 후 Windows 클립보드(Get-Clipboard)에 ② 요청문이 들어간 것 확인.
