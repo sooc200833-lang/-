@@ -6713,43 +6713,51 @@ function extProv(id){ var m=/^(oa|cl):/.exec(String(id||'')); return m?m[1]:''; 
 function extKey(p){ try{ return localStorage.getItem(EXT[p].key)||''; }catch(e){ return ''; } }
 function extLists(){ try{ var o=JSON.parse(localStorage.getItem('extModels')||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
 var localCodexHost=location.protocol==='http:'&&location.hostname==='127.0.0.1';
-var localCodexModels=[], localCodexModel='', localCodexEnabled=false;
+var localCodexModels=[], localCodexModel='', localCodexEnabled=false, localClaudeModels=[], localClaudeModel='', localClaudeEnabled=false;
 try{
-  if(localCodexHost){localCodexEnabled=localStorage.getItem('localCodexEnabled')!=='0';localCodexModel=localStorage.getItem('localCodexModel')||'';}
+  if(localCodexHost){
+    localClaudeEnabled=localStorage.getItem('localClaudeEnabled')==='1'; localClaudeModel=localStorage.getItem('localClaudeModel')||'';
+    localCodexEnabled=!localClaudeEnabled && localStorage.getItem('localCodexEnabled')!=='0'; localCodexModel=localStorage.getItem('localCodexModel')||'';
+  }
 }catch(e){}
 function aiApiReady(){ var p=extProv(AIMODEL); return p?!!extKey(p):!!AIKEY; }
-function aiReady(){ return !!(localCodexEnabled&&localCodexModel&&localCodexModels.length)||aiApiReady(); }
-async function localCodexFetch(action,body){
+function aiReady(){ return !!(localCodexEnabled&&localCodexModel&&localCodexModels.length)||!!(localClaudeEnabled&&localClaudeModel&&localClaudeModels.length)||aiApiReady(); }
+async function localAiFetch(provider,action,body){
   var headers={'X-Mancls-Preview':'1'};
   if(body) headers['Content-Type']='application/json';
-  var result=await fetch('/__local-codex/'+action,{method:body?'POST':'GET',headers:headers,body:body?JSON.stringify(body):undefined});
-  var data=await result.json().catch(function(){throw Error('Codex가 연결된 로컬 미리보기 서버에서 열어 주세요.');});
-  if(!result.ok) throw Error(data.error||'로컬 Codex에 연결할 수 없어요.');
+  var name=provider==='claude'?'Claude Code':'Codex';
+  var result=await fetch('/__local-'+provider+'/'+action,{method:body?'POST':'GET',headers:headers,body:body?JSON.stringify(body):undefined});
+  var data=await result.json().catch(function(){throw Error(name+'가 연결된 로컬 미리보기 서버에서 열어 주세요.');});
+  if(!result.ok) throw Error(data.error||'로컬 '+name+'에 연결할 수 없어요.');
   return data;
 }
-function localCodexCall(system,user,onText,maxTokens,opts){
+function localCodexFetch(action,body){ return localAiFetch('codex',action,body); }
+function localTextCall(provider,model,system,user,onText,maxTokens,opts){
   onText('생각하는 중…');
   var history=(opts.history||[]).filter(function(turn){return turn&&turn.content;}).map(function(turn){
     return (turn.role==='assistant'||turn.role==='model'?'Assistant: ':'User: ')+String(turn.content);
   }).join('\n\n');
-  localCodexFetch('ask',{model:localCodexModel,system:String(system||''),user:String(user||''),history:history,
+  localAiFetch(provider,'ask',{model:model,system:String(system||''),user:String(user||''),history:history,
     maxTokens:Number.isSafeInteger(+maxTokens)?+maxTokens:undefined,json:!!opts.json,schema:opts.schema})
     .then(function(result){onText(result.text);},function(error){onText('오류: '+error.message);});
 }
+function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex',localCodexModel,system,user,onText,maxTokens,opts); }
 (function(){
   if(!localCodexHost) return;
   var box=document.getElementById('ai-local-codex');
   box.hidden=false;
-  box.innerHTML='<h3>로컬 Codex · 관리자 테스트용</h3><p class="small">이 PC의 로컬 미리보기에서 테스트하는 기능이에요.</p><label><span>텍스트 응답</span><select data-local-mode><option value="codex">ChatGPT 로그인으로 Codex 사용</option><option value="api">기존 API 사용</option></select></label>'+
-    '<label><span>Codex 모델</span><select data-local-model disabled></select></label>'+
-    '<div class="filterbar"><button class="chip" type="button" data-local-refresh>모델 목록 새로 받기</button><button class="chip" type="button" data-local-test disabled>Codex 응답 시험</button></div>'+
-    '<p class="small" data-local-status role="status">모델 목록을 읽는 중…</p><p class="small">웹 검색과 이미지 분석은 기존 API 설정을 사용해요.</p>';
+  box.innerHTML='<h3>로컬 Codex · Claude Code · 관리자 테스트용</h3><p class="small">이 PC의 로컬 미리보기에서 테스트하는 기능이에요. API 키 없이 이 PC에 로그인한 구독으로 텍스트 답을 받아요.</p><label><span>텍스트 응답</span><select data-local-mode><option value="codex">ChatGPT 로그인으로 Codex 사용</option><option value="claude">Claude Code 로그인으로 Claude 사용</option><option value="api">기존 API 사용</option></select></label>'+
+    '<label><span>모델</span><select data-local-model disabled></select></label>'+
+    '<div class="filterbar"><button class="chip" type="button" data-local-refresh>모델 목록 새로 받기</button><button class="chip" type="button" data-local-test disabled>응답 시험</button></div>'+
+    '<p class="small" data-local-status role="status">모델 목록을 읽는 중…</p><p class="small">웹 검색과 이미지 분석은 기존 API 설정을 사용해요. Claude Code는 처음 한 번 PowerShell에서 「claude auth login」으로 로그인해야 해요.</p>';
   var mode=box.querySelector('[data-local-mode]'), model=box.querySelector('[data-local-model]'), status=box.querySelector('[data-local-status]');
   var refresh=box.querySelector('[data-local-refresh]'), test=box.querySelector('[data-local-test]');
-  mode.value=localCodexEnabled?'codex':'api';
+  mode.value=localClaudeEnabled?'claude':(localCodexEnabled?'codex':'api');
+  function prov(){ return localClaudeEnabled?'claude':'codex'; }
+  function cur(){ return prov()==='claude'?{models:localClaudeModels,model:localClaudeModel}:{models:localCodexModels,model:localCodexModel}; }
   function updateButtons(){
-    model.disabled=!localCodexModels.length;
-    test.disabled=!localCodexModel||!localCodexModels.length;
+    var c=cur(); model.disabled=!c.models.length;
+    test.disabled=!c.model||!c.models.length;
   }
   function refreshAiControls(){
     [typeof aiBar==='function'&&aiBar, typeof favAiBar==='function'&&favAiBar,
@@ -6758,32 +6766,40 @@ function localCodexCall(system,user,onText,maxTokens,opts){
     });
   }
   function saveLocal(){
-    try{localStorage.setItem('localCodexEnabled',localCodexEnabled?'1':'0');localStorage.setItem('localCodexModel',localCodexModel);}catch(e){}
+    try{
+      localStorage.setItem('localCodexEnabled',localCodexEnabled?'1':'0');localStorage.setItem('localCodexModel',localCodexModel);
+      localStorage.setItem('localClaudeEnabled',localClaudeEnabled?'1':'0');localStorage.setItem('localClaudeModel',localClaudeModel);
+    }catch(e){}
   }
   async function load(){
+    var p=prov();
     refresh.disabled=true;status.textContent='모델 목록을 읽는 중…';
     try{
-      var result=await localCodexFetch('models');
-      localCodexModels=result.models;
-      var chosen=localCodexModels.find(function(item){return item.id===localCodexModel;})||localCodexModels.find(function(item){return item.default;})||localCodexModels[0];
-      localCodexModel=chosen.id;
-      model.replaceChildren(...localCodexModels.map(function(item){return new Option(item.name,item.id);}));
-      model.value=localCodexModel;
+      var list=(await localAiFetch(p,'models')).models;
+      var saved=p==='claude'?localClaudeModel:localCodexModel;
+      var chosen=list.find(function(item){return item.id===saved;})||list.find(function(item){return item.default;})||list[0];
+      if(p==='claude'){localClaudeModels=list;localClaudeModel=chosen.id;}else{localCodexModels=list;localCodexModel=chosen.id;}
+      model.replaceChildren(...list.map(function(item){return new Option(item.name,item.id);}));
+      model.value=chosen.id;
       saveLocal();
-      status.textContent='ChatGPT 계정 연결됨 · 모델 '+localCodexModels.length+'개';
+      status.textContent=(p==='claude'?'Claude Code 계정 연결됨':'ChatGPT 계정 연결됨')+' · 모델 '+list.length+'개';
     }catch(error){
-      localCodexModels=[];
+      if(p==='claude') localClaudeModels=[]; else localCodexModels=[];
+      model.replaceChildren();
       status.textContent=error.message||'로컬 서버를 확인해 주세요.';
     }finally{refresh.disabled=false;updateButtons();refreshAiControls();}
   }
-  mode.onchange=function(){localCodexEnabled=mode.value==='codex';saveLocal();refreshAiControls();};
-  model.onchange=function(){localCodexModel=model.value;saveLocal();};
+  mode.onchange=function(){
+    localCodexEnabled=mode.value==='codex';localClaudeEnabled=mode.value==='claude';saveLocal();refreshAiControls();
+    if(mode.value==='api') updateButtons(); else load();
+  };
+  model.onchange=function(){if(prov()==='claude') localClaudeModel=model.value; else localCodexModel=model.value; saveLocal();};
   refresh.onclick=load;
   test.onclick=async function(){
     test.disabled=true;status.textContent='응답 시험 중…';
     try{
-      var result=await localCodexFetch('ask',{model:localCodexModel,system:'한국어로 답한다.',user:'연결 완료 라는 문구만 답해 주세요.',maxTokens:20});
-      status.textContent='Codex 응답 · '+String(result.text).slice(0,160);
+      var result=await localAiFetch(prov(),'ask',{model:cur().model,system:'한국어로 답한다.',user:'연결 완료 라는 문구만 답해 주세요.',maxTokens:20});
+      status.textContent=(prov()==='claude'?'Claude':'Codex')+' 응답 · '+String(result.text).slice(0,160);
     }catch(error){status.textContent=error.message;}
     finally{updateButtons();}
   };
@@ -7212,12 +7228,14 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
   opts=opts||{};
   // 「JSON만」 달라는 요청은 JSON 모드로 받는다(앞뒤 군말·코드 울타리로 해석에 실패하던 것 방지). opts.json:false로 끌 수 있다
   if(opts.json==null && !opts.schema && /JSON만/.test(String(system)+'\n'+String(user))) opts.json=true;
-  if(localCodexEnabled&&!opts.web&&!(opts.images||[]).some(function(image){return image&&image.data;})){
-    if(localCodexModels.length&&localCodexModel) localCodexCall(system,user,onText,maxTok,opts);
-    else onText('오류: AI 연결에서 로컬 Codex 모델 목록을 새로 받거나 기존 API를 선택해 주세요.');
+  var viaLocal=localClaudeEnabled?'claude':(localCodexEnabled?'codex':'');
+  if(viaLocal&&!opts.web&&!(opts.images||[]).some(function(image){return image&&image.data;})){
+    var lm=viaLocal==='claude'?[localClaudeModels,localClaudeModel]:[localCodexModels,localCodexModel];
+    if(lm[0].length&&lm[1]) localTextCall(viaLocal,lm[1],system,user,onText,maxTok,opts);
+    else onText('오류: AI 연결에서 로컬 '+(viaLocal==='claude'?'Claude':'Codex')+' 모델 목록을 새로 받거나 기존 API를 선택해 주세요.');
     return;
   }
-  if(!aiApiReady()){ onText(localCodexHost?'오류: AI 연결에서 사용할 Codex 또는 API를 설정해 주세요.':'AI 연결 페이지에서 키를 먼저 넣어 주세요.'); return; }
+  if(!aiApiReady()){ onText(localCodexHost?'오류: AI 연결에서 사용할 Codex·Claude 또는 API를 설정해 주세요.':'AI 연결 페이지에서 키를 먼저 넣어 주세요.'); return; }
   // 이야기 작업은 「이야기 모델」로. 웹 검색은 제미나이만 되므로 기본 모델에 맡긴다
   if(opts.job==='story' && !opts.web && !opts._routed && !opts._alt){ var sm=aiStoryModel(); if(sm){ opts.model=sm; opts._routed=true; } }
   if(extProv(opts.model) && opts._routed){ extCall(opts.model, system, user, onText, maxTok, opts); return; }

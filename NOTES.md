@@ -930,3 +930,4 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 비용: 켰을 때 구도 8컷마다 AI 요청 +1(그림 한 장 ≈ 768×192·컷수 JPEG). 모델 이름은 코드에 없다 — 고른 모델을 그대로 쓴다.
 - 알려진 점: 후보 B·C 시험본은 배경(set)이 A보다 덜 들어간 채 찍히기도 한다(다른 구도 후보 미리보기와 같은 동작).
 - (같은 날 추가) 후보 미리보기 고침: `c3AltTrial` 복사본은 콘티 판의 컷이 아니어서(cutPlace·holdpose가 `B.cuts[n-1]===c`로 찾는다) 장면 배경과 이어지는 자세(앉기)를 잃고 빈 바탕에 서 있었다. 복사본에 `__alt=1`을 달고 `batch3d`가 `cutData` 하는 동안만 `B.cuts[n-1]`에 잠깐 끼웠다 되돌린다(동기라 안전). 「다른 구도 후보」 썸네일과 그림 확인 시트가 같이 고쳐짐
+- (2026-12-06) 로컬 미리보기(127.0.0.1)에 Claude Code 연결 추가: 설정 상자 「텍스트 응답」에 「Claude Code 로그인으로 Claude 사용」(codex·claude·api 중 하나). 서버 쪽은 PC 전용 `local-preview.mjs`(저장소에 올리지 않음, 관리자 이메일 포함)의 `/__local-claude/models|ask` — `claude -p --tools ""` 로 텍스트만, API 키 환경변수는 지우고 호출, `auth status`의 이메일이 관리자와 같을 때만. 처음 한 번 PowerShell에서 `claude auth login` 필요. 모델은 sonnet·haiku·opus 별칭. 쪽 코드: `localAiFetch`·`localTextCall`·`localClaude*`, 저장 키 `localClaudeEnabled`·`localClaudeModel`
