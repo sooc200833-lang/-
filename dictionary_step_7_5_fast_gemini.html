@@ -6805,6 +6805,106 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   };
   load();
 })();
+/* [[MOD:localsync]] 로컬 미리보기(127.0.0.1)에서만: contiBoard ↔ 서버 /api/boards/current 파일 거울. 공개 사이트에서는 아무것도 안 함 */
+(function(){
+  if(!localCodexHost) return;
+  var KH='localMirrorHash', HD={'X-Mancls-Preview':'1'}, U='/api/boards/current';
+  var lastStr='', ready=false, fails=0, pauseTo=0, busy=false, bkey='', dismissed='', stEl=null, at='';
+  function lsGet(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+  function localBoard(){
+    var s=lsGet('contiBoard'); if(!s) return '';
+    try{ var o=JSON.parse(s); return (o&&typeof o==='object'&&!Array.isArray(o))?s:''; }catch(e){ return ''; }
+  }
+  function same(a,b){ return a===b||a.replace(/"at":\d+/g,'')===b.replace(/"at":\d+/g,''); }   // 페이지가 저장 때마다 바꾸는 시각(at)은 변경으로 안 본다
+  function lastHash(){ return lsGet(KH); }
+  function status(t){
+    var box=document.getElementById('ai-local-codex'); if(!box) return;
+    if(!stEl||!stEl.parentNode){ stEl=document.createElement('p'); stEl.className='small'; stEl.setAttribute('role','status'); box.appendChild(stEl); }
+    stEl.textContent='콘티 파일 동기화: 켜짐'+(at?' · 마지막 저장 '+at:'')+(t?' · '+t:'');
+  }
+  function hideBanner(){ var b=document.getElementById('ls-banner'); if(b) b.remove(); bkey=''; }
+  function banner(key,msg,btns){
+    if(bkey===key&&document.getElementById('ls-banner')) return;
+    hideBanner(); bkey=key;
+    var b=document.createElement('div'); b.id='ls-banner'; b.setAttribute('role','alert');
+    b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000;max-width:92vw;background:#222;color:#fff;border:1px solid #888;border-radius:10px;padding:10px 14px;box-shadow:0 4px 16px rgba(0,0,0,.4);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    var s=document.createElement('span'); s.textContent=msg; b.appendChild(s);
+    btns.forEach(function(x){
+      var e=document.createElement('button'); e.type='button'; e.textContent=x[0];
+      e.style.cssText='background:#fff;color:#111;border:0;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:14px';
+      e.onclick=x[1]; b.appendChild(e);
+    });
+    document.body.appendChild(b);
+  }
+  function fail(){ if(++fails>=3){ fails=0; pauseTo=Date.now()+60000; } }
+  async function pull(){
+    try{
+      var r=await fetch(U,{headers:HD,cache:'no-store'}); if(!r.ok) throw 0;
+      var t=await r.text(), h=r.headers.get('X-Board-Hash')||'';
+      var o=JSON.parse(t); if(!o||typeof o!=='object'||Array.isArray(o)) throw 0;
+      lsSet('contiBoard',t); lsSet(KH,h); lastStr=t; hideBanner(); location.reload();
+    }catch(e){ hideBanner(); fail(); }
+  }
+  async function push(force,keep){
+    var s=localBoard(); if(!s||window.__stale||busy||(!force&&same(s,lastStr))) return;
+    busy=true;
+    try{
+      var h=Object.assign({'Content-Type':'application/json'},HD), lh=lastHash();
+      if(!force&&lh) h['If-Match']=lh;
+      var r=await fetch(U,{method:'PUT',headers:h,body:s,keepalive:s.length<60000});
+      if(r.status===409){ fails=0; conflict(); return; }
+      if(!r.ok) throw 0;
+      var d=await r.json(); lsSet(KH,d.hash||''); lastStr=s; ready=true; fails=0; hideBanner();
+      var n=new Date(); at=('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2); status('');
+    }catch(e){ fail(); }
+    finally{ busy=false; }
+  }
+  function conflict(){
+    banner('c:'+Date.now(),'파일과 이 화면의 콘티가 둘 다 바뀌었어요.',[['파일에서 불러오기',pull],['이 화면 내용으로 덮어쓰기',function(){ push(true); }]]);
+  }
+  async function check(){
+    if(busy||document.hidden||Date.now()<pauseTo) return;
+    busy=true; var meta=null, missing=false;
+    try{
+      var r=await fetch(U+'/meta',{headers:HD,cache:'no-store'});
+      if(r.status===404) missing=true; else if(r.ok) meta=await r.json(); else throw 0;
+      fails=0;
+    }catch(e){ busy=false; fail(); return; }
+    busy=false;
+    var local=localBoard();
+    if(missing){ if(local) push(true); return; }
+    if(!meta||!meta.hash) return;
+    var lh=lastHash();
+    if(meta.hash===lh){
+      if(!ready){ if(local) lastStr=local; ready=true; }
+      return;
+    }
+    if(!ready&&!lh&&local){   // 처음 켠 경우: 파일과 화면이 같은지 먼저 본다
+      try{
+        var g=await fetch(U,{headers:HD,cache:'no-store'}), t=await g.text();
+        if(g.ok&&same(t,local)){ lsSet(KH,meta.hash); lastStr=local; ready=true; return; }
+      }catch(e){ fail(); return; }
+    }
+    if(!local||(ready&&same(local,lastStr))){
+      if(dismissed===meta.hash) return;
+      banner('p:'+meta.hash,'파일에서 고친 콘티가 있어요',[['불러오기',pull],['나중에',function(){ dismissed=meta.hash; hideBanner(); }]]);
+    }else{
+      banner('b:'+meta.hash,'파일과 이 화면의 콘티가 서로 달라요.',[['파일에서 불러오기',pull],['이 화면 내용으로 덮어쓰기',function(){ push(true); }]]);
+    }
+  }
+  function tick(){
+    if(document.hidden||Date.now()<pauseTo) return;
+    var s=localBoard();
+    if(ready&&s&&!same(s,lastStr)&&!document.getElementById('ls-banner')) push(false);
+  }
+  setInterval(tick,4000); setInterval(check,5000);
+  window.addEventListener('focus',check);
+  function flush(){ var s=localBoard(); if(ready&&s&&!same(s,lastStr)&&!document.getElementById('ls-banner')) push(false); }
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) flush(); else check(); });
+  window.addEventListener('pagehide',flush);
+  status(''); setTimeout(check,800);
+})();
 // 작업별 모델(2026-11-30): 「모델」은 기본(간단한 작업), 「이야기 모델」(aiStoryModel)은 opts.job==='story'인 호출만. 비었거나 그 키가 없으면 기본 모델로
 function aiStoryModel(){ var id=''; try{ id=localStorage.getItem('aiStoryModel')||''; }catch(e){} if(!id) return ''; var p=extProv(id); return (p?extKey(p):AIKEY)?id:''; }
 function aiSave(){ try{ localStorage.setItem('aiProv',PROV); localStorage.setItem(PROV+'Key',AIKEY); localStorage.setItem(PROV+'Model',AIMODEL); }catch(e){} try{ tierPaint(); }catch(e){} }
