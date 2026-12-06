@@ -920,3 +920,4 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 드라이브: 접근 토큰을 sessionStorage `gdDriveSession`에 둬서 같은 탭 새로고침 뒤 이어 동기화(`gdSetToken`/`gdHasToken`/`gdRestoreSession`). 토큰이 없으면 페이지를 열 때 팝업을 띄우지 않고 「구글 다시 연결」 안내(`gdReconnectStatus`)
 - 127.0.0.1에서만: 일괄 그림 요청 줄마다 결과 이미지 붙여넣기·끌어놓기 칸(`.batch-result-paste`)
 - **적용하지 않은 것**: 아이디어 구성기 구성안에서 소재·초반·중반·후반을 「선택 사항」으로 바꾸는 수정(`picked`/`optional`, 「빼기」, `plotPrompt`/`writePrompt`의 `optionalDevices`). AI가 고른 추천이 구성안에 들어가지 않아 「랜덤 구성기로 보내기」·자동 만화 구성안에 엔딩·주인공만 남았다. 사용자 결정 기록이 없어 뺐다(이유는 `docs/review/local-codex-wip/REVIEW_RESULT.md`)
+- (2026-12-06) 아이디어 구성안 「작가가 고른 것만」: 소재·초반·중반·후반은 AI가 추천만 하고 「구성안에」를 눌러 고른 것만 구성안에 들어간다(빼기 단추). `plotPrompt`·`writePrompt`의 `optionalDevices`가 켜지면 「작가 아이디어 우선, 빈 칸에 클리셰 끼워 넣지 않기」. 아이디어 구성기(`ideaRec`)에서만 켜고 자동 만화·순서대로만화작업의 글쓰기는 예전대로. 사용자가 「해도 될듯」이라고 해 PR 99에서 뺐던 부분을 다시 적용(원본 패치는 `review/local-codex-wip`)
