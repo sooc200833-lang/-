@@ -23,7 +23,8 @@ node "D:\조롱이\local-preview.mjs" --open
 3. `/api/`는 `X-Mancls-Preview: 1` 머리글이 없으면 403.
 4. 브라우저가 `Origin`을 보내면 같은 주소(origin)여야 한다. `Sec-Fetch-Site`는 `same-origin` 또는 `none`만 허용.
 5. CORS 머리글을 주지 않는다. 그래서 다른 웹사이트의 스크립트가 이 API를 읽을 수 없다.
-6. 한계: **이 PC에서 도는 아무 프로그램이든 `X-Mancls-Preview: 1`만 붙이면 쓸 수 있다.** 비밀번호·토큰은 아직 없다(`docs/codex/LOCAL_API_NEXT.md` 참고).
+6. **선택 토큰.** `local/config.json`에 `"token": "16자 이상 문자열"`(또는 환경변수 `MANCLS_TOKEN`)을 넣으면 모든 `/api/*`가 `Authorization: Bearer 토큰` 머리글 또는 쿠키 `mancls_t=토큰`을 요구한다(없거나 틀리면 401, 상수 시간 비교). 서버가 `.html` 페이지를 내줄 때 `mancls_t` 쿠키(`HttpOnly; SameSite=Strict; Path=/`)를 심어서 화면은 그대로 동작한다. 토큰이 없으면 아래 한계가 그대로다.
+7. 한계: 토큰을 안 켜면 **이 PC에서 도는 아무 프로그램이든 `X-Mancls-Preview: 1`만 붙이면 쓸 수 있다.** 토큰을 켜도 같은 PC의 프로그램이 `local/config.json`을 읽으면 쓸 수 있다(밖에서 오는 요청만 막는 장치가 아니라 같은 PC의 다른 프로그램을 거르는 용도).
 
 **API로 할 수 있는 것**
 - 콘티 JSON 목록·읽기·쓰기(만들기/덮어쓰기). 파일 하나는 `local/data/boards/아이디.json` 한 폴더 안에만 생긴다.
@@ -34,14 +35,27 @@ node "D:\조롱이\local-preview.mjs" --open
 **API로 할 수 없는 것**
 - 지우기(DELETE는 405). 다른 폴더의 파일 읽기·쓰기. 임의 경로 읽기.
 - `local/` 폴더는 정적 파일로도 안 내준다(`/local/config.json` 등은 404). 점(.)으로 시작하는 경로도 404.
-- 이미지(IndexedDB 그림)는 아직 못 다룬다.
+- 화면의 IndexedDB 그림과 `/api/art` 파일의 자동 연결은 아직 없다(파일만 다룬다).
 
 ## 엔드포인트
 공통: 모든 요청에 `X-Mancls-Preview: 1`. 응답은 JSON, 캐시 안 함.
 
 | 요청 | 하는 일 |
 |---|---|
-| `GET /api/health` | `{ok, administrator(설정됐는지 true/false), time, data(데이터 폴더, 저장소 기준 상대경로)}` |
+| `GET /api/health` | `{ok, administrator(설정됐는지 true/false), time, data(데이터 폴더, 저장소 기준 상대경로), tokenRequired}` |
+| `GET /api/art` | 그림 목록 `{art:[{id, bytes, at, type}]}` |
+| `PUT /api/art/:id` | 그림 저장(본문은 원본 바이트). `Content-Type`은 image/png·jpeg·webp, application/zip, application/octet-stream만(아니면 415). 40MB 초과 413. 아이디 `[A-Za-z0-9_.-]{1,80}`, 점으로 시작·`..`·`.type`/`.tmp` 끝 불가(400). `If-None-Match: *`면 이미 있을 때 409. `<data>/art/<id>` + `<id>.type` |
+| `GET /api/art/:id` · `/meta` | 원본 바이트(저장한 타입으로) · `{id, bytes, at, type}`. 없으면 404. 지우기 없음 |
+| `GET /api/kv` | 다른 localStorage 키 목록 `{keys:[{key, bytes, at}]}` |
+| `GET /api/kv/:key` · `/meta` | 값(JSON, `X-Board-Hash` 머리글) · `{key, hash, bytes, at}` |
+| `PUT /api/kv/:key` | 아무 JSON 값(문자열·배열 포함) 저장, 10MB까지, `Content-Type: application/json`. `If-Match` 낡으면 409. 키 `[A-Za-z0-9_-]{1,60}`이고 이름에 key·token·secret·auth·password(대소문자 무관)가 들어가면 400(비밀이 디스크에 안 가게). `<data>/kv/<key>.json` |
+| `POST /api/jobs` | `{type(40자 이하), args(객체)}` → `{id, status:'queued'}`. 종류는 자유 문자열(서버는 해석 안 함). 본문 1MB까지 |
+| `GET /api/jobs` | 최근 50건 `{jobs:[{id, type, status, at}]}` |
+| `GET /api/jobs/:id` | `{id, type, args, status(queued\|running\|done\|error), result, error, at, startedAt, doneAt}` |
+| `GET /api/jobs/next?types=a,b` | (화면이 부른다) 그 종류의 가장 오래된 대기 작업을 running으로 바꿔 돌려줌. 없으면 204. running이 15분 넘게 끝나지 않으면 다시 queued |
+| `POST /api/jobs/:id/result` | `{ok, result?, error?}` → done 또는 error |
+
+작업 12자리 16진 아이디, 메모리 + `<data>/jobs/<id>.json`에 저장, 최근 200건만 남긴다. 화면이 `next`를 주기적으로 부르고 처리한 뒤 `result`를 올리는 방식이다.
 | `GET /api/boards` | 콘티 목록 `{boards:[{id, bytes, at, title, cuts}]}` 최근 수정 순 |
 | `GET /api/boards/:id` | 콘티 JSON 원문. 응답 머리글 `X-Board-Hash`가 내용 해시 |
 | `GET /api/boards/:id/meta` | `{id, hash, bytes, at}` 만 (가볍게 바뀌었는지 확인) |
@@ -98,6 +112,7 @@ Invoke-RestMethod "$b/ai?provider=claude" -Method Post -Headers $h -ContentType 
 $env:MANCLS_DATA_DIR="$env:TEMP\mancls-test"; $env:MANCLS_PREVIEW_PORT=8767; node D:\조롱이\local-preview.mjs
 node D:\조롱이\local\test-api.mjs http://127.0.0.1:8767
 ```
+토큰 시험: 서버를 `$env:MANCLS_TOKEN='16자이상문자열'`로 켜고 `node local\test-api.mjs 주소 --token 16자이상문자열`.
 
 ## 크기 초과
 - 25MB를 넘는 PUT은 **413**으로 거절한다(예전에는 502로 나왔다).
