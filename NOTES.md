@@ -913,3 +913,10 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 저장: `B.c3flow={장면 첫 컷 번호:'auto'|'off'}`, `B.c3flowTxt={…:'한 줄 요약'}`(실행 뒤 `c3FlowSave`). 끈 장면(`'off'`)은 다음 실행에서 계획 건너뜀.
 - 화면: 6단계 `#ct-c3auto` 줄에 체크박스 `#ct-c3flow` 「장면 흐름 먼저 정하기」(localStorage `c3Flow`, 기본 켬, `'0'`이면 끔), 그 아래 `#ct-c3fl-list`(`c3FlowRender`, `renderAll`에서 부른다)에 장면마다 「N장면: 넓게 → 둘 → 어깨너머 → 가까이 → 넓게」+「패턴 없이」/「흐름 다시 쓰기」 버튼(`data-c3fl`). 실행 전에는 「예정 ·」으로 계획을 미리 보여 준다. 실행 뒤 상태줄에 「장면 흐름 N장면(아래 목록)」.
 - 끄면(`c3Flow='0'`) AI 요청문·고른 구도가 예전과 바이트 단위로 같다(cafe/conflict/confess × AI·규칙·만화 연출 켬 9가지 확인). 섹션 id·기존 localStorage 키 변경 없음. 이 모듈은 메인 스크립트 안(다른 스크립트의 `esc`는 안 보여서 목록은 자체 이스케이프).
+
+## 로컬 Codex 연결·드라이브 재연결·AI 오류 안내 (2026-12-06, 검토 후 일부 적용)
+- 사용자 PC에만 있던 수정(`review/local-codex-wip` 브랜치의 패치)을 검토해 적용. `http://127.0.0.1`에서 열 때만(`localCodexHost`) AI 연결 페이지에 「로컬 Codex」 상자(`#ai-local-codex`)가 뜨고 `/__local-codex/models`·`/ask`(같은 출처)로 답을 받는다. 설정 localStorage `localCodexEnabled`·`localCodexModel`(새 키, 동기화 안 함). 공개 사이트에서는 아무것도 안 함. `aiReady()`=Codex 또는 API, `aiApiReady()`=API 키만(그림 분석 등). 로컬 서버 `local-preview.mjs`는 사용자 PC 전용이라 저장소에 넣지 않는다
+- AI 오류: 402(선불 잔액 소진)는 `geminiCreditError()` 안내, 429는 `Retry-After`·`retryDelay`·「retry in Ns」를 읽어(`aiRetryAfter(tx, header)`) 같은 모델로 한 번만 다시(65초 넘으면 바로 안내, 다른 모델로 넘기지 않음), `opts.onRateWait(ms)`로 기다림 표시. 자동 만화(`makeAutoComicPlan`·`ct-auto-form`)·아이디어 구성기가 `autoComicAiError`로 안내
+- 드라이브: 접근 토큰을 sessionStorage `gdDriveSession`에 둬서 같은 탭 새로고침 뒤 이어 동기화(`gdSetToken`/`gdHasToken`/`gdRestoreSession`). 토큰이 없으면 페이지를 열 때 팝업을 띄우지 않고 「구글 다시 연결」 안내(`gdReconnectStatus`)
+- 127.0.0.1에서만: 일괄 그림 요청 줄마다 결과 이미지 붙여넣기·끌어놓기 칸(`.batch-result-paste`)
+- **적용하지 않은 것**: 아이디어 구성기 구성안에서 소재·초반·중반·후반을 「선택 사항」으로 바꾸는 수정(`picked`/`optional`, 「빼기」, `plotPrompt`/`writePrompt`의 `optionalDevices`). AI가 고른 추천이 구성안에 들어가지 않아 「랜덤 구성기로 보내기」·자동 만화 구성안에 엔딩·주인공만 남았다. 사용자 결정 기록이 없어 뺐다(이유는 `docs/review/local-codex-wip/REVIEW_RESULT.md`)
