@@ -1341,6 +1341,24 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-sclay select{font:inherit; font-size:.8rem; padding:.15rem .3rem; border:1px solid var(--rule-hard); background:var(--paper); color:var(--ink); min-width:0; max-width:100%}
 .ct-sclay .ct-slfx{grid-column:1/-1; margin:0; color:var(--ink-2); font-size:.78rem}
 .ct-sclay .filterbar,.ct-sclay .ct-scn{grid-column:1/-1}
+/* [[CSS:panelsug]] 칸 크기·겹침 추천 (장면 카드 「컷 배치」 화면 안) */
+.ct-sclay.pg-only>:not(.ct-pgsug){display:none}
+.ct-pgsug{grid-column:1/-1; display:grid; gap:.4rem; min-width:0}
+.ct-pgsug .filterbar{margin:0}
+.ct-pgh{margin:0; font-size:.8rem; color:var(--ink-2)}
+.ct-pgmini{display:flex; gap:.7rem; flex-wrap:wrap; align-items:flex-start}
+.ct-pgmini figure{margin:0; font-size:.7rem; color:var(--ink-3)}
+.ct-pgmini svg{width:116px; display:block; border:1px solid var(--rule-hard); background:var(--paper)}
+.ct-pgmini rect,.ct-pgmini polygon{fill:var(--paper); stroke:var(--ink-2); stroke-width:1}
+.ct-pgmini .on{fill:var(--note); fill-opacity:.22; stroke:var(--note); stroke-width:1.6}
+.ct-pgmini .pp{fill:var(--paper); stroke:var(--note); stroke-width:1.4}
+.ct-pgmini text{font-size:7px; fill:var(--ink-2); text-anchor:middle; dominant-baseline:middle; pointer-events:none}
+.ct-pglist{list-style:none; margin:0; padding:0; display:grid; gap:.25rem; font-size:.8rem}
+.ct-pglist li{display:flex; flex-wrap:wrap; gap:.05rem .45rem; align-items:baseline}
+.ct-pglist li.rec b{color:var(--note)}
+.ct-pglist li.keep{color:var(--ink-3)}
+.ct-pglist small{color:var(--ink-3); font-size:.74rem}
+.ct-pgn{margin:0; font-size:.76rem; color:var(--ink-3)}
 .ct-hintr{color:var(--note)}
 .ct-main{align-items:center}
 .ct-main .ct-go{font-weight:700; border-color:var(--ink); background:var(--ink); color:var(--paper)}
@@ -15048,7 +15066,7 @@ function rowBreaks(){ var br={}; if(!B) return br; try{ sceneList().forEach(func
 function loneMap(){
   LONE={}; if(!B || !B.cuts || boardMode()!=='manga') return LONE;
   var br=rowBreaks(), run=[], flush=function(){ if(run.length%2) LONE[run[run.length-1].n]=1; run=[]; };
-  B.cuts.forEach(function(c){ if(br[c.n]) flush(); if(cutSize0(c)==='wide'){ flush(); return; } run.push(c); }); flush();
+  B.cuts.forEach(function(c){ if(br[c.n]) flush(); if(cutSize0(c)==='wide'){ flush(); return; } if(c.n>1 && shOver(c)){ flush(); return; } run.push(c); }); flush();   // 겹친 작은 칸은 한 줄을 따로 쓴다(ct-over: grid-column 1/-1) — 짝에서 빼고, 혼자라고 가로 칸으로 늘리지 않는다 [[MOD:panelsug]]
   return LONE;
 }
 var BAND_ORDER=['도입','전개','전환','절정','마지막 훅'], BAND_CUM=[.1,.44,.58,.9,1];
@@ -24664,6 +24682,7 @@ function sceneHTML(x,i){
   return '<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+first+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
     (kind&&kind!=='시작'?'<em'+(technique?' title="'+cesc(technique.name)+'"':'')+'>'+cesc(kind)+'</em>':'')+(x.lay&&CT_LAY.by[x.lay.id]?'<button type="button" class="ct-slay" data-sc="lay" title="컷 배치 연출 — 눌러서 바꾸거나 없앤다">배치 · '+cesc(CT_LAY.by[x.lay.id].name)+(layRange(x)?' <small>'+x.lay.a+'–'+x.lay.b+'번</small>':'')+'</button>':'')+(src?'<span class="src">'+src+'</span>':'')+
     '<span class="ct-scb"><button type="button" data-sc="ed" title="어디·누가·무슨 일·하는 일을 적는다">설명</button>'+
+    '<button type="button" data-sc="pgsug" title="컷 역할을 보고 칸 크기·겹침·사선을 추천한다. 미리 보고 누르기 전에는 아무것도 바뀌지 않는다">칸 추천</button>'+
     '<details class="ct-scm"><summary aria-label="장면 메뉴">⋯</summary><span class="ct-scmb">'+
     '<button type="button" data-sc="org" title="컷을 다른 장면으로 보내거나 장면을 더하고·나누고·합치고·순서를 바꾼다">장면 정리</button>'+
     '<button type="button" data-sc="lay" title="같은 구도로 다가가기·넓어지며 공개하기처럼 컷 여러 개를 잇는 틀을 이 장면에 깐다">컷 배치</button>'+
@@ -24687,18 +24706,20 @@ function sceneStore(x){
   return o||null;
 }
 // 장면 메뉴 「컷 배치」: 틀을 고르면 이 장면 컷의 구도·크기·간격을 그 틀대로 다시 깐다(글은 그대로)
-function sceneLayForm(d, x){
-  var old=d.querySelector('.ct-sclay'); if(old){ old.remove(); return; }
+function sceneLayForm(d, x, mode){
+  var old=d.querySelector('.ct-sclay'); if(old){ var wasPg=old.classList.contains('pg-only'); old.remove(); if(wasPg===(mode==='pg')) return; }   // 같은 단추를 다시 누르면 닫고, 「컷 배치」↔「칸 추천」은 서로 바꿔 연다
   var wt=boardMode()==='webtoon', L=x.b-x.a+1, cur=x.lay&&x.lay.id||'';
   var opts=layList(wt).map(function(p){ var ok=L>=p.n[0]; return '<option value="'+p.id+'"'+(p.id===cur?' selected':'')+(ok?'':' disabled')+'>'+cesc(p.name)+' · '+p.n[0]+(p.n[1]>p.n[0]?'~'+p.n[1]:'')+'컷'+(ok?'':' (장면이 짧다)')+'</option>'; }).join('');
   var fm=document.createElement('div'); fm.className='ct-sclay';
   fm.innerHTML='<label for="sl-'+x.a+'">컷 배치</label><select id="sl-'+x.a+'"><option value="">(없음 — 장면 종류대로)</option>'+opts+'</select>'+
     '<canvas class="cd-cv" role="img" aria-label="컷 배치 그림" hidden></canvas><p class="ct-slfx"></p><div class="filterbar"><button class="chip" type="button" data-sc="layset">이 장면에 깔기</button><button class="chip" type="button" data-sc="layclose">닫기</button></div>'+
-    '<p class="small ct-scn">'+(wt?'':'만화 판에서는 세로 컷·작은 컷 대신 보통 컷으로 깐다. ')+'모양이 네모 격자로 안 되는 배치(사선 칸·겹친 칸 등)는 목록에 없다.</p>';
+    '<p class="small ct-scn">'+(wt?'':'만화 판에서는 세로 컷·작은 컷 대신 보통 컷으로 깐다. ')+'모양이 네모 격자로 안 되는 배치(사선 칸·겹친 칸 등)는 목록에 없다.</p>'+
+    '<div class="ct-pgsug"><div class="filterbar"><button class="chip" type="button" data-sc="pgrun" title="컷 역할을 보고 칸 크기·겹침·사선을 추천한다(AI 호출 없음)">칸 크기·겹침 추천</button></div><div class="ct-pgout" aria-live="polite"></div></div>';   // [[MOD:panelsug]]
   d.appendChild(fm);
   var sel=fm.querySelector('select'), fx=fm.querySelector('.ct-slfx');
   var paint=function(){ var p=CT_LAY.by[sel.value]; fx.textContent=p?p.fx+'.':'고르지 않으면 장면 종류의 구도 순서를 그대로 쓴다.'; var cv=fm.querySelector('canvas'); cv.hidden=!p || !window.__cutDict; if(!cv.hidden) window.__cutDict.draw(cv,'lay',sel.value); };
-  sel.addEventListener('change', paint); paint(); sel.focus();
+  sel.addEventListener('change', paint); paint();
+  if(mode==='pg'){ fm.classList.add('pg-only'); pgShow(fm, x); } else sel.focus();   // [[MOD:panelsug]] 「칸 추천」으로 열면 배치 틀 고르는 줄은 숨기고 추천 목록부터 보인다
 }
 function sceneLaySet(x, id){
   var o=sceneStore(x); if(!o) return;
@@ -24710,6 +24731,157 @@ function sceneLaySet(x, id){
   stat(n?'장면 '+x.a+'–'+x.b+'번 중 '+o.lay.a+'–'+o.lay.b+'번에 「'+CT_LAY.by[id].name+'」을 깔았다.'+(wrote?' 글이 있는 컷은 구도·크기만 바꿨다 — 장면 메뉴의 「AI로 다시 쓰기」로 글을 틀에 맞춘다.':' 「AI로 콘티 쓰기」가 이 틀대로 쓴다.'):'이 장면은 그 배치를 깔기에 짧다.');
   sceneUndo(S, '컷 배치 되돌리기', '컷 배치를 바꾸기 전으로 되돌렸다.');
 }
+/* [[MOD:panelsug]] 칸 크기·겹침 추천 (2026-12-06)
+   장면 카드의 「칸 추천」(또는 「⋯ → 컷 배치」 화면 안 「칸 크기·겹침 추천」)을 누르면 그 장면의 컷 역할(c3Role: 공간·화자·반응·손·소품·여운·이동)·샷·글·장면 종류를 보고
+   칸 크기(c.size/c.use)·겹친 작은 칸(c.over)·사선(c.shape)·칸 밖 인물(c.pop)을 규칙으로만 추천한다(AI 호출 없음). 「적용」을 누르기 전에는 아무것도 바뀌지 않는다.
+   규칙 근거: 샷 자료(C3_SHOTSTAT)에서 공간 컷은 99%가 넓은 샷·손·소품은 모두 가까운 샷·반응은 70%가 가까운 샷이었다 — 넓은 칸은 장소 소개·대치·여운에, 작은 겹친 칸은 손·소품·짧은 반응에, 큰 칸은 결정적인 컷 하나에 쓴다.
+   칸 면적 통계는 없다(판독 자료가 칸 경계를 못 쟀다) — 크기·겹침 비율은 일반 만화 연출 원칙이고 숫자는 여기 한 곳에서 고친다. 한 장면에 큰 칸·겹침·사선은 4컷 미만 1개 · 4~8컷 2개 · 9컷 이상 3개까지, 판 전체로는 컷의 40%까지.
+   건드리지 않는 컷: 📌 고정(c.s3lock) · 그림이 있는 컷(c.art·c.comicArt) · 컷 배치 틀이 깐 컷(c.lay) · 작가가 칸 크기·모양을 이미 정한 컷(c.size·shape·over·pop).
+   7단계에 넘기는 메모: 적용한 컷의 c.layNote(40자 안)와 확인용 c.lnSig(그때의 칸 값). 칸 값이 바뀌면 save()가 둘 다 지운다(pgSweep) — 직접 고치든, AI가 다시 쓰든, 되돌리기(sceneUndo가 컷을 통째로 복원)든 같다.
+   되돌리기: sceneSnap/sceneUndo(컷 통째로 복원). 요청문(batchPrompt·stage3dPrompt)은 이 모듈이 고치지 않는다. 시험 창구: window.__ctPanelSug */
+var PG_BIG=/고백|사랑해|좋아해|이별|충격|경악|비명|절규|정체|배신|진실|폭발|결심|선언|무너|쓰러|눈물|죽었|죽는다/;
+var PG_SUDDEN=/갑자기|뛰어들|튀어나|나타난|나타나|등장|외친|소리친|외침|덤벼|돌진|내지르|부딪|휘두|발차|내려친|날아|터진|벌컥/;
+var PG_QUIET=/말이 없|말없이|침묵|여운|고요|아무 말|텅 빈/;
+function pgTxt(c){ return String(c.scr||'')+' '+String(c.line||'')+' '+String(c.nar||''); }
+function pgShort(c){ var l=String(c.line||'').replace(/^\s*[^:：\n]{1,12}[:：]\s*/gm,'').replace(/\s+/g,' ').trim(); return l.length<=14; }
+function pgSig(c){ return [c.size||'', c.use||'', c.shape?JSON.stringify(c.shape):'', c.over?JSON.stringify(c.over):'', c.pop||0].join('|'); }
+function pgBig(c){ var z=cutSize0(c); return z==='wide'||z==='tall'||!!shShape(c)||!!shPop(c); }   // 이웃하면 밋밋해지는 큰 칸·사선·칸 밖
+function pgEmph(c){ return pgBig(c)||!!(c.n>1&&shOver(c)); }                                        // 장면 강조 개수(겹침 포함)
+// 건드리면 안 되는 컷이면 [이유 코드, 한 줄], 아니면 null
+function pgBlock(c){
+  if(c.s3lock) return ['lock','📌 고정한 컷 — 그대로'];
+  if(c.art||c.comicArt) return ['art','그림이 있는 컷 — 그대로'];
+  if(c.lay) return ['lay','컷 배치 틀이 정한 컷 — 그대로'];
+  if(c.layNote && c.lnSig===pgSig(c)) return ['ours','이미 추천을 적용한 컷 — '+c.layNote];
+  if(c.size==='n') return ['set','보통 칸으로 정해 둔 컷 — 그대로'];
+  if(c.size || shShape(c) || shPop(c) || (c.n>1&&shOver(c))) return ['set','칸 크기·모양을 이미 정해 둔 컷 — 그대로'];
+  return null;
+}
+function pgPlan(x){
+  var wt=boardMode()==='webtoon', N=B.cuts.length, a=Math.max(1,x.a), b=Math.min(N,x.b), L=b-a+1, type=(x.type&&SK_TYPES[x.type])?x.type:'', items=[];
+  for(var n=a;n<=b;n++){ var c=B.cuts[n-1]; if(!c) continue; var role=''; try{ role=c3Role(c)||''; }catch(e){}
+    var it={c:c, n:n, i:items.length, role:role, k:c.k||'ms', st:'free', rec:null, why:''}, bl=pgBlock(c);
+    if(bl){ it.st=bl[0]; it.why=bl[1]; } else if(pgEmph(c)){ it.st='auto'; it.why='이미 큰 칸·특별한 칸으로 그려지는 컷 — 그대로'; }
+    items.push(it); }
+  var cap=L>=9?3:L>=4?2:1, here=items.filter(function(q){ return pgEmph(q.c); }).length, all=B.cuts.filter(pgEmph).length, gcap=Math.ceil(N*.4), room=Math.min(cap-here, gcap-all);
+  var plan={items:items, L:L, cap:cap, here:here, room:room, recs:[], note:'', dropped:0};
+  if(L<2){ plan.note='컷이 한 개뿐인 장면이라 추천할 것이 없다.'; return plan; }
+  if(room<=0){ plan.note=here>=cap?'이 장면에는 이미 큰 칸·겹침·사선이 '+here+'개 있어 더 추천하지 않는다(이 길이의 장면은 '+cap+'개까지).':'판 전체에 큰 칸·겹침·사선이 이미 '+all+'개로 많아 더 추천하지 않는다(전체 컷의 40%까지).'; return plan; }
+  var cand=[], is3d=function(c){ var m='3d'; try{ m=drawMode(); }catch(e){} return m==='3d' || !!(c.s3||c.s3i||c.use3d||(c.stage3d&&c.stage3d.length)); }, spk=function(c){ try{ return c3Speaker(c); }catch(e){ return ''; } };
+  items.forEach(function(it){ if(it.st!=='free') return;
+    var c=it.c, k=it.k, r=it.role, i=it.i, txt=pgTxt(c), prv=items[i-1]||null, who=0; try{ who=ctWho(c).filter(function(w){ return w&&w!=='?'; }).length; }catch(e){}
+    var big=PG_BIG.test(txt), sud=PG_SUDDEN.test(txt)||+c.dyn>=2, hot=/^(action|clash)$/.test(type), hard=/^(confess|reveal|clash|hook)$/.test(type);
+    // ① 장면 첫 컷이 장소·공간 소개 → 넓은 칸
+    if(i===0 && L>=3){ var strong=/^(els|ls|bird|crowd|empty|frame)$/.test(k);
+      if(strong || (r==='공간' && /^(fs|two|stand|ms|pov|back)$/.test(k))) cand.push({i:i, grp:'intro', score:strong?80:68, label:'넓은 칸', why:'장소 소개', note:'넓은 칸 — 장소를 보여 주는 도입', more:'장면을 여는 컷이라 가로로 길게 잡아 장소를 먼저 읽히게 한다',
+        rec:{size:'wide', use:k==='empty'?'mood':k==='crowd'?'crowd':'est'}}); }
+    // ② 대치 → 두 사람 사이 거리를 가로로 길게
+    if(k==='stand') cand.push({i:i, grp:'stand', score:66, label:'넓은 칸', why:'대치 — 사이 거리', note:'넓은 칸 — 두 사람 사이의 거리', more:'맞선 두 사람을 양 끝에 두고 그 사이 거리로 긴장을 보여 준다', rec:{size:'wide', use:'standoff'}});
+    // ③ 결정적 반응·고백·충격·클라이맥스 → 크게(만화는 한 줄을 혼자 쓰는 가로 칸, 웹툰은 전신이면 세로로 긴 칸)
+    var cl=0; if(wt&&(c.focus||c.hook)) cl=95; else if(big && /^(cu|ecu|bs|ms|fs|two|stand|ots)$/.test(k)) cl=72+(i===L-1?10:0)+(hard?8:0); else if(hard && i===L-1 && L>=3 && !/^(insert|empty|pov)$/.test(k) && r!=='손·소품') cl=58;
+    if(cl){ var tall=wt&&(k==='fs'||c.ang==='low');
+      cand.push({i:i, grp:'climax', score:cl, label:tall?'세로로 긴 칸':wt?'가로로 긴 큰 칸':'큰 칸(한 줄 혼자)', why:'결정적인 순간', note:tall?'세로로 긴 칸 — 결정적인 등장':wt?'가로로 긴 칸 — 결정적인 순간':'큰 칸 — 결정적인 순간', more:tall?'몸 전체를 세로로 길게 보여 줘 이 컷이 이 장면의 정점임을 알린다':wt?'화면 폭을 다 써서 이 컷이 이 장면의 정점임을 알린다':'한 줄을 혼자 써서 이 컷이 이 장면의 정점임을 알린다', rec:tall?{size:'tall', use:'entrance'}:{size:'wide', use:'impact'}}); }
+    // ④ 손·소품 인서트·짧은 반응 → 앞 컷 위에 겹친 작은 칸
+    if(i>0 && prv && pgShort(c)){
+      if(k==='insert' || r==='손·소품') cand.push({i:i, grp:'over', score:70, label:'겹친 작은 칸', why:'손·소품 인서트', note:'겹친 작은 칸 — 손·소품 인서트', more:'앞 컷 위에 작게 얹어 같은 순간의 디테일로 읽히게 한다', rec:{over:{side:'r', w:38, ov:70}}});
+      else if(r==='반응' && /^(cu|ecu|bs)$/.test(k) && spk(prv.c)) cand.push({i:i, grp:'over', score:52, label:'겹친 작은 칸', why:'짧은 반응', note:'겹친 작은 칸 — 짧은 반응', more:'앞 컷의 말 위에 반응을 작게 얹어 대화의 박자를 끊지 않는다', rec:{over:{side:'l', w:34, ov:60}}}); }
+    // ⑤ 갑작스러운 등장·외침·액션 → 칸 밖 인물(3D 구도가 있을 때) 아니면 사선
+    if((sud || +c.dyn>=1) && /^(fs|ms|bs|cu|two|ls|stand|pov|ots)$/.test(k) && r!=='손·소품'){ var sc=62+(hot?6:0)+(+c.dyn>=2?4:0);
+      if(is3d(c) && who>=1 && /^(fs|ms|bs|two)$/.test(k)) cand.push({i:i, grp:'move', score:sc+10, label:'칸 밖 인물', why:'갑작스러운 등장·외침', note:'칸 밖 인물 — 갑작스러운 등장·외침', more:'인물이 칸 위 테두리를 뚫고 나와 기세를 키운다(3D 구도에서 인물만 따로 그린다)', rec:{pop:20}});
+      else cand.push({i:i, grp:'move', score:sc, label:'사선 칸', why:'움직임·충격', note:'사선 칸 — 움직임·충격의 속도감', more:'칸을 기울여 속도감을 준다', rec:{shape:{skT:8, skB:8}}}); }
+    // ⑥ 장면 끝의 넓은 여운 컷 → 넓은 칸
+    if(i===L-1 && L>=4 && !c.line && (r==='여운'||/^(empty|els)$/.test(k)||PG_QUIET.test(String(c.scr||''))) && /^(els|ls|empty|back|bird|fs)$/.test(k)) cand.push({i:i, grp:'tail', score:45, label:'넓은 칸', why:'장면 끝 여운', note:'넓은 칸 — 장면 끝의 여운', more:'말 없이 숨을 고르는 마지막 컷을 가로로 길게 둔다', rec:{size:'wide', use:(k==='empty'||k==='back')?'mood':'est'}});
+  });
+  cand.sort(function(p,q){ return q.score-p.score; });
+  var cnt={}, capG={intro:1, stand:1, tail:1, climax:L>=9?2:1, over:L>=8?2:1, move:L>=8?2:1}, left=room, sel=[], seen={}, drop={};
+  var bigAt=function(j){ var t=items[j]; if(!t) return false; return pgBig(t.c) || sel.some(function(s){ return s.i===j && s.grp!=='over'; }); };
+  // 만화 판은 가로 칸·겹친 칸이 줄을 끊고, 끊긴 앞뒤에 홀수 컷이 남으면 그 마지막 컷이 혼자 가로 칸으로 늘어난다(loneMap). 그렇게 늘어나는 컷도 강조 한도에 센다
+  var base=wt?[]:pgLones(items,false), curLone=base;
+  cand.forEach(function(q){
+    if(left<=0 || seen[q.i]){ if(!seen[q.i]) drop[q.i]=1; return; } var g=q.grp, it=items[q.i];
+    if((cnt[g]||0)>=capG[g]){ drop[q.i]=1; return; }
+    if(g!=='over'){ if(bigAt(q.i-1)||bigAt(q.i+1)){ drop[q.i]=1; return; } }                       // 큰 칸·사선은 이웃해서 연달아 쓰지 않는다
+    else { var pv=items[q.i-1]; if(!pv || shOver(pv.c) || shPop(pv.c) || sel.some(function(s){ return (s.i===q.i-1 && (s.grp==='over'||(s.rec&&s.rec.pop))) || (s.i===q.i+1 && s.grp==='over'); })){ drop[q.i]=1; return; }
+      q.rec={over:{side:(cnt.over||0)%2?'l':q.rec.over.side, w:q.rec.over.w, ov:q.rec.over.ov}}; }   // 겹침이 둘이면 좌우를 번갈아
+    it.rec=q; var nl=wt?[]:pgLones(items,true), cost=1+Math.max(0, nl.length-curLone.length);
+    if(cost>left){ it.rec=null; drop[q.i]=1; return; }
+    curLone=nl; seen[q.i]=1; q.c=it.c; q.n=it.n; sel.push(q); cnt[g]=(cnt[g]||0)+1; left-=cost;
+    if(q.rec.shape){ var nx=items[q.i+1];   // 사선은 다음 컷이 같은 움직임이면 같은 사선을 이어 받아 틈이 일정하다(한 번만 센다)
+      if(nx && nx.st==='free' && !nx.rec && !pgBig(nx.c) && (+nx.c.dyn>=1||PG_SUDDEN.test(pgTxt(nx.c))) && !/^(insert|empty)$/.test(nx.k)){
+        var q2={i:nx.i, grp:'move', score:q.score-1, c:nx.c, n:nx.n, label:'사선 칸', why:'앞 칸과 같은 사선', note:'사선 칸 — 앞 칸과 같은 사선', more:'이어지는 움직임이라 같은 사선을 쓰면 칸 사이 틈이 일정하다', rec:{shape:{skT:q.rec.shape.skT, skB:q.rec.shape.skB}}};
+        nx.rec=q2; seen[nx.i]=1; sel.push(q2); } } });
+  sel.sort(function(p,q){ return p.i-q.i; }); plan.recs=sel; plan.dropped=Object.keys(drop).filter(function(i){ return !seen[i]; }).length;
+  if(!wt) pgLones(items,true).forEach(function(i){ if(base.indexOf(i)<0 && !items[i].rec) items[i].lone=1; });   // 추천 때문에 새로 혼자 남는 컷(목록에서 알린다)
+  return plan;
+}
+// 만화 판에서 혼자 남아 가로 칸으로 늘어나는 컷(장면 안 번호 i 목록). 짝을 짓는 규칙은 loneMap과 같고 장면 첫 컷이 새 줄이라 장면 안만 본다
+function pgLones(items, after){
+  var lone=[], run=[]; function flush(){ if(run.length%2){ var it=items[run[run.length-1]]; if(it.c.size!=='n') lone.push(it.i); } run=[]; }
+  items.forEach(function(it){ var e=pgEff(it, after); if(e.z==='wide' || e.over){ flush(); return; } run.push(it.i); });
+  flush(); return lone;
+}
+// 작은 미리보기: 지금 / 추천대로 — 만화는 2단 격자(가로 칸은 한 줄, 혼자 남는 컷은 가로로 보인다), 웹툰은 한 단
+function pgEff(it, after){
+  var c=it.c, q=after&&it.rec||null, r=q&&q.rec, z=r&&r.size?r.size:cutSize0(c), o=r&&r.over?r.over:(c.n>1?shOver(c):null), s=r&&r.shape?{t:r.shape.skT, b:r.shape.skB}:shShape(c), p=r&&r.pop?r.pop:shPop(c);
+  return {n:it.n, z:z||'', over:o, shape:s, pop:p, on:!!q}; }
+function pgMini(items, after, wt){
+  var W=100, G=4, bw=(W-G)/2, S=items.map(function(it){ return pgEff(it, after); }), svg=[], y=7, run=[], prev=null, maxY=0;
+  function draw(e,x,yy,w,h){ var P=e.shape?shPoly(e.shape,x,yy,w,h):null, cls=e.on?' class="on"':'';
+    svg.push(P?'<polygon'+cls+' points="'+P.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'"/>':'<rect'+cls+' x="'+x+'" y="'+yy+'" width="'+w+'" height="'+h+'"/>');
+    if(e.pop) svg.push('<circle class="pp" cx="'+(x+w/2)+'" cy="'+(yy-1)+'" r="4"/>');
+    svg.push('<text x="'+(x+w/2)+'" y="'+(yy+h/2)+'">'+e.n+'</text>'); maxY=Math.max(maxY, yy+h); }
+  function flush(lone){ for(var i=0;i<run.length;i+=2){ var a=run[i], b2=run[i+1], h=bw*.75;
+      if(b2){ draw(a,0,y,bw,h); draw(b2,bw+G,y,bw,h); } else if(lone){ h=W/2.2; draw(a,0,y,W,h); } else draw(a,0,y,bw,h);
+      prev={y:y, h:h}; y+=h+G; } run=[]; }
+  function over(e){ var ow=W*e.over.w/100, oh=ow*.75, ox=e.over.side==='r'?W-ow-2:2, oy=prev?prev.y+prev.h-oh*e.over.ov/100:y;
+    draw(e,ox,oy,ow,oh); y=Math.max(y, oy+oh+G); prev={y:oy, h:oh}; }
+  if(wt){ var cw=64, x0=(W-cw)/2;
+    S.forEach(function(e){ var h=e.z==='wide'?cw/2:e.z==='tall'?Math.min(86,cw*16/9):e.z==='half'?cw/2*4/3:cw*.75, w=e.z==='half'?cw/2-1:cw;
+      if(e.over && prev){ var ow=cw*e.over.w/100, oh=ow*.75, ox=e.over.side==='r'?x0+cw-ow:x0, oy=prev.y+prev.h-oh*e.over.ov/100; draw(e,ox,oy,ow,oh); y=Math.max(y,oy+oh+G); prev={y:oy,h:oh}; return; }
+      if(e.pop) y+=6; draw(e,x0,y,w,h); prev={y:y,h:h}; y+=h+G; }); }
+  else { S.forEach(function(e){
+    if(e.over && prev){ flush(true); over(e); return; }   // loneMap과 같게: 겹친 칸 앞에서 혼자 남은 컷은 가로로 늘어난다
+    if(e.z==='wide'){ flush(true); if(e.pop) y+=6; var h=W/2.2; draw(e,0,y,W,h); prev={y:y,h:h}; y+=h+G; return; }
+    if(e.pop && run.length%2===0) y+=6; run.push(e); });
+    if(run.length) flush(true); }
+  return '<svg viewBox="0 0 '+W+' '+Math.ceil(maxY+4)+'" role="img" aria-label="'+(after?'추천대로':'지금')+' 칸 배치 미리보기">'+svg.join('')+'</svg>'; }
+function pgShow(fm, x){
+  var out=fm.querySelector('.ct-pgout'); if(!out) return;
+  if(!B || !B.cuts || !B.cuts.length){ out.textContent='콘티가 비어 있다.'; return; }
+  var P; try{ P=pgPlan(x); }catch(e){ window.__ctErr=(window.__ctErr||[]).concat('panelsug '+String(e&&e.stack||e).slice(0,300)); out.textContent='추천을 만들지 못했다. 다시 눌러 본다.'; return; }
+  fm.__pg=P; var wt=boardMode()==='webtoon', R=P.recs, h='<p class="ct-pgh"><b>장면 '+x.a+'–'+x.b+'번</b> · '+P.L+'컷 — '+(R.length?'추천 '+R.length+'곳':'바꿀 곳이 없다')+'</p>';
+  if(R.length) h+='<div class="ct-pgmini"><figure>'+pgMini(P.items,false,wt)+'<figcaption>지금</figcaption></figure><figure>'+pgMini(P.items,true,wt)+'<figcaption>추천대로</figcaption></figure></div>';
+  h+='<ul class="ct-pglist">'+P.items.map(function(it){
+    if(it.rec) return '<li class="rec"><span><b>'+it.n+'번</b>: '+cesc(it.rec.label)+' — '+cesc(it.rec.why)+'</span> <small>'+cesc(it.rec.more)+'</small></li>';
+    if(it.lone) return '<li class="keep"><span><b>'+it.n+'번</b>: 기본 칸이지만 혼자 남아 가로 칸으로 늘어난다 <small>(만화 판은 큰 칸·겹친 칸 때문에 줄에 혼자 남는 컷을 가로로 늘린다)</small></span></li>';
+    var why=it.st==='free'?(it.role==='화자'||it.role==='반응'?'기본 칸 — 대화가 이어지는 컷은 같은 크기로 리듬을 만든다':it.role==='이동'?'기본 칸 — 이동은 보통 칸으로 잇는다':'기본 칸 그대로'):it.why;
+    return '<li class="keep"><span><b>'+it.n+'번</b>: '+cesc(why)+'</span></li>'; }).join('')+'</ul>';
+  if(P.note) h+='<p class="ct-pgn">'+cesc(P.note)+'</p>';
+  else if(!R.length) h+='<p class="ct-pgn">이 장면은 기본 칸이 어울린다.</p>';
+  if(R.length) h+='<div class="filterbar"><button class="chip" type="button" data-sc="pgapply">적용</button><button class="chip" type="button" data-sc="pgcancel">취소</button></div>'+
+    '<p class="ct-pgn">누르기 전에는 아무것도 바뀌지 않는다. 적용한 컷에는 7단계에 넘길 메모(칸 이름·이유)가 붙고, 칸 모양을 다시 바꾸면 메모도 지워진다. 「되돌리기」로 적용 전으로 돌린다.'+(wt?'':' 만화 판에서는 큰 칸이 한 줄을 혼자 쓰는 가로 칸이다.')+(P.dropped?' 어울리는 곳이 더 있었지만 강조는 장면당 '+P.cap+'개까지라 덜 쓴 것을 뺐다.':'')+'</p>';
+  else h+='<div class="filterbar"><button class="chip" type="button" data-sc="pgcancel">닫기</button></div>';
+  out.innerHTML=h;
+}
+function pgApply(x, fm){
+  var P=fm.__pg; if(!P || !P.recs.length){ stat('적용할 추천이 없다.'); return; }
+  var S=sceneSnap(x), n=0, skip=0;
+  P.recs.forEach(function(q){ var c=q.c, r=q.rec; if(B.cuts.indexOf(c)<0 || pgBlock(c)){ skip++; return; }   // 보여 준 뒤에 잠그거나 칸 모양을 정한 컷은 건드리지 않는다
+    if(r.size){ c.size=r.size; if(r.use) c.use=r.use; else delete c.use; }
+    if(r.shape) c.shape={skT:r.shape.skT, skB:r.shape.skB};
+    if(r.over && c.n>1) c.over={side:r.over.side, w:r.over.w, ov:r.over.ov};
+    if(r.pop) c.pop=r.pop;
+    c.layNote=String(q.note).slice(0,40); c.lnSig=pgSig(c); n++; });
+  if(!n){ fm.remove(); stat('그 사이 컷이 바뀌어 적용할 곳이 없었다. 다시 눌러 추천을 새로 본다.'); return; }
+  save(); renderBoard();
+  stat('장면 '+x.a+'–'+x.b+'번에 칸 크기·겹침 추천 '+n+'곳을 적용했다.'+(skip?' '+skip+'곳은 그 사이 바뀌어 건너뛰었다.':'')+' 되돌리기로 적용 전으로 돌릴 수 있다.');
+  sceneUndo(S, '칸 크기·겹침 추천 되돌리기', '칸 크기·겹침 추천을 적용하기 전으로 되돌렸다.');
+}
+// 칸 값이 바뀌면(직접 고침·AI 다시 쓰기·배치 틀) 추천 메모를 지운다. 저장 때마다 한 번 훑는다
+function pgSweep(){ if(!B||!B.cuts) return; B.cuts.forEach(function(c){ if(c && (c.layNote||c.lnSig) && (!c.layNote || c.lnSig!==pgSig(c))){ delete c.layNote; delete c.lnSig; } }); }
+var pgSave0=save; save=function(){ try{ pgSweep(); }catch(e){} return pgSave0.apply(this, arguments); };
+window.__ctPanelSug={plan:function(a,b,type){ var x={a:a, b:b, type:type||''}; return pgPlan(x); }, sig:pgSig, block:pgBlock, sweep:pgSweep, mini:pgMini};
+// [[/MOD:panelsug]]
 // 배치를 없앤 장면: 글 없는 컷만 장면 종류대로 다시 깐다
 function sceneRelay(x){
   var ty=x.type&&SK_TYPES[x.type]?x.type:null, r=skRegen(x.a, x.b, ty, null);
@@ -24801,6 +24973,10 @@ document.getElementById('ct-board').addEventListener('click', function(e){
   if(act==='ed'){ sceneEdit(d, x); return; }
   if(act==='org'){ var dm1=b.closest('details'); if(dm1) dm1.open=false; SORG=true; SOSEL=[]; flowDecorate(); var bx1=document.getElementById('ct-sorgbox'); if(bx1) try{ bx1.scrollIntoView({block:'center'}); }catch(er){} return; }
   if(act==='lay'){ var dm0=b.closest('details'); if(dm0) dm0.open=false; sceneLayForm(d, x); return; }
+  if(act==='pgsug'){ sceneLayForm(d, x, 'pg'); return; }   // [[MOD:panelsug]]
+  if(act==='pgrun'){ var pgf=d.querySelector('.ct-sclay'); if(pgf) pgShow(pgf, x); return; }
+  if(act==='pgapply'){ if(running || redoBusy){ stat('다른 쓰기가 끝난 뒤 다시 누른다.'); return; } var pgf2=d.querySelector('.ct-sclay'); if(pgf2) pgApply(x, pgf2); return; }
+  if(act==='pgcancel'){ var pgf3=d.querySelector('.ct-sclay'); if(pgf3) pgf3.remove(); return; }
   if(act==='layclose'){ var lf=d.querySelector('.ct-sclay'); if(lf) lf.remove(); return; }
   if(act==='layset'){ if(running || redoBusy){ stat('다른 쓰기가 끝난 뒤 다시 누른다.'); return; } var sl=d.querySelector('.ct-sclay select'); sceneLaySet(x, sl?sl.value:''); return; }
   if(act==='close'){ var fm=d.querySelector('.ct-sced'); if(fm) fm.remove(); return; }
