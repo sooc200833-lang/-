@@ -1860,6 +1860,15 @@ label.small .sq-in{width:100%; box-sizing:border-box; display:block}
 .ct-s3pick{display:grid; gap:.2rem; width:9.5rem; white-space:normal; font-size:.75rem; line-height:1.3; border-radius:6px}
 .ct-s3pick canvas{width:100%; aspect-ratio:4/3; background:var(--paper)}
 .ct-s3pick[aria-pressed="true"]{outline:3px solid var(--mark)}
+/* [[CSS:c3alt]] */
+.ct-s3alt{flex:1 1 100%; width:100%; min-width:0; margin-top:.3rem}
+.ct-altrow{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5rem),1fr)); gap:.4rem; margin-top:.2rem}   /* 좁은 창에서도 두 칸 이상 가로로 */
+.ct-altrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:700px){ .ct-altrow{grid-template-columns:repeat(4,minmax(0,1fr))} }
+.ct-altb{display:grid; gap:.2rem; width:auto; min-width:0; padding:.25rem; white-space:normal; font-size:.72rem; line-height:1.3; border-radius:6px; text-align:left; overflow-wrap:anywhere}
+.ct-altimg{display:block; width:100%; aspect-ratio:4/3; background:var(--paper)}
+.ct-altimg canvas{display:block; width:100%; height:auto}
+.ct-altb[aria-pressed="true"]{outline:3px solid var(--mark)}
 /* [[CSS:userposes]] 내가 만드는 3D 자세 */
 .up-bar{margin:.6rem 0 .8rem; padding:.5rem .6rem; border:1px dashed var(--rule-hard); background:var(--paper-2)}
 .up-list{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr)); gap:6px; margin-top:.4rem}
@@ -15980,7 +15989,7 @@ function c3AutoRules(note){
   B.cuts.forEach(function(c){
     if(c.s3lock||c.s3||(c.stage3d&&c.stage3d.length)||/^(insert|empty|pov)$/.test(c.k||'')){ kept++; return; }
     var L8=c3AutoPick(c, used, 8), e=L8&&L8[0]; if(!e){ none++; return; }   // AI 경로와 같은 후보 1순위(MOD:c3role)
-    used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); done++; });
+    used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); c3AltSave(c, L8); done++; });   // [[MOD:c3alt]]
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
   setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
   save(); renderAll(); stat((note||'')+'3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. 어색한 컷은 눌러서 바꾼다.');
@@ -16019,6 +16028,34 @@ function c3Sides(c){ var e=c&&c.s3&&C3_BY[c.s3]; if(!e || e.p.length<2) return n
 function c3FixSides(c){ var p=B.cuts[c.n-2]; if(!p || !c3SameScene(p.n, c.n)) return false; var A=c3Sides(p), S=c3Sides(c); if(!A||!S) return false;
   var both=Object.keys(S).filter(function(n){ return A[n]; }); if(both.length<2) return false;
   if(both.every(function(n){ return A[n]!==S[n]; })){ if(c.s3m) delete c.s3m; else c.s3m=1; return true; } return false; }
+// [[MOD:c3alt]] 다른 구도 후보(2026-12-06) — AI·규칙이 컷마다 후보 8개 중 하나를 고른 뒤, 나머지 중 3개를 c.s3alt(구도 id 목록)로 남긴다. 컷 고치기 창에서 블록 그림으로 보고 하나를 눌러 바꾼다(AI 비용 없음)
+function c3AltTrial(c, e){ var q=JSON.parse(JSON.stringify(c)); c3ApplyAutoShot(q, e); if(q.s3) try{ c3SlotMatch(q, C3_BY[q.s3]); }catch(er){} try{ c3OtsFace(q); }catch(er){} return q; }
+function c3AltSave(c, L){ try{ var cur=c3EntryOf(c); if(!c||!cur||!L||!L.length){ if(c) delete c.s3alt; return; }
+  var rest=L.filter(function(e,i,a){ return e && e.id!==cur.id && a.findIndex(function(q){ return q.id===e.id; })===i; }), good=[], bad=[];
+  rest.forEach(function(e){ var fail=true; try{ fail=c3Check(c3AltTrial(c, e), e).length>0; }catch(er){} (fail?bad:good).push(e); });
+  var pick=good.slice(0,3); bad.forEach(function(e){ if(pick.length<3) pick.push(e); });
+  if(pick.length) c.s3alt=pick.map(function(e){ return e.id; }); else delete c.s3alt; }catch(er){} }
+function c3AltPick(n, id){ var c=B&&B.cuts[n-1], e=C3_BY[id]; if(!c||!e) return;
+  if(c.s3lock) return stat('📌 고정한 컷이다. 📌를 눌러 고정을 푼 뒤 바꾼다.');
+  var cur=c3EntryOf(c), snap=JSON.stringify(B);
+  setUndo('c3alt','구도 바꾸기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('구도를 바꾸기 전으로 되돌렸다.'); });
+  var alt=(c.s3alt||[]).map(function(x){ return x===id&&cur?cur.id:x; });
+  c3ApplyAutoShot(c, e); if(c.s3) try{ c3SlotMatch(c, C3_BY[c.s3]); }catch(er){} try{ c3OtsFace(c); }catch(er){}
+  c.s3alt=alt.filter(function(x,i,a){ return x!==id && a.indexOf(x)===i; });
+  save(); renderAll(); stat(n+'번 컷의 구도를 「'+id+'」로 바꿨다. (위 되돌리기로 돌아간다)');
+  var f=document.querySelector('#conti .ct-cut[data-n="'+n+'"]')||document.querySelector('.ct-cut[data-n="'+n+'"]'); if(f && !f.querySelector('.ct-ed')) try{ openEdit(f, true); }catch(er){} }
+function c3AltUI(ed, c){ var box=ed.querySelector('.ct-s3alt'); if(!box) return; var cur=c3EntryOf(c), ids=(c.s3alt||[]).filter(function(id){ return C3_BY[id]; }).slice(0,3);
+  if(!cur||!ids.length){ box.hidden=true; box.innerHTML=''; return; }
+  box.hidden=false; box.innerHTML='<b>다른 구도 후보</b>'+(c.s3lock?' <span class="small">(📌 고정한 컷 — 풀어야 바뀐다)</span>':'');
+  var row=document.createElement('div'); row.className='ct-altrow'; box.appendChild(row);
+  var items=[{id:cur.id, now:true, c:JSON.parse(JSON.stringify(c))}].concat(ids.map(function(id){ var q=null; try{ q=c3AltTrial(c, C3_BY[id]); }catch(er){} return {id:id, c:q}; }));
+  items.forEach(function(it){ var b=document.createElement('button'); b.type='button'; b.className='chip ct-altb'; if(it.now){ b.disabled=true; b.setAttribute('aria-pressed','true'); }
+    var im=document.createElement('span'); im.className='ct-altimg'; b.appendChild(im); var lb=document.createElement('span'); lb.textContent=(it.now?'지금 · ':'')+it.id.slice(0,16); lb.title=it.id; b.appendChild(lb);
+    if(!it.now) b.addEventListener('click', function(){ c3AltPick(c.n, it.id); }); row.appendChild(b); it.im=im; });
+  (async function(){ for(var i=0;i<items.length;i++){ var it=items[i]; if(!it.c || !ed.isConnected) continue;
+    try{ var g=await batch3d([it.c], {cols:1, rows:1}, 160, {ratio:.75, blocks:true}); if(!ed.isConnected) return; g.style.cssText='width:100%;height:auto'; it.im.appendChild(g); }catch(er){ if(!d3Ready()) return; } } })();
+}
+// [[/MOD:c3alt]]
 function c3AutoApply(redo){
   if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
   if(window.__c3Busy) return stat('AI가 3D 구도를 고르는 중이다. 끝난 뒤 다시 누른다.');
@@ -16032,7 +16069,7 @@ function c3AutoApply(redo){
     if((!c.s3&&/^(insert|empty|pov)$/.test(c.k||''))||(c.s3&&/^empty$/.test(c.k||''))){ why.sp++; kept++; return; }
     if(!String(c.scr||'').trim()){ why.scr++; none++; return; }
     if(!(ctWho(c).filter(function(x){ return x && x!=='?'; }).length || (c.who||[]).length)){ why.who++; none++; return; }
-    var L=c3AutoPick(c, used, 8); if(!L||!L.length){ why.cand++; none++; return; } T.push({c:c, L:L}); });
+    var L=c3AutoPick(c, used, 8); if(!L||!L.length){ why.cand++; none++; return; } T.push({c:c, L:L, L0:L.slice()}); });
   if(!T.length){ var rs=[]; if(why.s3) rs.push('이미 구도가 있는 컷 '+why.s3+'개'); if(why.lock) rs.push('고정한 컷 '+why.lock+'개'); if(why.art) rs.push('그림을 넣은 컷 '+why.art+'개'); if(why.sp) rs.push('삽입·빈·POV 컷 '+why.sp+'개'); if(why.scr) rs.push('화면 글이 빈 컷 '+why.scr+'개'); if(why.who) rs.push('인물이 없는 컷 '+why.who+'개'); if(why.cand) rs.push('맞는 구도가 없는 컷 '+why.cand+'개');
     return stat('넣을 컷이 없다 — '+(rs.join(' · ')||'컷이 없다')+'.'+(why.s3&&!redo?' 구도가 있는 컷을 바꾸려면 「🔁 구도 다시 고르기」를 누른다.':'')+(why.scr||why.who?' (화면 글과 인물이 있는 컷에만 넣는다)':'')); }
   window.__c3Busy=1; var btns=['ct-c3auto'].map(function(i){ return document.getElementById(i); }).filter(Boolean), btxt=btns.map(function(b){ return b.textContent; }), lastErr='';
@@ -16041,6 +16078,7 @@ function c3AutoApply(redo){
   var finish=function(){ window.__c3Busy=0; btns.forEach(function(b,i){ b.disabled=false; b.textContent=btxt[i]; }); if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
     if(!done) return stat('넣을 컷이 없다.');
     setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
+    T.forEach(function(t){ c3AltSave(t.c, t.L0); });   // [[MOD:c3alt]]
     save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'); };
   var apply=function(t, e, byAi){ var c=t.c; used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); done++; if(byAi) aiN++; else fb++; };
   var nFix=0, nRe=0, nFlip=0;
@@ -21903,7 +21941,7 @@ function openEdit(f,show3d){
     '<label>대사 (한 줄에 말풍선 하나, 셋까지) <textarea class="ct-l" rows="2" placeholder="이름: 대사&#10;(속마음)&#10;외침!"></textarea></label><p class="ct-hint">「이름: 대사」 말한 사람 · 「(속마음)」 생각 풍선 · 「외침!」 뾰족 풍선 · 「…」 작은 풍선. 이름이 없으면 인물 칸 첫 사람</p>'+
     '<div class="ct-nrow"><label>나레이션 <textarea class="ct-ni" rows="1" placeholder="예: 그날 이후, 우리는 말을 하지 않았다."></textarea></label>'+
     '<label>위치 <select class="ct-np"><option value="top">위</option><option value="bottom">아래</option><option value="between">컷 사이</option></select></label></div>'+
-    '<div class="ct-c3"><label>3D 구도 <select class="ct-s3">'+c3Opts(c.s3||'')+'</select></label><label><input type="checkbox" class="ct-s3m"'+(c.s3m?' checked':'')+'>좌우 반전</label><button class="chip ct-s3rec" type="button">화면 글로 추천</button><a class="small" href="#poses">그림으로 고르기</a><div class="ct-s3list"></div></div>'+
+    '<div class="ct-c3"><label>3D 구도 <select class="ct-s3">'+c3Opts(c.s3||'')+'</select></label><label><input type="checkbox" class="ct-s3m"'+(c.s3m?' checked':'')+'>좌우 반전</label><button class="chip ct-s3rec" type="button">화면 글로 추천</button><a class="small" href="#poses">그림으로 고르기</a><div class="ct-s3list"></div><div class="ct-s3alt" hidden></div></div>'+
     '<div class="ct-cdfx"><label>칸 그림 (인물 말고 사물·공간·연출) <select class="ct-pic"><option value="">자동 (화면 글에서)</option><option value="people"'+(c.pic==='people'?' selected':'')+'>인물 칸</option>'+(window.__panel?['부분','사물','공간','연출'].map(function(g){ return '<optgroup label="'+g+'">'+window.__panel.list.filter(function(p){ return p.group===g; }).map(function(p){ return '<option value="'+p.id+'"'+(c.pic===p.id?' selected':'')+'>'+p.name+'</option>'; }).join('')+'</optgroup>'; }).join(''):'')+'</select></label></div>'+
     '<div class="ct-cdfx"><label>내 에셋 배경 <select class="ct-bga"><option value="">3D 배경 (기본)</option>'+(window.__bgAssets?window.__bgAssets.list().map(function(x){ return '<option value="'+cesc(x.id)+'"'+(c.bga===x.id?' selected':'')+'>'+cesc(x.name)+'</option>'; }).join(''):'')+'</select></label><p class="small">「저장소 → 에셋 모음」에 담은 내 배경을 이 컷에만 3D 대신 쓸 수 있다.</p></div>'+
     '<div class="ct-cdfx"><label>한 칸 연출 (효과선·기호·빛·말풍선) <select class="ct-cd">'+cdfxOpts(c.cdfx||'')+'</select></label><canvas class="cd-cv" role="img" aria-label="한 칸 연출 그림" hidden></canvas><p class="small ct-cdt"></p></div>'+
@@ -21973,6 +22011,7 @@ function openEdit(f,show3d){
   }
   (function(){   // 3D 구도: 고르면 구도·앵글 칸을 맞추고, 구도·앵글을 직접 바꾸면 3D 구도는 푼다
     var s3=ed.querySelector('.ct-s3'), k3=ed.querySelector('.ct-k'), a3=ed.querySelector('.ct-a'), list=ed.querySelector('.ct-s3list');
+    try{ c3AltUI(ed, c); }catch(er){}   // [[MOD:c3alt]]
     function redraw(){ var lv=ed.querySelector('.ct-camv'); if(lv && !lv.hidden && lv.__draw) lv.__draw(); }
     function pick(){ var e=C3_BY[s3.value]; if(e){ k3.value=c3Shot(e); a3.value=c3Ang(e); } redraw(); }
     s3.addEventListener('change', pick); ed.querySelector('.ct-s3m').addEventListener('change', redraw);
@@ -22029,7 +22068,8 @@ function openEdit(f,show3d){
     var cdv=ed.querySelector('.ct-cd').value; if(cdv) c.cdfx=cdv; else delete c.cdfx;
     var pv=ed.querySelector('.ct-pic'); if(pv && pv.value!==(c.pic||'')){ if(pv.value) c.pic=pv.value; else delete c.pic; delete c.picAi; }
     var bv=ed.querySelector('.ct-bga'); if(bv){ if(bv.value) c.bga=bv.value; else delete c.bga; }
-    var s3v=ed.querySelector('.ct-s3').value; if(s3v){ c.s3=s3v; c.use3d=1; delete c.s3i; if(ed.querySelector('.ct-s3m').checked) c.s3m=1; else delete c.s3m; } else { delete c.s3; delete c.s3m; }
+    var s3v=ed.querySelector('.ct-s3').value; if(s3v!==(c.s3||'')) delete c.s3alt;   // [[MOD:c3alt]] 직접 고르거나 풀면 후보를 비운다
+    if(s3v){ c.s3=s3v; c.use3d=1; delete c.s3i; if(ed.querySelector('.ct-s3m').checked) c.s3m=1; else delete c.s3m; } else { delete c.s3; delete c.s3m; }
     var sz=ed.querySelector('.ct-sz').value, uu=ed.querySelector('.ct-use').value; if(sz) c.size=sz; else delete c.size;
     var gq=ed.querySelector('.ct-gap'); if(gq){ if(gq.value==='') delete c.gap; else c.gap=+gq.value; }
     try{ shApply(ed,c); }catch(e){}   // [[MOD:panels]]
