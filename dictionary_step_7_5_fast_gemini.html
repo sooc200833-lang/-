@@ -8015,12 +8015,12 @@ window.addEventListener('storage',function(e){
 });
 
 // ----- 줄거리 · 색인 검색 -----
-function plotPrompt(src, cut){
+function plotPrompt(src, cut, optionalDevices){
   var len= cut===0?'아크 단위 개요(아크 3~5개, 각 3줄)':(cut<=20?'5줄':(cut<=40?'8줄':'12줄'));
   return src+'\n\n[분량] '+(cut===0?'장편':cut+'컷')+
-    '\n\n이 재료로 줄거리를 '+len+'로 쓴다. 재료를 빠짐없이 쓰고, 앞 사건이 원인이 되어 다음 사건이 일어나게 잇는다. 우연으로 넘어가지 않는다. 중간에 목표의 의미가 한 번 바뀐다. '+
+    '\n\n이 재료로 줄거리를 '+len+'로 쓴다. '+(optionalDevices?'작가의 아이디어를 우선한다. 선택한 소재와 클리셰는 이야기에 맞을 때 활용하고, 비어 있는 갈래에 클리셰를 끼워 넣지 않는다. ':'재료를 빠짐없이 쓴다. ')+'앞 사건이 원인이 되어 다음 사건이 일어나게 잇는다. 우연으로 넘어가지 않는다. 중간에 목표의 의미가 한 번 바뀐다. '+
     (cut===0?'각 아크 끝에 다음 아크로 넘어가는 씨앗을 한 줄 둔다. ':'각 줄 앞에 [초반] [중반] [후반] [엔딩] 중 하나를 붙인다. 연재 1화라면 마지막 줄은 다음 화로 넘기는 훅. ')+
-    '줄거리 뒤에 한 줄 띄우고 「쓴 장치」로 시작해 사용한 클리셰·소재를 쉼표로 나열한다.';
+    (optionalDevices?'실제로 쓴 클리셰나 소재가 있을 때만 마지막에 「쓴 장치」를 적는다.':'줄거리 뒤에 한 줄 띄우고 「쓴 장치」로 시작해 사용한 클리셰·소재를 쉼표로 나열한다.');
 }
 var IX=null;
 function ixBuild(){
@@ -8175,13 +8175,15 @@ function ideaRec(box, field, state){
     {id:'e', title:'엔딩', n:2, col:1, key:ke, kind:'e', meta:function(r){ return r[0]+' · '+r[2]; }, base:function(){ return ENDINGS; }},
     {id:'ch', title:'캐릭터 모티브', n:3, col:2, key:kch, kind:'ch', meta:function(r){ return r[0]+' · '+r[1]+' — '+r[3]; }, base:function(){ return CHARS; }}
   ];
-  var R={}, SL={}, OFF={}, summary='', genre='', words=[];
+  var R={}, SL={}, OFF={}, picked={}, summary='', genre='', words=[];
+  function optional(id){return id==='m'||id==='early'||id==='mid'||id==='late';}
+  function g(id){return optional(id)?picked[id]:(R[id]||[])[0];}
   box.innerHTML='<div class="aires"><p id="idr-sum" class="small">1/2 아이디어에서 장르와 연관어를 뽑는 중…</p><div id="idr-plan"></div>'+SEC.map(function(sc){ return '<div class="pbsec" id="idr-'+sc.id+'"><h4>'+sc.title+'</h4><p class="small">기다리는 중…</p></div>'; }).join('')+
     '<div id="idr-extra"></div>'+(standalone?'<div class="filterbar" id="idr-bar" hidden><button class="chip" id="id-apply"><b>랜덤 구성기로 보내기</b> (구성안을 칸에 넣고 고정)</button><button class="chip" id="id-favall">전부 ☆ 담기</button><button class="chip" id="id-copy">구성안 복사</button></div>':'')+'</div>';
   if(!standalone) box.querySelectorAll('[id]').forEach(function(node){node.id='auto-'+node.id;});
   function el(id){ return box.querySelector('#'+(standalone?'':'auto-')+id); }
   function planText(){
-    var L=[], nm=function(id,col){ var o=(R[id]||[])[0]; return o?o.r[col]:''; };
+    var L=[], nm=function(id,col){ var o=g(id); return o?o.r[col]:''; };
     if(summary) L.push('핵심: '+summary);
     if(genre) L.push('장르: '+genre);
     if(nm('m',0)) L.push('소재: '+nm('m',0));
@@ -8194,10 +8196,11 @@ function ideaRec(box, field, state){
   if(standalone) ideaRec.put=function(sid, r, why){   // 즐겨찾기에서 직접 고른 것을 그 갈래의 구성안 자리에
     if(!current()) return false; if(sid==='*'){ SEC.forEach(function(x){ if(R[x.id]) paintSec(x); }); return true; } if(!r) return false; var sc=SEC.filter(function(x){ return x.id===sid; })[0]; if(!sc) return false;
     var arr=(R[sid]||[]).filter(function(o){ return o.r[sc.col]!==r[sc.col]; }); arr.unshift({r:r, why:why||''}); R[sid]=arr.slice(0,Math.max(sc.n,1));
+    if(optional(sid)) picked[sid]=arr[0];
     paintSec(sc); var bar=el('idr-bar'); if(bar) bar.hidden=false; return true; };
   function renderPlan(){
     var d=el('idr-plan'); if(!d) return;
-    var rows=[['m','소재',0],['early','초반',0],['mid','중반',0],['late','후반',0],['e','엔딩',1]].map(function(x){ var o=(R[x[0]]||[])[0]; return o?'<li><b>'+x[1]+'</b> '+esc(o.r[x[2]])+' <span class="small">— '+esc(o.why)+'</span></li>':''; }).join('');
+    var rows=[['m','소재',0],['early','초반',0],['mid','중반',0],['late','후반',0],['e','엔딩',1]].map(function(x){ var o=g(x[0]); return o?'<li><b>'+x[1]+'</b> '+esc(o.r[x[2]])+' <span class="small">— '+esc(o.why)+'</span>'+(optional(x[0])?' <button type="button" class="chip" data-idr-remove="'+x[0]+'">빼기</button>':'')+'</li>':''; }).join('');
     var ch=(standalone?(R.ch||[]):(R.ch||[]).slice(0,1)).map(function(o){ return esc(o.r[0]+' · '+o.r[2]); });
     if(ch.length) rows+='<li><b>주인공</b> '+ch.join(' / ')+'</li>';
     d.innerHTML=rows?'<div class="plan"><h4>구성안</h4><ol>'+rows+'</ol></div>':'';
@@ -8208,7 +8211,7 @@ function ideaRec(box, field, state){
     if(!R[sc.id] || !R[sc.id].length){ d.innerHTML='<h4>'+sc.title+fpS+'</h4><p class="small">연관어에 맞는 항목을 찾지 못했다.</p>'; return; }
     d.innerHTML='<h4>'+sc.title+((SL[sc.id]||[]).length>sc.n?' <button type="button" class="chip" data-idr="'+sc.id+'" title="검색 결과의 다음 항목으로">↻</button>':'')+fpS+'</h4>'+R[sc.id].map(function(o,i2){ var k=sc.key(o.r), on=!!FAV[k];
       return '<div class="pbrow"><button type="button" class="fav" data-k="'+esc(k).replace(/"/g,'&quot;')+'" data-meta="아이디어 추천" aria-pressed="'+(on?'true':'false')+'">'+(on?'★':'☆')+'</button><div class="b"><b>'+esc(o.r[sc.col])+'</b> <span class="small">'+esc(sc.meta(o.r))+'</span><span class="w">'+esc(o.why)+'</span></div>'+
-        (sc.id!=='ch'||!standalone?(i2===0?'<span class="small inplan">구성안</span>':'<button type="button" class="chip" data-pick="'+sc.id+':'+i2+'">구성안에</button>'):'')+'</div>'; }).join('');
+        (sc.id!=='ch'||!standalone?(g(sc.id)?.r===o.r?'<span class="small inplan">구성안</span>':'<button type="button" class="chip" data-pick="'+sc.id+':'+i2+'">구성안에</button>'):'')+'</div>'; }).join('');
     renderPlan();
   }
   function shortlist(sc){
@@ -8269,22 +8272,31 @@ function ideaRec(box, field, state){
       finish();
     });
   });
-  var g=function(id){ return (R[id]||[])[0]; };
-  if(standalone) window.__idPlan=function(){ return {early:g('early')&&g('early').r, mid:g('mid')&&g('mid').r, late:g('late')&&g('late').r, end:g('e')&&g('e').r, m:(R.m||[]).map(function(o){ return o.r; }), ch:(R.ch||[]).map(function(o){ return o.r; }), summary:summary, genre:genre}; };
+  if(standalone) window.__idPlan=function(){ return {early:g('early')?.r, mid:g('mid')?.r, late:g('late')?.r, end:g('e')?.r, m:g('m')?[g('m').r]:[], ch:(R.ch||[]).map(function(o){ return o.r; }), summary:summary, genre:genre}; };
   box.onclick=function(ev){
     var bt=ev.target.closest?ev.target.closest('button'):null; if(!bt) return;
     if(!standalone) ev.preventDefault();
     if(!current()||session.locked) return;
+    var remove=bt.getAttribute('data-idr-remove');
+    if(remove&&optional(remove)){
+      delete picked[remove];paintSec(SEC.find(function(sc){return sc.id===remove;}));session.onChange?.();return;
+    }
     var pk=bt.getAttribute('data-pick');
-    if(pk){ var pp=pk.split(':'), arr=R[pp[0]]||[], it2=arr.splice(+pp[1],1)[0]; if(it2) arr.unshift(it2); paintSec(SEC.filter(function(x){ return x.id===pp[0]; })[0]); session.onChange?.(); return; }
+    if(pk){
+      var pp=pk.split(':'), arr=R[pp[0]]||[], item=arr[+pp[1]];
+      if(!item) return;
+      if(optional(pp[0])) picked[pp[0]]=item;
+      else {arr.splice(+pp[1],1);arr.unshift(item);}
+      paintSec(SEC.find(function(sc){return sc.id===pp[0];}));session.onChange?.();return;
+    }
     var sid=bt.getAttribute('data-idr');
     if(sid){ var sc=SEC.filter(function(x){ return x.id===sid; })[0], sl=SL[sid]||[]; OFF[sid]=(OFF[sid]+sc.n)%Math.max(1,sl.length);
       var o=[]; for(var k=0;k<sc.n && k<sl.length;k++){ var it=sl[(OFF[sid]+k)%sl.length]; if(!o.some(function(x){ return x.r===it.r; })) o.push({r:it.r, why:'검색 결과 다음 후보 (연관어 점수 '+it.s+')'}); }
-      R[sid]=o; paintSec(sc); session.onChange?.(); return; }
+      R[sid]=o; paintSec(sc); if(!optional(sid)) session.onChange?.(); return; }
     if(bt.id==='id-apply'){
       var n=0;
       if(window.__sfApply) n+=window.__sfApply({early:g('early')&&g('early').r, mid:g('mid')&&g('mid').r, late:g('late')&&g('late').r, end:g('e')&&g('e').r});
-      if((R.m||[]).length && window.__czSet){ var cn=document.getElementById('cz-n'), k2=Math.min(R.m.length, cn?(parseInt(cn.value,10)||1):1); window.__czSet(R.m.slice(0,k2)); n+=k2; }
+      if(g('m') && window.__czSet){window.__czSet([g('m')]);n++;}
       bt.textContent='보냈다 — '+n+'칸 고정'; setTimeout(function(){ location.hash='#shuffle'; },400);
     } else if(bt.id==='id-favall'){
       var c=0; SEC.forEach(function(sc){ (R[sc.id]||[]).forEach(function(o){ var k=sc.key(o.r); if(!FAV[k]){ favToggle(k,'아이디어 추천'); c++; } }); });
@@ -8316,7 +8328,7 @@ function ideaWriteBar(){
     if(!idea && !plan){ out.innerHTML='<p class="small">아이디어를 먼저 적는다.</p>'; return; }
     var src=(plan?'[구성안]\n'+plan+'\n\n':'')+(idea?'[작가 아이디어 — 최우선으로 반영한다]\n'+idea:'');
     var cut=parseInt(sel.value,10)||70, fmt=chain?'plot':wfmtVal('wfi');
-    var w=writePrompt(src, fmt, cut);
+    var w=writePrompt(src, fmt, cut, true);
     var lab=document.getElementById('idw-src'); if(lab) lab.textContent=plan?'구성안 + 아이디어로':'아이디어만으로';
     wsStart(out, w.title+(plan?' — 구성안':' — 아이디어'), w, {fmt:fmt, cut:cut, ref:src, save:'idwChain', chain:chain, from:'ideacomp'});
   }
@@ -8706,11 +8718,12 @@ setTimeout(function(){ var mi=document.getElementById('ai-minfo'); if(!mi || doc
   lb.querySelector('input').addEventListener('change', function(){ try{ localStorage.setItem('dictRef', this.checked?'1':'0'); }catch(e){} }); }, 0);
 function wsCtx(text){ var out=[]; WS_CTX.forEach(function(f){ try{ var v=f(String(text||'')); if(v) out.push(v); }catch(e){} }); return out.join('\n\n'); }
 function wsDone(st,box,opt){ WS_DONE.forEach(function(f){ try{ f(st,box,opt); }catch(e){} }); }
-function writePrompt(src, fmt, cut){
+function writePrompt(src, fmt, cut, optionalDevices){
   var cx=wsCtx(src); if(cx) src=src+'\n\n'+cx;
-  if(fmt==='plot') return {prompt:plotPrompt(src,cut), maxTok:1200, title:'줄거리'};
+  if(fmt==='plot') return {prompt:plotPrompt(src,cut,optionalDevices), maxTok:1200, title:'줄거리'};
   var head=src+'\n\n[분량] '+cut+'컷\n\n';
   var common='재료의 초반·중반·후반 클리셰를 순서대로 모두 쓰고, 앞 사건이 원인이 되어 다음 사건이 일어나게 잇는다. 우연으로 넘어가지 않는다. 재료에 엔딩이 있으면 그 엔딩으로 닫는다. 재료에 없는 설정을 새로 만들지 않는다. 작가 아이디어가 있으면 최우선으로 따른다. ';
+  if(optionalDevices) common='작가 아이디어를 우선하고 앞 사건이 다음 사건의 원인이 되도록 잇는다. 선택한 소재와 클리셰는 이야기에 맞을 때 활용하고 비어 있는 갈래에 새 클리셰를 끼워 넣지 않는다. 재료에 엔딩이 있으면 그 엔딩으로 닫는다. ';
   if(fmt==='cuts'){ var c=cutsRule(cut,true); return {prompt:head+common+'\n\n'+c.text, maxTok:c.maxTok, title:'컷별 콘티'}; }
   var r=novelRule(cut);
   return {prompt:head+common+'\n\n'+r.text, maxTok:r.maxTok, title:'웹소설'};
