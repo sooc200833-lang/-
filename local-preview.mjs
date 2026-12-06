@@ -329,7 +329,8 @@ function tokenOk(req) {
 const artDir = path.join(dataDir, 'art'), kvDir = path.join(dataDir, 'kv'), jobsDir = path.join(dataDir, 'jobs');
 const artId = /^[A-Za-z0-9_.-]{1,80}$/;
 const artTypes = ['image/png', 'image/jpeg', 'image/webp', 'application/zip', 'application/octet-stream'];
-const maxArtBytes = 40 * 1024 * 1024;
+const maxArtBytes = 40 * 1024 * 1024, maxPsdBytes = 200 * 1024 * 1024;   // .psd(레이어 내보내기)만 200MB
+const artMax = id => /\.psd$/i.test(id) ? maxPsdBytes : maxArtBytes;
 const badArtName = id => !artId.test(id || '') || id.startsWith('.') || id.includes('..') || /\.(type|tmp)$/i.test(id);
 async function writeAtomic(file, data) {
   const temp = file + '.' + randomBytes(4).toString('hex') + '.tmp';
@@ -364,8 +365,9 @@ async function apiArt(req, res, url) {
   if (req.method === 'PUT' && !meta) {
     const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     if (!artTypes.includes(type)) return json(res,415,{error:'png·jpeg·webp·zip·octet-stream만 올릴 수 있어요.'});
-    if (Number(req.headers['content-length']) > maxArtBytes) return json(res,413,{error:'그림이 너무 커요(40MB까지).'});
-    const buffer = await readRaw(req, maxArtBytes);
+    const limit = artMax(id);
+    if (Number(req.headers['content-length']) > limit) return json(res,413,{error:'그림이 너무 커요(' + (limit >> 20) + 'MB까지).'});
+    const buffer = await readRaw(req, limit);
     await fs.mkdir(artDir, {recursive:true});
     if (req.headers['if-none-match'] === '*' && await fs.stat(file).then(() => true, () => false)) return json(res,409,{error:'이미 있는 그림이에요.'});
     await writeAtomic(file + '.type', type); await writeAtomic(file, buffer);
@@ -542,6 +544,9 @@ const JOB_RULES = {
     (a.count != null && (!Number.isSafeInteger(a.count) || a.count < 1 || a.count > 10) ? 'count는 1~10 사이 정수로 보내 주세요.' : '') ||
     (a.spec != null && !isObj(a.spec) ? 'spec은 객체로 보내 주세요.' : ''),
   'cut-delete': checkN,
+  'export-psd': a => (a.border != null && typeof a.border !== 'boolean' ? 'border는 true/false로 보내 주세요.' : '') ||
+    (a.originals != null && typeof a.originals !== 'boolean' ? 'originals는 true/false로 보내 주세요.' : '') ||
+    (a.part != null && (!Number.isSafeInteger(a.part) || a.part < 1 || a.part > 50) ? 'part는 1~50 사이 정수로 보내 주세요.' : ''),
 };
 function checkJobArgs(type, a) {
   if (typeof a.model === 'string' && /opus/i.test(a.model)) return 'Opus는 한도를 많이 써서 쓸 수 없어요. sonnet 또는 haiku를 골라 주세요.';

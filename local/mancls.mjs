@@ -1,6 +1,7 @@
 // 로컬 서버를 부르는 한 줄 도구. 의존성 없음.
 //   node local/mancls.mjs status
 //   node local/mancls.mjs export [--which both|t|n] [--out 폴더]
+//   node local/mancls.mjs export --layers [--border] [--no-originals] [--part n] [--out 폴더]   (레이어 PSD)
 //   node local/mancls.mjs make "스토리" [--cuts 12] [--model haiku|sonnet] [--provider claude|codex] [--headless] [--out 폴더]
 //   node local/mancls.mjs idea "스토리" | cast | conti [--from n] [--export] | show | cut rewrite|set|insert|delete | bgs [검색어]  (자세한 건 인자 없이 실행)
 // 서버 주소: MANCLS_URL (기본 http://127.0.0.1:8765). 토큰: MANCLS_TOKEN 또는 local/config.json 의 token.
@@ -14,7 +15,7 @@ let token = String(process.env.MANCLS_TOKEN || '');
 if (!token) { try { token = String(JSON.parse(await fs.readFile(path.join(root, 'local', 'config.json'), 'utf8')).token || ''); } catch {} }
 const headers = {'X-Mancls-Preview': '1', ...(token ? {Authorization: 'Bearer ' + token} : {})};
 
-const BOOL = new Set(['headless','json','replace','no-export','export','scr','glasses']);
+const BOOL = new Set(['headless','json','replace','no-export','export','scr','glasses','layers','border','no-originals']);
 const MULTI = new Set(['char']);
 const argv = process.argv.slice(2);
 const cmd = argv[0];
@@ -105,6 +106,7 @@ async function saveFiles(id, result, outOpt) {
 function report(result, dir, saved) {
   if (result?.cuts != null) console.log('컷 ' + result.cuts + '개' + (result.parts != null ? ', 조각 ' + result.parts + '개' : ''));
   if (result?.boardHash) console.log('콘티 해시: ' + result.boardHash + '  (파일: local/data/boards/current.json)');
+  for (const w of result?.warn || []) console.log('주의: ' + w);
   console.log(saved.length ? '저장한 파일 ' + saved.length + '개 → ' + dir : '저장한 파일이 없어요.');
   for (const f of saved) console.log('  ' + f);
 }
@@ -186,11 +188,20 @@ if (cmd === 'status') {
   const list = (await apiJson('/api/jobs')).jobs.slice(0, 5);
   if (list.length) { console.log('최근 작업:'); for (const j of list) console.log('  ' + j.id + '  ' + j.type + '  ' + j.status); }
 } else if (cmd === 'export') {
-  const which = flags.which || 'both';
-  if (!['both', 't', 'n'].includes(which)) die('--which 는 both, t, n 중 하나예요.');
-  const {job, id} = await runJob('export-strips', {which}, !!flags.headless);
-  const {dir, saved} = await saveFiles(id, job.result, flags.out);
-  report(job.result, dir, saved);
+  if (flags.layers) {
+    if (flags.which != null) die('--layers 와 --which 는 함께 쓸 수 없어요.');
+    const args = {border: !!flags.border, originals: !flags['no-originals']};
+    if (flags.part != null) args.part = intArg(flags.part, '--part', 1, 50);
+    const {job, id} = await runJob('export-psd', args, !!flags.headless);
+    const {dir, saved} = await saveFiles(id, job.result, flags.out);
+    report(job.result, dir, saved);
+  } else {
+    const which = flags.which || 'both';
+    if (!['both', 't', 'n'].includes(which)) die('--which 는 both, t, n 중 하나예요.');
+    const {job, id} = await runJob('export-strips', {which}, !!flags.headless);
+    const {dir, saved} = await saveFiles(id, job.result, flags.out);
+    report(job.result, dir, saved);
+  }
 } else if (cmd === 'make') {
   const story = storyArg();
   const cuts = flags.cuts == null ? 12 : Number(flags.cuts);
@@ -280,6 +291,7 @@ if (cmd === 'status') {
   console.log(`사용법:
   node local/mancls.mjs status
   node local/mancls.mjs export [--which both|t|n] [--out 폴더] [--headless]
+  node local/mancls.mjs export --layers [--border] [--no-originals] [--part 1~50] [--out 폴더] [--headless]   (레이어 PSD, --which와 함께 불가)
   node local/mancls.mjs make "스토리" [--cuts 12] [--char "민지:hair=단발,outfit=교복,glasses"]... [--cast cast.json] [--bg auto|s004] [--spec spec.json] [--no-export] [--model sonnet|haiku] [--provider claude|codex] [--headless] [--json] [--out 폴더]
   node local/mancls.mjs idea "스토리" [--cuts 12] [--bg auto]      (장면 뼈대만)
   node local/mancls.mjs cast --char "이름:..." [--cast cast.json] [--replace]
