@@ -21,6 +21,26 @@ node "D:\조롱이\local-preview.mjs" --open
 - `node local/mancls.mjs status` · `export [--which both] [--out 폴더]` · `make "스토리" [--cuts 12] [--model haiku|sonnet] [--provider claude] [--headless]`. 서버 주소는 `MANCLS_URL`(기본 `http://127.0.0.1:8765`), 토큰은 `MANCLS_TOKEN` 또는 `local/config.json`. 결과 그림은 `local/data/out/<작업id>/`에 저장한다. `--model`은 sonnet·haiku만(기본 haiku, opus 거절).
 - 화면이 없으면 `node local-preview.mjs --open`으로 열거나 `--headless`를 붙인다.
 
+## 작업 종류 v2
+모든 작업은 `POST /api/jobs` `{type, args}`. 결과 `{files, boardHash, parts, cuts, changed?:[컷번호], scenes?:[{a,b,sum,place,set}], cast?:[이름], warn?:[문장]}`. 콘티 읽기는 작업이 아니라 `GET /api/boards/:id`.
+
+| type | args |
+|---|---|
+| `build-conti` | `story, cuts(8~150), provider, model, export(기본 true), cast?, bg?` |
+| `conti-idea` | `story, cuts, provider, model, bg?` (장면 뼈대) |
+| `conti-cast` | `cast, replace?` |
+| `conti-write` | `provider, model, from?(1~150), export?` |
+| `cut-rewrite` | `n(1~150), note(1000자 이하), provider, model` |
+| `cut-set` | `n, fields` (허용 필드: k ang scr line nar who(3명까지) wp set size focus flash silent hook s3lock) |
+| `cut-insert` | `at, count(1~10), spec?` |
+| `cut-delete` | `n` |
+
+- `cast`: 최대 12명 `[{name, role?, hair?, color?, outfit?, build?, glasses?:true, dark?:true}]`, 문자열은 각 40자 이하.
+- `bg`: `'auto'` 또는 `{장면순번:배경id}` (id는 `D3_SETS`·`D3_PACK`·`'none'`). 목록은 `node local/mancls.mjs bgs [검색어]`.
+- 서버 검사(400): `args.model`에 opus가 있으면 **어느 종류든** 거절, n 범위·note 길이·fields 허용 필드·cast 12명·문자열 길이·story/cuts. 모르는 type은 검사하지 않는다.
+- 긴 작업: 화면이 `progress`를 보고할 때마다 `startedAt`이 갱신된다. 15분 동안 아무 보고도 없을 때만 대기열로 되돌린다.
+- 한 줄 도구: `make`(`--char "민지:hair=단발,outfit=교복,glasses"` 여러 번, `--cast cast.json`, `--bg`, `--spec`, `--no-export`), `idea`, `cast [--replace]`, `conti [--from n] [--export]`, `show [--board current] [--cut n] [--json]`(한 줄 요약 `n|구도|인물|화면|대사|배경`), `cut rewrite N "메모"` · `cut set N k=값…` · `cut insert AT [--count n] [--scr 글]` · `cut delete N`, `bgs`. AI 작업은 모델을 늘 보내고 기본 haiku, opus는 거절. `--json`은 결과를 JSON으로 출력.
+
 ## 접근 범위 (어디까지 열려 있나)
 **문은 이 PC 안에만 있다.** 그 안에서는 암호가 없다.
 1. 서버가 `127.0.0.1`에만 귀를 연다. 밖에서는 연결 자체가 안 된다.

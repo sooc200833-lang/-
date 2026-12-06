@@ -7067,13 +7067,16 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     if(window.__ctCanSwitch&&!window.__ctCanSwitch()) return;   // 콘티 화면이 다른 일을 하는 중이면 작업을 받지 않는다
     jobBusy=true;
     try{
-      var r=await api('/api/jobs/next?types=export-strips,build-conti'); if(r.status===204) return; if(!r.ok) throw 0;
+      var r=await api('/api/jobs/next?types=export-strips,build-conti,conti-idea,conti-cast,conti-write,cut-rewrite,cut-set,cut-insert,cut-delete'); if(r.status===204) return; if(!r.ok) throw 0;
       var job=await r.json(), files=[], err='', extra={}, pg=jobProg(job);
       try{
         await jobSync();
         var a=job.args||{}, out;
-        if(job.type==='build-conti'||a.story!=null){
-          var res=await window.__ctBuild(a,pg); extra.cuts=res.cuts; out=res.out;
+        var jf=window.__ctJobs&&Object.prototype.hasOwnProperty.call(window.__ctJobs,job.type)?window.__ctJobs[job.type]:null;
+        if(jf){
+          var jr=await jf(a,pg); extra.cuts=jr.cuts; out=jr.out; if(jr.extra) Object.assign(extra,jr.extra);
+        }else if(job.type==='build-conti'||a.story!=null){
+          var res=await window.__ctBuild(a,pg); extra.cuts=res.cuts; out=res.out; if(res.extra) Object.assign(extra,res.extra);
         }else{
           var w=a.withText, which=w===false?'n':(w===true?'t':(a.which||'both'));
           if(which!=='t'&&which!=='n') which='both';
@@ -7091,6 +7094,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
         }
       }catch(e){ err=(e&&e.message)||'실패'; }
       var rs=err?{ok:false,error:err}:{ok:true,result:{files:files,boardHash:lastHash()||undefined,parts:extra.parts||0,cuts:extra.cuts||0}};
+      if(!err){ ['changed','scenes','cast','warn'].forEach(function(k){ if(extra[k]!==undefined) rs.result[k]=extra[k]; }); }
       await api('/api/jobs/'+job.id+'/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rs)});
     }catch(e){ if(!dead) fail(); }
     finally{ jobBusy=false; }
@@ -15059,7 +15063,10 @@ function snapBands(){   // 구간 경계를 가장 가까운 장면 시작으로
   var prev=1; B.band.forEach(function(b,i){ if(!i){ b.a=1; return; } var best=b.a, d=1e9; st.forEach(function(a){ var e=Math.abs(a-b.a); if(a>prev && e<d){ d=e; best=a; } }); if(d<=Math.max(3, (b.b-b.a+1)*.5)) b.a=best; prev=b.a; });
   B.band.forEach(function(b,i){ var nx=B.band[i+1]; b.b=nx?nx.a-1:B.cuts.length; }); B.band=B.band.filter(function(b){ return b.b>=b.a; });
 }
+// 로컬 작업 메모리 깃발(저장소에 쓰지 않는다): CT_JOB 작업 중, CT_EXACT 컷 수 정확히(evenFix가 컷을 끼우거나 빼지 않는다), CT_CAST_LOCK 이름→1(syncCast가 생김새를 덮어쓰지 않는다)
+var CT_JOB=0, CT_EXACT=0, CT_CAST_LOCK={};
 function evenFix(maxD){
+  if(CT_EXACT) return 0;
   if(!B || !B.cuts || boardMode()!=='manga'||ctKeepImportedPlan(B)) return 0; maxD=maxD==null?5:maxD;
   if(!bandsFromScenes(B.scenes) && !bandsFromScenes(B.skScenes)) snapBands();
   var target=B.target||B.total, net=B.cuts.length-target, changed=0;
@@ -15120,7 +15127,7 @@ function syncCast(){
   var add=0;
   all.forEach(function(m){
     var ex=null; B.chars.forEach(function(c){ if(c.name===m.name) ex=c; });
-    if(ex){ ex.look=m.look; if(!ex.role) ex.role=m.role; if(!ex.note && m.desc) ex.note=String(m.desc).slice(0,80); return; }   // 생김새는 등장인물 페이지가 기준
+    if(ex){ if(!CT_CAST_LOCK[m.name]) ex.look=m.look; if(!ex.role) ex.role=m.role; if(!ex.note && m.desc) ex.note=String(m.desc).slice(0,80); return; }   // 생김새는 등장인물 페이지가 기준
     if(B.removed && B.removed[m.name]) return;   // 콘티에서 지운 인물은 다시 넣지 않는다
     if([m.name].concat(m.alias||[]).some(function(n){ return n && n.length>=2 && text.indexOf(n)>-1; })){
       B.chars.push({name:m.name, role:m.role, look:m.look, note:String(m.desc||'').slice(0,80)}); add++; }
@@ -16499,7 +16506,7 @@ function c3AutoRules(note){
 var C3_HOLD=/앉|기대|누워|눕|무릎|웅크|엎드|쪼그/;
 function c3KeepPose(old, nw){ var hd=function(x){ return C3_HOLD.test(x||'') || !!(typeof UP_HOLD==='object' && UP_HOLD && UP_HOLD[x]); }; return hd(old) && !hd(nw); }   // 내가 만든 자세 중 「이어지는 자세」로 체크한 것도 같은 무리(MOD:userposes)
 function c3Stage(c, x){
-  var sk=String(x.set||''); if(sk && (!c.set || c.setAi) && (sk==='none' || D3_SETS.some(function(q){ return q[0]===sk; }))){ c.set=sk; c.setAi=1; }
+  var sk=String(x.set||''); if(sk && (!c.set || c.setAi) && (sk==='none' || d3SetKnown(sk))){ c.set=sk; c.setAi=1; }
   var have=ctWho(c).concat(c.who||[]).filter(function(n,i,a){ return n && n!=='?' && a.indexOf(n)===i; }), got=(Array.isArray(x.who)?x.who:[]).filter(function(w,i,a){ return w && have.indexOf(w.name)>-1 && a.findIndex(function(q){ return q&&q.name===w.name; })===i; });
   if(!got.length) return;
   var prior=new Map(have.map(function(n,i){ return [n,wpOf(c,n,i)]; }));
@@ -16837,7 +16844,7 @@ function c3Objects(sc, list){
 function c3Figures(sc, S, cast, inferred){
   return S.p.map(function(p,i){ var c=cast[i]||null, has=c&&c.look&&Object.keys(c.look).some(function(q){ return q!=='pose'&&q!=='face'; }),
       lk=Object.assign({}, has?c.look:C3_LOOK[i%C3_LOOK.length]), pose=(c&&c.pose)||(c&&c.look&&(c.look.pose3||c.look.pose))||(inferred&&inferred[i])||p.p||'', emo=(c&&c.emo)||p.e||'', P0=POSE3[pose];
-    delete lk.pose; delete lk.face; if(P0&&P0.mouth&&!emo) emo='shout';
+    delete lk.pose; delete lk.face; lk._cloth=1; if(P0&&P0.mouth&&!emo) emo='shout';   // _cloth: 그림 전용(복사본이라 저장되지 않는다) — 옷을 안 정한 인물도 몸에 옷 재질을 쓴다
     var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:(c&&c.prop)||p.pr||'', face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa}), fc=c&&d3Face(c.face);
     F.root.position.set(p.x, p.y||0, p.z); F.root.rotation.y=(fc!=null?fc:p.ry)*D3_DEG; sc.add(F.root); F.c=c; F.i=c?i:-2; return F; });
 }
@@ -17312,7 +17319,7 @@ function d3Fig(look, pose, ex){
   var bs={작음:.86, 큼:1.1}[lk.build]||1, bw={마름:.84, 두꺼움:1.22, 큼:1.08}[lk.build]||1;
   root.scale.set(bs*bw, bs, bs*bw);
   var hips=d3Group(root, 0, .95+(P.dy||0), 0), rot=P.rt; if(rot) hips.rotation.set(rot[0]*D3_DEG, rot[1]*D3_DEG, rot[2]*D3_DEG);
-  var cloth=(lk.outfit||lk.collar)?M.cloth:M.body;
+  var cloth=(lk.outfit||lk.collar||lk._cloth)?M.cloth:M.body;
   // 관절 인형 몸통(2026-11-28): 골반·허리 관절·갈비뼈 모양 가슴·목. 마디 공은 한 톤 어두운 joint 재질
   // 블렌더 사람 몸(assets/3d/human/human.glb, 2026-11-28)이 받아져 있으면 몸통·팔다리는 그 피부(스키닝)로 — 아래 그룹들이 그대로 뼈가 된다. 아니면 관절 인형 부품
   var BD=d3Body(), bn={hips:hips}, mq=!BD;
@@ -17450,6 +17457,7 @@ function d3SetMatch(text, pack, placeField){
   var found=D3_SET_RX.find(function(row){ return row[1].test(t); });
   return found?found[0]:'';
 }
+function d3SetKnown(id){ id=String(id||''); return D3_SETS.some(function(q){ return q[0]===id; }) || (typeof D3_PACK!=='undefined' && D3_PACK.some(function(q){ return q[0]===id; })); }
 function d3SetOf(o, pack){
   var s=o.set||''; if(s==='none') return ''; if(s && s!=='auto') return s;
   return d3SetMatch(o.place,pack,true)||d3SetMatch(String(o.scr||'')+' '+String(o.ptx||''),pack,false);
@@ -18455,7 +18463,7 @@ function trBackground(c, context){
   }
   var first=B.cuts[scene.a-1]||c;
   var inferred=d3SetOf({place:concept?.g?.place||scene.place},true)||d3SetOf({place:first.place,scr:first.scr},true);
-  var aiFallback=first.setAi&&D3_SETS.some(function(row){ return row[0]===first.set; })?first.set:'';
+  var aiFallback=first.setAi&&d3SetKnown(first.set)?first.set:'';
   var sceneSet=(!first.setAi&&!first.bga&&first.set!=='none'&&first.set!=='auto'?first.set:'')||inferred||aiFallback;
   var set=manual||sceneSet;
   var mood=d3Mood({place:scene.place,ptx:[concept?.g?.light,scene.time,scene.sum,scene.name].filter(Boolean).join(' ')});
@@ -23122,7 +23130,7 @@ function layScenes(){
     var a=Math.max(1,x.a), b=Math.min(B.cuts.length, x.b); if(b<a) return;
     var bd=bandOf(a), cs=skScene(x.type, b-a+1, R, skBandKey(bd&&bd.name));
     cs.forEach(function(nw,j){ var c=B.cuts[a-1+j]; if(!c || c.scr || c.line || c.comicArt) return;
-      var n0=c.n, keep={}; ['who','wp','nar','narPos'].forEach(function(k){ if(c[k]!=null) keep[k]=c[k]; });
+      var n0=c.n, keep={}; ['who','wp','nar','narPos'].concat(CT_JOB?['set']:[]).forEach(function(k){ if(c[k]!=null) keep[k]=c[k]; });
       Object.keys(c).forEach(function(k){ delete c[k]; }); Object.assign(c, nw, keep); c.n=n0; c.scr=''; c.line=''; n++; });
   });
   skSmooth(B.cuts);
@@ -23941,7 +23949,7 @@ var FLOW_KIND={인과:'앞에서 이유·계기가 빠졌다', 시간:'시간이
 var FLOW_WIDE=['els','ls','empty','bird','crowd','fs'];
 var FLOW_IN=/들어|나타|다가|등장|와서|온다|뛰어|달려|도착|문을 열|돌아|나온|내려|올라|불쑥|갑자기|뒤에서|목소리|부른다|부르|합류/;
 function flowSig(c){ return c ? String(c.scr||'')+'|'+String(c.line||'') : ''; }
-function flowAuto(){ try{ return localStorage.getItem('ctFlowAuto')!=='0'; }catch(e){ return true; } }
+function flowAuto(){ if(CT_JOB) return false; try{ return localStorage.getItem('ctFlowAuto')!=='0'; }catch(e){ return true; } }
 function trAuto(){ try{ return localStorage.getItem('ctTrAuto')!=='0'; }catch(e){ return true; } }
 // 순서대로만화작업에서 넘어온 장면별 대사 연출 기법(B.seqTech)을, 장면 배정이 새로 짜여도 장소(없으면 순서)로 다시 찾는다
 function seqTechFor(x, ix, total){ var L=B&&B.seqTech; if(!L||!L.length||!x) return null; var nz=function(s){ return String(s||'').replace(/\s+/g,'').toLowerCase(); }, pl=nz(x.place||x.name||x.sum);
@@ -24999,6 +25007,7 @@ function npApply(){
 }
 // 다 쓰면 추천을 바로 받는다(흐름 점검이 끝나기를 기다렸다가)
 function sgAfterWrite(moved){
+  if(CT_JOB) return;   // 로컬 작업은 대사·나레이션 추천을 따로 부르지 않는다
   if(!srcOnly() || !aiReady()) { if(moved){ NP.open=true; NP.msg='원고에 없는 대사·나레이션 '+moved+'개를 추천으로 옮겼다.'; npRender(); } return; }
   var tries=0; (function go(){ if((typeof flowBusy!=='undefined' && flowBusy) || running || redoBusy){ if(tries++<120) setTimeout(go, 500); return; } NP.open=true; npAsk(); })();
 }
@@ -29272,48 +29281,289 @@ window.__ctReloadBoard=function(msg){
   }
   if(msg) try{ stat(msg); }catch(e){}
 };
-// 로컬 작업 build-conti: 새 판 → 이야기·컷 수 → AI로 콘티 쓰기 → 파일에 올림 → (export) 완성 콘티 내보내기. 로컬 Claude·Codex 경로만, 모델은 메모리에서만 지정(저장 안 함). 다른 모델로 자동 대체하지 않는다(요금 원칙)
-window.__ctBuild=async function(a,progress){
-  a=a||{}; progress=progress||function(){};
-  var story=String(a.story||'').trim(), n=Math.round(+a.cuts), prov=a.provider, want=String(a.model||'');
+// [[MOD:ctjobs]] 로컬 작업(2026-12-06): build-conti·conti-idea·conti-cast·conti-write·cut-rewrite·cut-set·cut-insert·cut-delete. 로컬 Claude·Codex 경로만, 모델은 메모리에서만 지정(저장 안 함). 다른 모델로 자동 대체하지 않는다(요금 원칙)
+// 메모리 깃발 CT_JOB(작업 중: 자동 흐름 점검·대사 추천 건너뜀)·CT_EXACT(컷 수 정확히: evenFix가 컷을 끼우지 않음)·CT_CAST_LOCK(이름→1: syncCast가 그 인물의 생김새를 덮어쓰지 않음)는 저장소에 쓰지 않는다
+async function ctWithModel(a, fn){
+  a=a||{}; var prov=a.provider, want=String(a.model||'').trim();
   if(!localCodexHost) throw Error('로컬 미리보기에서만 쓸 수 있어요');
-  if(!story||story.length>8000) throw Error('이야기는 1~8000자여야 해요');
-  if(!(n>=8&&n<=150)) throw Error('컷 수는 8~150이어야 해요');
   if(prov!=='claude'&&prov!=='codex') throw Error('AI는 로컬 Claude·Codex만 쓸 수 있어요(Gemini API 경로는 쓰지 않아요)');
-  if(!window.__ctCanSwitch()) throw Error('콘티가 다른 작업 중이에요');
-  if(!window.__lmPush) throw Error('파일 동기화가 꺼져 있어요');
-  var list=((await localAiFetch(prov,'models')).models)||[], pick=want||(prov==='claude'?localClaudeModel:localCodexModel), hit=list.filter(function(x){ return x&&x.id===pick; })[0];
-  if(!hit) throw Error(want?'모델 목록에 없는 모델이에요: '+want:'쓸 모델이 정해지지 않았어요. AI 연결에서 모델을 고르거나 모델을 지정해 주세요');
+  if(!want && prov==='codex') throw Error('Codex는 모델을 지정해 주세요');
+  var pick=want||'haiku', list=((await localAiFetch(prov,'models')).models)||[];
+  var hit=list.filter(function(x){ return x&&x.id===pick; })[0];
+  if(!hit && !want) hit=list.filter(function(x){ return x&&/haiku/i.test(x.id+' '+(x.name||'')); })[0];   // 모델을 안 줬을 때만 haiku 계열 안에서 찾는다
+  if(!hit) throw Error('모델 목록에 없는 모델이에요: '+pick);
   if(/opus/i.test(hit.id+' '+(hit.name||''))) throw Error('opus 모델은 요금 때문에 쓰지 않아요');
   var old=[localCodexEnabled,localClaudeEnabled,localCodexModels,localCodexModel,localClaudeModels,localClaudeModel];
   function restore(){ localCodexEnabled=old[0]; localClaudeEnabled=old[1]; localCodexModels=old[2]; localCodexModel=old[3]; localClaudeModels=old[4]; localClaudeModel=old[5]; }
   localClaudeEnabled=prov==='claude'; localCodexEnabled=prov==='codex';
   if(prov==='claude'){ localClaudeModels=list; localClaudeModel=hit.id; } else { localCodexModels=list; localCodexModel=hit.id; }
-  var statEl=document.getElementById('ct-stat');
-  try{
-    if(!shown||ctImageMode) window.__contiShow(false,false);
-    var before=B; document.getElementById('ct-project-new').click();
-    if(!B||B===before||(B.cuts&&B.cuts.length)) throw Error('새 판을 만들지 못했어요: '+(statEl?statEl.textContent:''));
-    var ta=document.getElementById('ct-story'); ta.value=story; ta.dispatchEvent(new Event('input'));
-    totalSet(n); tsel.dispatchEvent(new Event('change'));
-    if(!B.cuts||!B.cuts.length) throw Error('컷 틀을 만들지 못했어요');
-    progress('콘티 쓰는 중…'); writeAll(0);
-    if(!running) throw Error('AI로 콘티 쓰기를 시작하지 못했어요: '+(statEl?statEl.textContent:''));
-    var t0=Date.now(), last='';
-    while(running){
-      if(Date.now()-t0>20*60000) throw Error('20분이 지나도 콘티 쓰기가 끝나지 않았어요');
-      await new Promise(function(r){ setTimeout(r,500); });
-      var s=statEl?statEl.textContent:''; if(s&&s!==last){ last=s; progress(s); }
-    }
-    var miss=B.cuts.filter(function(c){ return !c.comicArt&&!c.scr; }).length;
-    if(miss) throw Error('AI가 중간에 멈췄어요('+miss+'컷 비어 있음): '+(statEl?statEl.textContent:''));
-    save(); progress('판을 파일에 올리는 중…'); await window.__lmPush();
-    var res={cuts:B.cuts.length};
-    if(a.export) res.out=await window.__ctExportStrips('both',progress);
-    return res;
-  } finally {
+  try{ return await fn(); }
+  finally{
     if(running){ var w=setInterval(function(){ if(!running){ clearInterval(w); restore(); } },2000); }   // 시간 초과로 빠져나와도 쓰는 중인 AI는 같은 모델로 끝내게 둔다
     else restore();
+  }
+}
+window.__ctWithModel=ctWithModel;
+async function ctJobRun(exact, fn){
+  var o=[CT_JOB,CT_EXACT]; CT_JOB=1; CT_EXACT=exact?1:0;
+  function reset(){ CT_JOB=o[0]; CT_EXACT=o[1]; }
+  try{ return await fn(); }
+  finally{ if(running){ var w=setInterval(function(){ if(!running){ clearInterval(w); reset(); } },2000); } else reset(); }
+}
+function ctJobBase(){
+  if(!localCodexHost) throw Error('로컬 미리보기에서만 쓸 수 있어요');
+  if(!window.__ctCanSwitch()) throw Error('콘티가 다른 작업 중이에요');
+  if(!window.__lmPush) throw Error('파일 동기화가 꺼져 있어요');
+  if(!shown||ctImageMode) window.__contiShow(false,false);
+  (B&&B.chars||[]).forEach(function(c){ if(c&&c.jobCast&&c.name) CT_CAST_LOCK[c.name]=1; });
+}
+function ctBoardNeed(){ if(!B||!B.cuts||!B.cuts.length) throw Error('콘티 판이 비어 있어요. 먼저 판을 만들어 주세요'); }
+async function ctPush(progress){
+  save(); if(progress) progress('판을 파일에 올리는 중…');
+  try{ await window.__lmPush(); }catch(e){ throw Error('판을 파일에 올리지 못했어요(화면에 저장 안 된 변경이 있거나 파일과 어긋났을 수 있어요): '+((e&&e.message)||'')); }
+}
+function ctStatText(){ var el=document.getElementById('ct-stat'); return el?el.textContent:''; }
+async function ctWaitRun(progress, limitMin){
+  var t0=Date.now(), last='';
+  while(running){
+    if(Date.now()-t0>(limitMin||20)*60000) throw Error((limitMin||20)+'분이 지나도 콘티 쓰기가 끝나지 않았어요');
+    await new Promise(function(r){ setTimeout(r,500); });
+    var s=ctStatText(); if(s&&s!==last){ last=s; if(progress) progress(s); }
+  }
+}
+function ctScenesOut(){ return (B.scenes||[]).slice().sort(function(p,q){ return p.a-q.a; }).map(function(x){ var f=B.cuts[x.a-1]; return {a:x.a, b:x.b, sum:String(x.sum||''), place:String(x.place||''), set:(f&&f.set)||''}; }); }
+function ctCastOut(){ return (B&&B.chars||[]).map(function(c){ return c.name; }).filter(Boolean); }
+// 컷이 늘거나 줄 때 장면 배정표·흐름 장면·장면 열쇠(무대·배경·그림)도 같이 옮긴다(shiftAfter와 같은 규칙: n 뒤는 d만큼, n을 품은 범위는 끝이 d만큼)
+function ctShiftScenes(n, d){
+  var fix=function(L){ if(!L||!L.length) return L; L.forEach(function(x,i){ if(x.a>n) x.a+=d; if(x.b>=n) x.b+=d; if(i===0) x.a=1; if(x.lay&&x.lay.a){ if(x.lay.a>n) x.lay.a+=d; if(x.lay.b>=n) x.lay.b+=d; } }); return L.filter(function(x){ return x.b>=x.a; }); };
+  var gone=[]; if(d<0) (B.scenes||[]).forEach(function(x){ if(x.a===n && x.b===n) gone.push(n); });
+  if(B.scenes) B.scenes=fix(B.scenes);
+  if(B.flow&&B.flow.scenes) B.flow.scenes=fix(B.flow.scenes);
+  ['stg','sceneBg','scenePr','sceneArt'].forEach(function(k){ var o=B[k]; if(!o||typeof o!=='object') return; var out={};
+    Object.keys(o).forEach(function(key){ var q=+key; if(!(q>=1)){ out[key]=o[key]; return; } if(d<0 && gone.indexOf(q)>-1) return; out[q>n?q+d:q]=o[key]; }); B[k]=out; });
+}
+function ctRemoveCut(n){ if(B.cuts.length<=1) return false; removeCut(n); ctShiftScenes(n,-1); if(B.band&&B.band.length) B.band[0].a=1; B.target=B.total; return true; }
+// 다 쓴 뒤 컷이 요청보다 많으면 끝에서부터 scr이 빈 컷을 지운다. 그래도 안 맞으면 오류
+function ctTrimTo(n, warn){
+  while(B.cuts.length>n){
+    var i=B.cuts.length-1; while(i>=0 && (B.cuts[i].scr||B.cuts[i].comicArt)) i--;
+    if(i<0) break;
+    ctRemoveCut(i+1); warn.push((i+1)+'번 자리의 빈 컷을 지웠어요(컷 수를 '+n+'개로 맞춤)');
+  }
+  if(B.cuts.length!==n) throw Error('컷 수가 '+B.cuts.length+'개로 요청한 '+n+'개와 맞지 않아요');
+}
+// 등장인물: [{name,role?,hair?,color?,outfit?,build?,glasses?,dark?}] 최대 12명. hair·outfit·build는 FIG 목록에 있는 값만
+function ctCastNorm(list, text){
+  if(!Array.isArray(list)) throw Error('cast는 목록이어야 해요');
+  if(list.length>12) throw Error('등장인물은 최대 12명까지예요');
+  var sel=function(k){ return (FIG_SEL.filter(function(s){ return s[0]===k; })[0]||[0,0,[]])[2]; };
+  var H=sel('hair'), O=sel('outfit'), BU=sel('build'), school=/학교|교실|학생|교복|등교|하교|수업|교정|교문|동아리|담임|선생님|급식/.test(String(text||'')), seen={};
+  return list.map(function(m){
+    m=m||{}; var name=String(m.name==null?'':m.name).trim(); if(!name||name.length>20) throw Error('인물 이름은 1~20자여야 해요');
+    if(seen[name]) throw Error('인물 이름이 겹쳐요: '+name); seen[name]=1;
+    var lk={}, chk=function(k,list2,label){ var v=m[k]; if(v==null||v==='') return; if(list2.indexOf(v)<0) throw Error(name+'의 '+label+' 값이 목록에 없어요: '+v+' (가능: '+list2.join(', ')+')'); lk[k]=v; };
+    chk('hair',H,'머리'); chk('outfit',O,'옷'); chk('build',BU,'체격');
+    if(m.color!=null&&m.color!==''){ lk.color=String(m.color).slice(0,20); if(/검|흑|어두|짙|dark|black/i.test(lk.color)) lk.dark=1; }
+    if(m.glasses) lk.glasses=1; if(m.dark) lk.dark=1;
+    if(!lk.outfit && school) lk.outfit='교복';
+    return {name:name, role:m.role?String(m.role).slice(0,40):'', look:lk};
+  });
+}
+function ctCastApply(list, replace){
+  ensureB(); if(!B.chars) B.chars=[];
+  var text=[B.story, (document.getElementById('ct-story')||{}).value].concat((B.scenes||[]).map(function(x){ return [x.sum,x.place,x.name].join(' '); })).concat((B.cuts||[]).map(function(c){ return c.scr; })).join(' ');
+  var cs=ctCastNorm(list, text);
+  if(replace) B.chars=[];
+  cs.forEach(function(m){
+    var ex=null; B.chars.forEach(function(c){ if(c.name===m.name) ex=c; });
+    if(ex){ ex.look=m.look; if(m.role) ex.role=m.role; ex.jobCast=1; }
+    else B.chars.push({name:m.name, role:m.role, look:m.look, note:'', jobCast:1});
+    CT_CAST_LOCK[m.name]=1; if(B.removed) delete B.removed[m.name];
+  });
+  return cs.map(function(m){ return m.name; });
+}
+function ctBgNorm(bg){
+  if(bg==null||bg==='') return null; if(bg==='auto') return 'auto';
+  if(typeof bg!=='object'||Array.isArray(bg)) throw Error("bg는 'auto' 또는 {장면순번:배경id}여야 해요");
+  var out={}; Object.keys(bg).forEach(function(k){
+    if(!(/^\d+$/.test(k)&&+k>=1)) throw Error('bg의 장면 순번이 올바르지 않아요: '+k);
+    var id=String(bg[k]); if(id!=='none' && !d3SetKnown(id)) throw Error('bg에 없는 배경이에요: '+id); out[k]=id; });
+  return out;
+}
+function ctBgApply(bg, warn){
+  if(!bg) return; var sc=(B.scenes||[]).slice().sort(function(p,q){ return p.a-q.a; });
+  if(!sc.length){ warn.push('장면 배정표가 없어서 배경을 넣지 못했어요'); return; }
+  var put=function(x,id){ var f=B.cuts[x.a-1]; if(!f||!id) return; f.set=id; delete f.setAi; };   // 장면 첫 컷에. 직접 고른 배경이라 setAi는 붙이지 않는다
+  if(bg==='auto') sc.forEach(function(x){ var id=d3SetOf({place:x.place, scr:x.sum},true); if(id) put(x,id); else warn.push((sc.indexOf(x)+1)+'번 장면은 어울리는 배경을 찾지 못했어요'); });
+  else Object.keys(bg).forEach(function(k){ var x=sc[+k-1]; if(!x){ warn.push(k+'번 장면이 없어서 배경을 넣지 못했어요'); return; } put(x,bg[k]); });
+}
+function ctNewBoard(story, n){
+  if(!shown||ctImageMode) window.__contiShow(false,false);
+  var before=B; document.getElementById('ct-project-new').click();
+  if(!B||B===before||(B.cuts&&B.cuts.length)) throw Error('새 판을 만들지 못했어요: '+ctStatText());
+  var ta=document.getElementById('ct-story'); ta.value=story; ta.dispatchEvent(new Event('input'));
+  totalSet(n); tsel.dispatchEvent(new Event('change'));
+  if(!B.cuts||!B.cuts.length) throw Error('컷 틀을 만들지 못했어요');
+  if(CT_EXACT && B.cuts.length!==n) throw Error('컷 틀이 '+B.cuts.length+'개로 만들어졌어요(요청 '+n+')');
+}
+function ctStoryArg(a){
+  var story=String(a.story||'').trim(), n=Math.round(+a.cuts);
+  if(!story||story.length>8000) throw Error('이야기는 1~8000자여야 해요');
+  if(!(n>=8&&n<=150)) throw Error('컷 수는 8~150이어야 해요');
+  return {story:story, n:n};
+}
+// AI로 콘티 쓰기(writeAll)를 돌리고 끝날 때까지 기다린다. 컷 수가 n이 아니면 정리하거나 오류
+async function ctRunWrite(from, n, progress, warn){
+  progress('콘티 쓰는 중…'); writeAll(from||0);
+  if(!running) throw Error('AI로 콘티 쓰기를 시작하지 못했어요: '+ctStatText());
+  await ctWaitRun(progress, 20);
+  if(CT_EXACT) ctTrimTo(n, warn);
+  var miss=B.cuts.filter(function(c){ return !c.comicArt&&!c.scr; }).length;
+  if(miss) throw Error('AI가 중간에 멈췄어요('+miss+'컷 비어 있음): '+ctStatText());
+}
+// 새 판 → 이야기·컷 수 → (배우) → AI로 콘티 쓰기 → (배경) → 파일에 올림 → (export) 완성 콘티 내보내기
+window.__ctBuild=async function(a,progress){
+  a=a||{}; progress=progress||function(){};
+  var st=ctStoryArg(a), n=st.n, exact=a.exact!==false, bg=ctBgNorm(a.bg), warn=[];
+  ctJobBase();
+  return ctWithModel(a, function(){ return ctJobRun(exact, async function(){
+    ctNewBoard(st.story, n);
+    if(a.cast) ctCastApply(a.cast, true);
+    await ctRunWrite(0, n, progress, warn);
+    ctBgApply(bg, warn);
+    await ctPush(progress);
+    var res={cuts:B.cuts.length, extra:{scenes:ctScenesOut(), cast:ctCastOut()}};
+    if(warn.length) res.extra.warn=warn;
+    if(a.export) res.out=await window.__ctExportStrips('both',progress);
+    return res;
+  }); });
+};
+function ctFieldsNorm(f, forInsert){
+  if(!f||typeof f!=='object'||Array.isArray(f)) throw Error('fields는 {필드:값} 형태여야 해요');
+  var OK=['k','ang','scr','line','nar','who','wp','set','size','focus','flash','silent','hook','s3lock'], out={}, keys=Object.keys(f);
+  if(!keys.length && !forInsert) throw Error('바꿀 필드가 없어요');
+  keys.forEach(function(k){
+    if(OK.indexOf(k)<0) throw Error('cut-set에서 쓸 수 없는 필드예요: '+k+' (가능: '+OK.join(', ')+')');
+    var v=f[k];
+    if(k==='k'){ var ks=(window.__ctSHOTS||[]).map(function(s){ return s[0]; }); v=String(v||'').toLowerCase(); if(ks.length&&ks.indexOf(v)<0) throw Error('k는 구도 이름이어야 해요: '+v+' (가능: '+ks.join(', ')+')'); }
+    else if(k==='ang'){ v=String(v||''); if(['','high','low','dutch'].indexOf(v)<0) throw Error('ang는 high·low·dutch 또는 빈 값이어야 해요'); }
+    else if(k==='scr'||k==='line'){ v=String(v==null?'':v); if(v.length>2000) throw Error(k+'은 2000자 이하여야 해요'); }
+    else if(k==='nar'){ v=oneLn(v).slice(0,80); }
+    else if(k==='who'){ if(!Array.isArray(v)||v.length>3) throw Error('who는 이름 목록(최대 3명)이어야 해요'); v=v.map(function(x){ return String(x).trim(); }).filter(Boolean); }
+    else if(k==='wp'){ if(!v||typeof v!=='object'||Array.isArray(v)) throw Error('wp는 {이름:{...}} 형태여야 해요'); v=JSON.parse(JSON.stringify(v)); if(Object.prototype.hasOwnProperty.call(v,'__proto__')) throw Error('wp에 쓸 수 없는 이름이에요'); }
+    else if(k==='set'){ v=String(v||''); if(v&&v!=='auto'&&v!=='none'&&!d3SetKnown(v)) throw Error('없는 배경이에요: '+v); }
+    else if(k==='size'){ v=String(v||''); if(['','wide','tall','half','n'].indexOf(v)<0) throw Error('size는 wide·tall·half·n 또는 빈 값이어야 해요'); }
+    else v=v?1:0;   // focus·flash·silent·hook·s3lock
+    out[k]=v; });
+  return out;
+}
+function ctFieldsPut(c, f){
+  Object.keys(f).forEach(function(k){ var v=f[k];
+    if(k==='nar'){ if(v) narSet(c,{nar:v,pos:c.narPos||'top'}); else narSet(c,null); }
+    else if(k==='set'){ if(!v||v==='auto'){ delete c.set; delete c.setAi; } else { c.set=v; delete c.setAi; } }
+    else if(k==='who'){ if(v.length) c.who=v; else delete c.who; }
+    else if(k==='wp'){ if(Object.keys(v).length) c.wp=v; else delete c.wp; }
+    else if(k==='size'){ if(v) c.size=v; else delete c.size; }
+    else if(k==='focus'||k==='flash'||k==='silent'||k==='hook'||k==='s3lock'){ if(v) c[k]=1; else delete c[k]; }
+    else c[k]=v; });
+}
+function ctCutNo(v, lo, hi, label){ var n=+v; if(!(Number.isInteger(n)&&n>=lo&&n<=hi)) throw Error(label+'는 '+lo+'~'+hi+' 사이 정수여야 해요'); return n; }
+function ctSyncTotal(){ B.target=B.total; try{ totalSet(B.total,true); }catch(e){} var ts=document.getElementById('ct-total'); if(ts) ts.value=String(B.total); }
+window.__ctJobs={
+  // 새 판 → 이야기·컷 수 → 장면 배정표까지만(글은 쓰지 않는다)
+  'conti-idea': async function(a,pg){
+    a=a||{}; pg=pg||function(){}; var st=ctStoryArg(a), n=st.n, bg=ctBgNorm(a.bg), warn=[];
+    ctJobBase();
+    return ctWithModel(a, function(){ return ctJobRun(true, async function(){
+      ctNewBoard(st.story, n);
+      pg('장면 나누는 중…');
+      await new Promise(function(res,rej){
+        var fin=0, w=0, t0=Date.now();
+        planScenes(null, function(){ fin=1; if(w) clearInterval(w); res(); });
+        if(fin) return;
+        if(!planBusy){ rej(Error('장면 나누기를 시작하지 못했어요: '+ctStatText())); return; }
+        w=setInterval(function(){
+          if(fin){ clearInterval(w); return; }
+          if(!planBusy){ clearInterval(w); rej(Error('장면을 나누지 못했어요: '+ctStatText())); }
+          else if(Date.now()-t0>15*60000){ clearInterval(w); rej(Error('15분이 지나도 장면 나누기가 끝나지 않았어요')); }
+        },300);
+      });
+      if(!B.scenes||!B.scenes.length) throw Error('장면 배정표가 만들어지지 않았어요');
+      if(CT_EXACT && B.cuts.length!==n) ctTrimTo(n, warn);
+      ctBgApply(bg, warn);
+      await ctPush(pg);
+      var ex={scenes:ctScenesOut(), cast:ctCastOut()}; if(warn.length) ex.warn=warn;
+      return {cuts:B.cuts.length, extra:ex};
+    }); });
+  },
+  // 등장인물만 정한다(AI 없음)
+  'conti-cast': async function(a,pg){
+    a=a||{}; ctJobBase(); if(!B||!B.cuts||!B.cuts.length) throw Error('콘티 판이 없어요. conti-idea로 먼저 판을 만들어 주세요');
+    snapUndo('작업으로 등장인물을 바꾸기 전으로 되돌리기','등장인물을 바꾸기 전 판으로 되돌렸다.');
+    var names=ctCastApply(a.cast, !!a.replace); renderChars(); renderBoard(); await ctPush(pg);
+    return {cuts:B.cuts.length, extra:{cast:ctCastOut()}};
+  },
+  // 쓴 적 없는(또는 다시 쓸) 판의 글을 AI로 쓴다. from이 있으면 그 컷부터
+  'conti-write': async function(a,pg){
+    a=a||{}; pg=pg||function(){}; ctJobBase(); ctBoardNeed();
+    var n=B.cuts.length, from=a.from==null||a.from===''?0:ctCutNo(a.from,1,n,'from'), warn=[];
+    return ctWithModel(a, function(){ return ctJobRun(true, async function(){
+      var ta=document.getElementById('ct-story'); if(ta && !ta.value && B.story) ta.value=B.story;
+      totalSet(B.target||B.total,true);
+      await ctRunWrite(from, n, pg, warn);
+      await ctPush(pg);
+      var res={cuts:B.cuts.length, extra:{scenes:ctScenesOut(), cast:ctCastOut()}}; if(warn.length) res.extra.warn=warn;
+      if(from) res.extra.changed=B.cuts.slice(from-1).map(function(c){ return c.n; });
+      if(a.export) res.out=await window.__ctExportStrips('both',pg);
+      return res;
+    }); });
+  },
+  // 컷 한 개를 AI로 다시 쓴다(요청문 note)
+  'cut-rewrite': async function(a,pg){
+    a=a||{}; pg=pg||function(){}; ctJobBase(); ctBoardNeed();
+    var n=ctCutNo(a.n,1,B.cuts.length,'n'), note=String(a.note||'').trim().slice(0,500);
+    return ctWithModel(a, function(){ return ctJobRun(true, async function(){
+      var c0=B.cuts[n-1], before=String(c0.scr||'');
+      snapUndo(n+'번 컷 다시 쓰기 전으로 되돌리기', n+'번 컷을 다시 쓰기 전 판으로 되돌렸다.');
+      if(redoBusy||running) throw Error('콘티가 다른 작업 중이에요');
+      pg(n+'번 컷 다시 쓰는 중…'); redoScene(n, note, null, {a:n,b:n});
+      if(!redoBusy) throw Error('다시 쓰기를 시작하지 못했어요: '+ctStatText());
+      var t0=Date.now(); while(redoBusy){ if(Date.now()-t0>10*60000) throw Error('10분이 지나도 다시 쓰기가 끝나지 않았어요'); await new Promise(function(r){ setTimeout(r,400); }); }
+      var c1=B.cuts[n-1]; if(!c1) throw Error(n+'번 컷이 없어졌어요');
+      if(String(c1.scr||'')===before) throw Error(n+'번 컷의 화면 글이 바뀌지 않았어요: '+ctStatText());
+      await ctPush(pg);
+      return {cuts:B.cuts.length, extra:{changed:[n]}};
+    }); });
+  },
+  // 컷 한 개의 허용 필드만 고친다(AI 없음)
+  'cut-set': async function(a,pg){
+    a=a||{}; ctJobBase(); ctBoardNeed();
+    var n=ctCutNo(a.n,1,B.cuts.length,'n'), f=ctFieldsNorm(a.fields,false);
+    snapUndo(n+'번 컷 고치기 전으로 되돌리기', n+'번 컷을 고치기 전 판으로 되돌렸다.');
+    ctFieldsPut(B.cuts[n-1], f); save(); refreshCut(n); await ctPush(pg);
+    return {cuts:B.cuts.length, extra:{changed:[n]}};
+  },
+  // 컷 N번 뒤(at=0이면 맨 앞)에 빈 컷을 count개(1~10) 넣는다. spec은 새 컷마다 같이 넣을 필드(cut-set과 같은 허용 필드)
+  'cut-insert': async function(a,pg){
+    a=a||{}; ctJobBase(); ctBoardNeed();
+    var N=B.cuts.length, at=ctCutNo(a.at,0,N,'at'), cnt=ctCutNo(a.count==null?1:a.count,1,10,'count');
+    if(N+cnt>150) throw Error('컷은 150개까지예요');
+    var f=a.spec==null?{}:ctFieldsNorm(a.spec,true);
+    snapUndo('컷 넣기 전으로 되돌리기', '컷을 넣기 전 판으로 되돌렸다.');
+    if(!B.band||!B.band.length) B.band=[{a:1,b:N,name:'전체'}]; if(!B.cl) B.cl=[];
+    var cs=[]; for(var i=0;i<cnt;i++){ var c={k:'ms', ang:'', scr:'', line:''}; ctFieldsPut(c, JSON.parse(JSON.stringify(f))); cs.push(c); }
+    B.cuts.splice.apply(B.cuts,[at,0].concat(cs)); shiftAfter(at,cnt); ctShiftScenes(at,cnt); renumber(); ctSyncTotal();
+    save(); renderAll(); await ctPush(pg);
+    var ch=[]; for(var j=1;j<=cnt;j++) ch.push(at+j);
+    return {cuts:B.cuts.length, extra:{changed:ch}};
+  },
+  'cut-delete': async function(a,pg){
+    a=a||{}; ctJobBase(); ctBoardNeed();
+    var n=ctCutNo(a.n,1,B.cuts.length,'n');
+    if(B.cuts.length<=1) throw Error('컷이 하나뿐이라 지울 수 없어요');
+    snapUndo(n+'번 컷 지우기 전으로 되돌리기', n+'번 컷을 지우기 전 판으로 되돌렸다.');
+    ctRemoveCut(n); ctSyncTotal(); save(); renderAll(); await ctPush(pg);
+    return {cuts:B.cuts.length, extra:{changed:[Math.min(n,B.cuts.length)]}};
   }
 };
 window.__contiShow=function(fromMenu,mode){

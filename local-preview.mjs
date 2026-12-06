@@ -501,6 +501,53 @@ async function readJson(req, max) {
   const buffer = await readRaw(req, max);
   try { return JSON.parse(buffer.toString('utf8')); } catch { return undefined; }
 }
+// 작업 종류별 값 검사. 모르는 종류는 검사하지 않는다(서버는 args를 해석하지 않음).
+const CUT_FIELDS = new Set(['k','ang','scr','line','nar','who','wp','set','size','focus','flash','silent','hook','s3lock']);
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const checkStory = a => {
+  if (typeof a.story !== 'string' || !a.story.trim() || a.story.length > 8000) return 'story는 1~8000자 문자로 보내 주세요.';
+  if (!Number.isSafeInteger(a.cuts) || a.cuts < 8 || a.cuts > 150) return 'cuts는 8~150 사이 정수로 보내 주세요.';
+  return '';
+};
+const checkCast = c => {
+  if (!Array.isArray(c) || c.length > 12) return 'cast는 12명까지 배열로 보내 주세요.';
+  for (const p of c) {
+    if (!isObj(p) || typeof p.name !== 'string' || !p.name.trim()) return 'cast 각 사람은 name(문자)이 있는 객체여야 해요.';
+    for (const k of ['name','role','hair','color','outfit','build']) if (p[k] != null && (typeof p[k] !== 'string' || p[k].length > 40)) return 'cast의 ' + k + '는 40자 이하 문자로 보내 주세요.';
+    for (const k of ['glasses','dark']) if (p[k] != null && typeof p[k] !== 'boolean') return 'cast의 ' + k + '는 true/false로 보내 주세요.';
+  }
+  return '';
+};
+const checkN = a => (!Number.isSafeInteger(a.n) || a.n < 1 || a.n > 150) ? 'n은 1~150 사이 정수로 보내 주세요.' : '';
+const checkBg = bg => {
+  if (bg == null || bg === 'auto') return '';
+  if (!isObj(bg) || Object.keys(bg).length > 150) return 'bg는 "auto" 또는 {장면순번:배경id}로 보내 주세요.';
+  for (const [k, v] of Object.entries(bg)) if (!/^d{1,3}$/.test(k) || typeof v !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(v)) return 'bg는 {장면순번:배경id} 모양이어야 해요.';
+  return '';
+};
+const JOB_RULES = {
+  'build-conti': a => checkStory(a) || (a.provider != null && !['claude','codex'].includes(a.provider) ? 'provider는 claude 또는 codex예요.' : '') || (a.cast != null ? checkCast(a.cast) : '') || checkBg(a.bg),
+  'conti-idea': a => checkStory(a) || (a.provider != null && !['claude','codex'].includes(a.provider) ? 'provider는 claude 또는 codex예요.' : '') || checkBg(a.bg),
+  'conti-cast': a => checkCast(a.cast),
+  'conti-write': a => (a.provider != null && !['claude','codex'].includes(a.provider) ? 'provider는 claude 또는 codex예요.' : '') || (a.from != null && (!Number.isSafeInteger(a.from) || a.from < 1 || a.from > 150) ? 'from은 1~150 사이 정수로 보내 주세요.' : ''),
+  'cut-rewrite': a => checkN(a) || (typeof a.note !== 'string' || a.note.length > 1000 ? 'note는 1000자 이하 문자로 보내 주세요.' : ''),
+  'cut-set': a => {
+    const e = checkN(a); if (e) return e;
+    if (!isObj(a.fields)) return 'fields는 객체로 보내 주세요.';
+    for (const k of Object.keys(a.fields)) if (!CUT_FIELDS.has(k)) return '고칠 수 없는 필드예요: ' + k.slice(0, 20);
+    if (Array.isArray(a.fields.who) && a.fields.who.length > 3) return 'who는 3명까지예요.';
+    return '';
+  },
+  'cut-insert': a => (!Number.isSafeInteger(a.at) || a.at < 0 || a.at > 150 ? 'at은 0~150 사이 정수로 보내 주세요.' : '') ||
+    (a.count != null && (!Number.isSafeInteger(a.count) || a.count < 1 || a.count > 10) ? 'count는 1~10 사이 정수로 보내 주세요.' : '') ||
+    (a.spec != null && !isObj(a.spec) ? 'spec은 객체로 보내 주세요.' : ''),
+  'cut-delete': checkN,
+};
+function checkJobArgs(type, a) {
+  if (typeof a.model === 'string' && /opus/i.test(a.model)) return 'Opus는 한도를 많이 써서 쓸 수 없어요. sonnet 또는 haiku를 골라 주세요.';
+  const rule = JOB_RULES[type];
+  return rule ? rule(a) : '';
+}
 async function apiJobs(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean);   // ['api','jobs',id?,'result'?]
   if (parts.length === 2) {
@@ -510,13 +557,8 @@ async function apiJobs(req, res, url) {
     const body = await readJson(req, maxJobBytes);
     if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.type !== 'string' || !body.type || body.type.length > 40 ||
         (body.args != null && (typeof body.args !== 'object' || Array.isArray(body.args)))) return json(res,400,{error:'{type:문자(40자 이내), args:객체} 형식으로 보내 주세요.'});
-    if (body.type === 'build-conti') {   // 서버는 args를 해석하지 않지만 이 종류만 값 범위를 확인한다
-      const a = body.args || {};
-      if (typeof a.model === 'string' && /opus/i.test(a.model)) return json(res,400,{error:'Opus는 한도를 많이 써서 콘티 만들기에 쓸 수 없어요. sonnet 또는 haiku를 골라 주세요.'});
-      if (typeof a.story !== 'string' || !a.story.trim() || a.story.length > 8000) return json(res,400,{error:'story는 1~8000자 문자로 보내 주세요.'});
-      if (!Number.isSafeInteger(a.cuts) || a.cuts < 8 || a.cuts > 150) return json(res,400,{error:'cuts는 8~150 사이 정수로 보내 주세요.'});
-      if (a.provider != null && !['claude','codex'].includes(a.provider)) return json(res,400,{error:'provider는 claude 또는 codex예요.'});
-    }
+    const bad = checkJobArgs(body.type, body.args || {});
+    if (bad) return json(res,400,{error:bad});
     const job = {id:randomBytes(6).toString('hex'), type:body.type, args:body.args || {}, status:'queued', result:null, error:null, progress:null, at:Date.now(), startedAt:null, doneAt:null};
     jobs.set(job.id, job); await saveJob(job); await trimJobs(); touchWork();
     const viewers = viewerStats();
@@ -558,7 +600,7 @@ async function apiJobs(req, res, url) {
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
     const body = await readJson(req, maxJobBytes);
     if (!body || typeof body !== 'object' || typeof body.text !== 'string' || body.text.length > 200) return json(res,400,{error:'{text:문자(200자 이내)} 형식으로 보내 주세요.'});
-    job.progress = body.text; touchWork();
+    job.progress = body.text; if (job.status === 'running') job.startedAt = Date.now(); touchWork();   // 활동이 있으면 15분 시계를 다시 시작(긴 작업이 두 번 돌지 않게)
     await saveJob(job); wakeJob(id);
     return json(res,200,{ok:true,id});
   }
