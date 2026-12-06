@@ -933,3 +933,10 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - (2026-12-06) 로컬 미리보기(127.0.0.1)에 Claude Code 연결 추가: 설정 상자 「텍스트 응답」에 「Claude Code 로그인으로 Claude 사용」(codex·claude·api 중 하나). 서버 쪽은 PC 전용 `local-preview.mjs`(저장소에 올리지 않음, 관리자 이메일 포함)의 `/__local-claude/models|ask` — `claude -p --tools ""` 로 텍스트만, API 키 환경변수는 지우고 호출, `auth status`의 이메일이 관리자와 같을 때만. 처음 한 번 PowerShell에서 `claude auth login` 필요. 모델은 sonnet·haiku·opus 별칭. 쪽 코드: `localAiFetch`·`localTextCall`·`localClaude*`, 저장 키 `localClaudeEnabled`·`localClaudeModel`
 - (2026-12-06) 남은 작업 세 가지 수정: ① 「패턴 없이」(`B.c3flow`·`c3flowTxt`)를 장면 첫 컷 번호가 아니라 그 컷에 붙인 `fid`(`c3FlowKey`)로 저장해 컷을 끼워도 따라간다(예전 번호 저장은 처음 부를 때 옮김) ② 결과 검사기 「다시 고르기」 요청 줄(`line1`)에도 「계획」 ③ 「다른 구도 후보」(`c3AltPick`)가 컷 고치기 창을 다시 열 때 구도·앵글·인물·자세를 뺀 칸의 적던 값을 `edKeepFields`/`edRestoreFields`로 되돌려 넣는다
 - 2026-12-06 [[MOD:localsync]] (본문 localAi 설정 IIFE 바로 뒤): 127.0.0.1에서만 localStorage.contiBoard ↔ 서버 /api/boards/current 파일 거울. 키 localMirrorHash(마지막 서버 해시), 4초 푸시(If-Match)·5초 meta 확인, 어느 쪽도 조용히 덮지 않고 #ls-banner로 고르게 함, 상태줄은 #ai-local-codex 안.
+
+## 2026-12-06 남은 작업(3D 자세·참고 그림 절) 처리
+- 손·소품 인서트 「…을 탁자에 내려놓는다」: `PT.put`(내려놓/올려놓/탁자·책상·바닥 …에 놓) → 자세 `손 내밀기`, 어깨를 돌려 손(소품)을 탁자 높이(엉덩이+5cm, 최대 .82m)까지 내리고 소품을 똑바로 세운 뒤 그 밑에 탁자 상자. `draw3d`의 `else if(PF)` 카메라 직전
+- 새 자세 `허리 숙여 손 내밀기` · `허리 숙여 인사` · `허리 숙이기`(POSE3 + POSE_RULES 맨 앞). `hpPick`: 글 자세가 「허리 숙여…」면 앞 컷의 앉은 상태를 잇지 않는다. ※ 「블록이 틀린 자세」 예(허리 숙여 손 내밀기 컷)는 실제로는 하린이 앞 컷 쪼그림을 잇는 게 맞았고, 민수의 숙이기 자세가 없던 게 문제였다
+- 사람 없는 사물 인서트: 놓인 곳(바닥·현관·계단 → 바닥 높이, 받침 없음 / 의자·침대·소파 위 → .45m / 그 밖 탁자), 사물 더(노트북·액자·신발·안경·모자·공·인형·총·약). 「노트북」이 책으로 잡히던 것 `노트(?!북)`
+- `c3SlotMatch` 네 사람 이상(최대 8): 자세가 정해진 자리부터 같은 자세 묶음 사람을 앉히고 나머지는 원래 순서
+- 또 같은 사고 3번: 한 줄에 `// 주석`을 넣고 뒤에 코드가 이어져 선언이 사라짐(cp·pick·baseY is not defined). 줄 중간 주석은 `/* */`로

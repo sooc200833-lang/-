@@ -15030,7 +15030,7 @@ function hpStateAt(c){ var x=stgScene(c.n); if(!x || !B.cuts[c.n-1]) return {}; 
 function hpPick(c, nm, cur, ai, textPose, st){
   var hold=st[nm]; if(!hold || c.trGroup) return '';
   if(cur){ if(!ai || hpIsHold(cur) || D3_TRAVEL.test(cur) || D3_CONTACT[cur]) return ''; }
-  else if(textPose && (D3_TRAVEL.test(textPose) || D3_CONTACT[textPose])) return '';
+  else if(textPose && (D3_TRAVEL.test(textPose) || D3_CONTACT[textPose] || /^허리 숙여/.test(textPose))) return '';   // 허리를 숙이는 건 서서 하는 동작 — 앉은 상태를 잇지 않는다
   return hold; }
 function hpApply(c, wl){
   if(!wl.length || !B || !B.cuts || B.cuts[c.n-1]!==c) return wl;
@@ -15592,7 +15592,7 @@ var POSE3={
   '주먹 지르기':{side:1, sp:[10,-24,0], la:[-90,2,-2], ra:[-42,-12,-122], ll:[-16,0,12], rl:[16,0,22]},
   '발차기':{side:1, sp:[-12,0,0], la:[-32,42,-42], ra:[-32,42,-42], ll:[-92,0,2], rl:[2,0,10]},
   '검 겨누기':{side:1, la:[-62,-12,-30], ra:[-62,-12,-30], prop:'sword'}, '검 휘두르기':{side:1, sp:[-10,30,0], la:[-158,-18,-20], ra:[-158,-18,-20], prop:'sword'},
-  '가리키기':{side:1, la:[-88,0,-2], ra:[2,8,-12]}, '손 내밀기':{side:1, la:[-68,2,-20], ra:[2,8,-12]}, '손 흔들기':{la:[-10,150,-20], ra:[2,8,-12]},
+  '가리키기':{side:1, la:[-88,0,-2], ra:[2,8,-12]}, '손 내밀기':{side:1, la:[-68,2,-20], ra:[2,8,-12]}, '허리 숙여 손 내밀기':{side:1, sp:[38,0,0], hd:[-22,0,0], la:[-46,2,-18], ra:[4,8,-14]}, '허리 숙여 인사':{sp:[52,0,0], hd:[8,0,0], la:[6,4,-6], ra:[6,4,-6]}, '허리 숙이기':{sp:[34,0,0], hd:[-18,0,0], la:[-16,6,-14], ra:[-16,6,-14]}, '손 흔들기':{la:[-10,150,-20], ra:[2,8,-12]},
   '뒤돌아보기':{rt:[0,180,0], hd:[0,115,0], la:[2,8,-12], ra:[2,8,-12]},
   '머리 감싸기':{sp:[18,0,0], hd:[20,0,0], la:[-120,40,-120,30], ra:[-120,40,-120,30]}, '얼굴 가리기':{hd:[22,0,0], la:[-40,6,-138,40], ra:[-40,6,-138,40]},
   '하늘 보기':{sp:[-8,0,0], hd:[-42,0,0], la:[2,8,-12], ra:[2,8,-12]}, '팔 벌리기':{la:[0,86,0], ra:[0,86,0]},
@@ -16236,9 +16236,12 @@ function c3AutoPick(c, used, k){
 }
 // 2026-12-06: 구도 도감의 자리(e.p 순서 = 인물 칸 순서)에 사람을 앉힐 때, 글의 자세(눕기·앉기·꿇기)가 맞는 쪽으로 두 사람 순서를 바꾼다 — 「민수가 쓰러져 있다」인데 하린이 눕던 것
 function c3PoseGroup(t){ t=String(t||''); return /눕|누워|누운|쓰러|엎드|엎어|끌려|짓눌|기절/.test(t)?'lie':/무릎|꿇|주저앉|쪼그|웅크/.test(t)?'low':/앉/.test(t)?'sit':''; }
-function c3SlotMatch(c, e){ var n=Array.isArray(c.who)?c.who.length:0; if(n<2 || n>3 || !e || !e.p || e.p.length!==n) return;   // 2026-12-06: 세 사람까지(순열 중 글 자세와 가장 많이 맞는 순서, 같으면 그대로)
+function c3SlotMatch(c, e){ var n=Array.isArray(c.who)?c.who.length:0; if(n<2 || n>8 || !e || !e.p || e.p.length!==n) return;   // 2026-12-06: 세 사람까지(순열 중 글 자세와 가장 많이 맞는 순서, 같으면 그대로)
   var cast=whoOf(c), tp=autoPoses(c, cast, true), mine=cast.map(function(w,i){ return c3PoseGroup((w&&w.pose)||tp[i]); }), slot=e.p.map(function(p){ return c3PoseGroup(p.p); });
   if(!mine.some(Boolean)) return;
+  if(n>3){ var P=[], free=mine.map(function(x,i){ return i; }); slot.forEach(function(g,si){ P[si]=-1; if(!g) return; var k=free.filter(function(i){ return mine[i]===g; })[0]; if(k==null && free.indexOf(si)>-1 && !mine[si]) k=si; if(k!=null){ P[si]=k; free.splice(free.indexOf(k),1); } });   // 네 사람 이상: 자세가 정해진 자리부터 맞는 사람을 앉히고 나머지는 원래 순서대로
+    slot.forEach(function(g,si){ if(P[si]===-1){ var k=free.indexOf(si)>-1?si:free[0]; P[si]=k; free.splice(free.indexOf(k),1); } });
+    var old4=c.who.slice(); if(P.some(function(k,i){ return k!==i; })) c.who=P.map(function(i){ return old4[i]; }); return; }
   var perms=n===2?[[0,1],[1,0]]:[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];   // perm[k] = k번 자리에 설 사람(지금 순서의 번호)
   var sc=function(P){ var s=0; P.forEach(function(who,slotI){ if(mine[who] && mine[who]===slot[slotI]) s+=2; else if(mine[who] && slot[slotI] && mine[who]!==slot[slotI]) s-=1; }); return s; };
   var best=perms[0], bs=sc(perms[0]); perms.forEach(function(P){ var v=sc(P); if(v>bs){ bs=v; best=P; } });
@@ -17655,6 +17658,7 @@ function draw3d(D, kind){
   if(!SC && /^(cu|ecu|bs|insert)$/.test(k) && !(STG&&STG.ots)){ var pn=o.part||'';
     if(!pn && k==='insert'){ pn=d3Find(D3_PART_RX, o.scr); if(!pn){ var ip=(cast[0]&&(cast[0].prop||(cast[0].look||{}).prop))||d3Find(D3_PROP_RX, o.scr); if(ip) pn='prop:'+(ip==='call'?'phone':ip); } }
     if(pn) PT=d3PartSpec(pn); if(PT) PT=Object.assign({}, PT);
+    if(PT && PT.prop && /내려놓|올려놓|(탁자|테이블|책상|식탁|바닥)\S{0,4}\s?(위에\s?)?(살며시\s?|조심스레\s?|탁\s?)?놓/.test(o.scr||'')){ PT.put=1; PT.pose='손 내밀기'; }   // 2026-12-06: 「컵을 탁자에 내려놓는다」 — 가슴 앞에 든 채가 아니라 손을 내려 탁자 위에
     if(PT && PT.prop==='clock' && k!=='insert' && cast.length) PT=null; }
   if(SC){ STG=null; figs=c3Figures(sc, SC, cast, pz); var n0=sc.children.length; c3Objects(sc, SC.o||[]); objG=sc.children.slice(n0); }   // 3D 구도 도감 장면
   else if(PT && PT.prop==='clock'){ STG=null; d3Clock(sc); camPosClock=true; }
@@ -17732,7 +17736,12 @@ function draw3d(D, kind){
   var tgt=new T.Vector3();
   var pfs='';
   if(SC){ sc.updateMatrixWorld(true); c3Camera(cam, tgt, figs, SC, aspect); }
-  else if(PF){ sc.updateMatrixWorld(true); pfs=d3PartCam(cam, tgt, PF, PT, k, ang, aspect); }
+  else if(PF){ sc.updateMatrixWorld(true);
+    if(PT.put && PF.pm){ (function(){ var hn=d3Hand(PF), sd=hn.slice(-1), sh=PF.j['sh.'+sd], tgY=Math.min(.82, (PF.j.hips?PF.j.hips.getWorldPosition(new T.Vector3()).y:.9)+.05);   // 손을 탁자 높이까지 내린다
+        if(sh){ var x0=sh.rotation.x, best=0, bv=1e9; for(var d=-70;d<=70;d+=2){ sh.rotation.x=x0+d*D3_DEG; sc.updateMatrixWorld(true); var y=PF.pm.getWorldPosition(new T.Vector3()).y, err=Math.abs(y-tgY)+Math.abs(d)*.0004; if(err<bv){ bv=err; best=d; } } sh.rotation.x=x0+best*D3_DEG; sc.updateMatrixWorld(true); }
+        var wq=new T.Quaternion(); PF.pm.parent.getWorldQuaternion(wq); PF.pm.quaternion.copy(wq.invert()); sc.updateMatrixWorld(true); /* 컵을 똑바로 세운다 */ var bb=new T.Box3().setFromObject(PF.pm), cp=PF.pm.getWorldPosition(new T.Vector3()), top=Math.max(.3, bb.min.y);
+        d3Box(sc, D3.M.bg, 1.1, top, .8, cp.x, top/2, cp.z, true); })(); }   // 물건이 닿는 탁자
+    pfs=d3PartCam(cam, tgt, PF, PT, k, ang, aspect); }
   else if(k==='bird'){ cam.position.set(0, d*1.1, .01); cam.up.set(0,0,-1); tgt.set(0,0,0); }
   else if(camPos){ cam.position.set(camPos[0],camPos[1],camPos[2]); tgt.set(look[0],look[1],look[2]); }
   else {
@@ -17809,16 +17818,16 @@ function draw3d(D, kind){
   if(o.objOnly){ (function(){ var s=String(o.scr||''), cnt=/(두|2)\s*(개|잔|권|장|자루|송이)|둘/.test(s)?2:/(세|3)\s*(개|잔|권|장|자루|송이)/.test(s)?3:1;
     var SH=[[/컵|잔|커피|머그|찻잔|텀블러/,'cyl',.042,.1],[/병|술병|물병|캔|음료/,'cyl',.035,.24],[/시계|접시|그릇/,'cyl',.09,.025],
       [/휴대폰|핸드폰|스마트폰|전화기|\b폰/,'box',.075,.012,.15],[/편지|봉투|쪽지|종이|사진|메모|서류|영수증|티켓|카드/,'box',.2,.006,.14],
-      [/책|노트|공책|일기|앨범|수첩|교과서/,'box',.17,.035,.24],[/열쇠|반지|동전|목걸이|귀걸이|배지|단추/,'box',.05,.012,.025],
-      [/칼|펜|연필|막대|우산|검\b|지팡이|꽃|젓가락|붓|리모컨|담배/,'long',.32,.025,.025],[/가방|상자|선물|박스|도시락|케이크/,'box',.3,.18,.2]], pick=null;
+      [/책|노트(?!북)|공책|일기|앨범|수첩|교과서/,'box',.17,.035,.24],[/열쇠|반지|동전|목걸이|귀걸이|배지|단추/,'box',.05,.012,.025],
+      [/칼|펜|연필|막대|우산|검\b|지팡이|꽃|젓가락|붓|리모컨|담배/,'long',.32,.025,.025],[/가방|상자|선물|박스|도시락|케이크/,'box',.3,.18,.2],[/노트북|태블릿|쟁반/,'box',.34,.025,.24],[/액자|거울|팻말/,'box',.22,.28,.025],[/신발|구두|운동화|슬리퍼/,'box',.12,.1,.28],[/안경|선글라스/,'box',.14,.04,.05],[/모자/,'cyl',.11,.09],[/야구공|축구공|농구공|공을|공이|공은|공 하나/,'cyl',.11,.2],[/인형|곰인형|봉제/,'box',.2,.28,.14],[/권총|총을|총구|소총|라이플/,'long',.26,.07,.035],[/약병|알약|약봉지/,'cyl',.025,.07]] /* 2026-12-06 사물 더 */, pick=null;
     SH.forEach(function(r){ if(!pick && r[0].test(s)) pick=r; }); if(!pick) pick=[null,'box',.14,.14,.14];
     var size=Math.max(pick[2]*(pick[1]==='cyl'?2:1), pick[3], pick[4]||0)*(cnt>1?1.9:1), dist=Math.max(.3, size/.3), stand=pick[1]==='long' && /세워|세운|기대|꽂/.test(s);
     var f=new T.Vector3(); cam.getWorldDirection(f); f.y=0; if(f.lengthSq()<1e-4) f.set(0,0,1); f.normalize();
     var P=cam.position.clone().addScaledVector(f, dist*.87), yaw=Math.atan2(f.x, f.z), rt=new T.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-    P.y=Math.max(.75, Math.min(cam.position.y, 1.2)) ; var baseY=P.y;   // 탁자 높이쯤 받침. 카메라는 30도쯤 내려다보게 다시 둔다(평평한 사물이 옆면만 보이지 않게)
+    var floor=/바닥|땅에|땅 위|발밑|발치|길바닥|길 위|마룻바닥|계단|복도에|현관에|잔디/.test(s), low=/의자 위|벤치 위|침대 위|소파 위|이불 위/.test(s); P.y=floor?.03:low?.45:Math.max(.75, Math.min(cam.position.y, 1.2)); /* 놓인 곳: 바닥·의자·탁자 */ var baseY=P.y;   // 탁자 높이쯤 받침. 카메라는 30도쯤 내려다보게 다시 둔다(평평한 사물이 옆면만 보이지 않게)
     var mid=new T.Vector3(P.x, baseY+(stand?pick[2]/2:pick[3]/2), P.z); cam.position.set(P.x-f.x*dist*.87, mid.y+dist*.5, P.z-f.z*dist*.87); cam.up.set(0,1,0); cam.lookAt(mid);
     var om=new T.MeshStandardMaterial({color:'#6d7380', roughness:.8});
-    var top=d3Box(sc, D3.M.bg, Math.max(1.2,size*6), .04, Math.max(.8,size*4), P.x, baseY-.02, P.z, true); top.rotation.y=yaw;   // 받침(탁자 윗면)
+    if(!floor){ var top=d3Box(sc, D3.M.bg, Math.max(1.2,size*6), .04, Math.max(.8,size*4), P.x, baseY-.02, P.z, true); top.rotation.y=yaw; }   // 받침(탁자 윗면)
     for(var i=0;i<cnt;i++){ var off=(i-(cnt-1)/2)*size*.62, x=P.x+rt.x*off, z=P.z+rt.z*off, m;
       if(pick[1]==='cyl'){ m=new T.Mesh(new T.CylinderGeometry(pick[2], pick[2], pick[3], 24), om); m.position.set(x, baseY+pick[3]/2, z); m.castShadow=true; sc.add(m); }
       else if(stand){ m=d3Box(sc, om, pick[3], pick[2], pick[4], x, baseY+pick[2]/2, z, true); m.rotation.set(0, yaw, .12); }   // 세워 둔 긴 물건
@@ -18185,7 +18194,7 @@ function bgImg(id, cv){ var A=window.__bgAssets; if(!A) return null; var x=A.lis
   if(I.ok===1) return I.im; if(!I.ok && I.wait.indexOf(cv)<0) I.wait.push(cv); return null; }
 // 컷 → 그림 칸 data-* (콘티 칸·베스트컷이 같이 쓴다). 인물마다 자리 x가 다 있으면 data-pos
 // 화면 글(없으면 컷 역할)에서 자세 짐작 — 앞의 것이 먼저. 이름 뒤 12자 안에 있으면 그 사람의 자세
-var POSE_RULES=[['엎드려 절하기',/엎드려\s?(빌|절|사과|용서)|넙죽 엎드/],['책상에 엎드리기',/(책상|탁자|테이블|식탁|벤치|카운터)\S{0,3}\s?(위에\s?)?(엎드|얼굴을 묻)/],['쓰러져 엎어지기',/엎드려 (있|쓰러|누|뻗)|바닥에 엎드|땅에 엎드|엎어져/],   // 2026-12-06: 「엎드려」가 자세로 안 잡혀 그냥 서 있던 것
+var POSE_RULES=[['허리 숙여 손 내밀기',/(허리를|몸을|상체를)\s?(숙여|굽혀|낮춰|숙이며|굽히며).{0,14}(손을 내|내민|내밀)/],['허리 숙여 인사',/(허리를|상체를)\s?(깊이\s?|깊게\s?)?(숙여|굽혀|숙이며)\s?(인사|사과|절)|90도로\s?(인사|숙)|꾸벅/],['허리 숙이기',/(허리를|몸을|상체를)\s?(숙여|굽혀|낮춰|숙인|굽힌|숙이며|굽히며)/],['엎드려 절하기',/엎드려\s?(빌|절|사과|용서)|넙죽 엎드/],['책상에 엎드리기',/(책상|탁자|테이블|식탁|벤치|카운터)\S{0,3}\s?(위에\s?)?(엎드|얼굴을 묻)/],['쓰러져 엎어지기',/엎드려 (있|쓰러|누|뻗)|바닥에 엎드|땅에 엎드|엎어져/],   // 2026-12-06: 「엎드려」가 자세로 안 잡혀 그냥 서 있던 것
   ['책상 내리치기',/(책상|탁자|테이블|식탁)\S{0,2}\s?(쾅\s?|탕\s?)?(내리|내려)?(친|치며|쳤|치고)/],['주먹 쥐고 참기',/주먹을\s?(꽉|불끈|세게)?\s?쥐|주먹 쥔|주먹을 쥔|주먹이 (떨|부르)/],
   ['따귀 때리기',/따귀|뺨을 (때|치|친|후려)/],['멱살 잡기',/멱살을 (잡|움켜|쥐)/],['손목 붙잡기',/손목을 (잡|붙잡|낚아|움켜)/],['날아가며 맞음',/날아가|튕겨 나|나가떨어|날려 간/],['날아차기',/날아차|날라차|공중 발차기/],['점프 베기',/뛰어올라 베|뛰어올라.{0,4}내려 벤/],['회전 베기',/돌며 베|회전.{0,3}베/],['내려찍기',/내려찍|내리찍|내려친|내리친/],
   ['검 휘두르기',/휘두르|휘두른|휘둘러|베어|벤다|칼질/],['검 겨누기',/겨누|겨눈|칼을 들|검을 들|칼끝|검을 뽑/],['활 쏘기',/활을|시위를/],['마법 시전',/주문을|마법|마력|손에서 빛/],['주먹 지르기',/주먹을 날|주먹으로|때린|후려|펀치|한 방 먹/],
