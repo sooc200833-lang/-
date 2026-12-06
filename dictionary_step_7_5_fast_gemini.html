@@ -19264,6 +19264,7 @@ window.__ctExportStrips=async function(which){
   if(SP.run) throw Error('완성 콘티를 이미 만들고 있어요');
   if(!B||!B.cuts||!B.cuts.length) throw Error('콘티가 없어요');
   var parts=spPlan(); if(!parts.length) throw Error('그릴 컷이 없어요');
+  try{ d3Load(); var t0=Date.now(); while(D3.st===1 && Date.now()-t0<45000) await new Promise(function(r){ setTimeout(r,200); }); }catch(e){}   // 3D 모듈을 처음 쓸 때 다 불러올 때까지 기다린다(안 그러면 「3D 불러오는 중」 자리표시가 그림에 찍힌다)
   var todo=parts.filter(function(p){ return !SP.cache[p.key]; }); SP.run=1; SP.stop=0;
   try{ for(var i=0;i<todo.length;i++) SP.cache[todo[i].key]=await spRender(todo[i]); } finally{ SP.run=0; SP.cur=''; SP.prog=''; }
   var out=[]; parts.forEach(function(p,i){ var r=SP.cache[p.key]; if(!r) return; if(which!=='n') out.push({text:true,i:i,blob:r.t}); if(which!=='t') out.push({text:false,i:i,blob:r.n}); });
