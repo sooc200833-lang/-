@@ -906,6 +906,14 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 컷 고치기 저장 시 3D 구도 select 값이 바뀌거나 비워지면 `c.s3alt`를 지운다(장면 무대 컷의 `c.s3i`는 select가 비어 있어 그대로 유지).
 - 새 localStorage 키 없음(`contiBoard` 안의 컷 필드).
 
+## 2026-12-06 — 장면 흐름 먼저 정하기 [[MOD:c3flow]] (6단계 「AI로 3D 구도 넣기」)
+- 구도를 고르기 전에 장면마다 샷 흐름을 규칙으로 짠다(`c3FlowPlan(scene)`, AI 호출 늘지 않음). 컷 목표 = 샷 구간(0 가까이·1 중간·2 넓게, `c3Band`와 같음)+어깨 너머 선호. 규칙: 장면 첫 컷은 넓게(소품·CU 컷이면 제외), 끝 컷은 넓게(4컷 이상 장면), 드러나는 컷(`c.techRole` 또는 `gtRole` pay)은 더 가깝게(한 명 가까이, 둘이면 어깨 너머), 두 사람 화자·반응이 이어지면 둘째부터 어깨 너머(연속은 안 씀), 같은 구간 세 번 연속이면 셋째를 바꿈. 삽입·빈·POV·📌고정 컷, 글·인물이 빈 컷은 계획에서 뺀다. 1컷 이하 장면은 계획 없음.
+- `c3FlowBuild()` → `{map:{컷:목표}, sums:{장면 첫 컷:'넓게 → 둘 → …'}}`. 실행 중에만 전역 `C3_FLOWMAP`에 걸고 후보를 다 뽑으면 바로 비운다. `c3RolePick`이 후보에 `c3FlowBonus`(구간 일치 +2, 두 구간 어긋남 -1, 어깨 너머 계획이면 어깨 너머 +1, 최대 3)를 더한다. 두 사람 이상은 얼굴 클로즈업 구도가 없어 「가까이」를 가슴 위·얼굴 크기 가점(+1)으로 바꿔 본다. 기존 감점(C3R_THING -12, techRole 우선, OTS 후보 넣기, c3Manga 가점)은 그대로.
+- AI 요청: 컷 줄에 `| 계획: 넓게/둘 중간/어깨 너머/가까이(반응)` + 머리말 한 줄 「[장면 흐름] … 안내일 뿐, 글이 우선」. 호출 수·응답 형식 그대로. 규칙 경로(`c3AutoRules`)도 같은 계획을 쓴다. 다시 고르기(verify) 요청 줄은 그대로.
+- 저장: `B.c3flow={장면 첫 컷 번호:'auto'|'off'}`, `B.c3flowTxt={…:'한 줄 요약'}`(실행 뒤 `c3FlowSave`). 끈 장면(`'off'`)은 다음 실행에서 계획 건너뜀.
+- 화면: 6단계 `#ct-c3auto` 줄에 체크박스 `#ct-c3flow` 「장면 흐름 먼저 정하기」(localStorage `c3Flow`, 기본 켬, `'0'`이면 끔), 그 아래 `#ct-c3fl-list`(`c3FlowRender`, `renderAll`에서 부른다)에 장면마다 「N장면: 넓게 → 둘 → 어깨너머 → 가까이 → 넓게」+「패턴 없이」/「흐름 다시 쓰기」 버튼(`data-c3fl`). 실행 전에는 「예정 ·」으로 계획을 미리 보여 준다. 실행 뒤 상태줄에 「장면 흐름 N장면(아래 목록)」.
+- 끄면(`c3Flow='0'`) AI 요청문·고른 구도가 예전과 바이트 단위로 같다(cafe/conflict/confess × AI·규칙·만화 연출 켬 9가지 확인). 섹션 id·기존 localStorage 키 변경 없음. 이 모듈은 메인 스크립트 안(다른 스크립트의 `esc`는 안 보여서 목록은 자체 이스케이프).
+
 ## 로컬 Codex 연결·드라이브 재연결·AI 오류 안내 (2026-12-06, 검토 후 일부 적용)
 - 사용자 PC에만 있던 수정(`review/local-codex-wip` 브랜치의 패치)을 검토해 적용. `http://127.0.0.1`에서 열 때만(`localCodexHost`) AI 연결 페이지에 「로컬 Codex」 상자(`#ai-local-codex`)가 뜨고 `/__local-codex/models`·`/ask`(같은 출처)로 답을 받는다. 설정 localStorage `localCodexEnabled`·`localCodexModel`(새 키, 동기화 안 함). 공개 사이트에서는 아무것도 안 함. `aiReady()`=Codex 또는 API, `aiApiReady()`=API 키만(그림 분석 등). 로컬 서버 `local-preview.mjs`는 사용자 PC 전용이라 저장소에 넣지 않는다
 - AI 오류: 402(선불 잔액 소진)는 `geminiCreditError()` 안내, 429는 `Retry-After`·`retryDelay`·「retry in Ns」를 읽어(`aiRetryAfter(tx, header)`) 같은 모델로 한 번만 다시(65초 넘으면 바로 안내, 다른 모델로 넘기지 않음), `opts.onRateWait(ms)`로 기다림 표시. 자동 만화(`makeAutoComicPlan`·`ct-auto-form`)·아이디어 구성기가 `autoComicAiError`로 안내
