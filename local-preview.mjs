@@ -1,0 +1,374 @@
+import { spawn } from 'node:child_process';
+import fsSync from 'node:fs';
+import { createReadStream, promises as fs } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const port = Number(process.env.MANCLS_PREVIEW_PORT || 8765);
+const origin = 'http://127.0.0.1:' + port;
+const page = 'dictionary_step_7_5_fast_gemini.html';
+const localDir = path.join(root, 'local');
+let config = {};
+try { config = JSON.parse(await fs.readFile(path.join(localDir, 'config.json'), 'utf8')); } catch {}
+const administrator = String(process.env.MANCLS_ADMIN_EMAIL || config.administrator || '').trim().toLowerCase();   // 비어 있으면 Codex·Claude 연결은 거절된다
+const dataDir = process.env.MANCLS_DATA_DIR ? path.resolve(process.env.MANCLS_DATA_DIR) : path.join(localDir, 'data');   // 시험할 때는 MANCLS_DATA_DIR로 다른 폴더를 쓴다
+const boardsDir = path.join(dataDir, 'boards');
+const mime = new Map(Object.entries({'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.json':'application/json','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary','.gltf':'model/gltf+json','.bin':'application/octet-stream','.woff2':'font/woff2','.md':'text/plain; charset=utf-8'}));
+const errors = {
+  login: 'Codex에서 관리자 ChatGPT 계정으로 로그인해 주세요.',
+  forbidden: '이 로컬 기능은 지정된 관리자 ChatGPT 계정만 사용할 수 있어요.',
+  unavailable: '로컬 Codex에 연결할 수 없어요.',
+  timeout: 'Codex 응답이 늦어요. 다시 시도해 주세요.',
+  response: 'Codex가 답변을 완료하지 못했어요. 모델 또는 계정 사용 한도를 확인해 주세요.'
+};
+
+async function codexRequest(operation, signal) {
+  const workdir = await fs.mkdtemp(path.join(tmpdir(), 'mancls-text-'));
+  try {
+    return await new Promise((resolve, reject) => {
+      const child = spawn(process.platform === 'win32' ? 'codex.exe' : 'codex', [
+        'app-server', '--listen', 'stdio://', '--disable', 'hooks', '--disable', 'shell_tool',
+        '--disable', 'plugins', '-c', 'web_search="disabled"', '-c', 'mcp_servers={}'
+      ], { cwd: workdir, windowsHide: true });
+      const lines = createInterface({input:child.stdout});
+      child.stderr.resume();
+      let settled = false;
+      let nextId = 0;
+      const pending = new Map();
+      const listeners = new Set();
+      const send = message => child.stdin.write(JSON.stringify(message) + '\n');
+      function finish(error, value) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', cancel);
+        lines.close();
+        child.stdin.end();
+        child.kill();
+        if (error) reject(error);
+        else resolve(value);
+      }
+      const cancel = () => finish(new Error(errors.unavailable));
+      const timer = setTimeout(() => finish(new Error(errors.timeout)), 120000);
+      signal?.addEventListener('abort', cancel, {once:true});
+      child.on('error', cancel);
+      child.on('close', cancel);
+      child.stdin.on('error', cancel);
+      function request(method, params) {
+        return new Promise((ok, fail) => {
+          const id = ++nextId;
+          pending.set(id, {ok, fail});
+          send({id, method, params});
+        });
+      }
+      lines.on('line', line => {
+        let message;
+        try { message = JSON.parse(line); } catch { return; }
+        if (message.method && message.id != null) {
+          send({id:message.id,error:{code:-32601,message:'Text responses only'}});
+          return;
+        }
+        if (pending.has(message.id)) {
+          const {ok, fail} = pending.get(message.id);
+          pending.delete(message.id);
+          if (message.error) fail(new Error(errors.response));
+          else ok(message.result);
+          return;
+        }
+        for (const listener of listeners) listener(message);
+      });
+      if (signal?.aborted) return cancel();
+      request('initialize', {clientInfo:{name:'mancls_local_preview',title:'만화 클리셰 미리보기',version:'1.0'}})
+        .then(async () => {
+          send({method:'initialized'});
+          const info = await request('account/read', {refreshToken:false});
+          if (info?.account?.type !== 'chatgpt') throw new Error(errors.login);
+          if (info.account.email?.trim().toLowerCase() !== administrator) throw new Error(errors.forbidden);
+          return operation(request, listeners);
+        })
+        .then(value => finish(null, value), error => finish(error));
+    });
+  } finally {
+    await fs.rmdir(workdir).catch(() => {});
+  }
+}
+
+// ───── Claude Code (이 PC에 로그인한 Claude 구독으로 텍스트 답을 받는다. API 키는 쓰지 않는다)
+const claudeErrors = {
+  login: 'Claude Code에서 먼저 로그인해 주세요. PowerShell에서 「claude auth login」을 한 번 실행하면 돼요.',
+  forbidden: '이 로컬 기능은 지정된 관리자 Claude 계정만 사용할 수 있어요.',
+  unavailable: '이 PC에서 Claude Code를 찾지 못했어요.',
+  timeout: 'Claude 응답이 늦어요. 다시 시도해 주세요.',
+  response: 'Claude가 답변을 완료하지 못했어요. 계정 사용 한도를 확인해 주세요.'
+};
+const claudeModels = [
+  {id:'sonnet', name:'Claude Sonnet (기본)', default:true},
+  {id:'haiku', name:'Claude Haiku (가볍고 빠름)'},
+  {id:'opus', name:'Claude Opus (한도를 많이 써요)'}
+];
+function findClaude() {
+  if (process.env.MANCLS_CLAUDE_PATH) return process.env.MANCLS_CLAUDE_PATH;
+  try {
+    const base = path.join(process.env.APPDATA || '', 'Claude', 'claude-code');
+    const versions = fsSync.readdirSync(base).sort((a, b) => b.localeCompare(a, undefined, {numeric:true}));
+    for (const version of versions) for (const sub of fsSync.readdirSync(path.join(base, version))) {
+      const exe = path.join(base, version, sub, process.platform === 'win32' ? 'claude.exe' : 'claude');
+      if (fsSync.existsSync(exe)) return exe;
+    }
+  } catch {}
+  return process.platform === 'win32' ? 'claude.exe' : 'claude';
+}
+function claudeRun(args, input, signal, ms) {
+  return new Promise((resolve, reject) => {
+    const env = {...process.env};
+    delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;   // API 요금이 나가지 않게
+    fs.mkdtemp(path.join(tmpdir(), 'mancls-claude-')).then(workdir => {
+      const child = spawn(findClaude(), args, {cwd:workdir, env, windowsHide:true});
+      let out = '', done = false;
+      const end = (error, value) => {
+        if (done) return; done = true; clearTimeout(timer); signal?.removeEventListener('abort', abort);
+        child.kill(); fs.rm(workdir, {recursive:true, force:true}).catch(() => {});
+        if (error) reject(error); else resolve(value);
+      };
+      const abort = () => end(new Error(claudeErrors.unavailable));
+      const timer = setTimeout(() => end(new Error(claudeErrors.timeout)), ms || 150000);
+      signal?.addEventListener('abort', abort, {once:true});
+      child.stdout.setEncoding('utf8'); child.stdout.on('data', chunk => { out += chunk; if (out.length > 4e6) end(new Error(claudeErrors.response)); });
+      child.stderr.resume();
+      child.on('error', () => end(new Error(claudeErrors.unavailable)));
+      child.on('close', () => end(null, out));
+      child.stdin.on('error', () => {});
+      child.stdin.end(input || '');
+    }, () => reject(new Error(claudeErrors.unavailable)));
+  });
+}
+function findEmail(value, depth = 0) {
+  if (depth > 4 || value == null) return '';
+  if (typeof value === 'string') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? value.trim().toLowerCase() : '';
+  if (typeof value === 'object') for (const item of Object.values(value)) { const found = findEmail(item, depth + 1); if (found) return found; }
+  return '';
+}
+async function claudeCheck(signal) {
+  let data;
+  try { data = JSON.parse(await claudeRun(['auth', 'status'], '', signal, 30000)); } catch (error) { throw error.message.startsWith('Claude') || error.message.startsWith('이 PC') ? error : new Error(claudeErrors.login); }
+  if (!data?.loggedIn) throw new Error(claudeErrors.login);
+  const email = findEmail(data);
+  if (email !== administrator) throw new Error(claudeErrors.forbidden);
+}
+async function claudeAsk(body, signal) {
+  if (!claudeModels.some(model => model.id === body.model)) throw new Error('목록에서 사용 가능한 모델을 골라 주세요.');
+  await claudeCheck(signal);
+  const prompt = [
+    'Task instructions:\n' + body.system,
+    body.history ? 'Previous conversation:\n' + body.history : '',
+    'Current request:\n' + body.user,
+    body.json ? 'Return only valid JSON without Markdown.' : '',
+    body.schema ? 'Follow this JSON schema:\n' + JSON.stringify(body.schema) : '',
+    body.maxTokens ? 'Keep the answer within approximately ' + body.maxTokens + ' output tokens.' : ''
+  ].filter(Boolean).join('\n\n');
+  const out = await claudeRun(['-p', '--tools', '', '--no-session-persistence', '--output-format', 'json', '--model', body.model,
+    '--disable-slash-commands', '--strict-mcp-config', '--setting-sources', 'local',
+    '--append-system-prompt', 'You provide plain text or JSON for a comic creation application. Return the requested answer directly. Never use tools, run commands, browse, or read or modify files.'], prompt, signal, 170000);
+  let result;
+  try { result = JSON.parse(out); } catch { throw new Error(claudeErrors.response); }
+  if (result.is_error) throw new Error(/authenticate|login|OAuth/i.test(String(result.result)) ? claudeErrors.login : claudeErrors.response);
+  const text = String(result.result || '').trim();
+  if (!text) throw new Error(claudeErrors.response);
+  return {text};
+}
+
+let catalog = [];
+async function readModels(signal) {
+  return codexRequest(async request => {
+    const result = await request('model/list',{includeHidden:false,limit:100});
+    catalog = (result.data||[]).filter(model => model.model && !model.hidden && model.inputModalities?.includes('text') !== false)
+      .map(model => ({id:model.model,name:model.displayName||model.model,default:!!model.isDefault}));
+    if (!catalog.length) throw new Error(errors.unavailable);
+    return {models:catalog};
+  }, signal);
+}
+async function ask(body, signal) {
+  if (!catalog.length) await readModels(signal);
+  if (!catalog.some(model => model.id === body.model)) throw new Error('목록에서 사용 가능한 모델을 골라 주세요.');
+  return codexRequest(async (request, listeners) => {
+    const {thread} = await request('thread/start', {
+      model:body.model, modelProvider:'openai', approvalPolicy:'never', sandbox:'read-only', ephemeral:true,
+      developerInstructions:'You provide plain text or JSON for a comic creation application. Return the requested answer directly. Never use tools, run commands, browse, or read or modify files.'
+    });
+    const turns = new Map();
+    const finals = new Map();
+    let expected;
+    const response = new Promise(resolve => {
+      listeners.add(message => {
+        const params = message.params || {};
+        if (params.threadId !== thread.id) return;
+        if (message.method === 'item/completed' && params.item?.type === 'agentMessage' &&
+            (!params.item.phase || params.item.phase === 'final_answer')) {
+          finals.set(params.turnId, params.item.text);
+        }
+        if (message.method === 'turn/completed') {
+          turns.set(params.turn.id, params.turn.status);
+          if (expected === params.turn.id) resolve(params.turn.status);
+        }
+      });
+      expected = null;
+    });
+    const prompt = [
+      'Task instructions:\n'+body.system,
+      body.history ? 'Previous conversation:\n'+body.history : '',
+      'Current request:\n'+body.user,
+      body.json ? 'Return only valid JSON without Markdown.' : '',
+      body.schema ? 'Follow this JSON schema:\n'+JSON.stringify(body.schema) : '',
+      body.maxTokens ? 'Keep the answer within approximately '+body.maxTokens+' output tokens.' : ''
+    ].filter(Boolean).join('\n\n');
+    const {turn} = await request('turn/start',{threadId:thread.id,input:[{type:'text',text:prompt}]});
+    expected = turn.id;
+    const status = turns.get(turn.id) || await response;
+    const text = finals.get(turn.id)?.trim();
+    if (status !== 'completed' || !text) throw new Error(errors.response);
+    return {text};
+  }, signal);
+}
+
+function json(res, status, data) {
+  res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+  res.end(JSON.stringify(data));
+}
+async function readBody(req) {
+  let body = '';
+  for await (const chunk of req.setEncoding('utf8')) {
+    body += chunk;
+    if (body.length > 180000) throw new Error('요청이 너무 길어요.');
+  }
+  const value = JSON.parse(body);
+  if (typeof value?.system !== 'string' || typeof value.user !== 'string' || typeof value.model !== 'string' ||
+      (value.history != null && typeof value.history !== 'string') ||
+      (value.maxTokens != null && !Number.isSafeInteger(value.maxTokens))) throw new Error('요청 형식을 확인해 주세요.');
+  return value;
+}
+import { createHash, randomBytes } from 'node:crypto';
+const boardId = /^[A-Za-z0-9_-]{1,60}(.prev)?$/;   // 「.prev」는 덮어쓰기 전에 남긴 한 단계 보관본(읽기 전용)
+const maxBoardBytes = 25 * 1024 * 1024;
+async function readRaw(req, max) {
+  const chunks = []; let size = 0;
+  for await (const chunk of req) { size += chunk.length; if (size > max) { const tooBig = new Error('요청이 너무 커요.'); tooBig.status = 413; throw tooBig; } chunks.push(chunk); }
+  return Buffer.concat(chunks);
+}
+const sha = buffer => createHash('sha1').update(buffer).digest('hex').slice(0, 16);
+async function boardFile(id) { return path.join(boardsDir, id + '.json'); }
+async function apiBoards(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean);   // ['api','boards',id?,'meta'?]
+  if (parts.length === 2) {
+    if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    await fs.mkdir(boardsDir, {recursive:true});
+    const list = [];
+    for (const name of await fs.readdir(boardsDir)) {
+      if (!name.endsWith('.json')) continue;
+      const file = path.join(boardsDir, name), stat = await fs.stat(file); let title = '', cuts = 0;
+      try { const data = JSON.parse(await fs.readFile(file, 'utf8')); title = String(data.title || data.name || '').slice(0, 60); cuts = Array.isArray(data.cuts) ? data.cuts.length : 0; } catch {}
+      list.push({id:name.slice(0, -5), bytes:stat.size, at:stat.mtimeMs, title, cuts});
+    }
+    return json(res,200,{boards:list.sort((a, b) => b.at - a.at)});
+  }
+  const id = parts[2];
+  if (!boardId.test(id || '')) return json(res,400,{error:'콘티 이름은 영문·숫자·밑줄·붙임표 60자까지예요.'});
+  const file = await boardFile(id), meta = parts[3] === 'meta';
+  if (parts.length > 4 || (parts.length === 4 && !meta)) return json(res,404,{error:'지원하지 않는 요청이에요.'});
+  if (req.method === 'GET') {
+    let buffer; try { buffer = await fs.readFile(file); } catch { return json(res,404,{error:'그 콘티가 없어요.'}); }
+    const stat = await fs.stat(file);
+    if (meta) return json(res,200,{id, hash:sha(buffer), bytes:buffer.length, at:stat.mtimeMs});
+    res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Board-Hash':sha(buffer)});
+    return res.end(buffer);
+  }
+  if (req.method === 'PUT' && !meta) {
+    if (id.endsWith('.prev')) return json(res,400,{error:'.prev는 읽기 전용 보관본이에요.'});
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+    const buffer = await readRaw(req, maxBoardBytes);
+    let data; try { data = JSON.parse(buffer.toString('utf8')); } catch { return json(res,400,{error:'JSON 형식이 아니에요.'}); }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return json(res,400,{error:'콘티는 JSON 객체여야 해요.'});
+    await fs.mkdir(boardsDir, {recursive:true});
+    const previous = await fs.readFile(file).catch(() => null);
+    if (previous && req.headers['if-match'] && req.headers['if-match'] !== sha(previous)) return json(res,409,{error:'그사이 파일이 바뀌었어요. 다시 읽어 주세요.',hash:sha(previous)});
+    if (previous && id === 'current') await fs.writeFile(path.join(boardsDir, 'current.prev.json'), previous).catch(() => {});   // 덮어쓰기 전 한 단계 보관(새 파일을 쓰기 전에)
+    const temp = file + '.' + randomBytes(4).toString('hex') + '.tmp';
+    await fs.writeFile(temp, buffer); await fs.rename(temp, file);
+    return json(res,200,{ok:true,id,hash:sha(buffer),bytes:buffer.length,at:Date.now()});
+  }
+  return json(res,405,{error:'지원하지 않는 요청이에요.'});
+}
+async function apiAi(req, res, signal) {
+  if (req.method !== 'POST' || req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+  const body = await readBody(req);
+  const provider = new URL(req.url, origin).searchParams.get('provider') || 'claude';
+  if (provider === 'claude') return json(res,200,await claudeAsk(body, signal));
+  if (provider === 'codex') return json(res,200,await ask(body, signal));
+  return json(res,400,{error:'provider는 claude 또는 codex예요.'});
+}
+let queued = 0;
+createServer(async (req, res) => {
+  if (req.headers.host !== '127.0.0.1:' + port) return json(res,403,{error:'로컬 미리보기 주소를 사용해 주세요.'});
+  const url = new URL(req.url, origin);
+  if (url.pathname.startsWith('/__local-codex/') || url.pathname.startsWith('/__local-claude/')) {
+    const claude = url.pathname.startsWith('/__local-claude/'), prefix = claude ? '/__local-claude/' : '/__local-codex/';
+    if (req.headers['x-mancls-preview'] !== '1' || (req.headers.origin && req.headers.origin !== origin) ||
+        (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) return json(res,403,{error:'미리보기에서 열어 주세요.'});
+    const modelRequest = req.method === 'GET' && url.pathname === prefix + 'models';
+    const askRequest = req.method === 'POST' && url.pathname === prefix + 'ask' &&
+      req.headers['content-type']?.split(';')[0] === 'application/json';
+    if (!modelRequest && !askRequest) return json(res,404,{error:'지원하지 않는 요청이에요.'});
+    if (queued >= 2) return json(res,429,{error:'AI 응답을 기다린 뒤 다시 시도해 주세요.'});
+    const controller = new AbortController();
+    res.on('close', () => controller.abort());
+    queued++;
+    try {
+      const result = claude
+        ? (modelRequest ? (await claudeCheck(controller.signal), {models:claudeModels}) : await claudeAsk(await readBody(req),controller.signal))
+        : (modelRequest ? await readModels(controller.signal) : await ask(await readBody(req),controller.signal));
+      json(res,200,result);
+    } catch (error) {
+      if (!res.destroyed) json(res,[errors.login,errors.forbidden,claudeErrors.login,claudeErrors.forbidden].includes(error.message)?403:502,{error:error instanceof SyntaxError?'요청 형식을 확인해 주세요.':error.message});
+    } finally { queued--; }
+    return;
+  }
+  if (url.pathname.startsWith('/api/')) {
+    if (req.headers['x-mancls-preview'] !== '1' || (req.headers.origin && req.headers.origin !== origin) ||
+        (req.headers['sec-fetch-site'] && !['same-origin','none'].includes(req.headers['sec-fetch-site']))) return json(res,403,{error:'미리보기에서 열거나 X-Mancls-Preview: 1 머리글을 붙여 주세요.'});
+    const controller = new AbortController(); res.on('close', () => controller.abort());
+    try {
+      if (url.pathname === '/api/health') return json(res,200,{ok:true,administrator:!!administrator,time:Date.now(),data:path.relative(root, dataDir)});
+      if (url.pathname === '/api/boards' || url.pathname.startsWith('/api/boards/')) return await apiBoards(req, res, url);
+      if (url.pathname === '/api/ai') {
+        if (queued >= 2) return json(res,429,{error:'AI 응답을 기다린 뒤 다시 시도해 주세요.'});
+        queued++; try { return await apiAi(req, res, controller.signal); } finally { queued--; }
+      }
+      return json(res,404,{error:'지원하지 않는 요청이에요.'});
+    } catch (error) {
+      if (!res.destroyed) json(res,error.status||([errors.login,errors.forbidden,claudeErrors.login,claudeErrors.forbidden].includes(error.message)?403:502),{error:error instanceof SyntaxError?'요청 형식을 확인해 주세요.':error.message});
+      return;
+    }
+  }
+  if (!['GET','HEAD'].includes(req.method)) return json(res,405,{error:'지원하지 않는 요청이에요.'});
+  try {
+    const relative = decodeURIComponent(url.pathname).slice(1) || page;
+    if (relative.includes('\\') || relative.includes(':') || relative.split('/').some(part => part.startsWith('.')) || relative.split('/')[0] === 'local') throw new Error();
+    const file = await fs.realpath(path.join(root, relative));
+    const inside = path.relative(root,file);
+    const contentType = mime.get(path.extname(file).toLowerCase());
+    if (inside.startsWith('..') || path.isAbsolute(inside) || !contentType || !(await fs.stat(file)).isFile()) throw new Error();
+    res.writeHead(200,{'Content-Type':contentType,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});
+    if(req.method==='HEAD') res.end();
+    else createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+  } catch { json(res,404,{error:'파일을 찾을 수 없어요.'}); }
+}).listen(port,'127.0.0.1',()=>{
+  const link=origin+'/'+page+'#ai';
+  if(process.argv.includes('--open')&&process.platform==='win32'){
+    const browser=spawn('explorer.exe',[link],{stdio:'ignore',windowsHide:true});
+    browser.on('error',()=>console.log('Local preview: '+link));
+    console.log('Local preview: '+link);
+  }else console.log('Local preview: '+link);
+});

@@ -1,0 +1,103 @@
+# 로컬 서버와 API 설명서
+
+작성 기준: `local-preview.mjs` 코드. 사람·Codex·Claude Code가 같이 읽는다.
+
+## 한 줄 요약
+- 이 PC에서만 켜지는 작은 서버다. 사전 화면(웹 페이지)과 API를 같이 내준다.
+- API는 `127.0.0.1`(이 PC 자신)에서만 열린다. 인터넷·같은 와이파이의 다른 기기는 못 들어온다.
+- 콘티(`contiBoard`) 같은 JSON을 파일로 읽고 쓸 수 있어서, AI가 화면을 클릭하지 않고 파일을 직접 고칠 수 있다.
+
+## 켜는 법
+```powershell
+node "D:\조롱이\local-preview.mjs" --open
+```
+- `--open`을 빼면 브라우저는 안 열리고 주소만 출력한다.
+- 포트: 환경변수 `MANCLS_PREVIEW_PORT` (기본 8765). 주소는 항상 `http://127.0.0.1:포트`다. `localhost`로 접속하면 거절된다(403).
+- 데이터 폴더: 기본 `local/data/`, 콘티 파일은 `local/data/boards/*.json`. 바꾸려면 환경변수 `MANCLS_DATA_DIR`.
+- 설정 파일: `local/config.json` (git에 안 올라간다). `local/config.example.json`을 복사해 `{"administrator": "내 계정 이메일"}`로 고친다. 환경변수 `MANCLS_ADMIN_EMAIL`로도 줄 수 있다. 비어 있으면 AI 연결(Codex·Claude)만 거절되고 콘티 파일 API는 된다.
+
+## 접근 범위 (어디까지 열려 있나)
+**문은 이 PC 안에만 있다.** 그 안에서는 암호가 없다.
+1. 서버가 `127.0.0.1`에만 귀를 연다. 밖에서는 연결 자체가 안 된다.
+2. `Host` 머리글이 `127.0.0.1:포트`가 아니면 403.
+3. `/api/`는 `X-Mancls-Preview: 1` 머리글이 없으면 403.
+4. 브라우저가 `Origin`을 보내면 같은 주소(origin)여야 한다. `Sec-Fetch-Site`는 `same-origin` 또는 `none`만 허용.
+5. CORS 머리글을 주지 않는다. 그래서 다른 웹사이트의 스크립트가 이 API를 읽을 수 없다.
+6. 한계: **이 PC에서 도는 아무 프로그램이든 `X-Mancls-Preview: 1`만 붙이면 쓸 수 있다.** 비밀번호·토큰은 아직 없다(`docs/codex/LOCAL_API_NEXT.md` 참고).
+
+**API로 할 수 있는 것**
+- 콘티 JSON 목록·읽기·쓰기(만들기/덮어쓰기). 파일 하나는 `local/data/boards/아이디.json` 한 폴더 안에만 생긴다.
+- 아이디 규칙: 영문·숫자·밑줄·붙임표 1~60자(`[A-Za-z0-9_-]{1,60}`). 그 밖은 400.
+- 파일 하나 최대 25MB. 내용은 JSON **객체**여야 한다(배열·숫자 불가).
+- AI 요청(`/api/ai`): 이 PC에 로그인된 Codex 또는 Claude Code 계정이 관리자 이메일과 같을 때만. 동시에 2건까지(넘으면 429).
+
+**API로 할 수 없는 것**
+- 지우기(DELETE는 405). 다른 폴더의 파일 읽기·쓰기. 임의 경로 읽기.
+- `local/` 폴더는 정적 파일로도 안 내준다(`/local/config.json` 등은 404). 점(.)으로 시작하는 경로도 404.
+- 이미지(IndexedDB 그림)는 아직 못 다룬다.
+
+## 엔드포인트
+공통: 모든 요청에 `X-Mancls-Preview: 1`. 응답은 JSON, 캐시 안 함.
+
+| 요청 | 하는 일 |
+|---|---|
+| `GET /api/health` | `{ok, administrator(설정됐는지 true/false), time, data(데이터 폴더, 저장소 기준 상대경로)}` |
+| `GET /api/boards` | 콘티 목록 `{boards:[{id, bytes, at, title, cuts}]}` 최근 수정 순 |
+| `GET /api/boards/:id` | 콘티 JSON 원문. 응답 머리글 `X-Board-Hash`가 내용 해시 |
+| `GET /api/boards/:id/meta` | `{id, hash, bytes, at}` 만 (가볍게 바뀌었는지 확인) |
+| `PUT /api/boards/:id` | 저장. `Content-Type: application/json` 필수(아니면 415). `If-Match: 해시`를 보내면 그사이 바뀐 경우 409 `{hash}`. 성공 `{ok, id, hash, bytes, at}` |
+| `POST /api/ai?provider=claude\|codex` | AI 텍스트 답. `provider` 생략하면 claude. 본문은 아래 |
+
+`/api/ai` 본문(JSON): 필수 `system`(문자), `user`(문자), `model`(문자; claude는 `sonnet`·`haiku`·`opus` 중 하나, codex는 Codex 모델 목록에 있는 이름). 선택 `history`(문자), `json`(true면 JSON만 답하게), `schema`(객체), `maxTokens`(정수). 본문은 18만 자까지. 응답 `{text}`. 로그인이 없거나 관리자 계정이 아니면 403, 그 밖의 실패 502.
+
+기타 오류: 아이디 형식 틀림 400, 없는 콘티 404, 지원 안 하는 요청 405.
+
+## 따라 쓰기 (PowerShell)
+Windows의 `curl.exe`는 한글이 깨진다. `Invoke-RestMethod`나 node를 쓴다.
+```powershell
+$h = @{'X-Mancls-Preview'='1'}
+$b = 'http://127.0.0.1:8765/api'
+Invoke-RestMethod "$b/health" -Headers $h
+(Invoke-RestMethod "$b/boards" -Headers $h).boards
+
+# 읽기 (해시도 같이 얻기)
+$r = Invoke-WebRequest "$b/boards/current" -Headers $h
+$hash = $r.Headers['X-Board-Hash']
+$board = $r.Content | ConvertFrom-Json -Depth 100
+
+# 고쳐서 저장 (UTF-8 바이트로 보내야 한글이 안 깨진다)
+$board.title = '새 제목'
+$bytes = [Text.Encoding]::UTF8.GetBytes(($board | ConvertTo-Json -Depth 100 -Compress))
+Invoke-RestMethod "$b/boards/current" -Method Put -Headers ($h + @{'If-Match'=$hash}) `
+  -ContentType 'application/json' -Body $bytes
+
+# AI
+$ai = [Text.Encoding]::UTF8.GetBytes((@{system='한 줄로 답해.';user='안녕';model='haiku'} | ConvertTo-Json -Compress))
+Invoke-RestMethod "$b/ai?provider=claude" -Method Post -Headers $h -ContentType 'application/json' -Body $ai
+```
+주의: `ConvertFrom-Json`/`ConvertTo-Json`은 큰 콘티에서 모양이 바뀔 수 있다. 큰 수정은 node에서 `fetch`로 하는 쪽이 안전하다.
+
+## 화면과 파일 맞추기 (거울)
+`contiBoard`(브라우저 저장소) ⇄ `/api/boards/current`(파일).
+- 화면이 4~5초마다 서로 맞춘다.
+- 한쪽만 바뀌었으면 그쪽을 따라간다. 양쪽이 다 바뀌었으면 배너로 물어본다.
+- 몰래 덮어쓰지 않는다.
+- (다른 에이전트가 만드는 중이다. 완성되기 전에는 이 동작이 없을 수 있다.)
+- 서버는 `current`를 덮어쓸 때 이전 내용을 `current.prev.json`에 한 단계만 남긴다. 다른 이름의 콘티에는 이런 백업이 없다.
+
+## Codex·Claude Code가 쓰는 법
+1. 화면을 클릭하지 말고 API로 읽고 고친다: `GET /api/boards/current` → 수정 → `PUT`.
+2. **PUT에는 항상 `If-Match`를 붙인다.** 값은 마지막 GET의 `X-Board-Hash`(또는 meta의 `hash`). 409가 오면 다시 읽고 합쳐서 재시도한다.
+3. 컷 배열 등 구조는 `NOTES.md`의 `contiBoard` 항목을 확인한 뒤 건드린다. 모르는 필드는 지우지 말고 그대로 둔다.
+4. 시험·실험은 `current`가 아니라 `_selftest` 같은 별도 이름으로 한다.
+5. 잘못 덮었으면 직전 내용이 `GET /api/boards/current.prev`(파일은 `local/data/boards/current.prev.json`)에 있다. 읽기 전용이라 PUT은 400이다.
+
+## 시험
+임시 데이터 폴더로 서버를 따로 켜고 돌린다(실제 콘티를 건드리지 않게).
+```powershell
+$env:MANCLS_DATA_DIR="$env:TEMP\mancls-test"; $env:MANCLS_PREVIEW_PORT=8767; node D:\조롱이\local-preview.mjs
+node D:\조롱이\local\test-api.mjs http://127.0.0.1:8767
+```
+
+## 크기 초과
+- 25MB를 넘는 PUT은 **413**으로 거절한다(예전에는 502로 나왔다).
