@@ -250,7 +250,7 @@ async function readBody(req) {
       (value.maxTokens != null && !Number.isSafeInteger(value.maxTokens))) throw new Error('요청 형식을 확인해 주세요.');
   return value;
 }
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 const boardId = /^[A-Za-z0-9_-]{1,60}(.prev)?$/;   // 「.prev」는 덮어쓰기 전에 남긴 한 단계 보관본(읽기 전용)
 const maxBoardBytes = 25 * 1024 * 1024;
 async function readRaw(req, max) {
@@ -309,6 +309,176 @@ async function apiAi(req, res, signal) {
   if (provider === 'codex') return json(res,200,await ask(body, signal));
   return json(res,400,{error:'provider는 claude 또는 codex예요.'});
 }
+// ───── 선택 토큰 (local/config.json "token" 또는 환경변수 MANCLS_TOKEN, 16자 이상)
+const tokenRaw = String(process.env.MANCLS_TOKEN || config.token || '');
+const apiToken = tokenRaw.length >= 16 ? tokenRaw : '';
+function sameToken(given) {
+  if (!apiToken || typeof given !== 'string') return false;
+  const a = createHash('sha256').update(given).digest(), b = createHash('sha256').update(apiToken).digest();
+  return timingSafeEqual(a, b);
+}
+function tokenOk(req) {
+  if (!apiToken) return true;
+  const auth = String(req.headers.authorization || '');
+  if (/^Bearer /i.test(auth) && sameToken(auth.slice(7).trim())) return true;
+  const m = /(?:^|;\s*)mancls_t=([^;]*)/.exec(String(req.headers.cookie || ''));
+  return !!(m && sameToken(m[1]));
+}
+
+// ───── 그림 파일 (/api/art)
+const artDir = path.join(dataDir, 'art'), kvDir = path.join(dataDir, 'kv'), jobsDir = path.join(dataDir, 'jobs');
+const artId = /^[A-Za-z0-9_.-]{1,80}$/;
+const artTypes = ['image/png', 'image/jpeg', 'image/webp', 'application/zip', 'application/octet-stream'];
+const maxArtBytes = 40 * 1024 * 1024;
+const badArtName = id => !artId.test(id || '') || id.startsWith('.') || id.includes('..') || /\.(type|tmp)$/i.test(id);
+async function writeAtomic(file, data) {
+  const temp = file + '.' + randomBytes(4).toString('hex') + '.tmp';
+  await fs.writeFile(temp, data); await fs.rename(temp, file);
+}
+async function apiArt(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean);   // ['api','art',id?,'meta'?]
+  if (parts.length === 2) {
+    if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    await fs.mkdir(artDir, {recursive:true});
+    const list = [];
+    for (const name of await fs.readdir(artDir)) {
+      if (badArtName(name)) continue;
+      const stat = await fs.stat(path.join(artDir, name)).catch(() => null); if (!stat?.isFile()) continue;
+      const type = await fs.readFile(path.join(artDir, name + '.type'), 'utf8').catch(() => 'application/octet-stream');
+      list.push({id:name, bytes:stat.size, at:stat.mtimeMs, type});
+    }
+    return json(res,200,{art:list.sort((a, b) => b.at - a.at)});
+  }
+  const id = parts[2], meta = parts[3] === 'meta';
+  if (badArtName(id)) return json(res,400,{error:'그림 이름은 영문·숫자·밑줄·점·붙임표 80자까지예요(점으로 시작 불가).'});
+  if (parts.length > 4 || (parts.length === 4 && !meta)) return json(res,404,{error:'지원하지 않는 요청이에요.'});
+  const file = path.join(artDir, id);
+  if (req.method === 'GET') {
+    const stat = await fs.stat(file).catch(() => null);
+    if (!stat?.isFile()) return json(res,404,{error:'그 그림이 없어요.'});
+    const type = (await fs.readFile(file + '.type', 'utf8').catch(() => '')).trim() || 'application/octet-stream';
+    if (meta) return json(res,200,{id, bytes:stat.size, at:stat.mtimeMs, type});
+    res.writeHead(200,{'Content-Type':type,'Content-Length':stat.size,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+    return createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+  }
+  if (req.method === 'PUT' && !meta) {
+    const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (!artTypes.includes(type)) return json(res,415,{error:'png·jpeg·webp·zip·octet-stream만 올릴 수 있어요.'});
+    if (Number(req.headers['content-length']) > maxArtBytes) return json(res,413,{error:'그림이 너무 커요(40MB까지).'});
+    const buffer = await readRaw(req, maxArtBytes);
+    await fs.mkdir(artDir, {recursive:true});
+    if (req.headers['if-none-match'] === '*' && await fs.stat(file).then(() => true, () => false)) return json(res,409,{error:'이미 있는 그림이에요.'});
+    await writeAtomic(file + '.type', type); await writeAtomic(file, buffer);
+    return json(res,200,{ok:true,id,bytes:buffer.length,at:Date.now(),type});
+  }
+  return json(res,405,{error:'지원하지 않는 요청이에요.'});
+}
+
+// ───── 그 밖의 localStorage 거울 (/api/kv)
+const kvKey = /^[A-Za-z0-9_-]{1,60}$/, kvSecret = /key|token|secret|auth|password/i;
+const maxKvBytes = 10 * 1024 * 1024;
+async function apiKv(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean);   // ['api','kv',key?,'meta'?]
+  if (parts.length === 2) {
+    if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    await fs.mkdir(kvDir, {recursive:true});
+    const list = [];
+    for (const name of await fs.readdir(kvDir)) {
+      if (!name.endsWith('.json')) continue;
+      const stat = await fs.stat(path.join(kvDir, name)).catch(() => null); if (!stat) continue;
+      list.push({key:name.slice(0, -5), bytes:stat.size, at:stat.mtimeMs});
+    }
+    return json(res,200,{keys:list.sort((a, b) => b.at - a.at)});
+  }
+  const key = parts[2], meta = parts[3] === 'meta';
+  if (!kvKey.test(key || '')) return json(res,400,{error:'키 이름은 영문·숫자·밑줄·붙임표 60자까지예요.'});
+  if (kvSecret.test(key)) return json(res,400,{error:'비밀값(key·token·secret·auth·password가 들어간 이름)은 파일로 저장하지 않아요.'});
+  if (parts.length > 4 || (parts.length === 4 && !meta)) return json(res,404,{error:'지원하지 않는 요청이에요.'});
+  const file = path.join(kvDir, key + '.json');
+  if (req.method === 'GET') {
+    let buffer; try { buffer = await fs.readFile(file); } catch { return json(res,404,{error:'그 키가 없어요.'}); }
+    const stat = await fs.stat(file);
+    if (meta) return json(res,200,{key, hash:sha(buffer), bytes:buffer.length, at:stat.mtimeMs});
+    res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Board-Hash':sha(buffer)});
+    return res.end(buffer);
+  }
+  if (req.method === 'PUT' && !meta) {
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+    const buffer = await readRaw(req, maxKvBytes);
+    try { JSON.parse(buffer.toString('utf8')); } catch { return json(res,400,{error:'JSON 형식이 아니에요.'}); }
+    await fs.mkdir(kvDir, {recursive:true});
+    const previous = await fs.readFile(file).catch(() => null);
+    if (previous && req.headers['if-match'] && req.headers['if-match'] !== sha(previous)) return json(res,409,{error:'그사이 파일이 바뀌었어요. 다시 읽어 주세요.',hash:sha(previous)});
+    await writeAtomic(file, buffer);
+    return json(res,200,{ok:true,key,hash:sha(buffer),bytes:buffer.length,at:Date.now()});
+  }
+  return json(res,405,{error:'지원하지 않는 요청이에요.'});
+}
+
+// ───── 작업 대기열 (/api/jobs): CLI가 부탁하고 열린 화면이 가져가 처리한다
+const jobs = new Map();   // 들어온 순서 유지
+const jobIdRe = /^[a-f0-9]{12}$/, maxJobBytes = 1024 * 1024, jobStale = 15 * 60 * 1000;
+try {
+  await fs.mkdir(jobsDir, {recursive:true});
+  const loaded = [];
+  for (const name of await fs.readdir(jobsDir)) if (/^[a-f0-9]{12}\.json$/.test(name)) { try { loaded.push(JSON.parse(await fs.readFile(path.join(jobsDir, name), 'utf8'))); } catch {} }
+  for (const job of loaded.sort((a, b) => a.at - b.at)) if (job?.id) jobs.set(job.id, job);
+} catch {}
+const saveJob = job => fs.mkdir(jobsDir, {recursive:true}).then(() => writeAtomic(path.join(jobsDir, job.id + '.json'), JSON.stringify(job))).catch(() => {});
+async function trimJobs() {
+  while (jobs.size > 200) {
+    const oldest = jobs.keys().next().value; jobs.delete(oldest);
+    await fs.rm(path.join(jobsDir, oldest + '.json'), {force:true}).catch(() => {});
+  }
+}
+async function readJson(req, max) {
+  const buffer = await readRaw(req, max);
+  try { return JSON.parse(buffer.toString('utf8')); } catch { return undefined; }
+}
+async function apiJobs(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean);   // ['api','jobs',id?,'result'?]
+  if (parts.length === 2) {
+    if (req.method === 'GET') return json(res,200,{jobs:[...jobs.values()].slice(-50).reverse().map(j => ({id:j.id,type:j.type,status:j.status,at:j.at}))});
+    if (req.method !== 'POST') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+    const body = await readJson(req, maxJobBytes);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.type !== 'string' || !body.type || body.type.length > 40 ||
+        (body.args != null && (typeof body.args !== 'object' || Array.isArray(body.args)))) return json(res,400,{error:'{type:문자(40자 이내), args:객체} 형식으로 보내 주세요.'});
+    const job = {id:randomBytes(6).toString('hex'), type:body.type, args:body.args || {}, status:'queued', result:null, error:null, at:Date.now(), startedAt:null, doneAt:null};
+    jobs.set(job.id, job); await saveJob(job); await trimJobs();
+    return json(res,200,{id:job.id,status:'queued'});
+  }
+  if (parts[2] === 'next' && parts.length === 3) {
+    if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    const types = (url.searchParams.get('types') || '').split(',').map(s => s.trim()).filter(Boolean);
+    const now = Date.now();
+    for (const j of jobs.values()) if (j.status === 'running' && now - j.startedAt > jobStale) { j.status = 'queued'; j.startedAt = null; saveJob(j); }
+    const job = [...jobs.values()].find(j => j.status === 'queued' && (!types.length || types.includes(j.type)));
+    if (!job) { res.writeHead(204,{'Cache-Control':'no-store'}); return res.end(); }
+    job.status = 'running'; job.startedAt = now; await saveJob(job);   // 동기 구간이라 같은 일을 두 번 가져가지 않는다
+    return json(res,200,job);
+  }
+  const id = parts[2];
+  if (!jobIdRe.test(id || '')) return json(res,400,{error:'작업 번호 형식이 아니에요.'});
+  const job = jobs.get(id);
+  if (parts.length === 3) {
+    if (req.method !== 'GET') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    return job ? json(res,200,job) : json(res,404,{error:'그 작업이 없어요.'});
+  }
+  if (parts.length === 4 && parts[3] === 'result') {
+    if (req.method !== 'POST') return json(res,405,{error:'지원하지 않는 요청이에요.'});
+    if (!job) return json(res,404,{error:'그 작업이 없어요.'});
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') return json(res,415,{error:'JSON으로 보내 주세요.'});
+    const body = await readJson(req, maxJobBytes);
+    if (!body || typeof body !== 'object' || typeof body.ok !== 'boolean') return json(res,400,{error:'{ok:true|false, result?, error?} 형식으로 보내 주세요.'});
+    job.status = body.ok ? 'done' : 'error'; job.doneAt = Date.now();
+    job.result = body.ok && body.result != null ? body.result : null;
+    job.error = body.ok ? null : String(body.error || '실패').slice(0, 2000);
+    await saveJob(job);
+    return json(res,200,{ok:true,id,status:job.status});
+  }
+  return json(res,404,{error:'지원하지 않는 요청이에요.'});
+}
 let queued = 0;
 createServer(async (req, res) => {
   if (req.headers.host !== '127.0.0.1:' + port) return json(res,403,{error:'로컬 미리보기 주소를 사용해 주세요.'});
@@ -338,9 +508,13 @@ createServer(async (req, res) => {
   if (url.pathname.startsWith('/api/')) {
     if (req.headers['x-mancls-preview'] !== '1' || (req.headers.origin && req.headers.origin !== origin) ||
         (req.headers['sec-fetch-site'] && !['same-origin','none'].includes(req.headers['sec-fetch-site']))) return json(res,403,{error:'미리보기에서 열거나 X-Mancls-Preview: 1 머리글을 붙여 주세요.'});
+    if (!tokenOk(req)) return json(res,401,{error:'토큰이 필요해요. Authorization: Bearer 토큰 또는 페이지를 서버 주소로 여세요.'});
     const controller = new AbortController(); res.on('close', () => controller.abort());
     try {
-      if (url.pathname === '/api/health') return json(res,200,{ok:true,administrator:!!administrator,time:Date.now(),data:path.relative(root, dataDir)});
+      if (url.pathname === '/api/health') return json(res,200,{ok:true,administrator:!!administrator,time:Date.now(),data:path.relative(root, dataDir),tokenRequired:!!apiToken});
+      if (url.pathname === '/api/art' || url.pathname.startsWith('/api/art/')) return await apiArt(req, res, url);
+      if (url.pathname === '/api/kv' || url.pathname.startsWith('/api/kv/')) return await apiKv(req, res, url);
+      if (url.pathname === '/api/jobs' || url.pathname.startsWith('/api/jobs/')) return await apiJobs(req, res, url);
       if (url.pathname === '/api/boards' || url.pathname.startsWith('/api/boards/')) return await apiBoards(req, res, url);
       if (url.pathname === '/api/ai') {
         if (queued >= 2) return json(res,429,{error:'AI 응답을 기다린 뒤 다시 시도해 주세요.'});
@@ -360,7 +534,9 @@ createServer(async (req, res) => {
     const inside = path.relative(root,file);
     const contentType = mime.get(path.extname(file).toLowerCase());
     if (inside.startsWith('..') || path.isAbsolute(inside) || !contentType || !(await fs.stat(file)).isFile()) throw new Error();
-    res.writeHead(200,{'Content-Type':contentType,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'});
+    const headers = {'Content-Type':contentType,'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'};
+    if (apiToken && path.extname(file).toLowerCase() === '.html') headers['Set-Cookie'] = 'mancls_t=' + apiToken + '; HttpOnly; SameSite=Strict; Path=/';
+    res.writeHead(200,headers);
     if(req.method==='HEAD') res.end();
     else createReadStream(file).on('error',()=>res.destroy()).pipe(res);
   } catch { json(res,404,{error:'파일을 찾을 수 없어요.'}); }
