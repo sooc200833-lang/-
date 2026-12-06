@@ -914,6 +914,7 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 화면: 6단계 `#ct-c3auto` 줄에 체크박스 `#ct-c3flow` 「장면 흐름 먼저 정하기」(localStorage `c3Flow`, 기본 켬, `'0'`이면 끔), 그 아래 `#ct-c3fl-list`(`c3FlowRender`, `renderAll`에서 부른다)에 장면마다 「N장면: 넓게 → 둘 → 어깨너머 → 가까이 → 넓게」+「패턴 없이」/「흐름 다시 쓰기」 버튼(`data-c3fl`). 실행 전에는 「예정 ·」으로 계획을 미리 보여 준다. 실행 뒤 상태줄에 「장면 흐름 N장면(아래 목록)」.
 - 끄면(`c3Flow='0'`) AI 요청문·고른 구도가 예전과 바이트 단위로 같다(cafe/conflict/confess × AI·규칙·만화 연출 켬 9가지 확인). 섹션 id·기존 localStorage 키 변경 없음. 이 모듈은 메인 스크립트 안(다른 스크립트의 `esc`는 안 보여서 목록은 자체 이스케이프).
 
+<<<<<<< Updated upstream
 ## 로컬 Codex 연결·드라이브 재연결·AI 오류 안내 (2026-12-06, 검토 후 일부 적용)
 - 사용자 PC에만 있던 수정(`review/local-codex-wip` 브랜치의 패치)을 검토해 적용. `http://127.0.0.1`에서 열 때만(`localCodexHost`) AI 연결 페이지에 「로컬 Codex」 상자(`#ai-local-codex`)가 뜨고 `/__local-codex/models`·`/ask`(같은 출처)로 답을 받는다. 설정 localStorage `localCodexEnabled`·`localCodexModel`(새 키, 동기화 안 함). 공개 사이트에서는 아무것도 안 함. `aiReady()`=Codex 또는 API, `aiApiReady()`=API 키만(그림 분석 등). 로컬 서버 `local-preview.mjs`는 사용자 PC 전용이라 저장소에 넣지 않는다
 - AI 오류: 402(선불 잔액 소진)는 `geminiCreditError()` 안내, 429는 `Retry-After`·`retryDelay`·「retry in Ns」를 읽어(`aiRetryAfter(tx, header)`) 같은 모델로 한 번만 다시(65초 넘으면 바로 안내, 다른 모델로 넘기지 않음), `opts.onRateWait(ms)`로 기다림 표시. 자동 만화(`makeAutoComicPlan`·`ct-auto-form`)·아이디어 구성기가 `autoComicAiError`로 안내
@@ -921,3 +922,13 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 127.0.0.1에서만: 일괄 그림 요청 줄마다 결과 이미지 붙여넣기·끌어놓기 칸(`.batch-result-paste`)
 - **적용하지 않은 것**: 아이디어 구성기 구성안에서 소재·초반·중반·후반을 「선택 사항」으로 바꾸는 수정(`picked`/`optional`, 「빼기」, `plotPrompt`/`writePrompt`의 `optionalDevices`). AI가 고른 추천이 구성안에 들어가지 않아 「랜덤 구성기로 보내기」·자동 만화 구성안에 엔딩·주인공만 남았다. 사용자 결정 기록이 없어 뺐다(이유는 `docs/review/local-codex-wip/REVIEW_RESULT.md`)
 - (2026-12-06) 아이디어 구성안 「작가가 고른 것만」: 소재·초반·중반·후반은 AI가 추천만 하고 「구성안에」를 눌러 고른 것만 구성안에 들어간다(빼기 단추). `plotPrompt`·`writePrompt`의 `optionalDevices`가 켜지면 「작가 아이디어 우선, 빈 칸에 클리셰 끼워 넣지 않기」. 아이디어 구성기(`ideaRec`)에서만 켜고 자동 만화·순서대로만화작업의 글쓰기는 예전대로. 사용자가 「해도 될듯」이라고 해 PR 99에서 뺐던 부분을 다시 적용(원본 패치는 `review/local-codex-wip`)
+=======
+## 2026-12-06 — [[MOD:c3vision]] AI가 그림 보고 고르기 (6단계, 기본 꺼짐)
+- 체크박스 `#ct-c3vision`(「AI가 그림 보고 고르기 (요금 조금 더)」), localStorage `c3Vision`('1'이면 켬, 기본 꺼짐). 꺼져 있으면 `c3AutoApply`의 요청·결과·메시지가 예전과 똑같다(cafe·conflict·confess로 확인).
+- 흐름: 글로 고르기 → 검사(`c3Check`) → 좌우 맞춤 → (켰을 때만) `c3VisionRun` → `finish`. 되돌리기는 실행 시작 때 찍은 `snap`이 덮는다(그림 확인으로 바뀐 것도 함께 되돌아감).
+- `c3VisionRun(T,bid,bset)`: 컷마다 `c3AltSave`로 후보를 먼저 만들고(잠금·insert/pov/empty·구도 없는 컷 제외), A=지금, B·C=`c.s3alt` 앞 둘(`c3AltTrial`)을 `c3VisionSheet`로 8컷씩 한 판(3열×컷 수, 칸 256×192, 「n번 A」 라벨, JPEG .7)에 찍어 AI 요청 1번. 답 `[{"n","pick":"A|B|C","why"}]`. B·C는 시험본이 `c3Check`를 통과하고 적용 뒤에도 통과할 때만 `c3ApplyAutoShot`+`c3SlotMatch`+`c3OtsFace`로 적용(실패하면 A 유지), 옛 id는 s3alt의 그 자리로 들어간다(`t.vOld`, finish의 `c3AltSave` 뒤에도 보존).
+- 이미지는 `aiCall`이 이미 지원하던 `opts.images=[{mime,data}]`로 보낸다(aiCall·모델 선택 코드는 손대지 않음). 오류·시간초과(90초)·그림 못 찍음이면 글로 고른 대로 두고 메시지 끝에 「그림 확인 못 함: 이유」. 정상이면 「그림 확인: n컷 바꿈」.
+- 비용: 켰을 때 구도 8컷마다 AI 요청 +1(그림 한 장 ≈ 768×192·컷수 JPEG). 모델 이름은 코드에 없다 — 고른 모델을 그대로 쓴다.
+- 알려진 점: 후보 B·C 시험본은 배경(set)이 A보다 덜 들어간 채 찍히기도 한다(다른 구도 후보 미리보기와 같은 동작).
+- (같은 날 추가) 후보 미리보기 고침: `c3AltTrial` 복사본은 콘티 판의 컷이 아니어서(cutPlace·holdpose가 `B.cuts[n-1]===c`로 찾는다) 장면 배경과 이어지는 자세(앉기)를 잃고 빈 바탕에 서 있었다. 복사본에 `__alt=1`을 달고 `batch3d`가 `cutData` 하는 동안만 `B.cuts[n-1]`에 잠깐 끼웠다 되돌린다(동기라 안전). 「다른 구도 후보」 썸네일과 그림 확인 시트가 같이 고쳐짐
+>>>>>>> Stashed changes

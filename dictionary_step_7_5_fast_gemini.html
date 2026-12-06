@@ -3331,7 +3331,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div class="ct-step" data-st="6">
   <h3>6. 컷 제작·다듬기</h3>
   <p class="small">컷 그림은 모두 <b>3D 인형</b>이다. 컷의 <b>🎥</b>로 카메라·배치를 바꾸고, 컷을 눌러 화면·대사·구도를 고친다. 그린 그림을 올리고 자르는 일은 <b>7단계</b>에서 한다.</p>
-  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button><label class="chip" title="만화 컷 4,549개에서 관찰한 역할별 샷 크기로 3D 구도 후보 순서를 조금 바꾼다(다음 「AI로 3D 구도 넣기」부터). 켜고 꺼도 지금 컷은 그대로다"><input type="checkbox" id="ct-c3manga"> 만화 연출 반영</label><label class="chip" title="컷을 고르기 전에 장면마다 샷 흐름(넓게 → 둘 → 어깨 너머 → 가까이 → 넓게)을 규칙으로 먼저 짠다. AI 요청에 「계획」으로 붙고 후보 순서에 조금 반영된다(글·행동이 다르면 글이 우선). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3flow"> 장면 흐름 먼저 정하기</label><label class="chip" title="7단계 GPT 묶음에 보내는 3D 참고 그림에서 인물을 사람마다 한 색의 입체 블록으로 바꾼다. 원근·자리·크기·자세 방향만 전하고, 손·얼굴 같은 세부는 요청문 글이 맡는다(GPT가 3D 인형의 어색한 자세를 따라 그리지 않게)"><input type="checkbox" id="ct-gptblk"> GPT 참고 그림: 입체 블록</label></div>
+  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button><label class="chip" title="만화 컷 4,549개에서 관찰한 역할별 샷 크기로 3D 구도 후보 순서를 조금 바꾼다(다음 「AI로 3D 구도 넣기」부터). 켜고 꺼도 지금 컷은 그대로다"><input type="checkbox" id="ct-c3manga"> 만화 연출 반영</label><label class="chip" title="컷을 고르기 전에 장면마다 샷 흐름(넓게 → 둘 → 어깨 너머 → 가까이 → 넓게)을 규칙으로 먼저 짠다. AI 요청에 「계획」으로 붙고 후보 순서에 조금 반영된다(글·행동이 다르면 글이 우선). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3flow"> 장면 흐름 먼저 정하기</label><label class="chip" title="컷마다 지금 구도와 후보 2개를 블록 그림으로 찍어 AI에게 한 번 더 보여 주고, 가려지거나 읽기 어려운 구도를 바꾼다. 8컷마다 AI 요청 1번 추가(요금 조금 더). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3vision"> AI가 그림 보고 고르기 (요금 조금 더)</label><label class="chip" title="7단계 GPT 묶음에 보내는 3D 참고 그림에서 인물을 사람마다 한 색의 입체 블록으로 바꾼다. 원근·자리·크기·자세 방향만 전하고, 손·얼굴 같은 세부는 요청문 글이 맡는다(GPT가 3D 인형의 어색한 자세를 따라 그리지 않게)"><input type="checkbox" id="ct-gptblk"> GPT 참고 그림: 입체 블록</label></div>
   <div id="ct-c3fl-list" class="small"></div>
   <div id="ct-aiadd"></div>
   <details class="sv-all ct-dckd"><summary><b>💬 대사 배정 점검</b> <span class="small">누가 말하는지·화면에 있는지·말투가 맞는지</span></summary><div class="sv-act"><button class="chip ct-go" type="button" id="sv-dckb">점검하기</button></div><div id="sv-dck"></div></details>
@@ -16194,7 +16194,8 @@ function c3FixSides(c){ var p=B.cuts[c.n-2]; if(!p || !c3SameScene(p.n, c.n)) re
   var both=Object.keys(S).filter(function(n){ return A[n]; }); if(both.length<2) return false;
   if(both.every(function(n){ return A[n]!==S[n]; })){ if(c.s3m) delete c.s3m; else c.s3m=1; return true; } return false; }
 // [[MOD:c3alt]] 다른 구도 후보(2026-12-06) — AI·규칙이 컷마다 후보 8개 중 하나를 고른 뒤, 나머지 중 3개를 c.s3alt(구도 id 목록)로 남긴다. 컷 고치기 창에서 블록 그림으로 보고 하나를 눌러 바꾼다(AI 비용 없음)
-function c3AltTrial(c, e){ var q=JSON.parse(JSON.stringify(c)); c3ApplyAutoShot(q, e); if(q.s3) try{ c3SlotMatch(q, C3_BY[q.s3]); }catch(er){} try{ c3OtsFace(q); }catch(er){} return q; }
+function c3AltTrial(c, e){ var q=JSON.parse(JSON.stringify(c)); q.__alt=1; try{ var cv0=document.createElement('canvas'); cutData(cv0, c); if(cv0.dataset.set && cv0.dataset.set!=='auto' && !q.set) q.set=cv0.dataset.set; }catch(er){}   // 미리보기 복사본은 콘티 판의 컷이 아니라 장면 배경을 못 찾았다 → 진짜 컷의 배경을 넘긴다
+  c3ApplyAutoShot(q, e); if(q.s3) try{ c3SlotMatch(q, C3_BY[q.s3]); }catch(er){} try{ c3OtsFace(q); }catch(er){} return q; }
 function c3AltSave(c, L){ try{ var cur=c3EntryOf(c); if(!c||!cur||!L||!L.length){ if(c) delete c.s3alt; return; }
   var rest=L.filter(function(e,i,a){ return e && e.id!==cur.id && a.findIndex(function(q){ return q.id===e.id; })===i; }), good=[], bad=[];
   rest.forEach(function(e){ var fail=true; try{ fail=c3Check(c3AltTrial(c, e), e).length>0; }catch(er){} (fail?bad:good).push(e); });
@@ -16221,6 +16222,39 @@ function c3AltUI(ed, c){ var box=ed.querySelector('.ct-s3alt'); if(!box) return;
     try{ var g=await batch3d([it.c], {cols:1, rows:1}, 160, {ratio:.75, blocks:true}); if(!ed.isConnected) return; g.style.cssText='width:100%;height:auto'; it.im.appendChild(g); }catch(er){ if(!d3Ready()) return; } } })();
 }
 // [[/MOD:c3alt]]
+// [[MOD:c3vision]] AI가 그림 보고 고르기(2026-12-06, 기본 꺼짐 · localStorage c3Vision) — 글만 보고 고른 뒤, 컷마다 지금 구도(A)와 후보 2개(B·C, c.s3alt 앞 둘)를 블록 그림 한 장(8컷씩 한 판)으로 찍어 AI에게 한 번 더 보여 준다. 8컷마다 AI 요청 1번 추가. 그림은 aiCall의 opts.images로 보낸다(모델 이름은 건드리지 않는다)
+function c3VisionOn(){ try{ return localStorage.getItem('c3Vision')==='1'; }catch(e){ return false; } }
+async function c3VisionSheet(rows){ var W=256, H=192, cuts=[]; rows.forEach(function(r){ cuts.push(r.A); cuts.push(r.B||r.A); cuts.push(r.C||r.A); });
+  var g=await batch3d(cuts, {cols:3, rows:rows.length}, W, {ratio:.75, blocks:true}), x=g.getContext('2d'); x.font='bold 15px sans-serif'; x.textBaseline='top';
+  rows.forEach(function(r,i){ ['A','B','C'].forEach(function(L,k){ var ox=k*W, oy=i*H;
+    if(!r[L]){ x.fillStyle='#ddd'; x.fillRect(ox,oy,W,H); }
+    x.strokeStyle='#000'; x.lineWidth=2; x.strokeRect(ox+1,oy+1,W-2,H-2);
+    var t=r.n+'번 '+L; x.fillStyle='rgba(255,255,255,.9)'; x.fillRect(ox+3,oy+3,x.measureText(t).width+10,20); x.fillStyle='#000'; x.fillText(t,ox+8,oy+6); }); });
+  return g; }
+// 반환: {n:바꾼 컷 수, err:이유 또는 ''}. 바꾼 컷은 t.vOld(옛 구도 id)를 남긴다
+async function c3VisionRun(T, bid, bset){ var res={n:0, err:''}, items=[];
+  T.forEach(function(t){ var c=t.c; if(c.s3lock||!c3EntryOf(c)||/^(insert|pov|empty)$/.test(c.k||'')) return; c3AltSave(c, t.L0);
+    var al=(c.s3alt||[]).filter(function(id){ return C3_BY[id]; }).slice(0,2); if(!al.length) return;
+    var cur=c3EntryOf(c); if(!cur) return; var tr=[]; al.forEach(function(id){ try{ tr.push({e:C3_BY[id], q:c3AltTrial(c, C3_BY[id])}); }catch(er){} }); if(!tr.length) return;
+    items.push({t:t, c:c, cur:cur, tr:tr}); });
+  if(!items.length) return res;
+  var SYS='당신은 웹툰 콘티 검수자다. 그림(블록으로 찍은 3D 구도)만 보고 판단한다. 사람은 색이 다른 직육면체다. JSON만 답한다.';
+  for(var i=0;i<items.length;i+=8){ if(B!==bid) return res; var part=items.slice(i,i+8); bset('⏳ AI가 그림 보는 중… ('+Math.min(i+8,items.length)+'/'+items.length+'컷)');
+    var jpg=''; try{ var g=await c3VisionSheet(part.map(function(it){ return {n:it.c.n, A:it.c, B:it.tr[0]&&it.tr[0].q, C:it.tr[1]&&it.tr[1].q}; })); jpg=g.toDataURL('image/jpeg', .7).split(',')[1]; }catch(er){ res.err='3D 그림을 찍지 못함'; return res; }
+    var txt=part.map(function(it){ var c=it.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', ');
+      return c.n+'번 | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+' | 화면: '+String(c.scr||'').slice(0,60)+(c.line?' | 대사: '+String(c.line).split('\n')[0].slice(0,40):'')+' | A(지금)='+it.cur.id+(it.tr[0]?' · B='+it.tr[0].e.id:'')+(it.tr[1]?' · C='+it.tr[1].e.id:''); }).join('\n');
+    var r=await Promise.race([aiAsk(SYS, '첨부한 그림은 한 줄이 컷 하나이고, 왼쪽부터 A(지금) · B · C 구도다(그림 안에 「번호 글자」 표시가 있다). 컷마다 A·B·C 중 하나를 고른다. 판단은 그림에 보이는 것만 근거로 한다: 사람이 가려지거나 화면 밖으로 잘림 · 누가 말하는지/반응하는지 안 읽힘 · 앞 컷과 똑같아 보임. A가 분명히 나쁘고 B나 C가 분명히 나을 때만 바꾸고, 아니면 A를 유지한다.\n\n'+txt+'\n\nJSON 배열만: [{"n":컷 번호,"pick":"A"|"B"|"C","why":"짧게"}]', 1500, {json:true, temperature:0.2, job:'story', images:[{mime:'image/jpeg', data:jpg}]}), new Promise(function(rs){ setTimeout(function(){ rs('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]);
+    if(B!==bid) return res; if(aiIsErr(r)){ res.err=String(r).replace(/\s+/g,' ').slice(0,60); return res; }
+    var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){ res.err='응답을 읽지 못함'; return res; }
+    var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
+    part.forEach(function(it){ var x=by[it.c.n], pk=x?String(x.pick||'').trim().toUpperCase():'A', k=pk==='B'?0:pk==='C'?1:-1; if(k<0||!it.tr[k]) return; var e=it.tr[k].e, c=it.c, old=it.cur;
+      var bad=true; try{ bad=c3Check(it.tr[k].q, e).length>0; }catch(er){} if(bad) return;   // 검사에 걸리면 A 유지
+      var keep=JSON.stringify(c); try{ c3ApplyAutoShot(c, e); if(c.s3) c3SlotMatch(c, C3_BY[c.s3]); c3OtsFace(c); if(c3Check(c, e).length) throw 0; }catch(er){ Object.keys(c).forEach(function(q){ delete c[q]; }); Object.assign(c, JSON.parse(keep)); return; }
+      c.s3alt=(c.s3alt||[]).map(function(id){ return id===e.id?old.id:id; }); it.t.vOld=old.id; res.n++; }); }
+  return res; }
+document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-c3vision'){ try{ localStorage.setItem('c3Vision', e.target.checked?'1':'0'); }catch(er){} stat(e.target.checked?'「AI가 그림 보고 고르기」를 켰다. 다음 「AI로 3D 구도 넣기」부터 8컷마다 AI 요청이 1번 더 든다.':'「AI가 그림 보고 고르기」를 껐다.'); } });
+(function(){ var x=document.getElementById('ct-c3vision'); if(x) x.checked=c3VisionOn(); })();
+// [[/MOD:c3vision]]
 function c3AutoApply(redo){
   if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
   if(window.__c3Busy) return stat('AI가 3D 구도를 고르는 중이다. 끝난 뒤 다시 누른다.');
@@ -16245,18 +16279,19 @@ function c3AutoApply(redo){
   var finish=function(){ window.__c3Busy=0; btns.forEach(function(b,i){ b.disabled=false; b.textContent=btxt[i]; }); if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
     if(!done) return stat('넣을 컷이 없다.');
     setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
-    T.forEach(function(t){ c3AltSave(t.c, t.L0); });   // [[MOD:c3alt]]
+    T.forEach(function(t){ c3AltSave(t.c, t.L0); if(t.vOld){ var a=t.c.s3alt||[]; if(a.indexOf(t.vOld)<0){ a=[t.vOld].concat(a).slice(0,3); t.c.s3alt=a; } } });   // [[MOD:c3alt]] [[MOD:c3vision]]
     if(hasFp) c3FlowSave(FL);
-    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(hasFp?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)':'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'); };
+    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(hasFp?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)':'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'+visTxt); };
   var apply=function(t, e, byAi){ var c=t.c; used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); done++; if(byAi) aiN++; else fb++; };
-  var nFix=0, nRe=0, nFlip=0;
+  var nFix=0, nRe=0, nFlip=0, visTxt='';
   var line1=function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', '); return c.n+'번 컷 | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' — '+c3CamText(e)+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); };
   var putIn=function(t, e, x){ var c=t.c; c3ApplyAutoShot(c, e); if(x){ c3Stage(c, x); } if(c.s3) try{ c3SlotMatch(c, C3_BY[c.s3]); }catch(er){} try{ c3OtsFace(c); }catch(er){} };
   var ruleFix=function(t){ var c=t.c, cur=c3EntryOf(c), ok=null; t.L.some(function(e){ if(cur && e.id===cur.id) return false; var keep=JSON.stringify(c); putIn(t, e, null); if(!c3Check(c, e).length){ ok=e; return true; } Object.keys(c).forEach(function(k){ delete c[k]; }); Object.assign(c, JSON.parse(keep)); return false; }); if(ok){ nFix++; return; }
     if(c.s3){ var who=ctWho(c), fixed=0; who.forEach(function(name){ var tg=c3TextGroup(c, name, who.length); if(!tg) return; var s=String(c.scr||''), at=s.indexOf(name), pz=poseFromText(at>-1?s.slice(at, at+name.length+16):s); if(!pz && tg==='lie') pz='쓰러짐'; if(!pz || !Object.prototype.hasOwnProperty.call(POSE3,pz) || c3PoseGroup(pz)!==tg) return; c.wp=Object.assign({}, c.wp||{}); var o=Object.assign({}, c.wp[name]||{}); if(o.pose && !o.poseAi) return; o.pose=pz; o.poseAi=1; c.wp[name]=o; fixed=1; }); if(fixed) nFix++; } };   // 맞는 구도가 후보에 없으면 그 사람 자세만 글대로
   var verify=function(){ if(B!==bid) return finish();
     var bad=T.filter(function(t){ return c3Check(t.c, c3EntryOf(t.c)).length; });
-    var tail=function(){ T.forEach(function(t){ if(c3FixSides(t.c)) nFlip++; }); finish(); };
+    var tail=function(){ T.forEach(function(t){ if(c3FixSides(t.c)) nFlip++; }); if(!c3VisionOn()) return finish();   // [[MOD:c3vision]]
+      c3VisionRun(T, bid, bset).then(function(v){ if(v.n) T.forEach(function(t){ if(t.vOld && c3FixSides(t.c)) nFlip++; }); visTxt=v.err?' 그림 확인 못 함: '+v.err+'(글로 고른 대로 둠).':' 그림 확인: '+v.n+'컷 바꿈.'; finish(); }).catch(function(er){ visTxt=' 그림 확인 못 함: '+String(er&&er.message||er).slice(0,50)+'(글로 고른 대로 둠).'; finish(); }); };
     if(!bad.length) return tail();
     var part=bad.slice(0, 16); bset('⏳ AI 결과 검사 — '+part.length+'컷 다시 고르는 중…');
     var txt=part.map(function(t){ var e=c3EntryOf(t.c); t.L=t.L.filter(function(q){ return !e || q.id!==e.id; }); return line1(t)+'\n  ※ 앞서 고른 「'+(e?e.id:'')+'」는 안 된다 — '+c3Check(t.c, e).join(' · '); }).filter(function(s,i){ return part[i].L.length; }).join('\n');
@@ -26884,7 +26919,7 @@ async function batch3d(cuts,layout,width,preview){
   document.body.appendChild(panel);
   try{
     for(var i=0;i<cuts.length;i++){
-      var c=cuts[i];cutData(panel,c);
+      var c=cuts[i], swp=c&&c.__alt&&B&&B.cuts&&B.cuts[(c.n||0)-1]; if(swp) B.cuts[c.n-1]=c; try{ cutData(panel,c); } finally{ if(swp) B.cuts[c.n-1]=swp; }   // [[MOD:c3alt]] 후보 미리보기 복사본은 잠깐 제자리에 끼워 장면 배경·이어지는 자세(앉기 등)를 똑같이 읽는다
       panel.dataset.style='3d'; panel.dataset.nob='1'; panel.dataset.nolabel='1';
       delete panel.dataset.line; delete panel.dataset.nar; delete panel.dataset.bempty;
       if(preview){
