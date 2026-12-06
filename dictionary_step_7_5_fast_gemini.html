@@ -1341,6 +1341,24 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-sclay select{font:inherit; font-size:.8rem; padding:.15rem .3rem; border:1px solid var(--rule-hard); background:var(--paper); color:var(--ink); min-width:0; max-width:100%}
 .ct-sclay .ct-slfx{grid-column:1/-1; margin:0; color:var(--ink-2); font-size:.78rem}
 .ct-sclay .filterbar,.ct-sclay .ct-scn{grid-column:1/-1}
+/* [[CSS:panelsug]] 칸 크기·겹침 추천 (장면 카드 「컷 배치」 화면 안) */
+.ct-sclay.pg-only>:not(.ct-pgsug){display:none}
+.ct-pgsug{grid-column:1/-1; display:grid; gap:.4rem; min-width:0}
+.ct-pgsug .filterbar{margin:0}
+.ct-pgh{margin:0; font-size:.8rem; color:var(--ink-2)}
+.ct-pgmini{display:flex; gap:.7rem; flex-wrap:wrap; align-items:flex-start}
+.ct-pgmini figure{margin:0; font-size:.7rem; color:var(--ink-3)}
+.ct-pgmini svg{width:116px; display:block; border:1px solid var(--rule-hard); background:var(--paper)}
+.ct-pgmini rect,.ct-pgmini polygon{fill:var(--paper); stroke:var(--ink-2); stroke-width:1}
+.ct-pgmini .on{fill:var(--note); fill-opacity:.22; stroke:var(--note); stroke-width:1.6}
+.ct-pgmini .pp{fill:var(--paper); stroke:var(--note); stroke-width:1.4}
+.ct-pgmini text{font-size:7px; fill:var(--ink-2); text-anchor:middle; dominant-baseline:middle; pointer-events:none}
+.ct-pglist{list-style:none; margin:0; padding:0; display:grid; gap:.25rem; font-size:.8rem}
+.ct-pglist li{display:flex; flex-wrap:wrap; gap:.05rem .45rem; align-items:baseline}
+.ct-pglist li.rec b{color:var(--note)}
+.ct-pglist li.keep{color:var(--ink-3)}
+.ct-pglist small{color:var(--ink-3); font-size:.74rem}
+.ct-pgn{margin:0; font-size:.76rem; color:var(--ink-3)}
 .ct-hintr{color:var(--note)}
 .ct-main{align-items:center}
 .ct-main .ct-go{font-weight:700; border-color:var(--ink); background:var(--ink); color:var(--paper)}
@@ -3164,6 +3182,8 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   .batch-request .filterbar{gap:.35rem}
   .batch-ask{margin-top:.45rem;padding:.45rem .55rem;border:1px solid var(--note);border-radius:6px}
   .batch-ask textarea{width:100%;box-sizing:border-box;margin:.3rem 0;font-size:.85rem}
+  .gts-len{color:var(--ink-2,inherit);white-space:nowrap}
+  .gts-len.warn{color:var(--mark);font-weight:700}
   .batch-result-paste{padding:.4rem .55rem;margin-top:.4rem;border:1px dashed var(--rule-hard);border-radius:6px}
   .batch-result-paste:focus,.batch-result-paste.is-dragging{outline:2px solid var(--note);outline-offset:1px}
   .batch-request .chip{min-height:40px;display:inline-flex;align-items:center}
@@ -3345,7 +3365,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div class="ct-step" data-st="6">
   <h3>6. 컷 제작·다듬기</h3>
   <p class="small">컷 그림은 모두 <b>3D 인형</b>이다. 컷의 <b>🎥</b>로 카메라·배치를 바꾸고, 컷을 눌러 화면·대사·구도를 고친다. 그린 그림을 올리고 자르는 일은 <b>7단계</b>에서 한다.</p>
-  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button><label class="chip" title="만화 컷 4,549개에서 관찰한 역할별 샷 크기로 3D 구도 후보 순서를 조금 바꾼다(다음 「AI로 3D 구도 넣기」부터). 켜고 꺼도 지금 컷은 그대로다"><input type="checkbox" id="ct-c3manga"> 만화 연출 반영</label><label class="chip" title="컷을 고르기 전에 장면마다 샷 흐름(넓게 → 둘 → 어깨 너머 → 가까이 → 넓게)을 규칙으로 먼저 짠다. AI 요청에 「계획」으로 붙고 후보 순서에 조금 반영된다(글·행동이 다르면 글이 우선). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3flow"> 장면 흐름 먼저 정하기</label><label class="chip" title="컷마다 지금 구도와 후보 2개를 블록 그림으로 찍어 AI에게 한 번 더 보여 주고, 가려지거나 읽기 어려운 구도를 바꾼다. 8컷마다 AI 요청 1번 추가(요금 조금 더). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3vision"> AI가 그림 보고 고르기 (요금 조금 더)</label><label class="chip" title="7단계 GPT 묶음에 보내는 3D 참고 그림에서 인물을 사람마다 한 색의 입체 블록으로 바꾼다. 원근·자리·크기·자세 방향만 전하고, 손·얼굴 같은 세부는 요청문 글이 맡는다(GPT가 3D 인형의 어색한 자세를 따라 그리지 않게)"><input type="checkbox" id="ct-gptblk"> GPT 참고 그림: 입체 블록</label></div>
+  <div class="filterbar ct-vwbar"><button class="chip ct-go" type="button" id="ct-c3auto">🧍 AI로 3D 구도 넣기</button><label class="chip" title="만화 이미지 1,000개(컷 4,549개)에서 관찰한 역할별 샷 크기·카메라·컷 흐름으로 3D 구도 후보 순서를 조금 바꾼다. 처음부터 켜져 있다 — 끄면 예전 규칙 그대로 고른다. 아래 장면 카드의 「흐름」 추천도 이걸 켜야 쓸 수 있다. 켜고 꺼도 지금 컷은 그대로다(다음 「AI로 3D 구도 넣기」부터)"><input type="checkbox" id="ct-c3manga"> 만화 연출 반영 <span class="small">(만화 1,000장 통계로 구도 고르기)</span></label><label class="chip" title="컷을 고르기 전에 장면마다 샷 흐름(넓게 → 둘 → 어깨 너머 → 가까이 → 넓게)을 규칙으로 먼저 짠다. AI 요청에 「계획」으로 붙고 후보 순서에 조금 반영된다(글·행동이 다르면 글이 우선). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3flow"> 장면 흐름 먼저 정하기</label><label class="chip" title="컷마다 지금 구도와 후보 2개를 블록 그림으로 찍어 AI에게 한 번 더 보여 주고, 가려지거나 읽기 어려운 구도를 바꾼다. 8컷마다 AI 요청 1번 추가(요금 조금 더). 끄면 예전과 똑같이 고른다"><input type="checkbox" id="ct-c3vision"> AI가 그림 보고 고르기 (요금 조금 더)</label><label class="chip" title="7단계 GPT 묶음에 보내는 3D 참고 그림에서 인물을 사람마다 한 색의 입체 블록으로 바꾼다. 원근·자리·크기·자세 방향만 전하고, 손·얼굴 같은 세부는 요청문 글이 맡는다(GPT가 3D 인형의 어색한 자세를 따라 그리지 않게)"><input type="checkbox" id="ct-gptblk"> GPT 참고 그림: 입체 블록</label></div>
   <div id="ct-c3fl-list" class="small"></div>
   <div id="ct-aiadd"></div>
   <details class="sv-all ct-dckd"><summary><b>💬 대사 배정 점검</b> <span class="small">누가 말하는지·화면에 있는지·말투가 맞는지</span></summary><div class="sv-act"><button class="chip ct-go" type="button" id="sv-dckb">점검하기</button></div><div id="sv-dck"></div></details>
@@ -3362,10 +3382,10 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div id="ct-shchk"></div>
   <div id="ct-batch-panel">
     <p class="small" id="ct-batch-source" hidden>가져온 그림이 있는 컷은 원본 그림을 GPT 참고 격자에 넣습니다.</p>
-    <div class="filterbar"><button type="button" class="chip ct-go" id="ct-batch-all" data-batch="send-all" hidden>전체 묶음 GPT로 보내기</button><span id="ct-batch-all-status" class="small"></span></div>
+    <div class="filterbar"><label class="chip" title="7단계 ① 요청문을 짧은 틀(카메라 · 인물 자리 · 동작·표정 · 말풍선 자리)로 만든다. 공통 규칙은 맨 위에 한 번만 적는다. 끄면 예전 긴 요청문 그대로 나간다"><input type="checkbox" id="ct-gptshort"> 짧은 요청문</label><button type="button" class="chip ct-go" id="ct-batch-all" data-batch="send-all" hidden>전체 묶음 GPT로 보내기</button><span id="ct-batch-all-status" class="small"></span><span id="ct-batch-all-len" class="small gts-len" data-gts-q="1"></span></div>
     <div id="ct-batch-cuts"></div>
     <button type="button" class="chip" id="ct-batch-browser" data-batch="browser" hidden>첨부 저장하고 ChatGPT 열기</button>
-    <details id="ct-batch-prompt"><summary>프롬프트 보기·복사</summary>
+    <details id="ct-batch-prompt"><summary>프롬프트 보기·복사 <span id="ct-batch-len" class="small gts-len"></span></summary>
       <textarea id="ct-batch-text" rows="5" aria-label="GPT 프롬프트" readonly></textarea>
     </details>
     <p id="ct-batch-status" class="small" role="status"></p>
@@ -15046,7 +15066,7 @@ function rowBreaks(){ var br={}; if(!B) return br; try{ sceneList().forEach(func
 function loneMap(){
   LONE={}; if(!B || !B.cuts || boardMode()!=='manga') return LONE;
   var br=rowBreaks(), run=[], flush=function(){ if(run.length%2) LONE[run[run.length-1].n]=1; run=[]; };
-  B.cuts.forEach(function(c){ if(br[c.n]) flush(); if(cutSize0(c)==='wide'){ flush(); return; } run.push(c); }); flush();
+  B.cuts.forEach(function(c){ if(br[c.n]) flush(); if(cutSize0(c)==='wide'){ flush(); return; } if(c.n>1 && shOver(c)){ flush(); return; } run.push(c); }); flush();   // 겹친 작은 칸은 한 줄을 따로 쓴다(ct-over: grid-column 1/-1) — 짝에서 빼고, 혼자라고 가로 칸으로 늘리지 않는다 [[MOD:panelsug]]
   return LONE;
 }
 var BAND_ORDER=['도입','전개','전환','절정','마지막 훅'], BAND_CUM=[.1,.44,.58,.9,1];
@@ -16407,19 +16427,21 @@ function c3CamText(e){ var C=e.cam, t=[];
   var a=Math.abs(C.a); if(!C.ots && !C.pov){ if(a>=140) t.push('뒤에서'); else if(a>=75) t.push('옆에서'); else if(a>=25) t.push('비스듬히'); }
   if(Math.abs(C.r)>=10) t.push('기울임'); if(C.f>=55) t.push('광각'); else if(C.f<=18) t.push('망원'); return t.join(' · '); }
 // AI 그림 요청문에 붙이는 배치 설명 — 컷에서 돌린 카메라(c.cam)와 좌우 반전까지 반영한 화면 기준 자리
-function c3Prompt(c){
-  var e=c&&c.s3&&C3_BY[c.s3]; if(!e) return '';
+// 3D 구도(도감) 컷의 카메라 글·인물 자리 조각 — c3Prompt와 짧은 요청문(gtsCam·gtsPeople)이 함께 쓴다(2026-12-06)
+function c3Parts(c){
+  var e=c&&c.s3&&C3_BY[c.s3]; if(!e) return null;
   var C=e.cam, cm=c.cam||{}, a=C.a+(+cm.y||0), el=C.e+(+cm.p||0), rad=a*Math.PI/180, mir=!!c.s3m, who=ctWho(c);
   var name=function(i){ return who[i]||('인물'+(i+1)); }, pose=function(p,i){ var w=c.wp&&c.wp[who[i]]; return (w&&w.pose)||p.p||'서 있기'; };
   var view=C.ots?name(C.ots[0])+'의 어깨 너머로 '+name(C.ots[1])+'을(를) 본다('+name(C.ots[0])+'은(는) 앞쪽에 등이 보인다)':C.pov?name(C.pov[0])+'의 눈으로 '+name(C.pov[1])+'을(를) 본다('+name(C.pov[0])+'은(는) 화면에 없다)':c3CamText({cam:Object.assign({}, C, {a:((a+540)%360)-180, e:el})});
   var cx=0, cz=0; e.p.forEach(function(p){ cx+=p.x; cz+=p.z; }); cx/=e.p.length; cz/=e.p.length;
-  var P=e.p.map(function(p,i){ if(C.pov && i===C.pov[0]) return null; var t=name(i)+': ';
+  var P=e.p.map(function(p,i){ if(C.pov && i===C.pov[0]) return null; var t='';
     if(!C.ots && !C.pov){ var x=p.x-cx, z=p.z-cz, sx=(x*Math.cos(rad)-z*Math.sin(rad))*(mir?-1:1), dp=x*Math.sin(rad)+z*Math.cos(rad), rel=((p.ry-a)%360+540)%360-180, w=c.wp&&c.wp[who[i]];
       if(e.p.length>1) t+=(sx<-.2?'왼쪽':sx>.2?'오른쪽':'가운데')+(dp>.35?' 앞':dp<-.35?' 뒤':'')+', ';
       if(!(w&&w.face)) t+=Math.abs(rel)<=35?'정면을 봄, ':Math.abs(rel)>=145?'뒷모습, ':((rel>0)!==mir?'화면 오른쪽':'화면 왼쪽')+'을 봄, '; }
-    return t+(p.y>.2?'높은 곳, ':'')+pose(p,i); }).filter(Boolean);
-  return '3D 구도 「'+e.id+'」 카메라: '+view+(C.ots||C.pov?(mir?' (좌우 반전)':''):'')+'. 화면 인물 '+P.length+'명 — '+P.join(' / ');
+    return {n:name(i), t:t+(p.y>.2?'높은 곳, ':'')+pose(p,i)}; }).filter(Boolean);
+  return {id:e.id, view:view, mir:((C.ots||C.pov)&&mir)?' (좌우 반전)':'', P:P};
 }
+function c3Prompt(c){ var q=c3Parts(c); if(!q) return ''; return '3D 구도 「'+q.id+'」 카메라: '+q.view+q.mir+'. 화면 인물 '+q.P.length+'명 — '+q.P.map(function(x){ return x.n+': '+x.t; }).join(' / '); }
 // 3D 구도 컷의 GPT 컷 요청문용(예전 「배치·구성」 설명 대신)
 function c3Desc(c){ var t=c3Prompt(c), z=''; try{ z=cutSize(c); }catch(e){} var ar=z==='wide'?'2:1 wide':z==='tall'?'9:16 tall':z==='half'?'3:4':'4:3';
   var en=['CAMERA & FRAMING (3D layout — this overrides any other placement note):','- Panel aspect ratio '+ar+'.','- '+t,'- Follow the 3D layout exactly: same camera angle and shot size, same number of people, same left/right and front/back positions, same poses.'];
@@ -16460,6 +16482,7 @@ function c3AutoPick(c, used, k){
     var d=Math.abs(c3Band(c3Shot(e))-c3Band(c.k||'ms'));
     s+= d===0?5:d===1?-2:-7;
     if(c3Shot(e)===c.k) s+=3;
+    if(C3R_BACK.test(text)) s+=Math.abs(+e.cam.a||0)>=140?10:-4;   // 2026-12-06: 글이 「뒷모습」이라고 하면 뒤에서 잡는 구도를 앞세운다(정면 얼굴 구도가 1순위가 되던 것)
     if((c.ang||'')===c3Ang(e)) s+=2; else if(c3Ang(e)) s-=2;
     if(e.o.length && !words) s-=4;                      // 탁자·벽 같은 사물이 있는 구도는 글에 맞을 때만
     if((e.cam.pov||e.cat==='angle') && !words) s-=2;
@@ -16513,7 +16536,7 @@ function c3AutoRules(note){
   C3_FLOWMAP=null;
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
   setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
-  c3FlowSave(FL); save(); renderAll(); stat((note||'')+'3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(FL?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)':'')+'. 어색한 컷은 눌러서 바꾼다.');
+  c3FlowSave(FL); save(); renderAll(); stat((note||'')+'3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(FL?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)':'')+(FL&&FL.pats?' · 고른 흐름 '+FL.pats+'장면':'')+'. 어색한 컷은 눌러서 바꾼다.');
 }
 // AI가 고른 배경·자리 순서·자세·표정을 컷에 넣는다. 목록에 없는 값은 버린다. 직접 고른 배경(setAi 없는 c.set)은 그대로
 // 이어지는 자세(앉기·기대기·눕기 등) 위에 서 있는 자세를 덮으면 자리에서 일어난 것처럼 보인다 → 새 제안도 같은 무리일 때만 바꾼다
@@ -16647,10 +16670,10 @@ function c3AutoApply(redo){
     setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
     T.forEach(function(t){ c3AltSave(t.c, t.L0); if(t.vOld){ var a=t.c.s3alt||[]; if(a.indexOf(t.vOld)<0){ a=[t.vOld].concat(a).slice(0,3); t.c.s3alt=a; } } });   // [[MOD:c3alt]] [[MOD:c3vision]]
     if(hasFp) c3FlowSave(FL);
-    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(hasFp?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)':'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'+visTxt); };
+    save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(hasFp?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)'+(FL.pats?' · 고른 흐름 '+FL.pats+'장면':''):'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'+visTxt); };
   var apply=function(t, e, byAi){ var c=t.c; used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); done++; if(byAi) aiN++; else fb++; };
   var nFix=0, nRe=0, nFlip=0, visTxt='';
-  var line1=function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', '); return c.n+'번 컷 | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+(t.fp?' | 계획: '+t.fp.t:'')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' — '+c3CamText(e)+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); };
+  var line1=function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).join(', '); return c.n+'번 컷 | 인물: '+(nm||'?')+' | 역할: '+c3RoleEff(c, t.fp)+(t.fp?' | 계획: '+t.fp.t:'')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' — '+c3CamText(e)+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); };
   var putIn=function(t, e, x){ var c=t.c; c3ApplyAutoShot(c, e); if(x){ c3Stage(c, x); } if(c.s3) try{ c3SlotMatch(c, C3_BY[c.s3]); }catch(er){} try{ c3OtsFace(c); }catch(er){} };
   var ruleFix=function(t){ var c=t.c, cur=c3EntryOf(c), ok=null; t.L.some(function(e){ if(cur && e.id===cur.id) return false; var keep=JSON.stringify(c); putIn(t, e, null); if(!c3Check(c, e).length){ ok=e; return true; } Object.keys(c).forEach(function(k){ delete c[k]; }); Object.assign(c, JSON.parse(keep)); return false; }); if(ok){ nFix++; return; }
     if(c.s3){ var who=ctWho(c), fixed=0; who.forEach(function(name){ var tg=c3TextGroup(c, name, who.length); if(!tg) return; var s=String(c.scr||''), at=s.indexOf(name), pz=poseFromText(at>-1?s.slice(at, at+name.length+16):s); if(!pz && tg==='lie') pz='쓰러짐'; if(!pz || !Object.prototype.hasOwnProperty.call(POSE3,pz) || c3PoseGroup(pz)!==tg) return; c.wp=Object.assign({}, c.wp||{}); var o=Object.assign({}, c.wp[name]||{}); if(o.pose && !o.poseAi) return; o.pose=pz; o.poseAi=1; c.wp[name]=o; fixed=1; }); if(fixed) nFix++; } };   // 맞는 구도가 후보에 없으면 그 사람 자세만 글대로
@@ -16670,19 +16693,19 @@ function c3AutoApply(redo){
     var part=T.slice(i,i+CH); stat('AI가 3D 구도를 고르는 중… ('+Math.min(i+CH,T.length)+'/'+T.length+'컷)'); bset('⏳ AI가 고르는 중… ('+i+'/'+T.length+'컷 끝남)');
     var txt=part.map(function(t){ var c=t.c, nm=ctWho(c).filter(function(x){ return x&&x!=='?'; }).map(function(name,i){ var w=wpOf(c,name,i); return name+(w&&w.pose?'('+w.pose+')':''); }).join(', ');
       var sc0=null; try{ sc0=scenesFor(c.n,c.n)[0]; }catch(er){} var pv=B.cuts[c.n-2], nx=B.cuts[c.n];
-      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 역할: '+c3Role(c)+(t.fp?' | 계획: '+t.fp.t:'')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):'')+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); }).join('\n');
+      return c.n+'번 컷 | 지금 샷: '+(c.k||'')+' | 인물: '+(nm||'?')+' | 역할: '+c3RoleEff(c, t.fp)+(t.fp?' | 계획: '+t.fp.t:'')+' | 화면: '+String(c.scr||'').slice(0,90)+(c.line?' | 대사: '+String(c.line).replace(/\n/g,' / ').slice(0,70):'')+(sc0?' | 장면: '+[sc0.place,sc0.sum].filter(Boolean).join(' — ').slice(0,80):'')+(pv&&pv.scr?' | 앞 컷: '+String(pv.scr).slice(0,40)+(pv.s3?' ('+pv.s3+')':''):'')+(nx&&nx.scr?' | 뒤 컷: '+String(nx.scr).slice(0,40):'')+'\n'+t.L.map(function(e,j){ return '  '+(j+1)+') '+e.id+' ['+(C3_CATS.filter(function(q){ return q[0]===e.cat; })[0]||['',e.cat])[1]+'] — '+c3CamText(e)+(e.desc?' — '+String(e.desc).slice(0,60):'')+' — 자리: '+e.p.map(function(p,q){ return (q+1)+'.'+(p.p||'서 있기'); }).join(', '); }).join('\n'); }).join('\n');
     var VOC='[배경 키]\nnone(없음), '+D3_SETS.map(function(x){ return x[0]+'('+x[1]+')'; }).join(', ')+'\n[표정 키]\n'+D3_EMO_KO.map(function(x){ return (x[0]||'""')+'('+x[1]+')'; }).join(', ')+'\n[자세 이름 — 이 안에서만]\n'+Object.keys(POSE3).filter(function(k){ return !/^모캡/.test(k); }).join(', ');
     var prevTxt=T.slice(Math.max(0,i-3),i).map(function(t){ return t.c.n+'번 → '+(t.c.s3||''); }).join(', ');
-    return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+(c3MangaOn()?'\n\n[참고] 만화에서 관찰된 컷 흐름은 화자→반응→화자, 공간→화자→화자처럼 역할이 바뀌며 이어지는 경우가 많다. 같은 역할이 바로 이어지는 컷은 거리나 방향을 달리해 단조롭지 않게 한다(후보 순서에 이미 조금 반영했다).':'')+(hasFp?'\n\n[장면 흐름] 컷 줄의 「계획」은 장면 전체가 하나로 읽히게 미리 짠 샷 흐름(넓게·둘 중간·어깨 너머·가까이 반응)이다. 안내일 뿐이다 — 화면 글·행동이 다르면 글을 따르고, 후보 순서에도 조금 반영했다.':'')+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 대화·일상 컷에서는 인물의 공간상 자리를 유지하고 카메라 거리·높이·방향과 자세로 변화를 준다. 어깨 너머는 관계를 보여 줄 때 가끔만 쓰고, 투숏·비스듬한 중간 숏·듣는 쪽 반응을 섞는다. 실제 이동이나 몸이 부딪히는 액션에서만 배치를 바꾼다. 작은 손짓이나 고개 움직임, 앉거나 기대는 자세는 상황에 맞게 이어 간다.\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
+    return Promise.race([aiAsk(SYS3, '[줄거리·이야기]\n'+String(B.story||'').slice(0,1800)+(prevTxt?'\n\n[바로 앞에서 고른 구도] '+prevTxt:'')+'\n\n'+VOC+'\n\n[컷과 후보]\n'+txt+(c3MangaOn()?'\n\n[참고] 만화에서 관찰된 컷 흐름은 화자→반응→화자, 공간→화자→화자처럼 역할이 바뀌며 이어지는 경우가 많다. 같은 역할이 바로 이어지는 컷은 거리나 방향을 달리해 단조롭지 않게 한다(후보 순서에 이미 조금 반영했다).'+c3PatAsk(part):'')+(hasFp?'\n\n[장면 흐름] 컷 줄의 「계획」은 장면 전체가 하나로 읽히게 미리 짠 샷 흐름(넓게·둘 중간·어깨 너머·가까이 반응)이다. 안내일 뿐이다 — 화면 글·행동이 다르면 글을 따르고, 후보 순서에도 조금 반영했다.':'')+'\n\n컷마다: pick=후보 번호. set=그 컷이 벌어지는 곳의 배경 키(장면의 장소를 따르고, 같은 장면은 같은 배경. 맞는 곳이 없으면 none). who=고른 구도의 자리 1번부터 차례로 설 인물(그 컷의 인물 이름만, 한 번씩) — 각자 pose(화면 글의 행동에 맞는 자세 이름, 구도 자리의 자세가 맞으면 그대로)와 emo(표정 키). 대화·일상 컷에서는 인물의 공간상 자리를 유지하고 카메라 거리·높이·방향과 자세로 변화를 준다. 어깨 너머는 관계를 보여 줄 때 가끔만 쓰고, 투숏·비스듬한 중간 숏·듣는 쪽 반응을 섞는다. 실제 이동이나 몸이 부딪히는 액션에서만 배치를 바꾼다. 작은 손짓이나 고개 움직임, 앉거나 기대는 자세는 상황에 맞게 이어 간다.\n형식: [{"n":컷번호,"pick":후보번호,"set":"배경 키","who":[{"name":"이름","pose":"자세 이름","emo":"표정 키"}]}] — 위 컷 번호를 빠짐없이.', 6000, {json:true, temperature:0.3, job:'story'}), new Promise(function(ok){ setTimeout(function(){ ok('오류: 응답이 90초 안에 오지 않았다'); }, 90000); })]).then(function(r){
       var j=[]; if(aiIsErr(r)) lastErr=String(r).slice(0,70); else { try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){ lastErr='응답을 읽지 못했다'; } }
       var by={}; (Array.isArray(j)?j:[]).forEach(function(x){ if(x && x.n!=null) by[+x.n]=x; });
       part.forEach(function(t){ var x=by[t.c.n]||{}, pk=+x.pick, ok=pk>=1 && pk<=t.L.length; apply(t, t.L[ok?pk-1:0], ok); if(ok){ c3Stage(t.c, x); if(t.c.s3) try{ c3SlotMatch(t.c, C3_BY[t.c.s3]); }catch(er){} } c3OtsFace(t.c); });   // AI가 자리를 거꾸로 세워도 글의 자세(눕기·앉기·꿇기)와 맞게 한 번 더
       return run(i+CH); }).catch(function(){ part.forEach(function(t){ apply(t, t.L[0], false); }); return run(i+CH); }); };
   run(0);
 }
-document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-c3manga'){ try{ localStorage.setItem('c3Manga', e.target.checked?'1':'0'); }catch(er){} stat(e.target.checked?'만화 연출 반영을 켰다. 다음 「AI로 3D 구도 넣기」부터 후보 순서에 쓴다(지금 컷은 그대로).':'만화 연출 반영을 껐다.'); } });   // [[MOD:c3manga]]
+document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-c3manga'){ try{ localStorage.setItem('c3Manga', e.target.checked?'1':'0'); }catch(er){} try{ c3FlowRender(); }catch(er){} stat(e.target.checked?'만화 연출 반영을 켰다. 다음 「AI로 3D 구도 넣기」부터 후보 순서에 쓴다(지금 컷은 그대로).':'만화 연출 반영을 껐다.'); } });   // [[MOD:c3manga]]
 (function(){ var x=document.getElementById('ct-c3manga'); if(x) x.checked=c3MangaOn(); var y=document.getElementById('ct-gptblk'); if(y) y.checked=gptRefBlocks(); })();
-document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-gptblk'){ try{ localStorage.setItem('gptRefMode', e.target.checked?'blocks':''); }catch(er){} stat(e.target.checked?'GPT 참고 그림을 입체 블록으로 보낸다(7단계 묶음부터). 요청문에 블록 색과 인물 이름이 붙는다.':'GPT 참고 그림을 3D 인형으로 보낸다.'); } });   // [[MOD:blockref]]
+document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-gptblk'){ try{ localStorage.setItem('gptRefMode', e.target.checked?'blocks':'doll'); }catch(er){} try{ batchArtRevision++; if(B && batchVisible(B)) batchSchedulePreparation(); gtsLenRefresh(); }catch(er){} stat(e.target.checked?'GPT 참고 그림을 입체 블록으로 보낸다(7단계 묶음부터). 요청문에 블록 색과 인물 이름이 붙는다.':'GPT 참고 그림을 3D 인형으로 보낸다.'); } });   // [[MOD:blockref]]
 document.addEventListener('click', function(e){
   var t=e.target.closest&&e.target.closest('#ct-c3auto'); if(!t) return;
   var after=function(){ var n=0; (function wait(){ if(window.__c3Busy && n++<600) return setTimeout(wait,500); })(); };
@@ -16692,7 +16715,7 @@ document.addEventListener('click', function(e){
   delete t.dataset.arm; t.textContent=t.dataset.txt||t.textContent; c3AutoApply(true); after(); });
 // [[/MOD:c3check]]는 c3AutoApply 안(verify) — 도움 함수는 c3AutoApply 바로 위
 // [[MOD:c3role]] 컷 역할 → 3D 구도 후보 구성 (2026-12-05) — 컷마다 역할 하나(공간·화자·반응·손·소품·여운·이동)를 규칙으로 정하고, 후보 8개를 그 역할에 맞는 구도에서 「화면이 서로 다른 것」으로 고른다. AI 입력 컷 줄에 「역할」을 붙인다
-var C3R_QUIET=/말이 없|말없이|침묵|여운|아무 말|고요|말을 잇지|입을 다/, C3R_REACT=/바라본|바라보며|쳐다|듣는|듣고|듣다|놀란|놀라|굳은|굳어|굳는|반응|멍하|눈을 (크게|동그랗)/, C3R_HAND=/손(이|을|가|끝|으로|목|등)|컵|잔[ ,.을이]|휴대폰|전화기|편지|열쇠|소품/, C3R_MOVE=/걷|걸어|걸으|달리|달려|뛰어|다가|들어온|들어선|나선다|나간다|이동|돌아선다/;
+var C3R_BACK=/뒷모습|뒤통수|등을 (돌|보이|지)|등 돌|등진|등지/; var C3R_QUIET=/말이 없|말없이|침묵|여운|아무 말|고요|말을 잇지|입을 다/, C3R_REACT=/바라본|바라보며|쳐다|듣는|듣고|듣다|놀란|놀라|굳은|굳어|굳는|반응|멍하|눈을 (크게|동그랗)/, C3R_HAND=/손(이|을|가|끝|으로|목|등)|컵|잔[ ,.을이]|휴대폰|전화기|편지|열쇠|소품/, C3R_MOVE=/걷|걸어|걸으|달리|달려|뛰어|다가|들어온|들어선|나선다|나간다|이동|돌아선다/;
 // 구도 이름·자세·설명에 있으면 화면 글에도 있어야 하는 사물·장소 (없으면 후보에서 감점)
 var C3R_THING=[[/계단/,/계단/],[/선물|꽃다발/,/선물|꽃/],[/벤치/,/벤치/],[/간식|과자/,/간식|과자/],[/우산/,/우산|비가|빗/],[/병실|병문안|병원/,/병실|병원|입원/],[/편의점/,/편의점/],[/옥상/,/옥상/],[/교실/,/교실|수업/],[/식탁|아침/,/식탁|아침|밥/],[/지도/,/지도/],[/카운터/,/카운터|계산/],[/침대|잠들|졸며/,/침대|잠들|잠을|잠이|졸/],[/휴대폰|전화/,/휴대폰|전화|폰|문자/],[/도시락/,/도시락/],[/책 |책을|독서/,/책|독서/],[/배달|택배/,/배달|택배/],
   // 2026-12-05: 글에 없는 큰 동작(내용이 다른 구도)도 감점 — 대화 컷에 「포옹」이 끼던 문제
@@ -16745,9 +16768,9 @@ function c3CamSig(e){ var C=e.cam||{}, a=(((+C.a||0)%360)+540)%360-180, ab=Math.
 function c3CamDiff(A, B){ var d=0; if(A.sz!==B.sz) d++; if(A.tn!==B.tn) d++; if(A.fc!==B.fc) d++; if(A.ot!==B.ot) d+=(A.ot&&B.ot)?2:1; return d; }
 // [[MOD:c3manga]] 만화 연출 반영(2026-12-05, 1단계 샷 크기만) — 만화 이미지 1,000개·4,549컷에서 직접 관찰한 역할·인원별 샷 크기 분포(익명 집계, docs/codex/cut-reference/shot-distribution.json)로
 // 기존 후보 8개 순서를 조금만 바꾼다. 가점 = 2 × (그 샷 관측 수 ÷ 집단 관측 수), 상한 2. 역할·인원 표본이 5개 미만이면 역할 전체(*)로, 샷이 불명확하면 0.
-// 켜고 끄기: localStorage c3Manga('1' 켬, 기본 끔 — 1차 비교 뒤 기본값 결정). 설정만 바꿔서는 컷을 다시 그리거나 저장하지 않는다.
+// 켜고 끄기: localStorage c3Manga('0'이면 끔, 값이 없거나 '1'이면 켬 — 2026-12-06 기본 켬으로 바꿈). 설정만 바꿔서는 컷을 다시 그리거나 저장하지 않는다.
 var C3_SHOTSTAT={"공간":{"*":[419,416,3,0],"0":[205,205,0,0],"1":[64,63,1,0],"2":[53,53,0,0],"3":[15,15,0,0],"4":[10,10,0,0],"5":[5,5,0,0]},"반응":{"*":[778,6,228,544],"0":[5,0,0,5],"1":[660,1,149,510],"2":[81,2,58,21],"3":[25,1,17,7]},"손·소품":{"*":[294,0,0,294],"0":[254,0,0,254],"1":[40,0,0,40]},"여운":{"*":[341,59,195,87],"0":[19,19,0,0],"1":[256,26,145,85],"2":[44,11,31,2],"3":[10,1,9,0]},"이동":{"*":[684,168,438,78],"0":[37,17,2,18],"1":[366,55,254,57],"2":[193,45,146,2],"3":[19,7,12,0]},"화자":{"*":[2022,143,1447,432],"0":[8,1,7,0],"1":[1065,23,641,401],"2":[673,54,590,29],"3":[166,20,145,1],"4":[25,7,18,0],"5":[7,3,4,0]}};   // {역할:{인원|*:[n, wide, mid, close]}}
-function c3MangaOn(){ try{ return localStorage.getItem('c3Manga')==='1'; }catch(e){ return false; } }
+function c3MangaOn(){ try{ return localStorage.getItem('c3Manga')!=='0'; }catch(e){ return true; } }   // 2026-12-06 기본 켬: 값이 없으면 켬, 사용자가 끈 '0'만 끔
 function c3ShotBand3(e){ var s=(e.cam||{}).s; return s==='wide'?1:/^(full|knee|waist|chest)$/.test(s)?2:/^(face|eye)$/.test(s)?3:0; }
 function c3MangaBonus(e, role, people){ var R=C3_SHOTSTAT[role]; if(!R) return 0; var b=c3ShotBand3(e); if(!b) return 0;
   var key=people>=5?'5':String(people), row=R[key]; if(!row || row[0]<5) row=R['*']; if(!row || !row[0]) return 0;
@@ -16777,13 +16800,53 @@ function c3FlowKey(sc){ var c=B&&B.cuts&&B.cuts[sc.a-1]; if(!c) return String(sc
     ['c3flow','c3flowTxt'].forEach(function(k){ var o=B[k]; if(o && o[sc.a]!=null){ o[c.fid]=o[sc.a]; delete o[sc.a]; } }); }   // 예전에 번호로 적은 값은 이 장면 첫 컷을 따라가게 옮긴다
   return c.fid; }
 function c3FlowOn(){ try{ return localStorage.getItem('c3Flow')!=='0'; }catch(e){ return true; } }
-function c3FlowPlan(sc){
+// 추천 흐름(2026-12-06) — 장면 카드에서 고르는 「컷 역할 순서」. 만화 이미지 1,000개에서 관찰된 순서 중 관찰 30개 이상만(n = 그 순서가 나온 이미지 수, docs/codex/cut-reference/observed-flows.json).
+// 순서는 관찰일 뿐 장면 전체의 규칙이 아니다: 장면 안에서 맞는 컷 2~3개에만 한 번 적용하고(at: start=장면 첫 컷부터, end=장면 끝 컷까지), 그 컷의 대사·행동·인물·자리·고정·그림은 건드리지 않는다.
+// 선택은 B.c3pat[장면 첫 컷의 fid]에 id로 저장(없으면 「패턴 없이」 = 지금까지와 똑같이). 「만화 연출 반영」과 「장면 흐름 먼저 정하기」를 둘 다 켠 때만 쓴다
+var C3_FLOWPAT=[
+  {id:'talk', name:'주고받기', roles:['화자','반응','화자'], n:119, at:''},
+  {id:'tell', name:'말하고 반응', roles:['화자','화자','반응'], n:136, at:''},
+  {id:'open', name:'도입', roles:['공간','화자','화자'], n:66, at:'start'},
+  {id:'shock', name:'연이은 반응', roles:['화자','반응','반응'], n:40, at:''},
+  {id:'quiet', name:'침묵 끼우기', roles:['화자','여운','화자'], n:38, at:''},
+  {id:'end', name:'여운으로 끝', roles:['화자','화자','여운'], n:32, at:'end'},
+  {id:'reply', name:'말과 반응', roles:['화자','반응'], n:316, at:''},
+  {id:'enter', name:'공간에서 말로', roles:['공간','화자'], n:147, at:'start'}];
+var C3_PATGAIN=.5;   // 고른 흐름에 든 컷은 역할 가점(c3RoleBonus)을 이만큼 더 크게 본다
+function c3PatGet(id){ for(var i=0;i<C3_FLOWPAT.length;i++) if(C3_FLOWPAT[i].id===id) return C3_FLOWPAT[i]; return null; }
+function c3PatOf(sc){ if(!B || !B.c3pat || !c3MangaOn()) return null; return c3PatGet(B.c3pat[c3FlowKey(sc)]); }
+// 글에서 읽은 역할(q.r)과 흐름이 바라는 역할(P)의 관계: exact 같음 · swap 대사·행동과 어긋나지 않게 바꿔 읽어도 됨 · skip 맞지 않아 건너뜀
+//   반응으로 바꿔 읽기: 두 사람 이상의 말하는 컷(듣는 쪽을 보여 줌) 또는 말 없는 여운 컷 / 화자로: 대사가 있는 반응 컷 / 여운으로: 대사 없는 반응 컷
+function c3PatCompat(P, q){ var r=q.r, line=!!String(q.c.line||'').trim(); if(r===P) return 'exact';
+  if(P==='반응') return ((r==='화자' && q.p>=2) || r==='여운')?'swap':'skip';
+  if(P==='화자') return (r==='반응' && line)?'swap':'skip';
+  if(P==='여운') return (r==='반응' && !line)?'swap':'skip';
+  return 'skip'; }
+// 장면의 컷 줄(seq)에서 흐름이 가장 잘 맞는 자리 하나(이어진 컷 번호만, 맞는 컷 2개 미만이면 null, 점수 같으면 앞쪽)
+function c3PatWin(pt, seq){ var L=pt.roles.length, to=seq.length-L, from=0, best=null; if(to<0) return null;
+  if(pt.at==='start') to=0; else if(pt.at==='end') from=to;
+  for(var s=from;s<=to;s++){ var items=[], ex=0, sw=0, gap=false;
+    for(var j=0;j<L;j++){ var q=seq[s+j], m=c3PatCompat(pt.roles[j], q); if(j && q.n!==seq[s+j-1].n+1) gap=true; items.push({i:s+j, n:q.n, role:pt.roles[j], r0:q.r, mode:m}); if(m==='exact') ex++; else if(m==='swap') sw++; }
+    if(gap || ex+sw<2) continue; var sc=ex*3+sw*2;   // 컷 번호가 이어진 자리만(고정·삽입 컷이 끼면 그 앞뒤를 한 흐름으로 묶지 않는다)
+    if(!best || sc>best.score) best={s:s, items:items, ex:ex, sw:sw, score:sc}; }
+  return best; }
+function c3PatOffer(sc){ var seq=c3FlowSeq(sc), out=[]; if(seq.length<2) return out;
+  C3_FLOWPAT.forEach(function(pt){ var w=c3PatWin(pt, seq); if(w) out.push({pt:pt, w:w}); });
+  out.sort(function(a,b){ return b.w.score-a.w.score || b.pt.n-a.pt.n; }); return out.slice(0,3); }   // 이 장면에 맞는 순서 최대 3개
+function c3RoleEff(c, fp){ return (fp && fp.pr) || c3Role(c); }   // AI 요청 컷 줄의 「역할」: 고른 흐름이 바꿔 읽은 컷은 그 역할
+// AI 요청 [참고] 줄 끝에 붙는 한 문장(이 묶음에 고른 흐름이 든 컷이 있을 때만, 없으면 '')
+function c3PatAsk(part){ var nm=[]; part.forEach(function(t){ if(t.fp && t.fp.pt){ var s='「'+t.fp.pn+'」 '+t.fp.pa; if(nm.indexOf(s)<0) nm.push(s); } }); return nm.length?' 작가가 고른 흐름('+nm.join(', ')+')이 있는 장면은 컷 줄의 「역할」을 그 흐름에 맞춰 두었다 — 글·대사와 다르면 글이 우선.':''; }
+function c3FlowSeq(sc){
   var cuts=(B&&B.cuts)||[], seq=[];
   for(var n=sc.a;n<=sc.b;n++){ var c=cuts[n-1]; if(!c) continue;
     if(c.s3lock || /^(insert|empty|pov)$/.test(c.k||'')) continue;   // 삽입·빈·POV·고정 컷은 지금 보호 규칙 그대로
     var p=ctWho(c).filter(function(x){ return x && x!=='?'; }).length || (c.who||[]).length; if(!p || !String(c.scr||'').trim()) continue;
     seq.push({c:c, n:n, r:c3Role(c), p:p}); }
-  var N=seq.length; if(N<2) return [];
+  return seq; }
+function c3FlowPlan(sc){
+  var seq=c3FlowSeq(sc), N=seq.length; if(N<2) return [];
+  var pt=c3PatOf(sc), PW=pt?c3PatWin(pt, seq):null;   // 고른 추천 흐름이 있으면 맞는 컷에 표시하고, 바꿔 읽는 컷은 역할을 바꾼다(아래 계획 규칙은 그대로)
+  if(PW) PW.items.forEach(function(m){ if(m.mode==='skip') return; var q=seq[m.i]; q.pt=pt; q.pm=m.mode; if(m.mode==='swap') q.r=m.role; });
   var T=seq.map(function(q,i){ var c=q.c, r=q.r, p=q.p, b, o=false, pay=!!c.techRole;
     try{ var g=typeof gtRole==='function'?gtRole(q.n):null; if(g && g.r==='pay') pay=true; }catch(e){}
     b=r==='공간'?2:r==='반응'?(p>=2?1:0):1;
@@ -16791,7 +16854,9 @@ function c3FlowPlan(sc){
     else if(i===N-1 && N>=3 && !pay) b=2;                                             // 장면 끝은 넓게(여운·여백)
     if(pay){ if(p>=2){ b=1; o=true; } else b=0; }                                   // 드러나는 컷은 더 가깝게
     else if(i>0 && i<N-1 && p===2 && (r==='화자'||r==='반응')){ var pv=seq[i-1]; if(pv.p>=2 && (pv.r==='화자'||pv.r==='반응')) o=true; }   // 주고받기: 두 번째 컷부터 어깨 너머
-    return {n:q.n, b:b, o:o, r:r, p:p, pay:pay, pin:i===0||i===N-1||pay}; });
+    var tg={n:q.n, b:b, o:o, r:r, p:p, pay:pay, pin:i===0||i===N-1||pay||q.pm==='swap'};   // 바꿔 읽은 컷은 「같은 구간 세 번」 고치기에서 빼 흐름이 되돌려지지 않게
+    if(q.pt){ tg.pt=q.pt.id; tg.pm=q.pm; tg.pn=q.pt.name; tg.pa=q.pt.roles.join('→'); if(q.pm==='swap') tg.pr=q.r; }
+    return tg; });
   // 어깨 너머는 이어서 쓰지 않고(한 컷 건너), 같은 구간이 세 번 이어지면 셋째를 바꾼다(다음 컷이 넓으면 가깝게, 아니면 넓게)
   T.forEach(function(t,i){ if(t.o && i>0 && T[i-1].o && !t.pay) t.o=false; });
   T.forEach(function(t,i){ if(i<2 || t.pin) return; if(t.b===T[i-1].b && t.b===T[i-2].b){ var nx=T[i+1]; t.o=false; t.b=t.b===1?((nx&&nx.b===2)||t.r==='반응'||t.p===1?0:2):1; } });
@@ -16799,30 +16864,55 @@ function c3FlowPlan(sc){
 }
 // 보드 전체: {map:{컷 번호:목표}, sums:{장면 첫 컷:'넓게 → 둘 → …'}} — 끈 장면은 건너뛴다. 끄면 null
 function c3FlowBuild(){
-  if(!c3FlowOn()||!B||!B.cuts) return null; var map={}, sums={}, any=0, off=(B.c3flow||{});
-  sceneList().forEach(function(sc){ var key=c3FlowKey(sc); if((B.c3flow||{})[key]==='off') return; var P=c3FlowPlan(sc); if(P.length<2) return; P.forEach(function(t){ map[t.n]=t; }); sums[key]=P.map(function(t){ return t.s; }).join(' → '); any=1; });
-  return any?{map:map, sums:sums}:null;
+  if(!c3FlowOn()||!B||!B.cuts) return null; var map={}, sums={}, any=0, pats=0, off=(B.c3flow||{});
+  sceneList().forEach(function(sc){ var key=c3FlowKey(sc); if((B.c3flow||{})[key]==='off') return; var P=c3FlowPlan(sc); if(P.length<2) return; P.forEach(function(t){ map[t.n]=t; }); if(P.some(function(t){ return t.pt; })) pats++; sums[key]=P.map(function(t){ return t.s; }).join(' → '); any=1; });
+  return any?{map:map, sums:sums, pats:pats}:null;
 }
 function c3FlowBonus(e, t){ var bd=c3Band(c3Shot(e)), tb=t.b, r=0, two=e.p.length>=2; if(tb===0 && two) tb=1;   // 두 사람 이상은 얼굴 클로즈업 구도가 없어 「가까이」는 가슴 위·얼굴 크기를 가점
   if(bd===tb) r+=2; else if(Math.abs(bd-tb)===2) r-=1; if(t.o && e.cam && e.cam.ots) r+=1; if(t.b===0 && two && /^(chest|face|eye)$/.test((e.cam||{}).s)) r+=1; return r; }
 function c3FlowSave(FL){ if(!FL) return; B.c3flow=B.c3flow||{}; B.c3flowTxt=B.c3flowTxt||{}; Object.keys(FL.sums).forEach(function(a){ B.c3flow[a]='auto'; B.c3flowTxt[a]=FL.sums[a]; }); }
+function c3FlowEsc(s){ return String(s).replace(/[&<>"]/g,function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
+// 이 장면에서 고른 흐름이 어느 컷에 어떻게 쓰이는지 한 줄
+function c3PatNote(sc, pt){ var w=pt&&c3PatWin(pt, c3FlowSeq(sc)); if(!w) return '이 장면에서는 맞는 컷이 없어 쓰이지 않는다';
+  var on=w.items.filter(function(m){ return m.mode!=='skip'; }), sw=w.items.filter(function(m){ return m.mode==='swap'; }), sk=w.items.filter(function(m){ return m.mode==='skip'; });
+  var s='적용: '+on.map(function(m){ return m.n; }).join('·')+'번 컷 — ';
+  s+=sw.length?sw.map(function(m){ return m.n+'번은 '+m.r0+'→'+m.role+' 컷으로'; }).join(', ')+' 읽는다':'글이 이미 이 순서다(역할 가점만 조금 키운다)';
+  if(sk.length) s+=' · '+sk.map(function(m){ return m.n; }).join('·')+'번 컷은 글과 안 맞아 건너뜀';
+  return s; }
+// 「흐름」 줄: 이 장면에 맞는 추천 흐름 최대 3개 + 「패턴 없이」(기본). 흐름을 고르면 그 장면의 샷 계획도 켠다
+function c3PatRow(sc, key, off){
+  var cur=off?'':((B.c3pat||{})[key]||''), list=c3PatOffer(sc).map(function(o){ return o.pt; });
+  if(cur && !list.some(function(p){ return p.id===cur; })){ var g=c3PatGet(cur); if(g) list.push(g); else cur=''; }
+  if(!list.length) return '<div class="small" style="margin:0 0 4px 1.4em">흐름: 이 장면에 맞는 추천이 없다 — 패턴 없이 규칙대로 고른다</div>';
+  var h='<div class="small" style="margin:1px 0 5px 1.4em">흐름:';
+  list.forEach(function(p){ var w=c3PatWin(p, c3FlowSeq(sc)), nums=w?w.items.filter(function(m){ return m.mode!=='skip'; }).map(function(m){ return m.n; }).join('·'):'';
+    h+=' <button class="chip" type="button" data-c3pat="'+key+'" data-pid="'+p.id+'" aria-pressed="'+(cur===p.id)+'" title="'+c3FlowEsc('만화 이미지 '+p.n+'개에서 관찰된 컷 순서('+p.roles.join(' → ')+'). 고르면 이 장면 '+(nums||'맞는')+'번 컷의 구도 후보 순서가 이 흐름에 가깝게 바뀐다(다음 「AI로 3D 구도 넣기」부터). 인물·자리·대사는 그대로이고, 글과 안 맞는 컷은 건너뛴다')+'">'+c3FlowEsc(p.name)+' <span class="small" style="color:inherit;opacity:.75">'+c3FlowEsc(p.roles.join('→'))+'</span></button>'; });   // 눌린 단추(어두운 바탕)에서도 역할 글자가 읽히게 색을 따라간다
+  h+=' <button class="chip" type="button" data-c3pat="'+key+'" data-pid="" aria-pressed="'+(!cur)+'" title="추천 흐름 없이 지금까지처럼 규칙으로 고른다(기본)">패턴 없이</button>';
+  if(cur) h+=' <span class="small">'+c3FlowEsc(c3PatNote(sc, c3PatGet(cur)))+'</span>';
+  return h+'</div>'; }
 function c3FlowRender(){
   var h=document.getElementById('ct-c3fl-list'); if(!h) return; if(!c3FlowOn()||!B||!B.cuts||!B.cuts.length){ h.innerHTML=''; return; }
-  var rows=[]; sceneList().forEach(function(sc,i){ if(sc.b-sc.a<1) return; var key=c3FlowKey(sc), off=(B.c3flow||{})[key]==='off', txt=(B.c3flowTxt||{})[key], pre='';
-    if(off) txt='패턴 없이(규칙대로 고른다)'; else if(!txt){ var P=c3FlowPlan(sc); if(P.length<2) return; txt=P.map(function(t){ return t.s; }).join(' → '); pre='예정 · '; }
-    rows.push('<div style="margin:2px 0"><b>'+(i+1)+'장면</b>: '+pre+String(txt).replace(/[&<>"]/g,function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; })+' <button class="chip" type="button" data-c3fl="'+key+'">'+(off?'흐름 다시 쓰기':'패턴 없이')+'</button></div>'); });
-  h.innerHTML=rows.length?'<details open><summary>🎞 장면 흐름 <span class="small">장면마다 먼저 정한 샷 흐름 — 「패턴 없이」는 그 장면만 건너뛴다</span></summary>'+rows.join('')+'</details>':''; }
+  var mg=c3MangaOn(), rows=[]; sceneList().forEach(function(sc,i){ if(sc.b-sc.a<1) return; var key=c3FlowKey(sc), off=(B.c3flow||{})[key]==='off', txt=(B.c3flowTxt||{})[key], pre='';
+    if(off) txt='계획 없이(규칙대로 고른다)'; else if(!txt){ var P=c3FlowPlan(sc); if(P.length<2) return; txt=P.map(function(t){ return t.s; }).join(' → '); pre='예정 · '; }
+    rows.push('<div style="margin:2px 0"><b>'+(i+1)+'장면</b>: '+pre+c3FlowEsc(txt)+' <button class="chip" type="button" data-c3fl="'+key+'">'+(off?'계획 켜기':'계획 끄기')+'</button>'+(mg?c3PatRow(sc, key, off):'')+'</div>'); });
+  h.innerHTML=rows.length?'<details open><summary>🎞 장면 흐름 <span class="small">장면마다 먼저 정한 샷 계획 — 「계획 끄기」는 그 장면만 건너뛴다'+(mg?'. 「흐름」은 만화에서 많이 보인 컷 순서를 골라 따르게 한다(기본은 패턴 없이)':'. 「흐름」 추천은 「만화 연출 반영」을 켜면 쓸 수 있다')+'</span></summary>'+rows.join('')+'</details>':''; }
 document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-c3flow'){ try{ localStorage.setItem('c3Flow', e.target.checked?'1':'0'); }catch(er){} c3FlowRender(); stat(e.target.checked?'장면 흐름 먼저 정하기를 켰다. 다음 「AI로 3D 구도 넣기」부터 장면마다 샷 흐름을 짜서 쓴다(지금 컷은 그대로).':'장면 흐름 먼저 정하기를 껐다.'); } });
-document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-c3fl]'); if(!b||!B) return; var a=b.getAttribute('data-c3fl'); B.c3flow=B.c3flow||{}; B.c3flow[a]=B.c3flow[a]==='off'?'auto':'off'; if(B.c3flow[a]==='off' && B.c3flowTxt) delete B.c3flowTxt[a]; save(); c3FlowRender(); stat(B.c3flow[a]==='off'?'이 장면은 흐름 없이 규칙대로 고른다(다음 「AI로 3D 구도 넣기」부터).':'이 장면도 다음 「AI로 3D 구도 넣기」부터 흐름을 먼저 짠다.'); });
+document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-c3fl]'); if(!b||!B) return; var a=b.getAttribute('data-c3fl'); B.c3flow=B.c3flow||{}; B.c3flow[a]=B.c3flow[a]==='off'?'auto':'off'; if(B.c3flow[a]==='off' && B.c3flowTxt) delete B.c3flowTxt[a]; if(B.c3flow[a]==='off' && B.c3pat) delete B.c3pat[a]; save(); c3FlowRender(); stat(B.c3flow[a]==='off'?'이 장면은 샷 계획 없이 규칙대로 고른다(다음 「AI로 3D 구도 넣기」부터).':'이 장면도 다음 「AI로 3D 구도 넣기」부터 샷 계획을 먼저 짠다.'); });
+document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-c3pat]'); if(!b||!B) return; var key=b.getAttribute('data-c3pat'), id=b.getAttribute('data-pid')||'', pt=c3PatGet(id); B.c3pat=B.c3pat||{};
+  if(pt) B.c3pat[key]=id; else delete B.c3pat[key];
+  if(pt && (B.c3flow||{})[key]==='off') B.c3flow[key]='auto';   // 흐름은 샷 계획 위에 얹는다 → 꺼 둔 장면이면 계획도 다시 켠다
+  if(B.c3flowTxt) delete B.c3flowTxt[key];   // 지난 실행의 한 줄 요약은 낡았으니 「예정」으로 다시 보여 준다
+  save(); c3FlowRender(); stat(pt?'이 장면은 「'+pt.name+'」('+pt.roles.join('→')+') 흐름으로 고른다 — 다음 「AI로 3D 구도 넣기」부터(지금 컷은 그대로).':'이 장면은 패턴 없이 규칙대로 고른다(다음 「AI로 3D 구도 넣기」부터).'); });
 (function(){ var x=document.getElementById('ct-c3flow'); if(x) x.checked=c3FlowOn(); })();
 // [[/MOD:c3flow]]
 function c3RolePick(all, c, text, hit, k){
   var role=c3Role(c), n=all.length?all[0].e.p.length:0, ctext=String(c.scr||'')+' '+String(c.line||'');
   // 콘티 글이 샷 크기를 따로 정한 컷(CU·LS 등)은 그 크기가 우선 — 통계는 크기가 열려 있는 컷(ms·투숏·빈칸)에서만 쓴다
-  var mgOn=c3MangaOn(), mg=mgOn && /^(|ms|two)$/.test(c.k||''), ppl=mgOn?ctWho(c).filter(function(x){ return x && x!=='?'; }).length:0, fnSig=mgOn?c3FlowNudge(c, role):null, fp=C3_FLOWMAP&&C3_FLOWMAP[c.n];
+  var mgOn=c3MangaOn(), mg=mgOn && /^(|ms|two)$/.test(c.k||''), ppl=mgOn?ctWho(c).filter(function(x){ return x && x!=='?'; }).length:0, fp=C3_FLOWMAP&&C3_FLOWMAP[c.n]; if(fp && fp.pr) role=fp.pr;   // [[MOD:c3flow]] 고른 흐름이 이 컷을 바꿔 읽으면 그 역할로
+  var fnSig=mgOn?c3FlowNudge(c, role):null, pg=(fp && fp.pt)?C3_PATGAIN:0;
   all.forEach(function(a){ var e=a.e, s=a.s;
     var d=Math.abs(c3Band(c3Shot(e))-c3Band(c.k||'ms')); s-= d===0?5:d===1?-2:-7; if(c3Shot(e)===c.k) s-=3;   // 기존 숏과 같다는 가점은 뺀다(역할이 대신 정한다)
-    s+=c3RoleBonus(e, role, n);
+    var rb=c3RoleBonus(e, role, n); s+=rb; if(pg) s+=pg*rb;   // [[MOD:c3flow]] 고른 흐름에 든 컷은 역할 가점을 조금 더 크게
     if(mg) s+=c3MangaBonus(e, role, ppl);   // [[MOD:c3manga]]
     if(fp) s+=c3FlowBonus(e, fp);   // [[MOD:c3flow]] 계획한 샷 구간에 맞으면 가점(최대 3)
     if(mgOn){ s+=c3CamBonus(e, role, ppl); if(fnSig && c3SameSig(c3CamSig(e), fnSig)) s-=1; }   // [[MOD:c3manga]] 2단계: 카메라 가점·드문 같은 역할 연속 완화
@@ -18891,7 +18981,7 @@ function c3iText(c){
   var I=c&&c.s3i; if(!I || c.s3 || I.src!=='ai') return null; var e=C3_BY&&C3_BY[I.id]; if(!e) return null;
   var nm=[]; try{ nm=whoOf(c).map(function(w){ return w.name; }); }catch(x){} if(!nm.length) nm=ctWho(c);
   var nameOf=function(i){ return nm[i]||''; }, desc=e.desc?' — '+e.desc:'', head='3D layout "'+e.id+'"'+desc;
-  if(c.cam) return {en:'Framing idea ('+head+'): the camera angle was set by hand, keep the shot as described.', ko:'3D 구도 「'+e.id+'」'+desc+' (카메라는 손으로 잡음)'};
+  if(c.cam) return {en:'Framing idea ('+head+'): the camera angle was set by hand, keep the shot as described.', ko:'3D 구도 「'+e.id+'」'+desc+' (카메라는 손으로 잡음)', ks:''};
   var A=Math.round(+I.a||0), side=Math.abs(A)<8?'':A>0?'right':'left', sideKo=side==='right'?'오른쪽':'왼쪽', m=+I.m||1;
   var foc=(I.t||[]).map(nameOf).filter(Boolean), ots=I.ots&&c.ots3!==0&&nameOf(I.ots[0])&&nameOf(I.ots[1])&&nameOf(I.ots[0])!==nameOf(I.ots[1])?[nameOf(I.ots[0]),nameOf(I.ots[1])]:null;
   var en=[], ko=[];
@@ -18900,7 +18990,7 @@ function c3iText(c){
   else { en.push('straight-on'); ko.push('정면'); }
   if(foc.length && !ots){ en.push('focus on '+foc.join(' and ')+(foc.length===1&&nm.length>1?' (largest in frame)':'')); ko.push('초점 '+foc.join('·')); }
   if(m<=.85){ en.push('camera close'); ko.push('가깝게'); } else if(m>=1.25){ en.push('camera pulled back'); ko.push('멀리서'); }
-  return {en:'Camera intent ('+head+'): '+en.join(', ')+'.', ko:'3D 구도 「'+e.id+'」'+desc+' — '+ko.join(', ')};
+  return {en:'Camera intent ('+head+'): '+en.join(', ')+'.', ko:'3D 구도 「'+e.id+'」'+desc+' — '+ko.join(', '), ks:ko.join(', ')};
 }
 function compDesc(c){ if(c.s3 && C3_BY && C3_BY[c.s3]) return c3Desc(c); var cp=compOf(c), z=''; try{ z=cutSize(c); }catch(e){} var ar=z==='wide'?'2:1 wide':z==='tall'?'9:16 tall':z==='half'?'3:4':'4:3';
   var sh=SHOTEN[c.k]||'medium shot', shk=(SHOTS.filter(function(q){ return q[0]===c.k; })[0]||[])[2]||'미디엄숏', an=ANGEN[c.ang||'']||ANGEN[''], ank=(ANGS.filter(function(q){ return q[0]===(c.ang||''); })[0]||[])[2]||'앵글 보통';
@@ -19624,7 +19714,7 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
   if(k==='ja'||k==='ko'){ var t=subText(k); if(!t) return stat(k==='ja'?'일본어 대사가 없다 — 먼저 「일본어로 옮기기」':'대사가 없다'); ctCopy(t); b.textContent='✓ 복사됨'; setTimeout(function(){ b.textContent=k==='ja'?'🇯🇵 일본어 대사 모음 복사':'🇰🇷 한글 대사 모음 복사'; },1500); return; }
   if(k==='srtja'||k==='srtko'){ var lg=k==='srtja'?'ja':'ko'; if(!subLines(lg).length) return stat(lg==='ja'?'일본어 대사가 없다 — 먼저 「일본어로 옮기기」':'대사가 없다'); dlFile(new File([subSrt(lg)], 'subtitles-'+lg+'.srt', {type:'text/plain'})); stat('자막 파일을 저장했다 (클립마다 15초씩 이어 붙인 시간)'); } });
 function renderS8(){ var box=document.getElementById('ct-s8'); if(!box) return; if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
-  var C=animClips(), tot=C.reduce(function(a,c){ return a+c.sec; },0), drawn=B.cuts.filter(function(c){ return c.art; }).length, n=B.cuts.filter(function(c){ return c.scr; }).length;
+  var C=animClips(), tot=C.reduce(function(a,c){ return a+c.sec; },0), drawn=B.cuts.filter(function(c){ return c.art; }).length, n=B.cuts.length;   // 전체 컷 수(글 없는 컷도 센다 — 예전에는 글 있는 컷만 세어 「11컷 중 12컷」이 나왔다)
   box.innerHTML='<div class="sv-all"><b>📜 완성 콘티</b> <span class="small">모든 컷을 일렬로 놓고 그 위에 말풍선·나레이션을 얹는다</span><p class="small">'+n+'컷 중 GPT 완성 그림 '+drawn+'컷 · 나머지는 3D 콘티 그림을 쓴다. 그림 올리기·자르기는 7단계에서.</p><div class="sv-act"><button class="chip" type="button" id="ct-fxopen">'+(FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)')+'</button><button class="chip ct-go" type="button" id="ct-strip">완성 콘티 만들기 (대사 있는 판 + 대사 없는 판)</button></div><div id="ct-sp"></div><div id="ct-fx"'+(FX.on?'':' hidden')+'></div></div>'+
     batchLayerDownloads()+ '<details class="sv-all"><summary>기존 15초 클립·자막 도구</summary><div class="sv-all"><b>🎬 Grok 애니메이션 프롬프트</b> <span class="small">한 클립 = 15초 · '+C.length+'개 클립</span><p class="small">Grok은 <b>클립 하나씩</b> 만든다. 「📤 Grok으로」는 그 클립의 <b>최종 컷 그림을 컷마다 따로</b>(shot1, shot2…)와, 샷마다 <b>구도·상황·대사</b>가 담긴 요청문을 준다. 7단계에서 올린 GPT 완성 컷이 있으면 그 그림을 쓴다.</p><div class="sv-act"><button class="chip" type="button" data-an="list">📋 클립마다 나열해서 복사</button></div>'+subBox()+
     '<ol class="an-l">'+C.map(function(cl,i){ var t=0; return '<li><b>클립 '+(i+1)+'</b> <span class="small">'+cl.cuts.length+'컷 · '+cl.sec.toFixed(1)+'초'+(cl.scene?' · '+cesc(dispNm(cl.scene.name||'')):'')+(cl.cutWhy?' · 다음 클립으로 끊음: '+cl.cutWhy:'')+'</span>'+
@@ -19934,10 +20024,11 @@ function gptxLines(c, ko){ var out=[]; (window.__gptx.list||[]).forEach(function
 function gptNoPeople(c){ if(!c) return ''; var w=[]; try{ w=whoOf(c)||[]; }catch(e){} if(w.length) return ''; if(/^(insert|pov)$/.test(c.k||'')) return 'obj';
   return /(사람|손님|아무도|인적)[은이도]?\s*(없|드물)|텅\s*빈|빈\s*(방|교실|복도|카페|거리|집|가게)|무인/.test(c.scr||'')?'place':''; }
 window.__gptx.add('objref', function(c, ko){ if(gptNoPeople(c)!=='obj') return ''; return ko?'참고 그림의 회색 도형은 사물 자리·크기·카메라만 알려 주는 모형이다. 도형 모양 그대로 그리지 말고 장면글의 실제 사물로 그린다.':'The gray shapes in the reference image are stand-ins for the objects: use them only for placement, size and camera — draw the real objects described, not the shapes.'; });
-function gptRefBlocks(){ try{ return localStorage.getItem('gptRefMode')==='blocks'; }catch(e){ return false; } }   // [[MOD:blockref]] GPT 참고 그림 방식(blocks = 입체 블록)
-window.__gptx.add('blockref', function(c, ko){ if(!gptRefBlocks() || /^(insert|pov)$/.test(c&&c.k||'')) return '';   // 손·소품 인서트는 그림이 인형 그대로라 블록 줄을 붙이지 않는다
-  var pal=[]; try{ pal=cutActorPalette(B,c); }catch(e){} var nm={'#1758bd':'blue','#bc3800':'orange','#08734c':'green','#96258c':'purple','#006d88':'teal','#a52040':'crimson','#795300':'brown','#5131a8':'violet'};
-  var w=[]; try{ w=whoOf(c).map(function(p){ return p.name; }); }catch(e){} var L=pal.filter(function(x){ return w.indexOf(x.name)>-1; }).map(function(x){ return x.name+' = '+(nm[String(x.color).toLowerCase()]||x.color)+(ko?' 블록':' block'); });
+function gptRefBlocks(){ try{ var v=localStorage.getItem('gptRefMode'); return v===null?true:v==='blocks'; }catch(e){ return true; } }   // [[MOD:blockref]] GPT 참고 그림 방식(blocks = 입체 블록). 저장된 값이 없으면(처음) 블록이 기본(2026-12-06). 사용자가 끈 값('' 또는 'doll')은 그대로 따른다
+function gptRefBlocksSet(){ try{ return localStorage.getItem('gptRefMode')==='blocks'; }catch(e){ return false; } }   // 사용자가 직접 켠 경우만 참(저장값이 없을 때의 기본 블록은 7단계 묶음에서만 쓴다)
+function gptBlockMap(c, all){ var pal=[]; try{ pal=cutActorPalette(B,c); }catch(e){} var nm={'#1758bd':'blue','#bc3800':'orange','#08734c':'green','#96258c':'purple','#006d88':'teal','#a52040':'crimson','#795300':'brown','#5131a8':'violet'}; var w=[]; try{ w=whoOf(c).map(function(p){ return p.name; }); }catch(e){} return pal.filter(function(x){ return all || w.indexOf(x.name)>-1; }).map(function(x){ return {name:x.name, en:nm[String(x.color).toLowerCase()]||x.color}; }); }   // 이 컷에 나오는 사람의 블록 색 [{name, en}](all=true면 이 판의 모든 인물) — blockref 줄과 짧은 요청문(gtsPeople)이 함께 쓴다
+window.__gptx.add('blockref', function(c, ko){ if(!(ko?gptRefBlocks():gptRefBlocksSet()) || /^(insert|pov)$/.test(c&&c.k||'')) return '';   // 손·소품 인서트는 그림이 인형 그대로라 블록 줄을 붙이지 않는다
+  var L=gptBlockMap(c).map(function(x){ return x.name+' = '+x.en+(ko?' 블록':' block'); });
   if(!L.length) return '';
   return ko?'참고 그림의 색 블록은 자리·크기·자세 방향·카메라만 알려 준다('+L.join(', ')+'; 한 색이 사람 한 명이다. 몸이 꺾이면 상체·하체 두 덩어리, 쭉 뻗은 팔만 막대로 보인다. 눈높이의 검은 띠가 얼굴이 향한 쪽). 블록 모양은 그리지 말고 실제 인물로 그린다.':'The reference image shows people as simple colored blocks ('+L.join(', ')+'; one color per person: a bent body (kneeling, crouching, lying) shows as two boxes, only a stretched-out arm shows as a bar, and the dark band at eye level marks where the face looks). Use them only for position, size, body direction and camera — draw real characters, not blocks.'; });
 // [[/MOD:gptx]]
@@ -19948,12 +20039,12 @@ function gfSides(c){   // 공유 무대 컷의 화면 좌우: {names:[왼→오�
   var S; try{ S=stgData(c, wl); }catch(e){ return null; } if(!S || !S.all || S.all.length<2) return null;
   if(/^(cu|ecu|bs|insert)$/.test(k) && !S.ots && d3Find(D3_PART_RX, String(c.scr||''))) return null;   // 손발·소품 클로즈업은 사람이 주인공이 아니다
   var P={}; S.all.forEach(function(e){ P[e.name]={x:+e.sx||0, z:+e.sz||0, yaw:+e.syaw||0}; });
-  var sz=cutSize(c), asp=sz==='wide'?2:sz==='tall'?.5625:sz==='half'?.75:1.333, th=Math.tan(15*D3_DEG)*asp, out={names:[], x:{}, ots:null};
+  var sz=cutSize(c), asp=sz==='wide'?2:sz==='tall'?.5625:sz==='half'?.75:1.333, th=Math.tan(15*D3_DEG)*asp, out={names:[], x:{}, d:{}, ots:null};
   if(S.ots && P[S.ots[0]] && P[S.ots[1]]){
     var Sp=P[S.ots[0]], Li=P[S.ots[1]], ddx=Sp.x-Li.x, ddz=Sp.z-Li.z, dl=Math.hypot(ddx,ddz)||1; ddx/=dl; ddz/=dl; var qx=-ddz, qz=ddx; if(qz<0){ qx=-qx; qz=-qz; }
     var back=/^(cu|bs)$/.test(k)?.75:.95, cx=Li.x-ddx*back+qx*.42, cz=Li.z-ddz*back+qz*.42, fx=Sp.x-qx*.08-cx, fz=Sp.z-qz*.05-cz, fl=Math.hypot(fx,fz)||1; fx/=fl; fz/=fl;
     var rx=-fz, rz=fx;   // 화면 오른쪽(카메라가 -z를 볼 때 +x)
-    [S.ots[0], S.ots[1]].forEach(function(nm){ var p=P[nm], lat=(p.x-cx)*rx+(p.z-cz)*rz, dep=(p.x-cx)*fx+(p.z-cz)*fz; out.x[nm]=lat/Math.max(.2,dep)/th; });
+    [S.ots[0], S.ots[1]].forEach(function(nm){ var p=P[nm], lat=(p.x-cx)*rx+(p.z-cz)*rz, dep=(p.x-cx)*fx+(p.z-cz)*fz; out.x[nm]=lat/Math.max(.2,dep)/th; out.d[nm]=dep; });
     if(Math.abs(out.x[S.ots[1]])<.02) out.x[S.ots[1]]=(out.x[S.ots[0]]>0?-.1:.1);
     out.ots=[S.ots[0], S.ots[1]]; out.names=out.ots.slice().sort(function(a,b){ return out.x[a]-out.x[b]; }); return out; }
   var fn=(S.foc||[]).filter(function(nm){ return P[nm]; }); if(!fn.length) fn=S.all.map(function(e){ return e.name; });
@@ -19968,7 +20059,7 @@ function gfSides(c){   // 공유 무대 컷의 화면 좌우: {names:[왼→오�
   var span=0; fn.forEach(function(a){ fn.forEach(function(b){ var sv=Math.abs((P[a].x-P[b].x)*bz-(P[a].z-P[b].z)*bx); if(sv>span) span=sv; }); });
   var sh=D3_SHOT[k]||D3_SHOT.ms, vh=sh.vh; if(/^(els|ls|fs|ms|two|stand|crowd|high|low|frame|back)$/.test(k) && (span+.8)/asp>vh) vh=(span+.8)/asp;
   var dd=vh/(2*Math.tan(15*D3_DEG))*(S.m||1), cx2=cxs+bx*dd, cz2=czs+bz*dd, rx2=bz, rz2=-bx;
-  S.all.forEach(function(e){ var p=P[e.name], lat=(p.x-cx2)*rx2+(p.z-cz2)*rz2, dep=-((p.x-cx2)*bx+(p.z-cz2)*bz); if(dep<.3) return; var fr=lat/dep/th; if(Math.abs(fr)<=1.0) out.x[e.name]=fr; });
+  S.all.forEach(function(e){ var p=P[e.name], lat=(p.x-cx2)*rx2+(p.z-cz2)*rz2, dep=-((p.x-cx2)*bx+(p.z-cz2)*bz); if(dep<.3) return; var fr=lat/dep/th; if(Math.abs(fr)<=1.0){ out.x[e.name]=fr; out.d[e.name]=dep; } });
   out.names=Object.keys(out.x).sort(function(a,b){ return out.x[a]-out.x[b]; }); return out.names.length>1?out:null;
 }
 function gfJ(w, a, b){ var ch=String(w||'').replace(/[^가-힣]+$/,'').slice(-1), cd=ch?ch.charCodeAt(0)-44032:-1; return w+((cd>=0&&cd<11172&&cd%28!==0)?a:b); }   // 받침 있으면 a(은·이), 없으면 b(는·가)
@@ -19977,9 +20068,12 @@ function gfPrevSides(c, names){   // 같은 장면에서 앞쪽 가장 가까운
   for(var n=c.n-1;n>=x.a && n>=c.n-6;n--){ var p=B.cuts[n-1]; if(!p || p.trGroup) continue; var s=gfSides(p); if(!s) continue;
     var sh=names.filter(function(nm){ return s.x[nm]!=null; }); if(sh.length>=2) return s; }
   return null; }
+function gfFlow(c, s){   // 앞 컷과 좌우가 같은지(same)·뒤집혔는지(cross)
+  var pv=gfPrevSides(c, s.names), same=false, cross=false;
+  if(pv){ var sh=s.names.filter(function(q){ return pv.x[q]!=null; }); if(sh.length>=2){ var a=sh[0], b=sh[sh.length-1]; cross=(s.x[a]-s.x[b])*(pv.x[a]-pv.x[b])<0; same=!cross; } }
+  return {same:same, cross:cross}; }
 function gfSideLine(c, ko){
-  var s=gfSides(c); if(!s) return ''; var nm=s.names, pv=gfPrevSides(c, nm), same=false, cross=false;
-  if(pv){ var sh=nm.filter(function(q){ return pv.x[q]!=null; }); if(sh.length>=2){ var a=sh[0], b=sh[sh.length-1]; cross=(s.x[a]-s.x[b])*(pv.x[a]-pv.x[b])<0; same=!cross; } }
+  var s=gfSides(c); if(!s) return ''; var nm=s.names, fl=gfFlow(c, s), same=fl.same, cross=fl.cross;
   var L=nm[0], R=nm[nm.length-1], leftOf=function(q){ return s.x[q]<0; };
   if(s.ots){ var fg=s.ots[1], tg=s.ots[0], fgL=leftOf(fg);
     var en='Over-the-shoulder: '+fg+' (foreground, seen from behind) on screen-'+(fgL?'left':'right')+', '+tg+' facing us on screen-'+(fgL?'right':'left')+'.';
@@ -24656,6 +24750,7 @@ function sceneHTML(x,i){
   return '<div class="ct-sch"><b>장면 '+(i+1)+'</b><span class="r">'+first+'–'+x.b+'번 · '+L+'컷</span>'+(ty?'<span class="ty">'+cesc(ty)+'</span>':'')+
     (kind&&kind!=='시작'?'<em'+(technique?' title="'+cesc(technique.name)+'"':'')+'>'+cesc(kind)+'</em>':'')+(x.lay&&CT_LAY.by[x.lay.id]?'<button type="button" class="ct-slay" data-sc="lay" title="컷 배치 연출 — 눌러서 바꾸거나 없앤다">배치 · '+cesc(CT_LAY.by[x.lay.id].name)+(layRange(x)?' <small>'+x.lay.a+'–'+x.lay.b+'번</small>':'')+'</button>':'')+(src?'<span class="src">'+src+'</span>':'')+
     '<span class="ct-scb"><button type="button" data-sc="ed" title="어디·누가·무슨 일·하는 일을 적는다">설명</button>'+
+    '<button type="button" data-sc="pgsug" title="컷 역할을 보고 칸 크기·겹침·사선을 추천한다. 미리 보고 누르기 전에는 아무것도 바뀌지 않는다">칸 추천</button>'+
     '<details class="ct-scm"><summary aria-label="장면 메뉴">⋯</summary><span class="ct-scmb">'+
     '<button type="button" data-sc="org" title="컷을 다른 장면으로 보내거나 장면을 더하고·나누고·합치고·순서를 바꾼다">장면 정리</button>'+
     '<button type="button" data-sc="lay" title="같은 구도로 다가가기·넓어지며 공개하기처럼 컷 여러 개를 잇는 틀을 이 장면에 깐다">컷 배치</button>'+
@@ -24679,18 +24774,20 @@ function sceneStore(x){
   return o||null;
 }
 // 장면 메뉴 「컷 배치」: 틀을 고르면 이 장면 컷의 구도·크기·간격을 그 틀대로 다시 깐다(글은 그대로)
-function sceneLayForm(d, x){
-  var old=d.querySelector('.ct-sclay'); if(old){ old.remove(); return; }
+function sceneLayForm(d, x, mode){
+  var old=d.querySelector('.ct-sclay'); if(old){ var wasPg=old.classList.contains('pg-only'); old.remove(); if(wasPg===(mode==='pg')) return; }   // 같은 단추를 다시 누르면 닫고, 「컷 배치」↔「칸 추천」은 서로 바꿔 연다
   var wt=boardMode()==='webtoon', L=x.b-x.a+1, cur=x.lay&&x.lay.id||'';
   var opts=layList(wt).map(function(p){ var ok=L>=p.n[0]; return '<option value="'+p.id+'"'+(p.id===cur?' selected':'')+(ok?'':' disabled')+'>'+cesc(p.name)+' · '+p.n[0]+(p.n[1]>p.n[0]?'~'+p.n[1]:'')+'컷'+(ok?'':' (장면이 짧다)')+'</option>'; }).join('');
   var fm=document.createElement('div'); fm.className='ct-sclay';
   fm.innerHTML='<label for="sl-'+x.a+'">컷 배치</label><select id="sl-'+x.a+'"><option value="">(없음 — 장면 종류대로)</option>'+opts+'</select>'+
     '<canvas class="cd-cv" role="img" aria-label="컷 배치 그림" hidden></canvas><p class="ct-slfx"></p><div class="filterbar"><button class="chip" type="button" data-sc="layset">이 장면에 깔기</button><button class="chip" type="button" data-sc="layclose">닫기</button></div>'+
-    '<p class="small ct-scn">'+(wt?'':'만화 판에서는 세로 컷·작은 컷 대신 보통 컷으로 깐다. ')+'모양이 네모 격자로 안 되는 배치(사선 칸·겹친 칸 등)는 목록에 없다.</p>';
+    '<p class="small ct-scn">'+(wt?'':'만화 판에서는 세로 컷·작은 컷 대신 보통 컷으로 깐다. ')+'모양이 네모 격자로 안 되는 배치(사선 칸·겹친 칸 등)는 목록에 없다.</p>'+
+    '<div class="ct-pgsug"><div class="filterbar"><button class="chip" type="button" data-sc="pgrun" title="컷 역할을 보고 칸 크기·겹침·사선을 추천한다(AI 호출 없음)">칸 크기·겹침 추천</button></div><div class="ct-pgout" aria-live="polite"></div></div>';   // [[MOD:panelsug]]
   d.appendChild(fm);
   var sel=fm.querySelector('select'), fx=fm.querySelector('.ct-slfx');
   var paint=function(){ var p=CT_LAY.by[sel.value]; fx.textContent=p?p.fx+'.':'고르지 않으면 장면 종류의 구도 순서를 그대로 쓴다.'; var cv=fm.querySelector('canvas'); cv.hidden=!p || !window.__cutDict; if(!cv.hidden) window.__cutDict.draw(cv,'lay',sel.value); };
-  sel.addEventListener('change', paint); paint(); sel.focus();
+  sel.addEventListener('change', paint); paint();
+  if(mode==='pg'){ fm.classList.add('pg-only'); pgShow(fm, x); } else sel.focus();   // [[MOD:panelsug]] 「칸 추천」으로 열면 배치 틀 고르는 줄은 숨기고 추천 목록부터 보인다
 }
 function sceneLaySet(x, id){
   var o=sceneStore(x); if(!o) return;
@@ -24702,6 +24799,157 @@ function sceneLaySet(x, id){
   stat(n?'장면 '+x.a+'–'+x.b+'번 중 '+o.lay.a+'–'+o.lay.b+'번에 「'+CT_LAY.by[id].name+'」을 깔았다.'+(wrote?' 글이 있는 컷은 구도·크기만 바꿨다 — 장면 메뉴의 「AI로 다시 쓰기」로 글을 틀에 맞춘다.':' 「AI로 콘티 쓰기」가 이 틀대로 쓴다.'):'이 장면은 그 배치를 깔기에 짧다.');
   sceneUndo(S, '컷 배치 되돌리기', '컷 배치를 바꾸기 전으로 되돌렸다.');
 }
+/* [[MOD:panelsug]] 칸 크기·겹침 추천 (2026-12-06)
+   장면 카드의 「칸 추천」(또는 「⋯ → 컷 배치」 화면 안 「칸 크기·겹침 추천」)을 누르면 그 장면의 컷 역할(c3Role: 공간·화자·반응·손·소품·여운·이동)·샷·글·장면 종류를 보고
+   칸 크기(c.size/c.use)·겹친 작은 칸(c.over)·사선(c.shape)·칸 밖 인물(c.pop)을 규칙으로만 추천한다(AI 호출 없음). 「적용」을 누르기 전에는 아무것도 바뀌지 않는다.
+   규칙 근거: 샷 자료(C3_SHOTSTAT)에서 공간 컷은 99%가 넓은 샷·손·소품은 모두 가까운 샷·반응은 70%가 가까운 샷이었다 — 넓은 칸은 장소 소개·대치·여운에, 작은 겹친 칸은 손·소품·짧은 반응에, 큰 칸은 결정적인 컷 하나에 쓴다.
+   칸 면적 통계는 없다(판독 자료가 칸 경계를 못 쟀다) — 크기·겹침 비율은 일반 만화 연출 원칙이고 숫자는 여기 한 곳에서 고친다. 한 장면에 큰 칸·겹침·사선은 4컷 미만 1개 · 4~8컷 2개 · 9컷 이상 3개까지, 판 전체로는 컷의 40%까지.
+   건드리지 않는 컷: 📌 고정(c.s3lock) · 그림이 있는 컷(c.art·c.comicArt) · 컷 배치 틀이 깐 컷(c.lay) · 작가가 칸 크기·모양을 이미 정한 컷(c.size·shape·over·pop).
+   7단계에 넘기는 메모: 적용한 컷의 c.layNote(40자 안)와 확인용 c.lnSig(그때의 칸 값). 칸 값이 바뀌면 save()가 둘 다 지운다(pgSweep) — 직접 고치든, AI가 다시 쓰든, 되돌리기(sceneUndo가 컷을 통째로 복원)든 같다.
+   되돌리기: sceneSnap/sceneUndo(컷 통째로 복원). 요청문(batchPrompt·stage3dPrompt)은 이 모듈이 고치지 않는다. 시험 창구: window.__ctPanelSug */
+var PG_BIG=/고백|사랑해|좋아해|이별|충격|경악|비명|절규|정체|배신|진실|폭발|결심|선언|무너|쓰러|눈물|죽었|죽는다/;
+var PG_SUDDEN=/갑자기|뛰어들|튀어나|나타난|나타나|등장|외친|소리친|외침|덤벼|돌진|내지르|부딪|휘두|발차|내려친|날아|터진|벌컥/;
+var PG_QUIET=/말이 없|말없이|침묵|여운|고요|아무 말|텅 빈/;
+function pgTxt(c){ return String(c.scr||'')+' '+String(c.line||'')+' '+String(c.nar||''); }
+function pgShort(c){ var l=String(c.line||'').replace(/^\s*[^:：\n]{1,12}[:：]\s*/gm,'').replace(/\s+/g,' ').trim(); return l.length<=14; }
+function pgSig(c){ return [c.size||'', c.use||'', c.shape?JSON.stringify(c.shape):'', c.over?JSON.stringify(c.over):'', c.pop||0].join('|'); }
+function pgBig(c){ var z=cutSize0(c); return z==='wide'||z==='tall'||!!shShape(c)||!!shPop(c); }   // 이웃하면 밋밋해지는 큰 칸·사선·칸 밖
+function pgEmph(c){ return pgBig(c)||!!(c.n>1&&shOver(c)); }                                        // 장면 강조 개수(겹침 포함)
+// 건드리면 안 되는 컷이면 [이유 코드, 한 줄], 아니면 null
+function pgBlock(c){
+  if(c.s3lock) return ['lock','📌 고정한 컷 — 그대로'];
+  if(c.art||c.comicArt) return ['art','그림이 있는 컷 — 그대로'];
+  if(c.lay) return ['lay','컷 배치 틀이 정한 컷 — 그대로'];
+  if(c.layNote && c.lnSig===pgSig(c)) return ['ours','이미 추천을 적용한 컷 — '+c.layNote];
+  if(c.size==='n') return ['set','보통 칸으로 정해 둔 컷 — 그대로'];
+  if(c.size || shShape(c) || shPop(c) || (c.n>1&&shOver(c))) return ['set','칸 크기·모양을 이미 정해 둔 컷 — 그대로'];
+  return null;
+}
+function pgPlan(x){
+  var wt=boardMode()==='webtoon', N=B.cuts.length, a=Math.max(1,x.a), b=Math.min(N,x.b), L=b-a+1, type=(x.type&&SK_TYPES[x.type])?x.type:'', items=[];
+  for(var n=a;n<=b;n++){ var c=B.cuts[n-1]; if(!c) continue; var role=''; try{ role=c3Role(c)||''; }catch(e){}
+    var it={c:c, n:n, i:items.length, role:role, k:c.k||'ms', st:'free', rec:null, why:''}, bl=pgBlock(c);
+    if(bl){ it.st=bl[0]; it.why=bl[1]; } else if(pgEmph(c)){ it.st='auto'; it.why='이미 큰 칸·특별한 칸으로 그려지는 컷 — 그대로'; }
+    items.push(it); }
+  var cap=L>=9?3:L>=4?2:1, here=items.filter(function(q){ return pgEmph(q.c); }).length, all=B.cuts.filter(pgEmph).length, gcap=Math.ceil(N*.4), room=Math.min(cap-here, gcap-all);
+  var plan={items:items, L:L, cap:cap, here:here, room:room, recs:[], note:'', dropped:0};
+  if(L<2){ plan.note='컷이 한 개뿐인 장면이라 추천할 것이 없다.'; return plan; }
+  if(room<=0){ plan.note=here>=cap?'이 장면에는 이미 큰 칸·겹침·사선이 '+here+'개 있어 더 추천하지 않는다(이 길이의 장면은 '+cap+'개까지).':'판 전체에 큰 칸·겹침·사선이 이미 '+all+'개로 많아 더 추천하지 않는다(전체 컷의 40%까지).'; return plan; }
+  var cand=[], is3d=function(c){ var m='3d'; try{ m=drawMode(); }catch(e){} return m==='3d' || !!(c.s3||c.s3i||c.use3d||(c.stage3d&&c.stage3d.length)); }, spk=function(c){ try{ return c3Speaker(c); }catch(e){ return ''; } };
+  items.forEach(function(it){ if(it.st!=='free') return;
+    var c=it.c, k=it.k, r=it.role, i=it.i, txt=pgTxt(c), prv=items[i-1]||null, who=0; try{ who=ctWho(c).filter(function(w){ return w&&w!=='?'; }).length; }catch(e){}
+    var big=PG_BIG.test(txt), sud=PG_SUDDEN.test(txt)||+c.dyn>=2, hot=/^(action|clash)$/.test(type), hard=/^(confess|reveal|clash|hook)$/.test(type);
+    // ① 장면 첫 컷이 장소·공간 소개 → 넓은 칸
+    if(i===0 && L>=3){ var strong=/^(els|ls|bird|crowd|empty|frame)$/.test(k);
+      if(strong || (r==='공간' && /^(fs|two|stand|ms|pov|back)$/.test(k))) cand.push({i:i, grp:'intro', score:strong?80:68, label:'넓은 칸', why:'장소 소개', note:'넓은 칸 — 장소를 보여 주는 도입', more:'장면을 여는 컷이라 가로로 길게 잡아 장소를 먼저 읽히게 한다',
+        rec:{size:'wide', use:k==='empty'?'mood':k==='crowd'?'crowd':'est'}}); }
+    // ② 대치 → 두 사람 사이 거리를 가로로 길게
+    if(k==='stand') cand.push({i:i, grp:'stand', score:66, label:'넓은 칸', why:'대치 — 사이 거리', note:'넓은 칸 — 두 사람 사이의 거리', more:'맞선 두 사람을 양 끝에 두고 그 사이 거리로 긴장을 보여 준다', rec:{size:'wide', use:'standoff'}});
+    // ③ 결정적 반응·고백·충격·클라이맥스 → 크게(만화는 한 줄을 혼자 쓰는 가로 칸, 웹툰은 전신이면 세로로 긴 칸)
+    var cl=0; if(wt&&(c.focus||c.hook)) cl=95; else if(big && /^(cu|ecu|bs|ms|fs|two|stand|ots)$/.test(k)) cl=72+(i===L-1?10:0)+(hard?8:0); else if(hard && i===L-1 && L>=3 && !/^(insert|empty|pov)$/.test(k) && r!=='손·소품') cl=58;
+    if(cl){ var tall=wt&&(k==='fs'||c.ang==='low');
+      cand.push({i:i, grp:'climax', score:cl, label:tall?'세로로 긴 칸':wt?'가로로 긴 큰 칸':'큰 칸(한 줄 혼자)', why:'결정적인 순간', note:tall?'세로로 긴 칸 — 결정적인 등장':wt?'가로로 긴 칸 — 결정적인 순간':'큰 칸 — 결정적인 순간', more:tall?'몸 전체를 세로로 길게 보여 줘 이 컷이 이 장면의 정점임을 알린다':wt?'화면 폭을 다 써서 이 컷이 이 장면의 정점임을 알린다':'한 줄을 혼자 써서 이 컷이 이 장면의 정점임을 알린다', rec:tall?{size:'tall', use:'entrance'}:{size:'wide', use:'impact'}}); }
+    // ④ 손·소품 인서트·짧은 반응 → 앞 컷 위에 겹친 작은 칸
+    if(i>0 && prv && pgShort(c)){
+      if(k==='insert' || r==='손·소품') cand.push({i:i, grp:'over', score:70, label:'겹친 작은 칸', why:'손·소품 인서트', note:'겹친 작은 칸 — 손·소품 인서트', more:'앞 컷 위에 작게 얹어 같은 순간의 디테일로 읽히게 한다', rec:{over:{side:'r', w:38, ov:70}}});
+      else if(r==='반응' && /^(cu|ecu|bs)$/.test(k) && spk(prv.c)) cand.push({i:i, grp:'over', score:52, label:'겹친 작은 칸', why:'짧은 반응', note:'겹친 작은 칸 — 짧은 반응', more:'앞 컷의 말 위에 반응을 작게 얹어 대화의 박자를 끊지 않는다', rec:{over:{side:'l', w:34, ov:60}}}); }
+    // ⑤ 갑작스러운 등장·외침·액션 → 칸 밖 인물(3D 구도가 있을 때) 아니면 사선
+    if((sud || +c.dyn>=1) && /^(fs|ms|bs|cu|two|ls|stand|pov|ots)$/.test(k) && r!=='손·소품'){ var sc=62+(hot?6:0)+(+c.dyn>=2?4:0);
+      if(is3d(c) && who>=1 && /^(fs|ms|bs|two)$/.test(k)) cand.push({i:i, grp:'move', score:sc+10, label:'칸 밖 인물', why:'갑작스러운 등장·외침', note:'칸 밖 인물 — 갑작스러운 등장·외침', more:'인물이 칸 위 테두리를 뚫고 나와 기세를 키운다(3D 구도에서 인물만 따로 그린다)', rec:{pop:20}});
+      else cand.push({i:i, grp:'move', score:sc, label:'사선 칸', why:'움직임·충격', note:'사선 칸 — 움직임·충격의 속도감', more:'칸을 기울여 속도감을 준다', rec:{shape:{skT:8, skB:8}}}); }
+    // ⑥ 장면 끝의 넓은 여운 컷 → 넓은 칸
+    if(i===L-1 && L>=4 && !c.line && (r==='여운'||/^(empty|els)$/.test(k)||PG_QUIET.test(String(c.scr||''))) && /^(els|ls|empty|back|bird|fs)$/.test(k)) cand.push({i:i, grp:'tail', score:45, label:'넓은 칸', why:'장면 끝 여운', note:'넓은 칸 — 장면 끝의 여운', more:'말 없이 숨을 고르는 마지막 컷을 가로로 길게 둔다', rec:{size:'wide', use:(k==='empty'||k==='back')?'mood':'est'}});
+  });
+  cand.sort(function(p,q){ return q.score-p.score; });
+  var cnt={}, capG={intro:1, stand:1, tail:1, climax:L>=9?2:1, over:L>=8?2:1, move:L>=8?2:1}, left=room, sel=[], seen={}, drop={};
+  var bigAt=function(j){ var t=items[j]; if(!t) return false; return pgBig(t.c) || sel.some(function(s){ return s.i===j && s.grp!=='over'; }); };
+  // 만화 판은 가로 칸·겹친 칸이 줄을 끊고, 끊긴 앞뒤에 홀수 컷이 남으면 그 마지막 컷이 혼자 가로 칸으로 늘어난다(loneMap). 그렇게 늘어나는 컷도 강조 한도에 센다
+  var base=wt?[]:pgLones(items,false), curLone=base;
+  cand.forEach(function(q){
+    if(left<=0 || seen[q.i]){ if(!seen[q.i]) drop[q.i]=1; return; } var g=q.grp, it=items[q.i];
+    if((cnt[g]||0)>=capG[g]){ drop[q.i]=1; return; }
+    if(g!=='over'){ if(bigAt(q.i-1)||bigAt(q.i+1)){ drop[q.i]=1; return; } }                       // 큰 칸·사선은 이웃해서 연달아 쓰지 않는다
+    else { var pv=items[q.i-1]; if(!pv || shOver(pv.c) || shPop(pv.c) || sel.some(function(s){ return (s.i===q.i-1 && (s.grp==='over'||(s.rec&&s.rec.pop))) || (s.i===q.i+1 && s.grp==='over'); })){ drop[q.i]=1; return; }
+      q.rec={over:{side:(cnt.over||0)%2?'l':q.rec.over.side, w:q.rec.over.w, ov:q.rec.over.ov}}; }   // 겹침이 둘이면 좌우를 번갈아
+    it.rec=q; var nl=wt?[]:pgLones(items,true), cost=1+Math.max(0, nl.length-curLone.length);
+    if(cost>left){ it.rec=null; drop[q.i]=1; return; }
+    curLone=nl; seen[q.i]=1; q.c=it.c; q.n=it.n; sel.push(q); cnt[g]=(cnt[g]||0)+1; left-=cost;
+    if(q.rec.shape){ var nx=items[q.i+1];   // 사선은 다음 컷이 같은 움직임이면 같은 사선을 이어 받아 틈이 일정하다(한 번만 센다)
+      if(nx && nx.st==='free' && !nx.rec && !pgBig(nx.c) && (+nx.c.dyn>=1||PG_SUDDEN.test(pgTxt(nx.c))) && !/^(insert|empty)$/.test(nx.k)){
+        var q2={i:nx.i, grp:'move', score:q.score-1, c:nx.c, n:nx.n, label:'사선 칸', why:'앞 칸과 같은 사선', note:'사선 칸 — 앞 칸과 같은 사선', more:'이어지는 움직임이라 같은 사선을 쓰면 칸 사이 틈이 일정하다', rec:{shape:{skT:q.rec.shape.skT, skB:q.rec.shape.skB}}};
+        nx.rec=q2; seen[nx.i]=1; sel.push(q2); } } });
+  sel.sort(function(p,q){ return p.i-q.i; }); plan.recs=sel; plan.dropped=Object.keys(drop).filter(function(i){ return !seen[i]; }).length;
+  if(!wt) pgLones(items,true).forEach(function(i){ if(base.indexOf(i)<0 && !items[i].rec) items[i].lone=1; });   // 추천 때문에 새로 혼자 남는 컷(목록에서 알린다)
+  return plan;
+}
+// 만화 판에서 혼자 남아 가로 칸으로 늘어나는 컷(장면 안 번호 i 목록). 짝을 짓는 규칙은 loneMap과 같고 장면 첫 컷이 새 줄이라 장면 안만 본다
+function pgLones(items, after){
+  var lone=[], run=[]; function flush(){ if(run.length%2){ var it=items[run[run.length-1]]; if(it.c.size!=='n') lone.push(it.i); } run=[]; }
+  items.forEach(function(it){ var e=pgEff(it, after); if(e.z==='wide' || e.over){ flush(); return; } run.push(it.i); });
+  flush(); return lone;
+}
+// 작은 미리보기: 지금 / 추천대로 — 만화는 2단 격자(가로 칸은 한 줄, 혼자 남는 컷은 가로로 보인다), 웹툰은 한 단
+function pgEff(it, after){
+  var c=it.c, q=after&&it.rec||null, r=q&&q.rec, z=r&&r.size?r.size:cutSize0(c), o=r&&r.over?r.over:(c.n>1?shOver(c):null), s=r&&r.shape?{t:r.shape.skT, b:r.shape.skB}:shShape(c), p=r&&r.pop?r.pop:shPop(c);
+  return {n:it.n, z:z||'', over:o, shape:s, pop:p, on:!!q}; }
+function pgMini(items, after, wt){
+  var W=100, G=4, bw=(W-G)/2, S=items.map(function(it){ return pgEff(it, after); }), svg=[], y=7, run=[], prev=null, maxY=0;
+  function draw(e,x,yy,w,h){ var P=e.shape?shPoly(e.shape,x,yy,w,h):null, cls=e.on?' class="on"':'';
+    svg.push(P?'<polygon'+cls+' points="'+P.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' ')+'"/>':'<rect'+cls+' x="'+x+'" y="'+yy+'" width="'+w+'" height="'+h+'"/>');
+    if(e.pop) svg.push('<circle class="pp" cx="'+(x+w/2)+'" cy="'+(yy-1)+'" r="4"/>');
+    svg.push('<text x="'+(x+w/2)+'" y="'+(yy+h/2)+'">'+e.n+'</text>'); maxY=Math.max(maxY, yy+h); }
+  function flush(lone){ for(var i=0;i<run.length;i+=2){ var a=run[i], b2=run[i+1], h=bw*.75;
+      if(b2){ draw(a,0,y,bw,h); draw(b2,bw+G,y,bw,h); } else if(lone){ h=W/2.2; draw(a,0,y,W,h); } else draw(a,0,y,bw,h);
+      prev={y:y, h:h}; y+=h+G; } run=[]; }
+  function over(e){ var ow=W*e.over.w/100, oh=ow*.75, ox=e.over.side==='r'?W-ow-2:2, oy=prev?prev.y+prev.h-oh*e.over.ov/100:y;
+    draw(e,ox,oy,ow,oh); y=Math.max(y, oy+oh+G); prev={y:oy, h:oh}; }
+  if(wt){ var cw=64, x0=(W-cw)/2;
+    S.forEach(function(e){ var h=e.z==='wide'?cw/2:e.z==='tall'?Math.min(86,cw*16/9):e.z==='half'?cw/2*4/3:cw*.75, w=e.z==='half'?cw/2-1:cw;
+      if(e.over && prev){ var ow=cw*e.over.w/100, oh=ow*.75, ox=e.over.side==='r'?x0+cw-ow:x0, oy=prev.y+prev.h-oh*e.over.ov/100; draw(e,ox,oy,ow,oh); y=Math.max(y,oy+oh+G); prev={y:oy,h:oh}; return; }
+      if(e.pop) y+=6; draw(e,x0,y,w,h); prev={y:y,h:h}; y+=h+G; }); }
+  else { S.forEach(function(e){
+    if(e.over && prev){ flush(true); over(e); return; }   // loneMap과 같게: 겹친 칸 앞에서 혼자 남은 컷은 가로로 늘어난다
+    if(e.z==='wide'){ flush(true); if(e.pop) y+=6; var h=W/2.2; draw(e,0,y,W,h); prev={y:y,h:h}; y+=h+G; return; }
+    if(e.pop && run.length%2===0) y+=6; run.push(e); });
+    if(run.length) flush(true); }
+  return '<svg viewBox="0 0 '+W+' '+Math.ceil(maxY+4)+'" role="img" aria-label="'+(after?'추천대로':'지금')+' 칸 배치 미리보기">'+svg.join('')+'</svg>'; }
+function pgShow(fm, x){
+  var out=fm.querySelector('.ct-pgout'); if(!out) return;
+  if(!B || !B.cuts || !B.cuts.length){ out.textContent='콘티가 비어 있다.'; return; }
+  var P; try{ P=pgPlan(x); }catch(e){ window.__ctErr=(window.__ctErr||[]).concat('panelsug '+String(e&&e.stack||e).slice(0,300)); out.textContent='추천을 만들지 못했다. 다시 눌러 본다.'; return; }
+  fm.__pg=P; var wt=boardMode()==='webtoon', R=P.recs, h='<p class="ct-pgh"><b>장면 '+x.a+'–'+x.b+'번</b> · '+P.L+'컷 — '+(R.length?'추천 '+R.length+'곳':'바꿀 곳이 없다')+'</p>';
+  if(R.length) h+='<div class="ct-pgmini"><figure>'+pgMini(P.items,false,wt)+'<figcaption>지금</figcaption></figure><figure>'+pgMini(P.items,true,wt)+'<figcaption>추천대로</figcaption></figure></div>';
+  h+='<ul class="ct-pglist">'+P.items.map(function(it){
+    if(it.rec) return '<li class="rec"><span><b>'+it.n+'번</b>: '+cesc(it.rec.label)+' — '+cesc(it.rec.why)+'</span> <small>'+cesc(it.rec.more)+'</small></li>';
+    if(it.lone) return '<li class="keep"><span><b>'+it.n+'번</b>: 기본 칸이지만 혼자 남아 가로 칸으로 늘어난다 <small>(만화 판은 큰 칸·겹친 칸 때문에 줄에 혼자 남는 컷을 가로로 늘린다)</small></span></li>';
+    var why=it.st==='free'?(it.role==='화자'||it.role==='반응'?'기본 칸 — 대화가 이어지는 컷은 같은 크기로 리듬을 만든다':it.role==='이동'?'기본 칸 — 이동은 보통 칸으로 잇는다':'기본 칸 그대로'):it.why;
+    return '<li class="keep"><span><b>'+it.n+'번</b>: '+cesc(why)+'</span></li>'; }).join('')+'</ul>';
+  if(P.note) h+='<p class="ct-pgn">'+cesc(P.note)+'</p>';
+  else if(!R.length) h+='<p class="ct-pgn">이 장면은 기본 칸이 어울린다.</p>';
+  if(R.length) h+='<div class="filterbar"><button class="chip" type="button" data-sc="pgapply">적용</button><button class="chip" type="button" data-sc="pgcancel">취소</button></div>'+
+    '<p class="ct-pgn">누르기 전에는 아무것도 바뀌지 않는다. 적용한 컷에는 7단계에 넘길 메모(칸 이름·이유)가 붙고, 칸 모양을 다시 바꾸면 메모도 지워진다. 「되돌리기」로 적용 전으로 돌린다.'+(wt?'':' 만화 판에서는 큰 칸이 한 줄을 혼자 쓰는 가로 칸이다.')+(P.dropped?' 어울리는 곳이 더 있었지만 강조는 장면당 '+P.cap+'개까지라 덜 쓴 것을 뺐다.':'')+'</p>';
+  else h+='<div class="filterbar"><button class="chip" type="button" data-sc="pgcancel">닫기</button></div>';
+  out.innerHTML=h;
+}
+function pgApply(x, fm){
+  var P=fm.__pg; if(!P || !P.recs.length){ stat('적용할 추천이 없다.'); return; }
+  var S=sceneSnap(x), n=0, skip=0;
+  P.recs.forEach(function(q){ var c=q.c, r=q.rec; if(B.cuts.indexOf(c)<0 || pgBlock(c)){ skip++; return; }   // 보여 준 뒤에 잠그거나 칸 모양을 정한 컷은 건드리지 않는다
+    if(r.size){ c.size=r.size; if(r.use) c.use=r.use; else delete c.use; }
+    if(r.shape) c.shape={skT:r.shape.skT, skB:r.shape.skB};
+    if(r.over && c.n>1) c.over={side:r.over.side, w:r.over.w, ov:r.over.ov};
+    if(r.pop) c.pop=r.pop;
+    c.layNote=String(q.note).slice(0,40); c.lnSig=pgSig(c); n++; });
+  if(!n){ fm.remove(); stat('그 사이 컷이 바뀌어 적용할 곳이 없었다. 다시 눌러 추천을 새로 본다.'); return; }
+  save(); renderBoard();
+  stat('장면 '+x.a+'–'+x.b+'번에 칸 크기·겹침 추천 '+n+'곳을 적용했다.'+(skip?' '+skip+'곳은 그 사이 바뀌어 건너뛰었다.':'')+' 되돌리기로 적용 전으로 돌릴 수 있다.');
+  sceneUndo(S, '칸 크기·겹침 추천 되돌리기', '칸 크기·겹침 추천을 적용하기 전으로 되돌렸다.');
+}
+// 칸 값이 바뀌면(직접 고침·AI 다시 쓰기·배치 틀) 추천 메모를 지운다. 저장 때마다 한 번 훑는다
+function pgSweep(){ if(!B||!B.cuts) return; B.cuts.forEach(function(c){ if(c && (c.layNote||c.lnSig) && (!c.layNote || c.lnSig!==pgSig(c))){ delete c.layNote; delete c.lnSig; } }); }
+var pgSave0=save; save=function(){ try{ pgSweep(); }catch(e){} return pgSave0.apply(this, arguments); };
+window.__ctPanelSug={plan:function(a,b,type){ var x={a:a, b:b, type:type||''}; return pgPlan(x); }, sig:pgSig, block:pgBlock, sweep:pgSweep, mini:pgMini};
+// [[/MOD:panelsug]]
 // 배치를 없앤 장면: 글 없는 컷만 장면 종류대로 다시 깐다
 function sceneRelay(x){
   var ty=x.type&&SK_TYPES[x.type]?x.type:null, r=skRegen(x.a, x.b, ty, null);
@@ -24793,6 +25041,10 @@ document.getElementById('ct-board').addEventListener('click', function(e){
   if(act==='ed'){ sceneEdit(d, x); return; }
   if(act==='org'){ var dm1=b.closest('details'); if(dm1) dm1.open=false; SORG=true; SOSEL=[]; flowDecorate(); var bx1=document.getElementById('ct-sorgbox'); if(bx1) try{ bx1.scrollIntoView({block:'center'}); }catch(er){} return; }
   if(act==='lay'){ var dm0=b.closest('details'); if(dm0) dm0.open=false; sceneLayForm(d, x); return; }
+  if(act==='pgsug'){ sceneLayForm(d, x, 'pg'); return; }   // [[MOD:panelsug]]
+  if(act==='pgrun'){ var pgf=d.querySelector('.ct-sclay'); if(pgf) pgShow(pgf, x); return; }
+  if(act==='pgapply'){ if(running || redoBusy){ stat('다른 쓰기가 끝난 뒤 다시 누른다.'); return; } var pgf2=d.querySelector('.ct-sclay'); if(pgf2) pgApply(x, pgf2); return; }
+  if(act==='pgcancel'){ var pgf3=d.querySelector('.ct-sclay'); if(pgf3) pgf3.remove(); return; }
   if(act==='layclose'){ var lf=d.querySelector('.ct-sclay'); if(lf) lf.remove(); return; }
   if(act==='layset'){ if(running || redoBusy){ stat('다른 쓰기가 끝난 뒤 다시 누른다.'); return; } var sl=d.querySelector('.ct-sclay select'); sceneLaySet(x, sl?sl.value:''); return; }
   if(act==='close'){ var fm=d.querySelector('.ct-sced'); if(fm) fm.remove(); return; }
@@ -27367,6 +27619,7 @@ function renderBatch(){
       var status=document.createElement('span');
       status.className='small batch-prep-status';
       controls.appendChild(status);
+      var lenEl=document.createElement('span');lenEl.className='small gts-len';lenEl.dataset.gtsQ='1';controls.appendChild(lenEl);try{ gtsLenQueue(lenEl,board,[cuts]); }catch(er){}   // 이 묶음 ① 요청문 글자 수(뒤에서 천천히 센다)
     }
     var pick=document.createElement('button'), input=document.createElement('input'), feedback=document.createElement('small');
     pick.type='button';pick.className='chip';pick.textContent='결과 격자 올리기';
@@ -27435,6 +27688,7 @@ function renderBatch(){
     if(layout.ids.every(function(id){return batchTileTarget(board,id);})) addRow(null,layout);
   });
   document.getElementById('ct-batch-all').hidden=groups.length<2;
+  (function(){ var al=document.getElementById('ct-batch-all-len'); if(!al) return; al.textContent=''; if(groups.length>1) try{ gtsLenQueue(al,board,groups); }catch(er){} })();
   document.getElementById('ct-batch-source').hidden=!board?.cuts.some(function(c){return c.comicArt;});
   document.getElementById('ct-batch-all-status').textContent='';
   document.getElementById('ct-batch-browser').hidden=true;
@@ -27443,7 +27697,164 @@ function renderBatch(){
   batchStatus.textContent=groups.length?'전체 '+board.cuts.length+'컷을 '+groups.length+'개 묶음으로 나눴습니다.':'4단계에서 콘티를 만들면 컷을 자동으로 묶습니다.';
   batchSchedulePreparation();
 }
-function batchPrompt(cuts,layout){
+// [[MOD:gptshort]] 7단계 GPT 요청문 「짧은 틀」(2026-12-06) — 묶음 요청문(①)을 컷마다 한 덩어리(카메라 · 인물 자리 · 동작·자세·표정 · 배경 · 말풍선 자리 · 메모)로 짧게 만든다.
+// 공통 규칙(참고 그림 읽는 법·시트·여백·글자 없음)은 묶음 머리에 한 번만. 기존 gptx 줄(side·hold·role·bubble·tech·beat·blockref·objref·shPrompt)의 정보는 해당 칸에 짧게 녹이고, 길면 덜 중요한 줄(흐름·기법·역할)부터 뺀다.
+// 켜고 끄기: localStorage gptShort('0'=끔, 없으면 켬). 끄면 batchPrompt가 예전 요청문 그대로(batchPrompt 맨 앞에서 갈라진다). ②인물만·③배경만(batchLayerPrompt)은 그대로.
+var GPT_LEN_WARN=2500, GTS_CUT_MAX=200, GTS_ALL_MAX=2400;   // 요청문 주의 기준 · 컷 하나 목표 · 묶음 하나 목표(넘으면 아래 GTS_DROP 순서로 줄을 뺀다)
+var GTS_DROP=['beat','role','tech','extra','shape','bg','hold'];
+var GTS_EMO={angry:'화남',surprised:'놀람',sad:'슬픔',smile:'미소',shy:'당황'};
+var GTS_BLK={blue:'파랑',orange:'주황',green:'초록',purple:'보라',teal:'청록',crimson:'진홍',brown:'갈색',violet:'남보라'};
+var GTS_ANG={high:'부감(위에서 내려다봄)',low:'앙각(아래에서 올려다봄)',dutch:'더치(기울어진 화면)'};
+var GTS_KNOWN=['objref','blockref','side','hold','role','bubble','tech','beat'];   // 아래에서 칸마다 따로 다루는 창구 줄 — 그 밖에 나중에 등록되는 줄은 「연출」 끝에 그대로 붙는다
+function gtsOn(){ try{ return localStorage.getItem('gptShort')!=='0'; }catch(e){ return true; } }
+function gtsX(c, name){ var f=((window.__gptx&&window.__gptx.list)||[]).filter(function(x){ return x[0]===name; })[0]; if(!f) return ''; try{ return String(f[1](c, true)||'').trim(); }catch(e){ return ''; } }
+function gtsJosa(t){ return String(t).replace(/([^\s(]+)(은|을)\((는|를)\)/g, function(m, w, a, b){ return gfJ(w, a, b); }); }   // 「하린은(는)」「선생님을(를)」 → 받침에 맞게
+function gtsBack(c){ return C3R_BACK.test(String(c.gptVisualDirection||c.scr||'')); }   // 컷 글이 뒷모습(얼굴이 안 보이는 쪽)이라고 말하는가
+function gtsNW(c){ try{ return (whoOf(c)||[]).filter(function(w){ return w && w.name && w.name!=='?'; }).length; }catch(e){ return 0; } }   // 컷의 이름 있는 인물 수
+function gtsCam(c){
+  var q=null, t=''; if(c.s3){ try{ q=c3Parts(c); }catch(e){} }
+  if(q) t=gtsJosa(q.view)+q.mir;   // 도감 구도: 카메라 글에 샷 크기·앵글·어깨 너머가 들어 있다
+  else{ var sn=shotName(c.k||'ms'), si=null, ks=''; try{ si=c3iText(c); }catch(e){} ks=(si&&si.ks)||'';
+    ks=ks.replace(/^(오른쪽|왼쪽)에서 비스듬히 약 (\d+)°/, function(m, s, d){ return +d>=140?'뒤에서':m; });   // 거의 뒤쪽 카메라(140° 이상)는 「오른쪽에서 약 160°」 대신 뒤에서
+    if(/^정면/.test(ks) && gtsBack(c) && gtsNW(c)<2) ks=ks.replace(/^정면/, '뒤에서(뒷모습)');   // 글이 뒷모습인데 카메라가 정면이면 글을 따른다(2차 수정)
+    if(sn==='뒷모습') ks=ks.replace(/^뒤에서(\(뒷모습\))?(,\s*)?/, '');   // 샷 이름이 이미 뒷모습이면 겹치지 않게
+    t=(sn==='어깨 너머' && ks.indexOf('어깨 너머')>-1)?ks:sn+(GTS_ANG[c.ang||'']?', '+GTS_ANG[c.ang]:'')+(ks?', '+ks:''); }
+  if(c.focus) t+=', 집중선'; if(c.flash) t+=', 회상 테두리';
+  return t;
+}
+function gtsPeople(c){
+  var nop=gptNoPeople(c);
+  if(nop==='obj') return /손(?!님)/.test(String(c.gptVisualDirection||c.scr||''))?'손만(얼굴 없음) — 참고 그림의 회색 도형은 손·사물의 자리·크기만 알려 준다(모양이 아니라 동작 글의 실제 손·사물로)':'없음 — 참고 그림의 회색 도형은 사물의 자리·크기만 알려 준다(도형 모양이 아니라 동작 글의 실제 사물로 그린다)';
+  if(nop==='place') return '없음';
+  var hand=/^(insert|pov)$/.test(c.k||''), blk={}, wl=[];
+  if(gptRefBlocks() && !hand) gptBlockMap(c, true).forEach(function(x){ blk[x.name]=GTS_BLK[x.en]||x.en; });
+  var tag=function(n){ return blk[n]?n+'('+blk[n]+')':n; };
+  try{ wl=whoOf(c); }catch(e){}
+  var poseOf=function(n){ var p=''; wl.forEach(function(w){ if(w.name===n && w.pose) p=w.pose; }); return p; };
+  var out=[], tail='', q=null, s=null;
+  if(c.s3){ try{ q=c3Parts(c); }catch(e){} }
+  if(q) out=q.P.map(function(p){ return tag(p.n)+' '+String(p.t).replace(/[,\s]+$/,'').replace(/,\s*/g,'·'); });   // 도감 구도: 자리·시선·자세가 이미 글로 들어 있다
+  else{
+    try{ s=gfSides(c); }catch(e){}
+    if(s){
+      var n=s.names, N=n.length, ds=n.map(function(nm){ return s.d&&s.d[nm]!=null?s.d[nm]:null; }).filter(function(v){ return v!=null; }), dmin=Math.min.apply(null, ds), dmax=Math.max.apply(null, ds), deep=ds.length>1 && dmax-dmin>=.6;
+      out=n.map(function(nm, i){
+        var side=N===2?(i?'오른쪽':'왼쪽'):(i===0?'왼쪽':i===N-1?'오른쪽':(s.x[nm]<-.25?'왼쪽':s.x[nm]>.25?'오른쪽':'가운데')), t=side, d=s.d&&s.d[nm];
+        if(s.ots) t+=nm===s.ots[1]?'·앞(뒷모습)':'·이쪽을 봄'; else if(deep && d!=null){ if(d<=dmin+.01) t+='·앞'; else if(d>=dmax-.01) t+='·뒤'; }
+        var p=poseOf(nm); if(p) t+='·'+p; return tag(nm)+' '+t; });
+      wl.forEach(function(w){ if(n.indexOf(w.name)<0 && w.name) out.push(tag(w.name)+(w.pose?' '+w.pose:'')); });
+      var fl=null; try{ fl=gfFlow(c, s); }catch(e){}
+      if(fl) tail=fl.cross?' (카메라가 반대편으로 넘어와 좌우가 앞 컷과 뒤집힘)':fl.same?' (앞 컷과 같은 좌우)':'';
+    }else out=wl.filter(function(w){ return w.name; }).map(function(w){ return tag(w.name)+(w.pose?' '+w.pose:''); });
+  }
+  if(!out.length) return '';
+  return out.join(', ')+tail+(hand&&gptRefBlocks()?' — 이 칸의 참고 그림은 인형(손·소품 자리만 참고)':'');
+}
+function gtsEmo(c){ var o=[], wl=[]; try{ wl=whoOf(c); }catch(e){} wl.forEach(function(w){ var e=''; try{ e=cmp75Emotion(c, w.name); }catch(x){} if(GTS_EMO[e]) o.push(w.name+' '+GTS_EMO[e]); }); return o.join(', '); }
+function gtsBub(c){ var I=null; try{ I=gptBubInfo(c); }catch(e){} if(!I) return ''; var parts=[], ks=Object.keys(I.cnt);
+  if(ks.length){ var order=['top-left','top center','top-right','left side','middle','right side','bottom-left','bottom center','bottom-right']; ks.sort(function(a, b){ return order.indexOf(a)-order.indexOf(b); });
+    parts.push('말풍선 자리: '+I.n+'개 — '+ks.map(function(k){ return GPTBUB_KO[k]+(I.cnt[k]>1?' '+I.cnt[k]:''); }).join('·')); }
+  if(I.caps.length) parts.push('나레이션 상자 자리: '+(I.caps.indexOf('top')>-1?'위':'아래')+'쪽');
+  return parts.join(' / '); }
+function gtsShape(c){ if(!shAny(c)) return ''; var d=[], a=[], s=shShape(c), v=shOver(c), p=shPop(c);   // 칸 모양은 완성 콘티에서 나중에 만든다 — 이 격자의 칸은 그대로 사각형이라고 분명히(작은 칸을 칸 안에 그리지 않게)
+  if(s){ d.push('사선 칸'); a.push('잘릴 모서리에서 얼굴을 멀리'); }
+  if(v && c.n>1){ d.push('작은 겹침 칸'); a.push('인물을 가운데에 단순하게'); }
+  if(p){ d.push('인물이 튀어나오는 칸'); a.push('머리 위를 비울 것'); }
+  if(!d.length) return '';
+  return '완성 콘티에서 '+d.join('·')+'이 됨 — 이 칸은 격자 크기 그대로, '+a.join('·')+'.'; }
+function gtsBg(c){ var p=null; try{ p=bgPick(c); }catch(e){ return ''; }
+  if(p.none) return '단순하게(자세한 배경 없음)';
+  if(p.own) return '이 컷에 첨부한 배경 그림'+(p.g&&p.g.ko?'('+p.g.ko+')':'')+'과 같게';
+  var g=p.g||(p.x&&bgOf(p.x)); if(!g) return '';
+  var t=[g.place, g.en||g.ko, g.light].filter(Boolean).join(' / '); if(t.length>110) t=t.slice(0, 108)+'…';
+  var has=!!(p.url||(g.art&&window.__ppArt&&window.__ppArt.get(g.art))); if(has) t+=' (첨부한 「'+dispNm((p.x&&p.x.name)||'장면')+' 배경」 시트와 같게)';
+  return t; }
+function gtsLay(c){ var s=c&&c.layNote; return typeof s==='string'?s.replace(/\s+/g,' ').trim().slice(0, 140):''; }   // 칸 연출 메모(다른 기능이 채우는 c.layNote) — 없으면 아무것도 붙이지 않는다
+// 「의도」 줄(기존 role 줄을 짧게) — c3Role은 대사·키워드가 없는 컷을 기본값 「여운」으로 돌려주므로(다른 곳도 쓴다) 그대로 쓰면 컷 글과 반대가 된다(「돌아보는 하린」에 「조용하게, 큰 동작 없이」). 여기서 컷 글에 맞는 것만 남기고, 애매하면 뺀다(2026-12-06 2차)
+function gtsRole(c){
+  var raw=gtsX(c, 'role'); if(!raw) return '';
+  var tail=raw.replace(/^이 컷의 역할:\s*/, ''), ro=tail.replace(/^[^—]*—\s*/, ''), r='';
+  Object.keys(GF_ROLE).forEach(function(k){ if(GF_ROLE[k][1]===tail) r=k; });
+  if(!r) return ro;   // 모르는 역할은 예전처럼 뒷부분만
+  var nw=gtsNW(c), k=c.k||'', back=gtsBack(c), pay=false;
+  if(r==='반응'){ var sp=''; try{ sp=c3Speaker(c); }catch(e){} var wl=[]; try{ wl=whoOf(c)||[]; }catch(e){}
+    if(sp && wl.some(function(w){ return w && w.name===sp; })){ r='화자'; ro=GF_ROLE['화자'][1].replace(/^[^—]*—\s*/, ''); } }   // c3Role은 「바라본다」 같은 글이 있으면 대사 컷도 「반응」으로 돌려준다 — 컷에 보이는 사람이 직접 말하면 화자의 컷
+  try{ var q=typeof gtRole==='function'?gtRole(c.n||B.cuts.indexOf(c)+1):null; pay=!!(q && q.r==='pay'); }catch(e){}
+  if(r==='여운') return (C3R_QUIET.test(String(c.scr||'')) || c.techRole || pay)?ro:'';   // 글이 말없음·여운을 직접 말하거나 연출 기법이 정한 역할일 때만
+  if(r==='반응') return back?'':(nw>=2?ro:ro.replace(/,\s*말하는 사람은 일부만/, ''));   // 말하는 사람이 따로 있을 때(인물 2명 이상)만 「일부만」 / 뒷모습이면 얼굴이 중심일 수 없다
+  if(r==='화자') return back?'':ro;
+  if(r==='손·소품') return (nw===0 || /^(insert|ecu)$/.test(k))?ro:'';   // 「얼굴은 필요 없다」는 인서트·익스트림 클로즈업이거나 인물이 없을 때만
+  if(r==='공간') return /^(els|ls|fs)$/.test(k)?(nw===0?ro.replace(/^인물은 작게,\s*/, ''):ro):'';   // 「인물은 작게」는 넓은 샷(롱·익스트림 롱·풀숏)일 때만
+  return ro;
+}
+// 컷 하나: {head, lines:[[키, 글], …], bg} — 키가 GTS_DROP에 있으면 길 때 뺄 수 있는 줄
+function gtsCut(c, i, prevBg){
+  var L=[], head='칸 '+(i+1)+' · 원본 '+c.n+'번', bg='', b='';
+  if(c.imagePoseArt){
+    head+=' (손그림 보정)';
+    var legend=(c.imagePoseLegend||[]).map(function(e){ return e.color+' = '+e.name; }).join(', ');
+    if(legend) L.push(['ppl','인물: 선 색은 인물 식별용이고 의상 색이 아니다 — '+legend]);
+    L.push(['act','동작: 덧그린 선의 인물 배치·자세를 우선하고 얼굴의 표정·시선을 반영한다.'+(c.imagePose3d?' 첨부의 3D 배경은 카메라·공간 기준이고 색·재질·조명은 배경 시트를 따른다.':'')+(c.gptVisualDirection||c.scr?' '+String(c.gptVisualDirection||c.scr).replace(/\s+/g,' ').trim():'')]);
+  }else{
+    L.push(['cam','카메라: '+gtsCam(c)]);
+    var pe=gtsPeople(c); if(pe) L.push(['ppl','인물: '+pe]);
+    var vd=String(c.gptVisualDirection||'').replace(/\s+/g,' ').trim(), tx=vd||String(c.scr||'').replace(/\s+/g,' ').trim(), em=gtsEmo(c);
+    if(tx||em) L.push(['act',(vd?'지정 장면: ':'동작: ')+tx+(em?(tx?' ':'')+'(표정: '+em+')':'')]);
+    var h=gtsX(c, 'hold').replace('장면 앞부터 이어서 ', '계속 '); if(h) L.push(['hold','자세: '+h]);
+  }
+  b=gtsBg(c); if(b){ bg=b; if(b!==prevBg) L.push(['bg','배경: '+b]); }
+  var sp=gtsShape(c); if(sp) L.push(['shape','칸 모양: '+sp]);
+  var bu=gtsBub(c); if(bu) L.push(['bub', bu]);
+  var ln=gtsLay(c); if(ln) L.push(['lay','연출 메모(완성 콘티에서 반영 — 이 칸은 격자 크기 그대로): '+ln]);
+  var te=gtsX(c, 'tech'); if(te) L.push(['tech','연출: '+te]);
+  var ro=gtsRole(c); if(ro) L.push(['role','의도: '+ro]);   // 「이 컷의 역할: 말하는 사람의 컷 — 화자의 얼굴이 또렷하게.」 → 뒷부분만(컷 글과 어긋나는 것은 gtsRole이 거른다)
+  var be=gtsX(c, 'beat'); if(be) L.push(['beat',be]);
+  var ex=[]; ((window.__gptx&&window.__gptx.list)||[]).forEach(function(x){ if(GTS_KNOWN.indexOf(x[0])<0){ var s=gtsX(c, x[0]); if(s) ex.push(s); } }); if(ex.length) L.push(['extra',ex.join(' ')]);
+  return {head:head, lines:L, bg:bg||prevBg};
+}
+function gtsText(p, dropped){ return [p.head].concat(p.lines.filter(function(l){ return !dropped[l[0]]; }).map(function(l){ return l[1]; })).join('\n'); }
+function gtsFitCut(p, dropAll){ var d=Object.assign({}, dropAll), t=gtsText(p, d);
+  for(var k=0;k<GTS_DROP.length && t.length>GTS_CUT_MAX;k++){ var key=GTS_DROP[k]; if(!d[key] && p.lines.some(function(l){ return l[0]===key; })){ d[key]=1; t=gtsText(p, d); } }
+  return t; }
+function gtsRef(cuts, multi){
+  var imp=cuts.some(function(c){ return c.imagePoseArt; }), blk=gptRefBlocks();
+  return '첨부 이미지에서 '+(multi?'각 묶음':'이 묶음')+'의 제목이 붙은 '+(imp?'컷 참고':'3D 참고')+' 격자를 찾으세요. 칸마다 카메라 구도와 인물 자리의 기준입니다. '+
+    (blk?'색 블록 하나가 사람 한 명이고 블록 위 검은 띠는 얼굴이 향한 쪽입니다(괄호의 색 = 그 인물의 블록). 블록 모양을 그리지 말고 컷 글의 동작·자세·표정으로 실제 인물을 그리세요.'
+        :'인형의 자세·모양을 따라 그리지 말고 컷 글의 동작·자세·표정으로 실제 인물을 그리세요.')+
+    (imp?' 손그림으로 보정한 칸은 덧그린 인물의 위치·자세·표정을 우선하세요.':'')+'\n'+
+    '캐릭터 시트는 얼굴·의상, 배경 시트는 공간·재질·조명의 기준입니다. 화풍과 색은 시트를 따르고 인물 윤곽은 또렷하게 그리세요.';
+}
+function gtsRules(){ return '칸 사이·바깥 여백, 테두리, 숫자, 글자, 말풍선 없이 컬러 완성 격자 이미지 한 장으로 출력하세요. 컷마다 적힌 말풍선·나레이션 자리는 비워 두고 그 자리에 얼굴을 두지 마세요.'; }
+function gtsGrid(cuts, layout){ return '정확히 '+layout.cols+'열 × '+layout.rows+'행(위에서 아래로, 줄마다 왼쪽에서 오른쪽으로). 각 칸 4:3, 전체 비율 '+(layout.cols*4)+':'+(layout.rows*3)+'.'+(cuts.length<layout.cols*layout.rows?' 마지막 남는 칸은 비워 두세요.':''); }
+function gtsHead(cuts){ return gtsRef(cuts, true)+'\n'+gtsRules(); }   // 여러 묶음을 한 번에 보낼 때 맨 위에 한 번만
+function gtsPrompt(cuts, layout, opt){
+  opt=opt||{};
+  var parts=[], prevBg=''; cuts.forEach(function(c, i){ var p=gtsCut(c, i, prevBg); prevBg=p.bg; parts.push(p); });
+  var top=gtsRef(cuts)+'\n'+gtsGrid(cuts, layout)+'\n'+gtsRules(), grid=gtsGrid(cuts, layout), dropAll={};
+  var body=function(){ return parts.map(function(p){ return gtsFitCut(p, dropAll); }).join('\n\n'); };
+  var budget=GTS_ALL_MAX-top.length-2, b=body();
+  for(var k=0;k<GTS_DROP.length && b.length>budget;k++){ dropAll[GTS_DROP[k]]=1; b=body(); }
+  return (opt.noHead?grid:top)+'\n\n'+b;
+}
+window.__gptshort={on:gtsOn, cut:function(c, i){ return gtsFitCut(gtsCut(c, i||0, ''), {}); }, prompt:gtsPrompt, head:gtsHead};
+// 글자 수 표시 — 묶음 줄(① 요청문)과 「프롬프트 보기·복사」 옆. 켜고 끄기·참고 그림 방식을 바꾸면 다시 센다
+function gtsLenSet(el, n){ if(!el) return; el.textContent=n?'요청문 '+n.toLocaleString('ko-KR')+'자'+(n>GPT_LEN_WARN?' · 길어요':''):''; el.classList.toggle('warn', n>GPT_LEN_WARN); el.title=n>GPT_LEN_WARN?(gtsOn()?'요청문이 길어요. 컷 글이 길거나 묶음이 커서예요. 묶음 하나씩 보내거나 컷 글을 줄여 보세요.':'요청문이 길어요. ChatGPT가 뒤쪽 컷을 놓칠 수 있어요. 「짧은 요청문」을 켜 보세요.'):'ChatGPT에 붙여 넣는 글자 수(공백 포함)'; }
+var gtsQ=[], gtsTimer=0;
+function gtsLenQueue(span, board, groups){ gtsQ=gtsQ||[]; span._gts={board:board, groups:groups}; gtsQ.push(span); clearTimeout(gtsTimer); gtsTimer=setTimeout(gtsLenRun, 60); }
+function gtsLenRun(){
+  var span=gtsQ.shift(); if(!span){ gtsTimer=0; return; }
+  try{ var g=span._gts; if(span.isConnected && g && B===g.board && !window.__stale){ var cur=batchGroups(g.board.cuts), ls=g.groups.map(function(cuts){ return batchResultLayout(g.board, cuts); }); gtsLenSet(span, batchRequestText(g.groups, cur, ls).length); } }catch(e){ span.textContent=''; }
+  gtsTimer=setTimeout(gtsLenRun, 25);
+}
+function gtsLenRefresh(){ gtsQ.length=0; Array.prototype.forEach.call(document.querySelectorAll('#ct-batch-panel .gts-len[data-gts-q]'), function(s){ if(s._gts) gtsQ.push(s); }); clearTimeout(gtsTimer); gtsTimer=setTimeout(gtsLenRun, 30); gtsTextLen(); }
+function gtsTextLen(){ var f=document.getElementById('ct-batch-text'), s=document.getElementById('ct-batch-len'); if(f && s) gtsLenSet(s, f.value.length); }
+(function(){ var f=document.getElementById('ct-batch-text'), d=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value'); if(!f || !d) return;   // 요청문 칸에 글을 넣을 때마다(①·②·③·복사) 글자 수도 바꾼다
+  try{ Object.defineProperty(f, 'value', {get:function(){ return d.get.call(f); }, set:function(v){ d.set.call(f, v); gtsTextLen(); }, configurable:true}); }catch(e){} })();
+document.addEventListener('change', function(e){ if(e.target && e.target.id==='ct-gptshort'){ try{ localStorage.setItem('gptShort', e.target.checked?'1':'0'); }catch(er){} gtsLenRefresh(); stat(e.target.checked?'짧은 요청문을 켰다. 7단계 ①은 컷마다 카메라·인물 자리·동작·말풍선 자리만 짧게 적는다.':'짧은 요청문을 껐다. 7단계 ①은 예전 긴 요청문으로 보낸다.'); } });
+(function(){ var x=document.getElementById('ct-gptshort'); if(x) x.checked=gtsOn(); })();
+// [[/MOD:gptshort]]
+function batchPrompt(cuts,layout,opt){
+  if(gtsOn()) return gtsPrompt(cuts,layout,opt);   // 짧은 요청문(기본). 7단계 「짧은 요청문」을 끄면 아래 예전 요청문 그대로
   var imported=cuts.some(function(c){return c.imagePoseArt;});
   return '첨부 이미지에서 이 묶음의 제목이 붙은 '+(imported?'컷 참고':'3D 콘티')+' 격자를 찾아 컷마다 같은 구도를 유지하세요. '+
     (imported?'손그림으로 보정한 칸은 덧그린 인물의 위치·자세·표정을 우선하세요. ':'')+
@@ -27766,6 +28177,19 @@ async function batchBrowserSend(pack,copying,opened){
     '격자와 참고 시트를 한 파일로 저장했습니다. ChatGPT에 파일을 첨부하고 「프롬프트 보기·복사」의 요청문을 붙여 넣으세요.';
 }
 
+// ①을 누르면 보내는 요청문 전체(묶음 하나 또는 전체 묶음). 누를 때와 묶음 줄의 글자 수 표시가 같은 글을 쓴다
+function batchRequestText(groups,currentGroups,layouts){
+  var second=currentGroups[1];
+  var isSecond=function(cuts){return second&&cuts.length===second.length&&cuts.every(function(c,i){return c===second[i];});};
+  var multi=groups.length>1, shortOn=gtsOn();
+  var sections=groups.map(function(cuts,i){
+    var layout=layouts[i];
+    var count=isSecond(cuts)?'이 격자에는 아래에 나온 원본 '+cuts.length+'컷만 순서대로 그리세요. '+layout.cols+'열 × '+layout.rows+'행을 유지하고 목록에 없는 컷을 추가하지 마세요.\n':'';
+    return '묶음 '+(i+1)+' · '+batchTitle(cuts.map(function(c){return c.n;}))+'\n'+count+batchPrompt(cuts,layout,shortOn&&multi?{noHead:true}:undefined);
+  });
+  return sections.length===1?sections[0]:
+    '묶음별로 별도의 격자 이미지 한 장을 만들어 주세요. 여러 장을 지원하면 한 번에 생성하고, 한 장씩만 가능하면 첫 번째부터 만들고 「다음」을 기다리세요. 묶음을 합쳐 한 장으로 그리지 마세요.\n\n'+(shortOn?gtsHead(groups.reduce(function(a,g){return a.concat(g);},[]))+'\n\n':'')+sections.join('\n\n');
+}
 batchPanel.addEventListener('click',async function(e){
   var button=e.target, action=button.dataset.batch;
   if((action==='ask-people'||action==='ask-bg')&&B){ batchAsk(button,action); return; }   // 잠금과 상관없이 바로 복사
@@ -27777,8 +28201,6 @@ batchPanel.addEventListener('click',async function(e){
     if(action==='send'||action==='send-all'){
       var currentGroups=batchGroups(board.cuts);
       var groups=action==='send'?[button.cuts]:currentGroups;
-      var second=currentGroups[1];
-      var isSecond=function(cuts){return second&&cuts.length===second.length&&cuts.every(function(c,i){return c===second[i];});};
       if(!groups.length || groups.flat().some(function(c){return !board.cuts.includes(c);})) throw Error('콘티 컷이 변경되었습니다.');
       var layouts=groups.map(function(cuts){return batchRequest(board,cuts);});
       batchPanel.querySelectorAll('[data-batch="send"]').forEach(function(send){
@@ -27788,13 +28210,8 @@ batchPanel.addEventListener('click',async function(e){
         send.closest('.batch-request').querySelector('strong').textContent=batchTitle(sent.numbers)+' · '+sent.ids.length+'컷 · '+sent.cols+'×'+sent.rows;
       });
       var key=layouts.map(function(layout){return batchKey(layout.ids);}).join('/');
-      var sections=groups.map(function(cuts,i){
-        var layout=layouts[i];
-        var count=isSecond(cuts)?'이 격자에는 아래에 나온 원본 '+cuts.length+'컷만 순서대로 그리세요. '+layout.cols+'열 × '+layout.rows+'행을 유지하고 목록에 없는 컷을 추가하지 마세요.\n':'';
-        return '묶음 '+(i+1)+' · '+batchTitle(cuts.map(function(c){return c.n;}))+'\n'+count+batchPrompt(cuts,layout);
-      });
-      var prompt=sections.length===1?sections[0]:
-        '묶음별로 별도의 격자 이미지 한 장을 만들어 주세요. 여러 장을 지원하면 한 번에 생성하고, 한 장씩만 가능하면 첫 번째부터 만들고 「다음」을 기다리세요. 묶음을 합쳐 한 장으로 그리지 마세요.\n\n'+sections.join('\n\n');
+      var prompt=batchRequestText(groups,currentGroups,layouts);
+
       document.getElementById('ct-batch-text').value=prompt;
       var copying=batchCopyPrompt(prompt);   // 저장·첨부 준비(무거움)보다 먼저, 누른 순간 복사한다. 공유 창을 쓰는 기기도 요청문이 빠지면 붙여 넣을 수 있게 복사해 둔다
       batchSaveRequests(board);
