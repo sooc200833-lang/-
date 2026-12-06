@@ -957,3 +957,17 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 옷 없는 인물 기본 외형: c3Figures가 lk._cloth=1(그림 전용, 저장 안 됨) → d3Fig가 옷 재질. **기존 판의 3D 그림도 옷 입은 모습으로 바뀐다.**
 - 배경: d3SetKnown(D3_SETS+D3_PACK)을 c3Stage·trBackground aiFallback이 쓴다. bg:'auto'는 d3SetOf로 장면 첫 컷 c.set에(setAi 없이).
 - cut-insert/cut-delete는 B.scenes·flow·stg 등 장면 열쇠도 같이 옮기고 B.target을 맞춘다.
+
+## 2026-12-06 — 완성 콘티 → 레이어 PSD 내보내기 (`[[MOD:psd-export]]`, spRender 바로 뒤)
+- `spLayout(p)`: spRender의 컷 위치·높이·간격 계산을 함수로 뺐다(컷마다 {c,x,y,w,h,P칸모양,ov겹침}). spRender도 이걸 쓴다 — 같은 콘티 PNG가 이전과 해시까지 같음을 확인.
+- `cutLayerFit`·`spPlace`(흰 바탕 없는 투명 맞춤, 칸 모양으로 잘라 채우기, 겹친 칸은 층마다 clearRect), `psdWrite(W,H,층들)`(PackBits RLE, 투명하지 않은 범위만, 한글 luni + 영문 이름, 숨김, 합친 미리보기 RLE; 층 그림판은 압축 뒤 바로 비움; 비동기), `spRenderPsd(p,opt,warn,pg)`, `window.__ctExportPsd(opt,pg)`(opt: border, part 1부터), `window.__ctPsdWrite`(시험용 노출). 기존 layerPsd·layerSplit·shPaint·spPlan은 그대로.
+- 층(위가 앞): 나레이션·장면 전환 자막 / 말풍선(말풍선+효과음, 이미지) / [컷 테두리(border일 때만)] / 인물 선 / 인물 색 / 배경 선 / 배경 색 / 컷 흰바탕 / 페이지 바탕 / 숨김 원본 3층(배경·인물·완성컷). 11층(테두리 켜면 12). 컷 전체를 한 층에 모은다.
+- 레이어 없는 컷·비율 안 맞는 컷은 완성컷을, 3D 컷은 cutImg 결과를 「배경 색」에 넣고 warn에 적는다. 그림이 __ppArt에 없으면 최대 90초 기다린 뒤 경고.
+- 작업: `__ctJobs['export-psd']`, jobCycle types에 export-psd 추가. 올릴 때 out[i].name이 있으면 아이디 `export-<job.id>-<name>`, Content-Type은 out[i].type.
+
+## 2026-12-06 — PC에서 「ChatGPT로 그림 요청 보내기」 (`[[MOD:gpt-send-dialog]]`, sendGpt0 바로 앞)
+- 문제: 폰은 navigator.share(files+text)로 사진·요청문이 앱에 바로 가는데, PC는 canShare가 거짓이거나 공유 대상에 ChatGPT가 없어 아무것도 안 넘어갔다(옛 대체 경로: 참고 그림 한 장 저장 + imgAIOpen).
+- `gsPhone()`(UA·userAgentData.mobile·iPad 터치)이 참인 기기만 예전처럼 navigator.share. 그 밖(PC)이거나 공유가 AbortError 외로 실패하면 `gsDialog(text, files, note)`가 `<dialog class="gs-dlg" data-gpt-send>` 「그림 요청 보내기」 창을 연다. `shareDrawingPrompt`(요청문만)도 PC에서는 이 창(사진 없음)을 연다 — 예전처럼 곧장 ChatGPT가 열리지 않는다. sendGpt에 사진이 비었을 때도 같다.
+- 창: ① 요청문 textarea(고칠 수 있음) + 「요청문 복사」(writeText → 실패하면 execCommand('copy') → 그래도 안 되면 전체 선택 + Ctrl+C 안내) ·「앱으로 공유」(navigator.share가 있을 때만) ② 「ChatGPT 열기」(`<a target=_blank>`; 요청문 인코딩 1800자 이하는 `?q=` 미리 채움, 길거나 Gemini면 주소만 열고 복사 시도) ③ 사진마다 썸네일(draggable, dragstart에서 dataTransfer.items.add(File)+DownloadURL) · 「이 사진 복사」(ClipboardItem image/png, JPEG는 canvas로 PNG 변환) · 「PNG 받기」, 「사진 모두 ZIP으로 받기」(zipArchive, `그림요청-사진.zip`). 단계마다 role=status 글(성공·실패 이유: 보안 컨텍스트 아님/권한 거부/미지원). 닫기 단추·Esc, 닫히면 열기 전 포커스로 되돌리고 blob 주소를 반납한다.
+- 사진 5장 제한은 기존 cap5(남는 것은 refSheet 한 장으로 묶음)가 그대로 맡는다. `imgAIOpen`·`ctCopy`는 그대로.
+- 시험 메모: 127.0.0.1은 보안 컨텍스트라 Clipboard API가 열리지만, Claude 브라우저 패널은 clipboard-write 권한이 denied라 패널 안에서는 복사 성공을 못 봤다(실패 안내·execCommand 대체는 확인). 실제 Chrome에서 사진 복사→ChatGPT 붙여넣기와 끌어다 놓기는 사용자가 한 번 확인해야 한다.

@@ -141,7 +141,19 @@ $env:MANCLS_DATA_DIR="$env:TEMP\mancls-test"; $env:MANCLS_PREVIEW_PORT=8767; nod
 node D:\조롱이\local\test-api.mjs http://127.0.0.1:8767
 ```
 시험 옵션: 서버를 `MANCLS_VIEWER_TTL=2`로 켜고 `--ttl 2`, `MANCLS_BROWSER=없는경로`로 켜고 `--no-browser`를 주면 끊김·503 시험도 한다.
+### export-psd (레이어 PSD 내보내기)
+| type | args |
+|---|---|
+| `export-psd` | `border?:bool`, `originals?:bool(기본 true)`, `part?:1~50 정수` — 그 밖은 400 |
+
+- 한 줄 도구: `node local/mancls.mjs export --layers [--border] [--no-originals] [--part n] [--out 폴더] [--headless]` (`--which`와 함께 쓰면 거절).
+- 결과 `{files:['export-<작업id>-psd-01.psd'…], parts, cuts, boardHash, warn:[문장]}`. 화면이 `PUT /api/art/<id>`(Content-Type `application/octet-stream`)로 올린 파일을 도구가 받아 저장하고, `warn`은 `주의: 문장`으로 출력한다.
+- `.psd`로 끝나는 그림 아이디만 크기 제한이 **200MB**다(나머지 그림은 40MB 그대로).
+- 층 순서(위가 앞): 나레이션·자막 / 말풍선+효과음 / 인물 선 / 인물 색 / 배경 선 / 배경 색 / 컷 흰바탕 / 페이지 바탕 / 숨김 원본 3(배경·인물·완성컷).
+- 쓰는 법: 클립스튜디오에서 열어 그림 그리는 층을 「컷 흰바탕」에 클리핑하면 컷 밖으로 번지지 않는다.
+
 토큰 시험: 서버를 `$env:MANCLS_TOKEN='16자이상문자열'`로 켜고 `node local\test-api.mjs 주소 --token 16자이상문자열`.
 
 ## 크기 초과
+- 그림(`/api/art`)은 40MB(`.psd`만 200MB)를 넘으면 413이다.
 - 25MB를 넘는 PUT은 **413**으로 거절한다(예전에는 502로 나왔다).

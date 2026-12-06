@@ -3205,6 +3205,18 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   .ce-box,.batch-image-box{max-height:calc(100dvh - 1.2rem)}
   #ct-compose75 select{max-width:min(100%,30rem)}
   #ct-compose75 canvas{display:block;height:auto}
+  .gs-dlg{width:min(94vw,640px);max-height:92vh;overflow:auto;color:var(--ink);background:var(--paper);border-radius:14px}
+  .gs-dlg::backdrop{background:#0009}
+  .gs-dlg h4{margin:.7rem 0 .25rem}
+  .gs-dlg textarea{width:100%;box-sizing:border-box}
+  .gs-dlg [hidden]{display:none!important}
+  .gs-dlg .chip{min-height:40px}
+  .gs-dlg .gs-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.6rem;margin:.4rem 0}
+  .gs-dlg .gs-ph{margin:0;min-width:0}
+  .gs-dlg .gs-ph img{display:block;width:100%;height:8rem;object-fit:contain;cursor:grab;border:1px solid #bbb;border-radius:6px;background:repeating-conic-gradient(#ddd 0% 25%,#fff 0% 50%) 0 0/14px 14px}
+  .gs-dlg .gs-ph figcaption{overflow-wrap:anywhere;margin:.15rem 0}
+  .gs-dlg [data-s]:empty,.gs-dlg [data-ps]:empty{display:none}
+  .gs-dlg .gs-bad{color:#b00020}
   </style>
   <div id="ct-projects" hidden>
     <div class="filterbar"><button type="button" class="chip ct-go" id="ct-project-new">새로 하기</button>
@@ -7067,7 +7079,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     if(window.__ctCanSwitch&&!window.__ctCanSwitch()) return;   // 콘티 화면이 다른 일을 하는 중이면 작업을 받지 않는다
     jobBusy=true;
     try{
-      var r=await api('/api/jobs/next?types=export-strips,build-conti,conti-idea,conti-cast,conti-write,cut-rewrite,cut-set,cut-insert,cut-delete'); if(r.status===204) return; if(!r.ok) throw 0;
+      var r=await api('/api/jobs/next?types=export-strips,export-psd,build-conti,conti-idea,conti-cast,conti-write,cut-rewrite,cut-set,cut-insert,cut-delete'); if(r.status===204) return; if(!r.ok) throw 0;
       var job=await r.json(), files=[], err='', extra={}, pg=jobProg(job);
       try{
         await jobSync();
@@ -7086,8 +7098,8 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
         if(out){
           extra.parts=out.parts;
           for(var i=0;i<out.length;i++){
-            var id='export-'+job.id+'-'+(out[i].text?'text':'plain')+'-'+('0'+(out[i].i+1)).slice(-2)+'.png';
-            var pr=await api('/api/art/'+id,{method:'PUT',headers:{'Content-Type':'image/png'},body:out[i].blob});
+            var id=out[i].name?'export-'+job.id+'-'+out[i].name:'export-'+job.id+'-'+(out[i].text?'text':'plain')+'-'+('0'+(out[i].i+1)).slice(-2)+'.png';   // PSD 등은 이름을 달고 온다
+            var pr=await api('/api/art/'+id,{method:'PUT',headers:{'Content-Type':out[i].name?(out[i].type||'application/octet-stream'):'image/png'},body:out[i].blob});
             if(!pr.ok) throw Error('그림 올리기 실패 '+pr.status);
             files.push(id);
           }
@@ -18950,20 +18962,81 @@ function refSheet(list){ var W=1200; return Promise.all(list.map(function(x){ re
   ims.forEach(function(im,i){ if(!im) return; g.fillStyle='#111'; g.font='bold 30px sans-serif'; g.fillText(list[i].name, 10, y+36); g.drawImage(im,0,y+50,W,hs[i]); y+=hs[i]+50; }); return cv.toDataURL('image/png'); }); }
 function cap5(list){ if(list.length<=5) return Promise.resolve(list); var head=list.slice(0,4), rest=list.slice(4); return refSheet(rest).then(function(u){ return head.concat([{name:'참고 그림 묶음 ('+rest.map(function(x){ return x.name; }).join(', ').slice(0,60)+')', u:u}]); }); }
 function sendGpt(text, list, note){ if(!list.length) return shareDrawingPrompt(text); ctCopy(text); return cap5(list).then(function(list){ sendGpt0(text, list, note); }); }
+// [[MOD:gpt-send-dialog]] 그림 요청 보내기 창 (2026-12-06)
+// - 폰(휴대 기기)은 예전처럼 navigator.share로 그림+요청문이 앱에 바로 간다. PC는 공유 대상 앱이 없거나 canShare가 거짓이라 아무것도 안 넘어갔다.
+//   PC(또는 공유 실패)는 <dialog> 한 곳에서: 요청문 복사 · AI 열기 · 사진마다 복사/PNG 받기/끌어다 놓기 · 사진 모두 ZIP.
+function gsPhone(){ try{ var m=navigator.userAgentData; if(m&&m.mobile===true) return true; }catch(e){}
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
+function gsPng(file){ if(file.type==='image/png') return Promise.resolve(file);
+  return new Promise(function(res,rej){ var u=URL.createObjectURL(file), im=new Image(); im.onload=function(){ var cv=document.createElement('canvas'); cv.width=im.naturalWidth; cv.height=im.naturalHeight; cv.getContext('2d').drawImage(im,0,0); URL.revokeObjectURL(u); cv.toBlob(function(b){ b?res(b):rej(Error('png')); },'image/png'); }; im.onerror=function(){ URL.revokeObjectURL(u); rej(Error('img')); }; im.src=u; }); }
+function gsDialog(text, files, note){
+  files=files||[]; text=String(text||'');
+  var old=document.querySelector('dialog[data-gpt-send]'); if(old) old.close();
+  var gem=(window.imgAI?imgAI():'gpt')==='gm', AN=window.imgAIName?imgAIName():'ChatGPT', from=document.activeElement, urls=[], pngs=[], copied=false, many=files.length>0;
+  var esc=function(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
+  var dlg=document.createElement('dialog'); dlg.className='gs-dlg'; dlg.dataset.gptSend='1'; dlg.setAttribute('aria-labelledby','gs-title');
+  var figs=files.map(function(f,i){ var u=URL.createObjectURL(f); urls.push(u);
+    return '<figure class="gs-ph"><img src="'+u+'" alt="'+esc(f.name)+'" draggable="true" data-i="'+i+'"><figcaption class="small">'+esc(f.name)+'</figcaption>'+
+      '<div class="filterbar"><button type="button" class="chip" data-gs="imgcopy" data-i="'+i+'">이 사진 복사</button><button type="button" class="chip" data-gs="imgsave" data-i="'+i+'">PNG 받기</button></div><span class="small" role="status" data-ps></span></figure>'; }).join('');
+  dlg.innerHTML='<div class="se-head"><b id="gs-title">그림 요청 보내기</b><button type="button" class="se-x" data-gs="close" aria-label="닫기">✕</button></div>'+
+    '<p class="small"><b>'+(many?'① 요청문 복사 ② '+AN+' 열기 ③ 사진을 끌어다 놓거나 ‘이 사진 복사’ 후 붙여넣기':'① 요청문 복사 ② '+AN+' 열기 ③ 입력창에 붙여넣기')+'</b></p>'+
+    (note?'<p class="small">'+esc(note)+'</p>':'')+
+    '<h4>① 요청문</h4><textarea rows="7" aria-label="그림 요청문"></textarea>'+
+    '<div class="filterbar"><button type="button" class="chip ct-go" data-gs="copy" autofocus>요청문 복사</button><button type="button" class="chip" data-gs="share" hidden>앱으로 공유</button></div><p class="small" role="status" data-s="text"></p>'+
+    '<h4>② '+AN+' 열기</h4><div class="filterbar"><a class="chip ct-go" data-gs="open" target="_blank" rel="noopener">'+AN+' 열기</a></div>'+
+    '<p class="small">이미 열어 둔 '+AN+' 창이 있으면 거기에 붙여 넣어도 돼요.</p><p class="small" role="status" data-s="open"></p>'+
+    (many?'<h4>③ 사진 '+files.length+'장</h4><p class="small">썸네일을 '+AN+' 창으로 끌어다 놓거나, 「이 사진 복사」를 누른 뒤 '+AN+' 입력창에서 Ctrl+V.</p><div class="gs-list">'+figs+'</div>'+
+      '<div class="filterbar"><button type="button" class="chip" data-gs="zip">사진 모두 ZIP으로 받기</button></div><p class="small" role="status" data-s="zip"></p>':'')+
+    '<div class="filterbar"><button type="button" class="chip" data-gs="close">닫기</button></div>';
+  var ta=dlg.querySelector('textarea'); ta.value=text;
+  function say(el,msg,bad){ if(typeof el==='string') el=dlg.querySelector('[data-s="'+el+'"]'); if(!el) return; el.textContent=msg; el.classList.toggle('gs-bad',!!bad); }
+  function why(e){ if(!window.isSecureContext) return '이 주소는 보안 연결(https·localhost)이 아니라서 브라우저가 막아요'; if(e&&e.name==='NotAllowedError') return '브라우저가 복사를 허락하지 않았어요 — 권한이나 창 포커스를 확인하세요'; return '이 브라우저가 지원하지 않거나 막았어요'; }
+  function pngOf(i){ return pngs[i]||(pngs[i]=gsPng(files[i])); }
+  async function copyText(){ var t=ta.value, reason='';
+    try{ if(!navigator.clipboard||!navigator.clipboard.writeText) throw Error('none'); await navigator.clipboard.writeText(t); copied=true; say('text','요청문을 복사했어요 ('+t.length+'자) — '+AN+' 입력창에 붙여 넣으세요.'); return true; }catch(e){ reason=why(e); }
+    try{ ta.focus(); ta.select(); if(document.execCommand('copy')){ copied=true; say('text','요청문을 복사했어요 (대체 방법).'); return true; } }catch(e2){}
+    ta.focus(); ta.select(); say('text','자동 복사에 실패했어요: '+reason+'. 요청문 전체를 선택해 뒀으니 Ctrl+C로 복사하세요.',true); return false; }
+  async function copyImg(i){ var st=dlg.querySelectorAll('[data-ps]')[i];
+    if(!window.ClipboardItem||!navigator.clipboard||!navigator.clipboard.write){ say(st,'이 브라우저는 사진 복사를 지원하지 않아요 — 「PNG 받기」나 끌어다 놓기를 쓰세요.',true); return; }
+    try{ await navigator.clipboard.write([new ClipboardItem({'image/png':pngOf(i)})]); say(st,'사진을 복사했어요 — '+AN+' 입력창에서 Ctrl+V.'); }
+    catch(e){ say(st,'사진 복사에 실패했어요: '+why(e)+'. 「PNG 받기」로 저장해 첨부하거나 끌어다 놓으세요.',true); } }
+  async function savePng(i){ var st=dlg.querySelectorAll('[data-ps]')[i];
+    try{ var b=await pngOf(i); dlFile(new File([b], files[i].name.replace(/\.[^.]+$/,'')+'.png', {type:'image/png'})); say(st,'PNG를 받았어요 — 받은 파일을 '+AN+'에 첨부하세요.'); }
+    catch(e){ say(st,'PNG를 만들지 못했어요.',true); } }
+  async function zipAll(btn){ btn.disabled=true; say('zip','ZIP으로 묶는 중…');
+    try{ var L=[]; for(var i=0;i<files.length;i++) L.push({name:('0'+(i+1)).slice(-2)+'-'+files[i].name, data:new Uint8Array(await files[i].arrayBuffer())});
+      dlFile(new File([zipArchive(L)],'그림요청-사진.zip',{type:'application/zip'})); say('zip','사진 '+files.length+'장을 ZIP으로 받았어요 — 풀어서 '+AN+'에 첨부하세요.'); }
+    catch(e){ say('zip','ZIP으로 묶지 못했어요. 사진마다 「PNG 받기」를 쓰세요.',true); } btn.disabled=false; }
+  function sharePayload(){ var p={text:ta.value}; if(files.length&&navigator.canShare&&navigator.canShare({files:files})) p.files=files; return p; }
+  var shareBtn=dlg.querySelector('[data-gs=share]'); shareBtn.hidden=!navigator.share||(!!navigator.canShare&&!navigator.canShare(sharePayload()));
+  ta.addEventListener('input',function(){ copied=false; });
+  dlg.addEventListener('click',function(e){ var b=e.target.closest('[data-gs]'); if(!b) return; var k=b.dataset.gs, i=+b.dataset.i;
+    if(k==='close') dlg.close();
+    else if(k==='copy') copyText();
+    else if(k==='imgcopy') copyImg(i);
+    else if(k==='imgsave') savePng(i);
+    else if(k==='zip') zipAll(b);
+    else if(k==='share'){ var p=sharePayload(); navigator.share(p).then(function(){ say('text','공유 창을 열었어요'+(many&&!p.files?' (이 환경은 사진 공유를 못 해서 요청문만 보냈어요)':'')+'.'); },function(er){ if(er&&er.name==='AbortError') say('text','공유를 취소했어요.'); else say('text','앱 공유를 열지 못했어요 — 「요청문 복사」를 쓰세요.',true); }); }
+    else if(k==='open'){ var t=ta.value, enc=encodeURIComponent(t), pre=!gem&&t&&enc.length<=1800; b.href=(gem?'https://gemini.google.com/app':'https://chatgpt.com/')+(pre?'?q='+enc:'');
+      say('open',AN+'를 새 탭으로 열었어요 — '+(pre?'요청문이 입력창에 미리 채워져요 (비어 있으면 붙여 넣으세요).':'입력창에 요청문을 붙여 넣으세요 (Ctrl+V).')+(copied||pre?'':' 요청문 복사도 함께 시도했어요.')); if(!copied&&!pre) copyText(); } });
+  dlg.addEventListener('dragstart',function(e){ var im=e.target; if(!im||im.tagName!=='IMG'||!e.dataTransfer) return; var f=files[+im.dataset.i]; if(!f) return;
+    try{ e.dataTransfer.effectAllowed='copy'; e.dataTransfer.items.add(f); }catch(x){} try{ e.dataTransfer.setData('DownloadURL',(f.type||'image/png')+':'+f.name+':'+im.src); }catch(y){} });
+  dlg.addEventListener('close',function(){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); dlg.remove(); try{ if(from&&from.isConnected&&from.focus) from.focus(); }catch(e){} });
+  document.body.appendChild(dlg); dlg.showModal(); files.forEach(function(f,i){ pngOf(i).catch(function(){}); });
+  stat('그림 요청 보내기 창을 열었다 — ① 요청문 복사 ② '+AN+' 열기'+(many?' ③ 사진 붙여 넣기':'')); return dlg; }
 async function shareDrawingPrompt(text){
   var payload={text:text};
-  if(navigator.share&&(!navigator.canShare||navigator.canShare(payload))){
+  if(gsPhone()&&navigator.share&&(!navigator.canShare||navigator.canShare(payload))){
     try{await navigator.share(payload);return;}
     catch(error){if(error.name==='AbortError') return;}
   }
-  imgAIOpen(text);
+  gsDialog(text, []);
 }
 function sendGpt0(text, list, note){
   Promise.all(list.map(function(x){ return dataFile(x.u, x.name); })).then(function(files){
-    if(navigator.canShare && files.length && navigator.canShare({files:files})){ return navigator.share({files:files, text:text}).then(function(){ stat('공유했다 — 공유 창에서 '+imgAIName()+' 앱을 골라 그림과 요청문을 확인하고 보낸다 (요청문이 안 붙었으면 붙여 넣는다. 복사돼 있다)'); }, function(){ stat('공유를 취소했다. 요청문은 복사돼 있다'); }); }
-    return refSheet(list).then(function(u){ if(list.length){ var a=document.createElement('a'); a.download=(imgAI()==='gm'?'gemini':'gpt')+'-참고그림.png'; a.href=u; document.body.appendChild(a); a.click(); a.remove(); }
-      stat((list.length?'참고 그림 '+list.length+'장을 한 장으로 저장했다 — ChatGPT에 첨부하고 ':'')+'요청문을 붙여 넣는다 (복사됨)'); imgAIOpen(text); });
-  }).catch(function(){ stat('그림을 준비하지 못했다. 요청문은 복사돼 있다'); }); }
+    if(gsPhone() && navigator.canShare && files.length && navigator.canShare({files:files})){ return navigator.share({files:files, text:text}).then(function(){ stat('공유했다 — 공유 창에서 '+imgAIName()+' 앱을 골라 그림과 요청문을 확인하고 보낸다 (요청문이 안 붙었으면 붙여 넣는다. 복사돼 있다)'); }, function(er){ if(er&&er.name==='AbortError') stat('공유를 취소했다. 요청문은 복사돼 있다'); else gsDialog(text, files, note); }); }
+    gsDialog(text, files, note);
+  }).catch(function(){ stat('사진을 준비하지 못했다. 요청문만 보낸다'); gsDialog(text, [], '사진을 준비하지 못했어요. 요청문만 보낼 수 있어요.'); }); }
 // ===== 8단계: 완성 콘티(대사 있는 판·없는 판) + 애니메이션 15초 클립 프롬프트 =====
 function cutRatio(c){ var z=''; try{ z=cutSize(c); }catch(e){} return z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75; }
 function cutImg(c, W){ var H=Math.round(W*(c.comicArt===c.art&&c.art?fxRatio(c):cutRatio(c))), A=window.__ppArt;
@@ -19313,14 +19386,112 @@ function spPlan(){ var cuts=spCuts(), parts=[], cur=null, h=0;
   parts.forEach(function(p){ p.key=spHash(JSON.stringify([B.fz||100, p.cuts, p.cuts.map(function(c,i){ return i?fxGap(c,p.cuts[i-1]):p.lead; }), p.cuts.map(trBackgroundKey), 'pad3'])); p.a=p.cuts[0].n; p.b=p.cuts[p.cuts.length-1].n; });
   return parts; }
 function spBlob(cv){ return new Promise(function(res, rej){ try{ cv.toBlob(function(b){ if(b) res(b); else rej(Error('그림이 너무 크거나 메모리가 모자라다')); }, 'image/png'); }catch(e){ rej(e); } }); }
-async function spRender(p, onCut){ var W=SP_W, fz=(B.fz||100)/100, hs=p.cuts.map(function(c,j){ return Math.round(W*fxRatio(c)*shF(c,p.cuts[j-1])); }), ep=fxEdgePad(p.cuts, hs, W, fz), gaps=p.cuts.map(function(c,j){ return shGap(c,p.cuts[j-1],hs[j],j?fxGap(c, p.cuts[j-1]):Math.max(ep.top,p.lead||0)); });
-  var H=hs.reduce(function(a,h,j){ return a+h+gaps[j]; },0)+ep.bot, out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); if(!g) throw Error('그림판을 만들지 못했다');
+// 파트의 컷 배치(위치·크기·칸 모양·겹침)를 한 곳에서 계산 — 완성 콘티 PNG(spRender)와 PSD(spRenderPsd)가 같이 쓴다
+function spLayout(p){ var W=SP_W, fz=(B.fz||100)/100, hs=p.cuts.map(function(c,j){ return Math.round(W*fxRatio(c)*shF(c,p.cuts[j-1])); }), ep=fxEdgePad(p.cuts, hs, W, fz), gaps=p.cuts.map(function(c,j){ return shGap(c,p.cuts[j-1],hs[j],j?fxGap(c, p.cuts[j-1]):Math.max(ep.top,p.lead||0)); });
+  var H=hs.reduce(function(a,h,j){ return a+h+gaps[j]; },0)+ep.bot, y=0, cuts=[];
+  p.cuts.forEach(function(c,j){ y+=gaps[j]; var h=hs[j], ov=j?shOver(c):null, sh=shShape(c), w=W, x=0; if(ov){ w=Math.round(W*ov.w/100); x=ov.side==='r'?W-w-8:8; }
+    cuts.push({c:c, x:x, y:y, w:w, h:h, P:sh?shPoly(sh,x,y,w,h):null, ov:ov}); y+=h; });
+  return {W:W, fz:fz, hs:hs, ep:ep, gaps:gaps, H:H, cuts:cuts}; }
+async function spRender(p, onCut){ var L=spLayout(p), W=L.W, fz=L.fz, hs=L.hs, gaps=L.gaps, H=L.H, out=document.createElement('canvas'); out.width=W; out.height=H; var g=out.getContext('2d'); if(!g) throw Error('그림판을 만들지 못했다');
   g.fillStyle='#fff'; g.fillRect(0,0,W,H); var y=0, ys=[];
   for(var j=0;j<p.cuts.length;j++){ if(SP.stop) throw Error('멈춤'); y+=gaps[j]; ys.push(y); var h=hs[j], cv=await cutImg(p.cuts[j], W);
     shPaint(g,p.cuts[j],p.cuts[j-1],cv,W,y,h);
     cv.width=cv.height=0; y+=h; if(onCut) onCut(); await new Promise(function(r){ setTimeout(r,0); }); }
   var n=await spBlob(out); p.cuts.forEach(function(c,j){ shFx(g, c, p.cuts[j-1], W, hs[j], ys[j], fz); }); var t=await spBlob(out); out.width=out.height=0;
   return {t:t, n:n}; }
+// [[MOD:psd-export]] 단편 만화 완성 콘티 → 클립스튜디오용 레이어 PSD (2026-12-06)
+// 층(위가 앞): 나레이션·장면 전환 자막 / 말풍선(+효과음, 이미지) / [컷 테두리] / 인물 선 / 인물 색 / 배경 선 / 배경 색 / 컷 흰바탕 / 페이지 바탕 / 숨김 원본 3층(배경·인물·완성컷).
+// 모든 층은 파트 전체 크기 한 장에 컷을 모은다(컷별 층 아님). spLayout 위치로 spRender와 똑같이 놓는다. 압축은 PackBits RLE.
+function cutLayerFit(img,c,W){ var H=Math.round(W*(c.comicArt===c.art&&c.art?fxRatio(c):cutRatio(c))), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  if(img){ var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height, k=Math.max(W/iw,H/ih), w=iw*k, h=ih*k, g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(img,(W-w)/2,(H-h)/2,w,h); }
+  return cv; }
+// 그림 한 장(cv, 흰 바탕 없음)을 칸 r 자리에 칸 모양대로 잘라 꽉 채워 놓는다. 겹친 칸(r.ov)은 이 층에서 앞 칸 그림을 흰 테두리 폭까지 먼저 지운다. cv가 null이면 지우기만
+function spPlace(g,cv,r){ if(r.ov) g.clearRect(r.x-6,r.y-6,r.w+12,r.h+12); if(!cv) return;
+  var k=Math.max(r.w/cv.width,r.h/cv.height), w2=cv.width*k, h2=cv.height*k; g.save(); if(r.P) shPath(g,r.P); else { g.beginPath(); g.rect(r.x,r.y,r.w,r.h); } g.clip(); g.drawImage(cv,r.x+(r.w-w2)/2,r.y+(r.h-h2)/2,w2,h2); g.restore(); }
+function psdBytes(n,fill){ var b=new ArrayBuffer(n); fill(new DataView(b)); return new Uint8Array(b); }
+// PackBits 한 줄
+function psdRow(row,n,out,o){ var i=0; while(i<n){ var j=i+1; while(j<n && j-i<128 && row[j]===row[i]) j++;
+    if(j-i>=2){ out[o++]=257-(j-i); out[o++]=row[i]; i=j; }
+    else { var s=i; i=j; while(i<n && i-s<128 && !(i+1<n && row[i]===row[i+1])) i++; out[o++]=i-s-1; for(var k=s;k<i;k++) out[o++]=row[k]; } }
+  return o; }
+// RGBA 한 채널의 범위(x0..x1, y0..y1)를 RLE로: [압축 2바이트=1][줄마다 바이트 수 2바이트][자료]
+function psdRle(d,W,ch,x0,y0,x1,y1){ var bw=x1-x0, bh=y1-y0, head=2+2*bh, buf=new Uint8Array(head+bh*(bw+Math.ceil(bw/128)+1)), row=new Uint8Array(bw), o=head; buf[1]=1;
+  for(var y=0;y<bh;y++){ var p=((y0+y)*W+x0)*4+ch; for(var x=0;x<bw;x++,p+=4) row[x]=d[p]; var s=o; o=psdRow(row,bw,buf,o); buf[2+2*y]=(o-s)>>8; buf[3+2*y]=(o-s)&255; }
+  return buf.subarray(0,o); }
+// 합친 미리보기(흰 바탕 위에 올린 값, 4채널 전체)를 RLE로: [압축 2바이트][모든 줄 바이트 수 4채널분][채널 자료]
+function psdMergedRle(d,W,H){ var head=2+8*H, buf=new Uint8Array(head+4*H*(W+Math.ceil(W/128)+1)), row=new Uint8Array(W), o=head; buf[1]=1;
+  for(var ch=0;ch<4;ch++) for(var y=0;y<H;y++){ var p=y*W*4;
+    for(var x=0;x<W;x++,p+=4) row[x]=ch===3?d[p+3]:Math.round(255+(d[p+ch]-255)*d[p+3]/255);
+    var s=o; o=psdRow(row,W,buf,o); var q=2+2*(ch*H+y); buf[q]=(o-s)>>8; buf[q+1]=(o-s)&255; }
+  return buf.subarray(0,o); }
+// PSD v1, 8비트 RGB+투명, 층마다 투명하지 않은 범위만 RLE로. layers는 위가 앞: [{name 한글, psdName 영문, canvas, hidden}]. 층 그림판은 압축한 뒤 바로 비운다(메모리)
+async function psdWrite(W,H,layers){
+  var merged=document.createElement('canvas'); merged.width=W; merged.height=H; var mg=merged.getContext('2d'), records=[], chans=[], total=2, ids=[0,1,2,-1];
+  for(var i=layers.length-1;i>=0;i--){ var ly=layers[i], cv=ly.canvas, d=cv.getContext('2d').getImageData(0,0,W,H).data, x0=W, y0=H, x1=0, y1=0;
+    for(var y=0;y<H;y++){ var b=y*W*4+3, a=0, z=W-1; while(a<W && !d[b+a*4]) a++; if(a===W) continue; while(!d[b+z*4]) z--; if(a<x0) x0=a; if(z+1>x1) x1=z+1; if(y<y0) y0=y; y1=y+1; }
+    var empty=x1<=x0; if(empty){ x0=y0=x1=y1=0; }
+    var ch=[0,1,2,3].map(function(c){ return empty?new Uint8Array(2):psdRle(d,W,c,x0,y0,x1,y1); });
+    if(!ly.hidden) mg.drawImage(cv,0,0); cv.width=cv.height=0; d=null;
+    var name=String(ly.name||'Layer'), ascii=new TextEncoder().encode(String(ly.psdName||'Layer').slice(0,200)), pas=Math.ceil((ascii.length+1)/4)*4;
+    var extra=psdBytes(8+pas+12+4+name.length*2,function(v){ v.setUint8(8,ascii.length); ascii.forEach(function(byte,k){ v.setUint8(9+k,byte); }); var at=8+pas;
+      v.setUint32(at,0x3842494d); v.setUint32(at+4,0x6c756e69); v.setUint32(at+8,4+name.length*2); v.setUint32(at+12,name.length); for(var k=0;k<name.length;k++) v.setUint16(at+16+k*2,name.charCodeAt(k)); });
+    var rec=psdBytes(58,function(v){ v.setInt32(0,y0); v.setInt32(4,x0); v.setInt32(8,y1); v.setInt32(12,x1); v.setUint16(16,4);
+      for(var c=0;c<4;c++){ v.setInt16(18+c*6,ids[c]); v.setUint32(20+c*6,ch[c].length); }
+      v.setUint32(42,0x3842494d); v.setUint32(46,0x6e6f726d); v.setUint8(50,255); if(ly.hidden) v.setUint8(52,2); v.setUint32(54,extra.length); });
+    records.push(rec,extra); total+=rec.length+extra.length; ch.forEach(function(x){ chans.push(x); total+=x.length; });
+    await new Promise(function(r){ setTimeout(r,0); }); }
+  var pad=new Uint8Array(total%2), md=mg.getImageData(0,0,W,H).data, mrg=psdMergedRle(md,W,H); md=null; merged.width=merged.height=0;
+  var head=psdBytes(34,function(v){ v.setUint32(0,0x38425053); v.setUint16(4,1); v.setUint16(12,4); v.setUint32(14,H); v.setUint32(18,W); v.setUint16(22,8); v.setUint16(24,3); }),
+    u32=function(n){ return psdBytes(4,function(v){ v.setUint32(0,n); }); };
+  return new Blob([head,u32(8+total+pad.length),u32(total+pad.length),psdBytes(2,function(v){ v.setInt16(0,-layers.length); })].concat(records,chans,[pad,u32(0),mrg]),{type:'image/vnd.adobe.photoshop'}); }
+// 파트 하나를 층으로 그려 PSD(Blob)로. warn(배열)에 층 없이 대체한 컷을 적는다. pg(글)로 진행을 알린다. opt: border(컷 테두리 층), pi·pn(파트 번호·수, 진행 표시용)
+async function spRenderPsd(p,opt,warn,pg){ opt=opt||{}; warn=warn||[]; pg=pg||function(){};
+  var L=spLayout(p), W=L.W, H=L.H, A=window.__ppArt, mk=function(){ var cv=document.createElement('canvas'); cv.width=W; cv.height=H; return cv; },
+    K={nar:mk(), bub:mk(), bor:opt.border?mk():null, chl:mk(), chc:mk(), bgl:mk(), bgc:mk(), wht:mk(), pap:mk(), bgo:mk(), cho:mk(), org:mk()}, G={};
+  Object.keys(K).forEach(function(k){ if(K[k]) G[k]=K[k].getContext('2d'); }); G.pap.fillStyle='#fff'; G.pap.fillRect(0,0,W,H);
+  var PIC=['bgc','bgl','chc','chl','bgo','cho','org'], MAP={'배경-색':'bgc','배경-선':'bgl','배경-원본':'bgo','인물-색':'chc','인물-선':'chl','인물-원본':'cho'}, n=p.cuts.length;
+  for(var j=0;j<n;j++){ var r=L.cuts[j], c=r.c, put={}, au=c.art&&A&&A.get(c.art), img=au?await loadImg(au):null, bs=batchLayerSources(c), ls=null;
+    pg('파트 '+(opt.pi||1)+' · 컷 '+(j+1)+'/'+n);
+    if(img && bs.people && bs.background){ try{ ls=await batchExportLayers(c); }catch(e){ ls=null; } }
+    G.wht.fillStyle='#fff'; if(r.ov) G.wht.fillRect(r.x-6,r.y-6,r.w+12,r.h+12); if(r.P){ shPath(G.wht,r.P); G.wht.fill(); } else G.wht.fillRect(r.x,r.y,r.w,r.h);
+    if(ls){ for(var q=0;q<ls.length;q++){ var key=MAP[String(ls[q].name).slice(3)]; if(!key) continue; var f=cutLayerFit(ls[q].canvas,c,W); spPlace(G[key],f,r); put[key]=1; f.width=f.height=0; ls[q].canvas.width=ls[q].canvas.height=0; }
+      var fo=cutLayerFit(img,c,W); spPlace(G.org,fo,r); put.org=1; fo.width=fo.height=0; }
+    else { var cv;
+      if(img){ cv=cutLayerFit(img,c,W); warn.push(c.n+'번 컷: 레이어 없음, 완성컷을 배경 색에'); }
+      else { cv=await cutImg(c,W); warn.push(c.n+'번 컷: 레이어 없음(3D·완성컷 없음), 그린 그림을 배경 색에'); }
+      spPlace(G.bgc,cv,r); spPlace(G.org,cv,r); put.bgc=put.org=1; try{ if(cv.__pop){ cv.__pop.cv.width=cv.__pop.cv.height=0; cv.__pop=null; } }catch(e){} cv.width=cv.height=0; }
+    PIC.forEach(function(k){ if(!put[k]) spPlace(G[k],null,r); });
+    if(G.bor){ G.bor.strokeStyle='#111'; G.bor.lineWidth=3; if(r.P){ G.bor.save(); G.bor.lineJoin='round'; shPath(G.bor,r.P); G.bor.stroke(); G.bor.restore(); } else G.bor.strokeRect(r.x+1.5,r.y,r.w-3,r.h); }
+    var items=fxBubbles(c), w2=r.ov?r.w:W, tx=r.ov?r.x:0;   // 겹친 칸은 칸 폭 안에서 그린다(shFx와 같게)
+    G.bub.save(); G.bub.translate(tx,0); bubDrawAll(G.bub,items.filter(function(b){ return b.k==='b'||b.k==='t'; }),w2,r.h,r.y,L.fz); G.bub.restore();
+    G.nar.save(); G.nar.translate(tx,0); var nb=bubDrawAll(G.nar,items.filter(function(b){ return b.k==='n'; }),w2,r.h,r.y,L.fz); drawTransitionCaption(G.nar,c,w2,r.h,r.y,L.fz,nb); G.nar.restore();
+    await new Promise(function(res){ setTimeout(res,0); }); }
+  var layers=[{name:'나레이션·장면 전환 자막',psdName:'Narration and captions',canvas:K.nar},{name:'말풍선',psdName:'Speech bubbles',canvas:K.bub}];
+  if(K.bor) layers.push({name:'컷 테두리',psdName:'Panel borders',canvas:K.bor});
+  layers.push({name:'인물 선',psdName:'Character lines',canvas:K.chl},{name:'인물 색',psdName:'Character color',canvas:K.chc},{name:'배경 선',psdName:'Background lines',canvas:K.bgl},{name:'배경 색',psdName:'Background color',canvas:K.bgc},
+    {name:'컷 흰바탕',psdName:'Cut white',canvas:K.wht},{name:'페이지 바탕',psdName:'Page paper',canvas:K.pap},
+    {name:'배경 원본',psdName:'Background original',canvas:K.bgo,hidden:true},{name:'인물 원본',psdName:'Character original',canvas:K.cho,hidden:true},{name:'완성컷 원본',psdName:'Cut original',canvas:K.org,hidden:true});
+  pg('파트 '+(opt.pi||1)+' · PSD로 묶는 중'); return psdWrite(W,H,layers); }
+window.__ctPsdWrite=psdWrite;   // 시험용: 층 그림판들을 PSD로
+// 로컬 서버 작업(export-psd)용: 파트마다 PSD 한 개. opt: border(컷 테두리 층), part(1부터, 한 파트만). 화면 상태는 건드리지 않는다
+window.__ctExportPsd=async function(opt,pg){ opt=opt||{}; pg=pg||function(){};
+  if(window.__ctEnsure) window.__ctEnsure();
+  if(SP.run) throw Error('완성 콘티를 이미 만들고 있어요');
+  if(!B||!B.cuts||!B.cuts.length) throw Error('콘티가 없어요');
+  var parts=spPlan(); if(!parts.length) throw Error('그릴 컷이 없어요');
+  var only=null; if(opt.part!=null && opt.part!==''){ var pn=+opt.part; if(!(Number.isInteger(pn)&&pn>=1&&pn<=parts.length)) throw Error('part는 1~'+parts.length+' 사이 정수여야 해요'); only=pn-1; }
+  try{ d3Load(); var t0=Date.now(); while(D3.st===1 && Date.now()-t0<45000) await new Promise(function(r){ setTimeout(r,200); }); }catch(e){}
+  var A=window.__ppArt, warn=[], want=[], cuts=0, out=[];
+  parts.forEach(function(p,i){ if(only!=null&&i!==only) return; p.cuts.forEach(function(c){ if(!c.art) return; want.push([c,c.art]); var bl=c.batchLayers; if(bl&&bl.source===c.art) [bl.people,bl.background].forEach(function(id){ if(id) want.push([c,id]); }); }); });
+  var miss=function(){ return want.filter(function(w){ return !(A&&A.get(w[1])); }); }, t1=Date.now();
+  while(miss().length && Date.now()-t1<90000){ pg('그림 불러오기를 기다리는 중…'); await new Promise(function(r){ setTimeout(r,1000); }); }
+  var seen={}; miss().forEach(function(w){ if(seen[w[0].n]) return; seen[w[0].n]=1; warn.push(w[0].n+'번 컷: 저장된 그림을 못 찾아 있는 것으로 대체했다'); });
+  SP.run=1; SP.stop=0;
+  try{ for(var i=0;i<parts.length;i++){ if(only!=null&&i!==only) continue;
+      var blob=await spRenderPsd(parts[i],{border:!!opt.border,pi:i+1,pn:parts.length},warn,pg); cuts+=parts[i].cuts.length;
+      out.push({name:'psd-'+('0'+(i+1)).slice(-2)+'.psd',type:'application/octet-stream',blob:blob}); }
+  } finally { SP.run=0; SP.cur=''; SP.prog=''; }
+  var r={out:out,cuts:cuts,extra:{}}; if(warn.length) r.extra.warn=warn; return r; };
 function spName(i, total, withText){ return '콘티-'+(withText?'대사있음':'대사없음')+(total>1?'-'+String(i+1).padStart(2,'0'):'')+'.png'; }
 function spFiles(parts, which){ var out=[]; parts.forEach(function(p,i){ var r=SP.cache[p.key]; if(!r) return; if(which!=='n') out.push(new File([r.t], spName(i,parts.length,true), {type:'image/png'})); if(which!=='t') out.push(new File([r.n], spName(i,parts.length,false), {type:'image/png'})); }); return out; }
 async function spZip(parts){ var fs=spFiles(parts), L=[]; if(!fs.length) return stat('아직 만든 파트가 없다'); stat('ZIP으로 묶는 중…');
@@ -29470,6 +29641,11 @@ function ctFieldsPut(c, f){
 function ctCutNo(v, lo, hi, label){ var n=+v; if(!(Number.isInteger(n)&&n>=lo&&n<=hi)) throw Error(label+'는 '+lo+'~'+hi+' 사이 정수여야 해요'); return n; }
 function ctSyncTotal(){ B.target=B.total; try{ totalSet(B.total,true); }catch(e){} var ts=document.getElementById('ct-total'); if(ts) ts.value=String(B.total); }
 window.__ctJobs={
+  // 완성 콘티 → 클립스튜디오용 레이어 PSD(파트마다 한 개). args: border(컷 테두리 층), part(1부터)
+  'export-psd': async function(a,pg){
+    a=a||{}; if(!window.__ctExportPsd) throw Error('콘티 화면을 열어 주세요');
+    var r=await window.__ctExportPsd({border:a.border===true||a.border===1||a.border==='1'||a.border==='true', part:a.part}, pg); r.out.parts=r.out.length; return r;
+  },
   // 새 판 → 이야기·컷 수 → 장면 배정표까지만(글은 쓰지 않는다)
   'conti-idea': async function(a,pg){
     a=a||{}; pg=pg||function(){}; var st=ctStoryArg(a), n=st.n, bg=ctBgNorm(a.bg), warn=[];

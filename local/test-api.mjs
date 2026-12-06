@@ -195,6 +195,16 @@ ok((await jpost({type: 'build-conti', args: {...okConti, story: 'a'.repeat(8001)
 ok((await jpost({type: 'build-conti', args: {...okConti, provider: 'x'}})).status === 400, 'build-conti provider 400');
 ok((await jpost({type: 'export-strips', args: {which: 'both'}})).status === 200, 'export-strips 그대로 200');
 
+// export-psd 검사, 41MB .psd 허용
+ok((await jpost({type: 'export-psd', args: {border: true, originals: false, part: 2}})).status === 200, 'export-psd 정상 200');
+ok((await jpost({type: 'export-psd', args: {}})).status === 200, 'export-psd 빈 args 200');
+for (const bad of [{part: 0}, {part: 51}, {part: 1.5}, {part: '2'}, {border: 'yes'}, {originals: 1}])
+  ok((await jpost({type: 'export-psd', args: bad})).status === 400, 'export-psd 잘못된 값 400 ' + JSON.stringify(bad));
+const psdBody = Buffer.alloc(41 * 1024 * 1024, 1);
+const psdPut = await aput('export-_selftest-psd-01.psd', psdBody, 'application/octet-stream');
+ok(psdPut.status === 200 && psdPut.data?.bytes === psdBody.length, '41MB .psd PUT 허용', psdPut.status + ' ' + psdPut.text.slice(0, 100));
+ok((await aput('_selftest_big41.png', psdBody, 'application/octet-stream')).status === 413, '41MB 비-psd는 여전히 413');
+
 // 작업 화면
 const wk = await jpost({}, '/api/worker/start');
 if (!args.includes('--no-browser')) console.log('- worker/start 는 서버를 MANCLS_BROWSER=없는경로 로 켜고 --no-browser 를 줄 때만 시험 (현재 ' + wk.status + ')');
