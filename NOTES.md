@@ -949,3 +949,11 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - build-conti는 로컬 Claude·Codex 경로만. 모델은 모델 목록에서 찾아 메모리에서만 지정(저장 안 함). 목록에 없음·opus·Gemini API 경로면 실패 처리하고 다른 모델로 대체하지 않는다(요금 원칙).
 - 작업 루프(`jobCycle`)는 숨은 탭에서도 돈다. 작업 전 `jobSync`로 파일과 맞춤(dirty면 「화면에 저장 안 된 변경이 있어요」). 결과 {files, boardHash, parts, cuts}.
 - 작업 화면 `?worker=1`(`WORKER`): 그림·kv는 받기만, 판은 build-conti 결과만 올림, 구글 드라이브 동기화 끔(`gdLinked`가 거짓), 충돌 배너 없음.
+
+## 2026-12-06 로컬 작업 v2 (콘티 job)
+- 작업 종류 추가(jobCycle types): conti-idea·conti-cast·conti-write·cut-rewrite·cut-set·cut-insert·cut-delete (`window.__ctJobs`, [[MOD:ctjobs]]). build-conti는 `exact`(기본 true)·`cast`·`bg`를 받는다. 결과에 changed·scenes·cast·warn이 붙는다.
+- `ctWithModel(a,fn)`: 로컬 Claude·Codex만. 모델이 비면 claude는 haiku, codex는 오류. opus 거절, 다른 모델로 자동 대체·Gemini API 경로 없음.
+- 메모리 깃발(저장소에 안 씀): CT_JOB(flowAuto false, sgAfterWrite 건너뜀, layScenes가 c.set 유지), CT_EXACT(evenFix 0 반환 → 컷 수 정확히; 다 쓴 뒤 남는 빈 컷은 끝에서 지움, 안 맞으면 오류), CT_CAST_LOCK(syncCast가 그 이름의 look을 덮어쓰지 않음; 작업이 정한 인물은 B.chars에 jobCast:1 표시로 다음 작업에도 고정).
+- 옷 없는 인물 기본 외형: c3Figures가 lk._cloth=1(그림 전용, 저장 안 됨) → d3Fig가 옷 재질. **기존 판의 3D 그림도 옷 입은 모습으로 바뀐다.**
+- 배경: d3SetKnown(D3_SETS+D3_PACK)을 c3Stage·trBackground aiFallback이 쓴다. bg:'auto'는 d3SetOf로 장면 첫 컷 c.set에(setAi 없이).
+- cut-insert/cut-delete는 B.scenes·flow·stg 등 장면 열쇠도 같이 옮기고 B.target을 맞춘다.
