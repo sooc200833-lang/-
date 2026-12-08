@@ -1031,3 +1031,10 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 인서트 「인물: 없음…」: 동작 글에 손(「손님」 제외)이 있으면 「인물: 손만(얼굴 없음) — …」. 12컷 요청문 길이(같은 판): 예전(끔) 2,659/1,619자(전체 묶음 4,485) → 1차 1,230/900(2,019) → 2차 1,085/879(1,831).
 - (같은 날 덤) 8단계 완성 콘티 안내(`renderS8`)의 「N컷 중 GPT 완성 그림 M컷」: N을 글(scr) 있는 컷 수에서 전체 컷 수(`B.cuts.length`)로 바꿨다 — 글 없는 컷(익스트림 롱숏)이 빠져 「11컷 중 12컷」이 나오던 것. M(`c.art` 있는 컷)은 원래 전체 컷 기준이라 그대로.
 - (같은 날 덤) 대사 있는 12컷(5번 민수 「야, 서하린!…」·11번 민수 「나… 너 좋아해.」·12번 하린 「…바보.」)으로 비교: 5·12번은 「화자의 얼굴과 몸짓이 또렷하게.」, 6번은 「반응하는 얼굴이 중심.」으로 맞게 나온다. 11번은 `c3Role`이 글의 「바라보며」 때문에 대사보다 먼저 「반응」으로 돌려주므로(c3Role은 그대로) `gtsRole`에서 컷에 보이는 사람(`c3Speaker`)이 직접 말하면 「화자」로 고쳐 쓴다. 길이(대사 있는 판, 묶음 1/2): 1차 수정 때 1,240/928자 → 지금 1,142/912자.
+
+## 2026-12-08 클리셰 사전 지식 스킬(manga-cliche)
+- 사전의 **지식만** Claude 스킬로 뽑았다(화면 기능·3D·그림·PSD·제미나이 호출·사용자 localStorage 데이터는 없음). 들어간 것: 클리셰 813(장르별 15파일)·소재 138·캐릭터 모티브 291·엔딩 334·에피소드 소재 220·금지 조합·표준 체인·본편 해설 10·연출 글(craft)·자세 46/구도 도감 302 이름·콘티 통계(C3_SHOTSTAT·C3_CAMSTAT·C3_FLOWPAIR·C3_FLOWPAT)·컷 역할 규칙·7단계 짧은 GPT 요청문 틀.
+- 위치: 이 PC `.claude/skills/manga-cliche/`(`.claude/`는 git 제외라 저장소에 없음, 이 폴더의 Claude Code가 자동으로 읽는다). 사이트에는 내려받기·백업용 zip 하나만: `skills/manga-cliche.zip` → https://sooc200833-lang.github.io/-/skills/manga-cliche.zip (claude.ai 웹 설정 → 기능 → 스킬에서 올리면 폰 앱에서도 쓴다).
+- 폴더째 저장소에 올리지 않은 이유: `.nojekyll`이 없어 GitHub Pages가 Jekyll로 빌드하는데, 스킬 안 템플릿·스크립트에 `{{ }}`가 있어 Liquid 처리로 사이트 빌드가 깨질 수 있다. zip은 그대로 나간다.
+- 사전 데이터가 바뀌면 다시 뽑기: `node .claude/skills/manga-cliche/scripts/extract.mjs`(원본 HTML을 위쪽 폴더에서 찾는다) → PowerShell `Compress-Archive -Path .claude\skills\manga-cliche -DestinationPath skills\manga-cliche.zip -Force` → 커밋.
+- Claude 세션 중 `.claude` 폴더 쓰기가 훅으로 막히는 세션이 있다(이번 추출 세션). 그때는 다른 곳에 만든 뒤 사용자 요청으로 복사했다.
