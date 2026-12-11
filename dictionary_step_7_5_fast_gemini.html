@@ -3350,6 +3350,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div class="filterbar"><button class="chip" id="ct-skel" type="button" title="이야기 없이 무작위로 연습용 뼈대를 깐다. 누를 때마다 다르다">뼈대만 깔기 (무작위)</button><button class="chip" id="ct-redraw" type="button">선 다시 긋기</button><button class="chip" id="ct-copy" type="button">글로 복사</button><button class="chip" id="ct-png" type="button">그림으로 저장</button></div>
   <div id="ct-saved" class="ct-saved"></div>
   </details>
+  <p class="small" id="ct-write-status" role="status" hidden></p>
   <div id="ct-s4save" class="ct-s4save"></div>
   <div id="ct-s4sum"></div>
   </div>
@@ -20818,9 +20819,16 @@ function dlgBlock(){ var L=(B&&B.dlg||[]).filter(function(d){ return d.who; }); 
 // ---- 4. 콘티 요약
 // 4단계: 이어서 쓰기(멈춘 곳·새로고침 뒤에도) + 저장 위치 안내·버튼
 function resumeAt(){ if(!B||!B.cuts||!B.cuts.length) return 0; var C=B.cuts, last=-1, i; for(i=0;i<C.length;i++) if(C[i].scr) last=i; if(last<0) return 0; for(i=0;i<=last;i++) if(!C[i].scr) return i+1; return last+1<C.length?last+2:0; }
+var ctWriteRetry=null;
+function ctWriteStatus(message){
+  var node=document.getElementById('ct-write-status');
+  node.textContent=message;
+  node.hidden=!message;
+}
 function s4Bar(){ var box=document.getElementById('ct-s4save'), rb=document.getElementById('ct-resume'); if(!box) return;
+  var retry=!running && ctWriteRetry?.board===B?ctWriteRetry:null;
   var n=running?0:resumeAt(), w=B&&B.cuts?B.cuts.filter(function(c){ return c.scr; }).length:0, tot=B&&B.cuts?B.cuts.length:0;
-  if(rb){ if(n){ rb.hidden=false; rb.dataset.n=n; rb.textContent='▶ 이어서 쓰기 ('+n+'번 컷부터)'; } else if(!running) rb.hidden=true; }
+  if(rb){ if(retry){ rb.hidden=false; rb.dataset.n=retry.from; rb.textContent=retry.from?'▶ 이어서 쓰기 ('+retry.from+'번 컷부터)':'콘티 쓰기 다시 시도'; } else if(n){ rb.hidden=false; rb.dataset.n=n; rb.textContent='▶ 이어서 쓰기 ('+n+'번 컷부터)'; } else if(!running) rb.hidden=true; }
   var it=B&&B.sid?stItem(B.sid):null;
   box.innerHTML='<div class="ct-svb"><div class="small">'+(tot?'<b>'+w+'/'+tot+'컷</b> 썼다'+(n?' · 빈 컷이 남아 「이어서 쓰기」로 계속 쓴다':' · 다 썼다'):'아직 쓴 콘티가 없다')+'</div>'+
     '<div class="small">💾 <b>자동 저장</b>: 이 브라우저(콘티 구성기 판)에 고칠 때마다 저장된다. 새로고침해도 남는다.<br>'+(it?'📚 <b>콘티 저장소</b>: 「'+cesc(it.name)+'」에도 같이 저장되고 있다'+(it.auto?' (AI로 다 썼을 때 이야기 첫머리로 이름 지어 자동 저장)':'')+'.':'📚 <b>콘티 저장소</b>에는 아직 없다 — 저장해 두면 여러 콘티를 따로 보관하고 다시 연다.')+'</div>'+
@@ -24125,7 +24133,8 @@ function strongModel(){
 }
 // 다 쓴 콘티를 한 번 조용히 다듬는다(점수·평가·보고 없음. 「콘티 점검」은 사용자 요청으로 삭제됨)
 var PSYS='당신은 한국 웹툰 콘티 교정자다. 이미 쓴 콘티에서 고칠 줄만 같은 형식으로 다시 쓴다. 평가·점수·설명·서론·마크다운 기호를 쓰지 않는다. 고칠 것이 없으면 「없음」만 쓴다.';
-function polishAll(done){
+function polishAll(done, ask){
+  ask=ask||aiAsk;
   var finish=function(n,note){ try{ done(n||0, note||''); }catch(e){} };
   if(!B || !B.cuts || !B.cuts.length || !aiReady()){ finish(0); return; }
   var T=B.cuts.length, written=B.cuts.filter(function(c){ return c.scr; }).length;
@@ -24169,7 +24178,7 @@ function polishAll(done){
   function step(){
     if(k>=parts.length){ apply(); return; }
     var a=parts[k][0], b=parts[k][1], p;
-    try{ p=aiAsk(PSYS, prompt(a,b), 1800, {temperature:0.4, job:'story'}); }catch(e){ finish(0,SKIP); return; }
+    try{ p=ask(PSYS, prompt(a,b), 1800, {temperature:0.4, job:'story'}); }catch(e){ finish(0,SKIP); return; }
     p.then(function(t){
       try{
         if(aiIsErr(t)){ if(got.length) apply(); else finish(0,SKIP); return; }
@@ -24215,15 +24224,26 @@ function unpolishBtn(show){
   }
   b.hidden=!show;
 }
+function ctWriteAsk(system, user, maxTok, opts){
+  var timer;
+  var deadline=new Promise(function(resolve,reject){
+    timer=setTimeout(function(){ reject(new Error('AI 응답 시간이 초과됐어요. 다시 시도할 수 있어요.')); },180000);
+  });
+  return Promise.race([Promise.resolve().then(function(){ return aiAsk(system,user,maxTok,opts); }),deadline])
+    .finally(function(){ clearTimeout(timer); });
+}
 function writeAll(fromN){
   if(running) return;
-  if(!aiReady()){ stat('AI 연결에서 키를 넣어야 쓸 수 있다.'); return; }
+  ctWriteRetry=null;
+  ctWriteStatus('');
+  if(!aiReady()){ ctWriteStatus('AI 연결에서 키를 넣어야 쓸 수 있다.'); return; }
   var story0=document.getElementById('ct-story').value.trim();
-  if(!story0 && !refText().length){ stat('대강 이야기를 적거나 글 보관함에서 참고 글을 고른다.'); return; }
+  var source=ctAutoSources(B), nRef=refText().length;
+  if(!story0 && !nRef && !source){ ctWriteStatus('대강 이야기를 적거나 글 보관함에서 참고 글을 고른다.'); return; }
   if(!fromN && boardHasWork()) snapUndo('AI로 다시 쓰기 전으로 되돌리기', 'AI로 다시 쓰기 전 판으로 되돌렸다.');
   if(!fromN) ctPrepareWritingBoard();
   B.story=document.getElementById('ct-story').value; var na=syncCast(); if(na) renderChars(); save();
-  var nRef=refText().length, needRev=nRef>0 || story0.length>0;   // 이야기가 있으면 늘 장면부터 나눈다
+  var needRev=!!(nRef || story0 || source);   // 이야기가 있으면 늘 장면부터 나눈다
   // 검토 대상이 아닌데 옛 배정표가 재료와 안 맞으면 버린다
   if(!fromN && !needRev && B.scenes && B.scenesKey!==srcKey()){ B.scenes=null; B.scenesNote=''; save(); renderPlan(); }
   var list=[];
@@ -24239,34 +24259,35 @@ function writeAll(fromN){
   var i=0;
   function review(){
     if(fromN || !needRev || (B.scenes && B.scenes.length && (B.scenesKey===srcKey() || B.scenes.some(function(x){ return x.ed; })))){ if(!fromN && B.scenes && B.scenes.length) layScenes(); plan(); next(); return; }
-    stat((nRef?'참고 글 '+nRef+'개를 함께':'대강 이야기를')+' 검토해 장면 배정표를 만드는 중…');
-    aiAsk(RSYS, reviewPrompt(), 1800, {temperature:0.5, model:strongModel(), job:'story'}).then(function(t){
+    ctWriteStatus((nRef?'참고 글 '+nRef+'개를 함께':'대강 이야기를')+' 검토해 장면 배정표를 만드는 중…');
+    Promise.resolve().then(function(){ return ctWriteAsk(RSYS, reviewPrompt(), 1800, {temperature:0.5, model:strongModel(), job:'story'}); }).then(function(t){
       if(aiIsErr(t)){ if(/한도|limit|429|quota|키|key|401|403/i.test(String(t))){ fail({a:0,name:'검토'}, String(t)); return; }
         stat('장면을 나누지 못해 구간대로 쓴다. '+String(t).slice(0,60)); plan(); next(); return; }   // 장면 나누기가 빈 답이면 막히지 않고 구간대로
       var r=parseScenes(aiClean?aiClean(t):t); tileScenes(r.scenes);
       if(r.scenes.length){ B.scenes=r.scenes; B.scenesNote=r.note; B.scenesTot=r.total; B.scenesKey=srcKey(); layScenes(); save(); renderPlan(); renderBoard(); }
       plan(); next();
-    });
+    }).catch(function(error){ fail({a:0}, error.message||String(error)); });
   }
   function next(){
-    if(i>=list.length){ polishAll(function(pn,pnote){ running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } stat((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷.'+(pn>0?' 다듬은 컷 '+pn+'개.':'')+(pnote||'')+(srcOnly()?' 대사는 원고에 적힌 것만 넣었다. 더할 대사·나레이션은 「대사·나레이션 추천」에서 고쳐 한 번에 올린다.':'')); save(); sgAfterWrite(SPLIT_N); }); return; }
+    if(i>=list.length){ ctWriteStatus('작성한 콘티를 다듬는 중…'); polishAll(function(pn,pnote){ running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷.'+(pn>0?' 다듬은 컷 '+pn+'개.':'')+(pnote||'')+(srcOnly()?' 대사는 원고에 적힌 것만 넣었다. 더할 대사·나레이션은 「대사·나레이션 추천」에서 고쳐 한 번에 올린다.':'')); save(); sgAfterWrite(SPLIT_N); }, ctWriteAsk); return; }
     var ch=list[i];
-    stat((i+1)+'/'+list.length+' · '+ch.a+'–'+ch.b+'번 컷'+(dispNm(ch.name)?' 「'+dispNm(ch.name)+'」':'')+' 쓰는 중…');
-    aiAsk(csys(), cutPrompt(ch), Math.min(2600, 200+(ch.b-ch.a+1)*120), {temperature:0.65, job:'story'}).then(function(t){
+    ctWriteStatus((i+1)+'/'+list.length+' · '+ch.a+'–'+ch.b+'번 컷'+(dispNm(ch.name)?' 「'+dispNm(ch.name)+'」':'')+' 쓰는 중…');
+    Promise.resolve().then(function(){ return ctWriteAsk(csys(), cutPrompt(ch), Math.min(2600, 200+(ch.b-ch.a+1)*120), {temperature:0.65, job:'story'}); }).then(function(t){
       if(aiIsErr(t)){ fail(ch, String(t)); return; }
       var got=applyLines(aiClean?aiClean(t):t, ch);
       if(!got){ fail(ch, '답을 콘티 형식으로 읽지 못했다.'); return; }
       save(); for(var n=ch.a;n<=ch.b;n++) refreshCut(n);
       i++; next();
-    });
+    }).catch(function(error){ fail(ch, error.message||String(error)); });
   }
   function fail(ch, why){
+    ctWriteRetry={board:B,from:ch.a};
     running=false; setBusy(false); save();
-    stat((ch.a?ch.a+'번 컷'+(dispNm(ch.name)?'('+dispNm(ch.name)+')':'')+'에서':'검토 단계에서')+' 멈췄다. '+why.slice(0,80));
-    var bar=document.getElementById('ct-resume'); bar.hidden=false; bar.dataset.n=ch.a;
+    ctWriteStatus((ch.a?ch.a+'번 컷'+(dispNm(ch.name)?'('+dispNm(ch.name)+')':'')+'에서':'검토 단계에서')+' 멈췄다. '+autoComicAiError(why).slice(0,240));
+    s4Bar();
   }
   document.getElementById('ct-resume').hidden=true;
-  review();
+  Promise.resolve().then(review).catch(function(error){ fail({a:0}, error.message||String(error)); });
 }
 function srcKey(){ var s=srcAll(), h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))|0; } return (B.target||B.total)+':'+s.length+':'+h; }
 function setBusy(on){ if(!on) setTimeout(function(){ try{ s4Bar(); }catch(e){} },0); ['ct-write','ct-pull','ct-skel','ct-scenego','ct-findch','ct-fromcast','ct-narr','ct-png'].forEach(function(id){ var b=document.getElementById(id); if(b) b.disabled=on; }); }
@@ -25682,10 +25703,10 @@ tsel.addEventListener('change', function(){ if(ctKeepImportedPlan(B)){totalSet(B
   if(B && B.cuts && B.cuts.some(function(c){ return c.scr; })) stat('분량을 바꿨다. 「뼈대만 깔기」나 「AI로 콘티 쓰기」를 누르면 새 분량으로 다시 깐다.'); else if(B){ fresh(); } });
 document.getElementById('ct-write').addEventListener('click', function(){
   var b=this;
-  if(boardHasWork() && !b.dataset.arm){ b.dataset.arm='1'; var t0=b.textContent, imported=ctKeepImportedPlan(B);
+  if(boardHasWork() && !b.dataset.arm){ var confirmation=String(Date.now()); b.dataset.arm=confirmation; var t0=b.textContent, imported=ctKeepImportedPlan(B);
     b.textContent=imported||B?.autoComic?'다시 누르면 기존 컷을 바탕으로 쓴다':'다시 누르면 처음부터 다시 쓴다';
-    stat(imported?'가져온 그림과 대사는 그대로 두고, 해당 컷의 장면 설명을 다시 씁니다.':B?.autoComic?'단편 만화 원문과 현재 컷을 참고해 다시 씁니다. 기존 판은 「되돌리기」로 남깁니다.':'지금 쓴 컷은 「되돌리기」로 남긴다. 고친 컷만 다시 쓰려면 컷을 눌러 「이 구간 다시 쓰기」.');
-    setTimeout(function(){ if(b.dataset.arm){ delete b.dataset.arm; b.textContent=t0; } }, 5000); return; }
+    ctWriteStatus(imported?'한 번 더 누르면 가져온 그림과 대사를 그대로 두고, 해당 컷의 장면 설명을 다시 씁니다.':B?.autoComic?'한 번 더 누르면 단편 만화 원문과 현재 컷을 참고해 다시 씁니다. 기존 판은 「되돌리기」로 남깁니다.':'한 번 더 누르면 전체를 다시 씁니다. 지금 쓴 컷은 「되돌리기」로 남깁니다. 고친 컷만 다시 쓰려면 컷을 눌러 「이 구간 다시 쓰기」.');
+    setTimeout(function(){ if(b.dataset.arm===confirmation){ delete b.dataset.arm; b.textContent=t0; ctWriteStatus('다시 쓰려면 「AI로 콘티 쓰기」를 눌러 주세요.'); } }, 15000); return; }
   if(b.dataset.arm){ delete b.dataset.arm; b.textContent='AI로 콘티 쓰기'; }
   writeAll(0);
 });
