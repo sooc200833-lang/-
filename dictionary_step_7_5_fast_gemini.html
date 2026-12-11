@@ -3280,6 +3280,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <textarea id="ct-story" rows="9" placeholder="예) 서윤은 졸업식 날 옥상에서 도현에게 고백하려 한다. 그런데 도현이 먼저 전학 소식을 꺼낸다…"></textarea>
   <div class="filterbar"><button class="chip ct-go" id="ct-expand" type="button">🧠 AI로 이야기 구체화</button></div>
   <div id="ct-expout"></div>
+  <details class="ct-adv" id="ct-auto-source" hidden><summary class="small">단편 만화 작업에서 가져온 원문</summary><div id="ct-auto-source-text" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere"></div></details>
   <details class="ct-adv"><summary class="small">옵션 — 함께 볼 글·분량</summary>
   <div class="filterbar" id="ct-storybar" hidden></div>
   <h4 class="ct-reft">글 보관함에서 함께 볼 글</h4>
@@ -15486,9 +15487,18 @@ document.addEventListener('change', function(e){
   refSave(o); if(B){ B.scenes=null; save(); renderPlan(); } renderRefs();
   var n=refText().length; stat(n?'참고 글 '+n+'개를 골랐다. 「AI로 콘티 쓰기」를 누르면 먼저 셋을 함께 검토한다.':'참고 글을 모두 뺐다.');
 });
+function ctAutoSources(board){
+  var writing=board?.autoWriting;
+  if(!board?.autoComic || !writing) return '';
+  return [['작가 아이디어',writing.idea],['선택한 구성안',writing.plan],['줄거리 원문',writing.plot],['웹소설 원문',writing.novel]]
+    .filter(function(entry){ return typeof entry[1]==='string' && entry[1].trim(); })
+    .map(function(entry){ return '['+entry[0]+']\n'+entry[1]; }).join('\n\n');
+}
 function srcAll(){   // 대강 이야기 + 참고 글을 하나로
   var L=[], st=String(document.getElementById('ct-story').value||'').trim();
   if(st) L.push('[대강 이야기 — 작가가 직접 적은 것, 가장 우선]\n'+st.slice(0,8000));
+  var autoSource=ctAutoSources(B);
+  if(autoSource) L.push(autoSource);
   refText().forEach(function(r){ L.push('['+WNAME[r.fmt]+' — 「'+r.title+'」]\n'+r.text.slice(0, r.fmt==='novel'?9000:6000)); });
   return L.join('\n\n');
 }
@@ -19896,7 +19906,11 @@ function refreshCut(n){
   var old=f.querySelector('canvas'); if(ro&&old) ro.unobserve(old);
   f.innerHTML=''; f.className=cutCls(c); cutFill(f,c); try{ renderScenes(); }catch(e){}
 }
-function renderAll(){ try{ funRender(); }catch(e){} renderPlan(); renderChars(); renderBoard(); try{ renderScenes(); }catch(e){} try{ c3FlowRender(); }catch(e){} }
+function renderAll(){
+  var source=ctAutoSources(B), details=document.getElementById('ct-auto-source');
+  details.hidden=!source;
+  document.getElementById('ct-auto-source-text').textContent=source;
+  try{ funRender(); }catch(e){} renderPlan(); renderChars(); renderBoard(); try{ renderScenes(); }catch(e){} try{ c3FlowRender(); }catch(e){} }
 
 /* ---------- 컷 고치기 ---------- */
 var WP_FACE=[['','구도대로'],['front','정면'],['left45','왼쪽 45도'],['right45','오른쪽 45도'],['left','왼쪽'],['right','오른쪽'],['back','뒤']];
@@ -21458,7 +21472,7 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
     }
     status.textContent='웹소설을 컷별 콘티로 바꾸는 중…';
     var reply=await aiAsk('한국어 만화 콘티 작가다. 완성한 웹소설의 사건·인물·결말을 유지하며 컷별 콘티로 바꾼다. JSON만 반환한다.',
-      '[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. 장면마다 대사 연출 기법 하나(침묵·단서 먼저 깔기·늦게 드러내기 같은 것)가 어울리게, 장면 끝이나 중간에 드러나는 컷을 두고 그 앞에 준비 컷을 둔다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5,onRateWait:onRateWait});
+      '[작가 아이디어]\n'+idea+'\n\n[선택한 구성안]\n'+plan+'\n\n[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. 장면마다 대사 연출 기법 하나(침묵·단서 먼저 깔기·늦게 드러내기 같은 것)가 어울리게, 장면 끝이나 중간에 드러나는 컷을 두고 그 앞에 준비 컷을 둔다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5,onRateWait:onRateWait});
     if(aiIsErr(reply)) throw Error(autoComicAiError(reply));
     var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
     if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!comicText(data.story,6000)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
@@ -21479,7 +21493,7 @@ document.getElementById('ct-auto-form').onsubmit=async function(event){
       var tm=DF.timing(r,'auto',r.goal), pn=tm==='중간 컷'?(scene.b-scene.a>=2?Math.floor((scene.a+scene.b)/2):scene.b):tm==='다음 장면'?(scene.b<cuts.length?scene.b+1:0):scene.b;
       if(pn&&cuts[pn-1]) cuts[pn-1].techRole=DF.roleOf(r.pattern); }); }catch(e){}
     var id=recId(), at=Date.now();
-    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true,autoWriting:{plan:plan,plot:plot,novel:novel}};
+    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(data.story,6000),chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true,autoWriting:{idea:idea,plan:plan,plot:plot,novel:novel}};
     recPut('contiSaved',{id:id,name:comicText(data.title,50)||'단편 만화',folder:'기본',named:1,created:at,...stMeta(board)});
     if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요.');
     renderAutoComic(id);
@@ -23429,6 +23443,7 @@ function ctKeepImportedPlan(board){
 }
 function ctPrepareWritingBoard(){
   if(ctKeepImportedPlan(B)){totalSet(B.target||B.total||B.cuts.length,true);return;}
+  if(B?.autoComic && B.cuts?.length){ totalSet(B.total,true); return; }
   if(!B||B.v!==2||!B.cuts?.length||(B.target||B.total)!==(+tsel.value||B.target||B.total)||B.cl?.length) fresh();
 }
 function layScenes(){
@@ -23457,12 +23472,12 @@ function planScenes(btn, then){
   if(running || planBusy) return;
   var story0=document.getElementById('ct-story').value.trim();
   if(!story0 && !refText().length){ stat('대강 이야기를 적거나 글 보관함에서 참고 글을 고른다.'); return; }
-  if(btn && boardHasWork() && !btn.dataset.arm){ btn.dataset.arm='1'; var t0=btn.textContent; btn.textContent=ctKeepImportedPlan(B)?'다시 누르면 원본 컷대로 장면을 나눈다':'다시 누르면 글을 비우고 장면대로 다시 깐다';
+  if(btn && boardHasWork() && !btn.dataset.arm){ btn.dataset.arm='1'; var t0=btn.textContent; btn.textContent=ctKeepImportedPlan(B)||B?.autoComic?'다시 누르면 기존 컷대로 장면을 나눈다':'다시 누르면 글을 비우고 장면대로 다시 깐다';
     setTimeout(function(){ if(btn.dataset.arm){ delete btn.dataset.arm; btn.textContent=t0; } }, 5000); return; }
   if(btn && btn.dataset.arm){ delete btn.dataset.arm; btn.textContent='이야기로 장면 나누기'; }
   if(boardHasWork() || (B && B.scenes && B.scenes.length)) snapUndo('장면 나누기 전으로 되돌리기', '장면을 나누기 전 판으로 되돌렸다.');
   ctPrepareWritingBoard();
-  B.story=document.getElementById('ct-story').value; B.cuts.forEach(function(c){ if(c.comicArt) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; });
+  B.story=document.getElementById('ct-story').value; if(!B.autoComic) B.cuts.forEach(function(c){ if(c.comicArt) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; });
   planBusy=true; running=true; setBusy(true); stat('이야기를 읽고 장면을 나누는 중…');
   aiAsk(RSYS, reviewPrompt(), 1800, {temperature:0.5, model:strongModel(), job:'story'}).then(function(t){
     planBusy=false; running=false; setBusy(false);
@@ -23938,7 +23953,9 @@ function chunks(){
 }
 var RSYS='당신은 한국 웹툰 콘티 감독이다. 원고들을 함께 검토해 컷 배정표를 만든다. 정해진 형식의 줄만 쓴다. 서론·마크다운 기호를 쓰지 않는다.';
 function reviewPrompt(){
-  var cs=chars(), fnb=''; try{ fnb=funBlock(); }catch(e){} return srcAll()+(fnb?'\n\n'+fnb:'')+(cs.length?'\n\n[등장인물]\n'+cs.map(chLine).join('\n'):'')+'\n\n[전체 분량] '+B.total+'컷'+(ctKeepImportedPlan(B)?' (가져온 원본 컷 순서와 번호 유지)':' (5컷 안팎은 달라도 된다)')+'\n[구간] 도입 → 전개 → 전환 → 절정 → 마지막 훅 순서. 구간마다 몇 컷인지는 정해져 있지 않다 — 이야기에 맞게 장면 단위로 나눈다.\n\n'+
+  var cs=chars(), fnb=''; try{ fnb=funBlock(); }catch(e){}
+  var prior=B.autoComic?B.cuts.filter(function(c){ return c.scr || c.line || c.nar; }).map(function(c){ return cutRow(c); }):[];
+  return srcAll()+(prior.length?'\n\n[기존 컷별 콘티 — 컷 번호와 사건 순서 유지]\n'+prior.join('\n'):'')+(fnb?'\n\n'+fnb:'')+(cs.length?'\n\n[등장인물]\n'+cs.map(chLine).join('\n'):'')+'\n\n[전체 분량] '+B.total+'컷'+(ctKeepImportedPlan(B)?' (가져온 원본 컷 순서와 번호 유지)':' (5컷 안팎은 달라도 된다)')+'\n[구간] 도입 → 전개 → 전환 → 절정 → 마지막 훅 순서. 구간마다 몇 컷인지는 정해져 있지 않다 — 이야기에 맞게 장면 단위로 나눈다.\n\n'+
     '위 글들을 함께 검토해 '+B.total+'컷 콘티의 장면 배정표를 만든다.\n'+
     '- 사건 순서와 결말은 줄거리를, 장면의 행동·대사·분위기는 웹소설을, 컷 나눔과 구도는 컷별 콘티를 주로 참고한다.\n'+
     '- 글끼리 내용이 다르면 대강 이야기를 가장 우선하고, 그다음 컷별 콘티 → 웹소설 → 줄거리 순으로 따른다.\n'+
@@ -23982,13 +23999,15 @@ function cutPrompt(ch){
     return x.a+'–'+x.b+' '+x.sum+(x.place?' · 어디·언제: '+x.place:'')+(x.who?' · 누가: '+x.who:'')+(x.show?' · 꼭 보여 줄 것: '+x.show:'')+(x.role?' · 하는 일: '+x.role:'')+(T?' · '+T.name+' — '+T.desc:'')+layLine(x); }).join('\n'));
   L.push('[전체 분량] '+B.total+'컷. 이번에는 '+ch.a+'~'+ch.b+'번 컷('+ch.name+' 구간)만 쓴다.');
   L.push('[구간] '+B.band.map(function(b){ return b.name+' '+b.a+'–'+b.b; }).join(' · '));
-  var used={}, rows=[], originals=[];
+  var used={}, rows=[], originals=[], shortCuts=[];
   for(var n=ch.a;n<=ch.b;n++){
     var c=B.cuts[n-1]; if(!c) continue;
     rows.push(n+' · 추천 '+compText(c)+(c.silent?' · 무음':'')+(c.hook?' · 넘김 훅':'')+(PG_TURN[n]?' · 쪽 넘김 자리':'')+(c.hint?' · 컷 역할: '+c.hint:''));
     if(c.comicArt) originals.push(cutRow(c));
+    else if(B.autoComic && (c.scr || c.line || c.nar)) shortCuts.push(cutRow(c));
   }
   L.push('[컷 배정표]\n'+rows.join('\n'));
+  if(shortCuts.length) L.push('[단편 만화의 기존 콘티 — 번호|구도|인물|화면|대사|나레이션]\n컷 번호와 사건 순서를 유지한다. 원래 화면의 핵심 행동, 대사, 나레이션을 살린다. 작가가 변경을 요청한 부분만 그에 맞게 고친다.\n'+shortCuts.join('\n'));
   if(originals.length) L.push('[가져온 그림이 연결된 컷]\n번호와 그림 속 사건·구도를 유지하고 설명을 다듬는다. 원본 대사와 나레이션을 존중한다.\n'+originals.join('\n'));
   try{ var dB=dlgBlock(); if(dB) L.push(dB); }catch(e){}
   try{ if(B.props&&B.props.length) L.push('[엑스트라·동물·사물]\n'+B.props.map(function(x){ return x.kind+' '+x.name+': '+x.look; }).join('\n')); }catch(e){}
@@ -24213,7 +24232,7 @@ function writeAll(fromN){
     all.forEach(function(ch,k){ if(k) ch.prev={a:all[k-1].a, b:all[k-1].b}; });
     list=all.filter(function(ch){ return ch.b>=(fromN||1); });
   }
-  if(!fromN) B.cuts.forEach(function(c){ if(c.comicArt) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; delete c.sg; });
+  if(!fromN && !B.autoComic) B.cuts.forEach(function(c){ if(c.comicArt) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; delete c.sg; });
   SPLIT_N=0;
   renderBoard();
   running=true; setBusy(true);
@@ -25333,7 +25352,10 @@ function sgSet(c, o){ var g=c.sg||{}; if(o.line!=null){ g.line=o.line; } if(o.na
   if(!String(g.line||'').trim() && !String(g.nar||'').trim()) delete c.sg; else { if(g.on==null) g.on=true; c.sg=g; } }
 // AI가 쓴 줄을 컷에 넣을 때(원고 대사만 모드): 원고에 있는 말풍선만 대사로, 나머지·나레이션은 추천으로
 function srcSplit(c, line, nar){
-  var keep=[], mv=[]; String(line||'').split('\n').map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(b){ (srcHas(b)?keep:mv).push(b); });
+  var keep=[], mv=[], previous=B?.autoComic?String(c.line||'').split('\n').map(npNorm):[];
+  String(line||'').split('\n').map(function(x){ return x.trim(); }).filter(Boolean).forEach(function(b){
+    (previous.includes(npNorm(b))||srcHas(b)?keep:mv).push(b);
+  });
   c.line=keep.join('\n');
   var o={}; if(mv.length) o.line=mv.join('\n'); if(nar && nar.nar) { o.nar=nar.nar; o.pos=nar.pos||'top'; }
   if(o.line!=null || o.nar!=null) sgSet(c, o);
@@ -25661,8 +25683,8 @@ tsel.addEventListener('change', function(){ if(ctKeepImportedPlan(B)){totalSet(B
 document.getElementById('ct-write').addEventListener('click', function(){
   var b=this;
   if(boardHasWork() && !b.dataset.arm){ b.dataset.arm='1'; var t0=b.textContent, imported=ctKeepImportedPlan(B);
-    b.textContent=imported?'다시 누르면 원본 컷을 바탕으로 쓴다':'다시 누르면 처음부터 다시 쓴다';
-    stat(imported?'가져온 그림과 대사는 그대로 두고, 해당 컷의 장면 설명을 다시 씁니다.':'지금 쓴 컷은 「되돌리기」로 남긴다. 고친 컷만 다시 쓰려면 컷을 눌러 「이 구간 다시 쓰기」.');
+    b.textContent=imported||B?.autoComic?'다시 누르면 기존 컷을 바탕으로 쓴다':'다시 누르면 처음부터 다시 쓴다';
+    stat(imported?'가져온 그림과 대사는 그대로 두고, 해당 컷의 장면 설명을 다시 씁니다.':B?.autoComic?'단편 만화 원문과 현재 컷을 참고해 다시 씁니다. 기존 판은 「되돌리기」로 남깁니다.':'지금 쓴 컷은 「되돌리기」로 남긴다. 고친 컷만 다시 쓰려면 컷을 눌러 「이 구간 다시 쓰기」.');
     setTimeout(function(){ if(b.dataset.arm){ delete b.dataset.arm; b.textContent=t0; } }, 5000); return; }
   if(b.dataset.arm){ delete b.dataset.arm; b.textContent='AI로 콘티 쓰기'; }
   writeAll(0);
