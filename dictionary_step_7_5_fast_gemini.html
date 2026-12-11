@@ -3751,7 +3751,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div id="ai-price" class="aiprice"></div>
   <p class="small">웹 검색(Gemini 3 이후): 한 달 5,000번 무료, 넘으면 1,000번에 $14. 2026-11-30에 확인한 <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">구글 요금표</a> 기준이라 바뀔 수 있다. 2.5 Flash·2.5 Pro는 2026-12-01부터 새 모델로 자동 연결된다.</p>
   <h3>GPT API 모델별 요금</h3>
-  <p class="small">표준 텍스트 API 기준으로 100만 토큰당 요금을 표시한다. 입력에는 모델에 보낸 지시와 대화 내용이 포함된다. 캐시 입력은 전체 입력 중 할인이 적용된 토큰이고, 출력에는 모델이 사용한 추론 토큰도 포함될 수 있다. 「긴 글 1번」은 캐시 없이 입력 5천·출력 5천 토큰으로 계산한 예다. 최신 단가와 모델별 조건은 <a href="https://openai.com/api/pricing/" target="_blank" rel="noopener">OpenAI 공식 요금표</a>에서 확인한다.</p>
+  <p class="small">표준 텍스트 API 기준으로 100만 토큰당 요금을 표시한다. 입력에는 모델에 보낸 지시와 대화 내용이 포함된다. 캐시 입력은 전체 입력 중 할인이 적용된 토큰이고, 출력에는 모델이 사용한 추론 토큰도 포함될 수 있다. 「긴 글 1번」은 캐시 없이 입력 5천·출력 5천 토큰으로 계산한 예다. GPT API 키를 연결하고 「모델 목록 새로 받기」를 누르면 계정에서 불러온 GPT 모델도 표시된다. 단가 정보가 없는 모델은 「요금 미확인」으로 표시한다. 최신 단가와 모델별 조건은 <a href="https://openai.com/api/pricing/" target="_blank" rel="noopener">OpenAI 공식 요금표</a>에서 확인한다.</p>
   <div id="ai-oa-price" class="aiprice"></div>
   <h3>쓸 수 있는 것</h3>
   <ul class="small">
@@ -7285,11 +7285,18 @@ function gmPriceTable(){
   var oaBox=document.getElementById('ai-oa-price');
   if(oaBox){
     var oaCell=function(rate){ return '<td>$'+rate+'<br><span class="small">'+gmWon(rate)+'</span></td>'; };
+    var selectedModel=String(AIMODEL||'').replace(/^oa:/,'');
+    var oaIds=Object.keys(OA_PRICE).concat((extLists().oa||[]).map(function(m){ return m.id; }));
+    if(/^oa:/.test(String(AIMODEL||''))) oaIds.push(selectedModel);
+    oaIds=Array.from(new Set(oaIds.filter(function(id){
+      return typeof id==='string' && /^(gpt-|chatgpt-)/.test(id);
+    }))).sort(function(a,b){ return b.localeCompare(a,'en',{numeric:true}); });
     oaBox.innerHTML='<table><thead><tr><th>모델</th><th>입력</th><th>캐시 입력</th><th>출력</th><th>긴 글 1번</th></tr></thead><tbody>'+
-      Object.keys(OA_PRICE).map(function(id){
-        var p=gmPriceOf('oa:'+id), selected=cur&&cur.id===id;
-        return '<tr'+(selected?' class="on"':'')+'><td>'+id+(selected?' <b>← 지금 모델</b>':'')+'</td>'+
-          oaCell(p.i)+oaCell(p.cache)+oaCell(p.o)+'<td>약 '+gmWon((p.i+p.o)*5000/1e6)+'</td></tr>';
+      oaIds.map(function(id){
+        var p=gmPriceOf('oa:'+id), selected=String(AIMODEL||'')==='oa:'+id;
+        var label='<tr'+(selected?' class="on"':'')+'><td>'+cescT(id)+(selected?' <b>← 지금 모델</b>':'')+'</td>';
+        return label+(p ? oaCell(p.i)+oaCell(p.cache)+oaCell(p.o)+'<td>약 '+gmWon((p.i+p.o)*5000/1e6)+'</td>' :
+          '<td colspan="4">요금 미확인</td>')+'</tr>';
       }).join('')+'</tbody></table>';
   }
   gmMPrice(); gmUsePaint();
