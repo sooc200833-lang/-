@@ -15589,9 +15589,9 @@ function fresh(){
   var total=+document.getElementById('ct-total').value||70, story=document.getElementById('ct-story').value;
   var keepCh=(B&&B.chars)||[], band=bandForVar(total);
   var md=(B&&B.mode)||modeDef(); SK_MODE=md;
-  var keepRefs=refSel(), keepStoryPrev=B?.storyPrev, keepSid=(B&&B.sid)||null, oldT=(B&&B.total)||total, keepSk=((B&&B.skScenes)||[]).filter(function(x){ return x.ed; }), keepPl=((B&&B.scenes)||[]).some(function(x){ return x.ed; })?B.scenes:null;
+  var keepRefs=refSel(), keepStoryPrev=B?.storyPrev, keepDialogue=B?.dlg, keepSid=(B&&B.sid)||null, oldT=(B&&B.total)||total, keepSk=((B&&B.skScenes)||[]).filter(function(x){ return x.ed; }), keepPl=((B&&B.scenes)||[]).some(function(x){ return x.ed; })?B.scenes:null;
   B={v:2, scenes:null, chars:keepCh, total:total, target:total, band:band, cl:[], drawn:'', story:story, srcAt:(B&&B.srcAt)||0, cuts:skeleton(total, band, []), mode:md, fun:(B&&B.fun)||undefined};
-  B.skScenes=SK_LAST; B.projectRefs=keepRefs; B.storyPrev=keepStoryPrev; if(keepSid) B.sid=keepSid;
+  B.skScenes=SK_LAST; B.projectRefs=keepRefs; B.storyPrev=keepStoryPrev; B.dlg=keepDialogue; if(keepSid) B.sid=keepSid;
   if(keepPl){ B.scenes=scaleScenes(keepPl, oldT, total); layScenes(); B.scenesKey=srcKey(); }   // 작가가 고친 배정표는 분량에 맞춰 늘이거나 줄여 남긴다
   else if(keepSk.length) scaleScenes(keepSk, oldT, total).forEach(function(o){   // 고친 뼈대 장면 설명은 가장 가까운 새 장면으로
     var best=null, d=1e9; B.skScenes.forEach(function(x){ var e=Math.abs(x.a-o.a); if(e<d && !x.ed){ d=e; best=x; } });
@@ -20805,14 +20805,81 @@ document.addEventListener('change', function(e){ var t=e.target; if(t.dataset &&
 document.addEventListener('click', function(e){ var t=e.target;
   if(t.closest && t.closest('[data-dgx]') && B && B.dlg){ B.dlg.splice(+t.closest('[data-dgx]').dataset.dgx,1); save(); renderDlg(); return; }
   if(t.id==='ct-dlgok' && B && B.dlg){ B.dlg.forEach(function(d){ if(d.who) d.ok=1; }); save(); renderDlg(); stepNav(); stat('추천 화자를 확정했다 (미정은 그대로)'); return; }
-  if(t.id!=='ct-dlgfind') return; ensureB(); var story=document.getElementById('ct-story').value.trim(); if(!story) return stat('이야기 칸이 비어 있다');
-  var rule=dlgRule(story); B.dlg=rule; save(); renderDlg();
-  if(!aiReady()){ stat('AI 키가 없어 문장 규칙으로만 찾았다 ('+rule.length+'줄)'); return; }
+  if(t.id!=='ct-dlgfind' || t.disabled) return;
+  ensureB();
+  var board=B, story=srcAll(), written=(board.cuts||[]).map(function(c){ return c.line; }).filter(Boolean).join('\n');
+  if(!story && !written) return stat('이야기나 컷의 대사를 먼저 넣어 주세요.');
+  var confirmed=(board.dlg||[]).filter(function(d){ return d.ok && d.who; });
+  function merge(found){
+    var pending=confirmed.slice();
+    var rows=found.map(function(row){
+      var key=npNorm(row.line), same=pending.findIndex(function(d){ return npNorm(d.line)===key && d.who===row.who; });
+      if(same<0) same=pending.findIndex(function(d){ return npNorm(d.line)===key; });
+      return same<0?row:pending.splice(same,1)[0];
+    });
+    return rows.concat(pending);
+  }
+  function apply(found, message){
+    if(B!==board) return;
+    board.dlg=merge(found); save(); renderDlg(); stepNav();
+    stat(message+' · '+board.dlg.length+'줄');
+  }
+  var rule=dlgRule(story || written);
+  if(!rule.length && written) rule=dlgRule(written);
+  if(!aiReady()){ apply(rule,'문장 규칙으로 대사를 찾았어요'); return; }
   t.disabled=true; stat('AI가 대사와 화자를 찾는 중…');
-  aiAsk(DGSYS, '[등장인물]\n'+(chars().map(chLine).join('\n')||'없음')+'\n\n[이야기]\n'+story.slice(0,6000)+'\n\n이야기에 나오는 대사(따옴표 안·「이름: 」 줄·속마음)를 순서대로 모두 뽑는다. 많아야 60줄. 대사 글자는 바꾸지 않는다.\n형식: [{"line":"대사","who":"말한 인물 이름(등장인물 목록의 이름, 나레이션이면 \\"나레이션\\", 모르면 빈칸)","why":"판단 근거 짧게"}]', 3000, {json:true, temperature:0.2}).then(function(r){ t.disabled=false;
-    if(aiIsErr(r)) return stat(r); var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){}
-    if(Array.isArray(j) && j.length){ B.dlg=j.filter(function(x){ return x && x.line; }).map(function(x){ return {line:String(x.line).slice(0,120), who:String(x.who||''), why:String(x.why||'').slice(0,40)}; }); save(); }
-    renderDlg(); stat('대사 '+B.dlg.length+'줄 — 추천 화자를 확인한다'); stepNav(); }); });
+  aiAsk(DGSYS, '[등장인물]\n'+(chars().map(chLine).join('\n')||'없음')+'\n\n'+story+
+    (written?'\n\n[기존 컷 대사 — 원문과 같은 대사는 중복 없이]\n'+written:'')+
+    '\n\n대사와 속마음을 이야기 순서대로 뽑고 대사 글자를 유지한다. 최대 60줄. JSON 형식: {"dialogue":[{"line":"대사","who":"등장인물 이름, 나레이션, 화면 밖 목소리 또는 빈칸","why":"짧은 근거"}]}',
+    3000,{json:true,temperature:0.2,job:'story'}).then(function(r){
+      if(aiIsErr(r)){ apply(rule,autoComicAiError(r)); return; }
+      var parsed;
+      try{ parsed=JSON.parse(aiClean(r)); }catch(error){ apply(rule,'AI 답을 읽지 못해 문장 규칙으로 찾았어요'); return; }
+      var rows=Array.isArray(parsed)?parsed:parsed?.dialogue;
+      var found=Array.isArray(rows)?rows.filter(function(row){ return typeof row?.line==='string' && row.line.trim(); }).map(function(row){
+        return {line:row.line.trim(),who:String(row.who||'').trim(),why:String(row.why||'').slice(0,40)};
+      }):[];
+      apply(found.length?found:rule,'추천 화자를 확인해 주세요');
+    }).catch(function(error){ apply(rule,error.message||String(error)); }).finally(function(){ t.disabled=false; });
+});
+function dlgAssignment(text){
+  var key=npNorm(text), matches=(B?.dlg||[]).filter(function(d){ return d.ok && d.who && npNorm(d.line)===key; });
+  return key && matches.length && matches.every(function(d){ return d.who===matches[0].who; })?matches[0]:null;
+}
+function dlgApply(line, narration){
+  var lines=String(line||'').split('\n').filter(Boolean).map(function(balloon){
+    var assigned=dlgAssignment(balloon.replace(/^[^:：]+[:：]\s*/,''))||dlgAssignment(balloon);
+    if(!assigned) return balloon;
+    if(assigned.who==='나레이션' && (!narration?.nar || npNorm(narration.nar)===npNorm(assigned.line))){
+      narration={nar:assigned.line,pos:narration?.pos||'top'};
+      return '';
+    }
+    return assigned.who+': '+assigned.line;
+  }).filter(Boolean);
+  return {line:lines.join('\n'),nar:narration};
+}
+function dlgMissing(){
+  var counts=new Map();
+  function add(who,line){
+    var text=npNorm(line);
+    if(!text) return;
+    var key=who+'\n'+text;
+    counts.set(key,(counts.get(key)||0)+1);
+  }
+  (B?.cuts||[]).forEach(function(c){
+    String(c.line||'').split('\n').forEach(function(line){
+      var match=/^([^:：]+)[:：]\s*(.+)$/.exec(line);
+      if(match) add(match[1].trim(),match[2]);
+    });
+    add('나레이션',c.nar);
+  });
+  return (B?.dlg||[]).filter(function(d){
+    if(!d.ok || !d.who || !npNorm(d.line)) return false;
+    var key=d.who+'\n'+npNorm(d.line), n=counts.get(key)||0;
+    if(n) counts.set(key,n-1);
+    return !n;
+  }).length;
+}
 function dlgBlock(){ var L=(B&&B.dlg||[]).filter(function(d){ return d.who; }); if(!L.length) return '';
   return '[대사 배정 — 이야기의 이 대사는 이 사람이 말한다. 콘티에서도 화자를 바꾸지 않는다]\n'+L.slice(0,60).map(function(d){ return d.who+': '+d.line; }).join('\n'); }
 
@@ -20841,8 +20908,8 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
   s4Bar(); });
 function renderS4(){ try{ s4Bar(); }catch(e){} var box=document.getElementById('ct-s4sum'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML=''; return; }
-  var done=B.cuts.filter(function(c){ return c.scr; }).length, L=sceneList();
-  box.innerHTML='<p class="small">'+done+'/'+B.cuts.length+'컷 작성 · 장면 '+L.length+'개</p><ol class="ct-s4l small">'+L.map(function(x){ return '<li>'+cesc(dispNm(x.name||'장면'))+' <span>('+x.a+'–'+x.b+'컷)</span></li>'; }).join('')+'</ol>'; }
+  var done=B.cuts.filter(function(c){ return c.scr; }).length, L=sceneList(), missing=done?dlgMissing():0;
+  box.innerHTML='<p class="small">'+done+'/'+B.cuts.length+'컷 작성 · 장면 '+L.length+'개</p>'+(missing?'<p class="small">콘티에서 확인되지 않은 확정 대사 '+missing+'줄 · 3단계 대사 배정에서 원문과 화자를 확인할 수 있어요.</p>':'')+'<ol class="ct-s4l small">'+L.map(function(x){ return '<li>'+cesc(dispNm(x.name||'장면'))+' <span>('+x.a+'–'+x.b+'컷)</span></li>'; }).join('')+'</ol>'; }
 
 // ---- 5. 장면·배경
 var BGSYS='너는 웹툰 배경 미술 감독이다. 장면마다 배경 설정을 정한다. 같은 장소의 문·창문·가구 위치와 주요 재질은 ko/en에 동일하게 유지한다. 시간대·날씨·빛은 light에만 쓴다. 단서가 약하면 임의로 장소를 바꾸지 않는다. JSON만 답한다.';
@@ -24118,6 +24185,8 @@ function applyLines(t, ch){
       if(Object.keys(w).length) wp[nm]=w;
     });
     c.who=r.who; c.scr=r.scr; if(Object.keys(wp).length) c.wp=wp; else delete c.wp;
+    var assigned=dlgApply(r.line,r.nar);
+    r.line=assigned.line; r.nar=assigned.nar;
     if(srcOnly()) SPLIT_N+=srcSplit(c, r.line, r.nar);   // 원고에 없는 대사·나레이션은 추천으로
     else { c.line=r.line; if(r.nar) narSet(c, r.nar); }   // 나레이션 칸이 없는 옛 5칸 줄이면 있던 나레이션을 그대로 둔다
     got++;
@@ -24193,7 +24262,8 @@ function polishAll(done, ask){
     got.slice(0,cap).forEach(function(x){
       var c=B.cuts[x.n-1]; if(!c||c.comicArt) return;
       var old={n:c.n, k:c.k, ang:c.ang, focus:c.focus, flash:c.flash, who:(c.who||[]).slice(), scr:c.scr, line:c.line, nar:c.nar||'', narPos:c.narPos||''};
-      var pc=parseComp(x.comp), nw={k:pc.k, ang:pc.ang, focus:pc.focus?1:0, flash:pc.flash?1:0, who:x.who, scr:x.scr, line:x.line}; if(x.wp) c.wp=x.wp;
+      var corrected=dlgApply(x.line,x.nar); x.nar=corrected.nar;
+      var pc=parseComp(x.comp), nw={k:pc.k, ang:pc.ang, focus:pc.focus?1:0, flash:pc.flash?1:0, who:x.who, scr:x.scr, line:corrected.line}; if(x.wp) c.wp=x.wp;
       var narSame=!x.nar || ((x.nar.nar||'')===old.nar && (!x.nar.nar || x.nar.pos===(old.narPos||'top')));
       if(nw.k===old.k && nw.ang===old.ang && nw.focus===(old.focus?1:0) && nw.flash===(old.flash?1:0) && nw.scr===old.scr && nw.line===(old.line||'') && nw.who.join(',')===old.who.join(',') && narSame) return;
       c.k=nw.k; c.ang=nw.ang; c.focus=nw.focus; c.flash=nw.flash; c.who=nw.who; c.scr=nw.scr; if(!srcOnly()) c.line=nw.line; if(pc.size) c.size=pc.size; if(pc.use) c.use=pc.use;
@@ -24269,7 +24339,7 @@ function writeAll(fromN){
     }).catch(function(error){ fail({a:0}, error.message||String(error)); });
   }
   function next(){
-    if(i>=list.length){ ctWriteStatus('작성한 콘티를 다듬는 중…'); polishAll(function(pn,pnote){ running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷.'+(pn>0?' 다듬은 컷 '+pn+'개.':'')+(pnote||'')+(srcOnly()?' 대사는 원고에 적힌 것만 넣었다. 더할 대사·나레이션은 「대사·나레이션 추천」에서 고쳐 한 번에 올린다.':'')); save(); sgAfterWrite(SPLIT_N); }, ctWriteAsk); return; }
+    if(i>=list.length){ ctWriteStatus('작성한 콘티를 다듬는 중…'); polishAll(function(pn,pnote){ running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } renderS4(); ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷.'+(pn>0?' 다듬은 컷 '+pn+'개.':'')+(pnote||'')+(srcOnly()?' 대사는 원고에 적힌 것만 넣었다. 더할 대사·나레이션은 「대사·나레이션 추천」에서 고쳐 한 번에 올린다.':'')); save(); sgAfterWrite(SPLIT_N); }, ctWriteAsk); return; }
     var ch=list[i];
     ctWriteStatus((i+1)+'/'+list.length+' · '+ch.a+'–'+ch.b+'번 컷'+(dispNm(ch.name)?' 「'+dispNm(ch.name)+'」':'')+' 쓰는 중…');
     Promise.resolve().then(function(){ return ctWriteAsk(csys(), cutPrompt(ch), Math.min(2600, 200+(ch.b-ch.a+1)*120), {temperature:0.65, job:'story'}); }).then(function(t){
@@ -25366,7 +25436,8 @@ function srcOnly(){ try{ return localStorage.getItem('ctSrcOnly')!=='0'; }catch(
 function npNorm(s){ return String(s==null?'':s).replace(/[\s.,!?…~·'"“”‘’「」『』()（）\-—:：]/g,''); }
 var SRC_N={k:'', v:''};
 function srcHas(b){   // 말풍선 하나가 원고에 글자 그대로 있나(이름: · 괄호 · 문장부호 빼고)
-  var t=npNorm(String(b||'').replace(/^[^:：]{1,12}[:：]\s*/,'')); if(t.length<2) return true;
+  var spoken=String(b||'').replace(/^[^:：]{1,12}[:：]\s*/,'');
+  var t=npNorm(spoken); if(t.length<2 || dlgAssignment(spoken)) return true;
   var s=srcAll(); if(SRC_N.k!==s){ SRC_N.k=s; SRC_N.v=npNorm(s); } return SRC_N.v.indexOf(t)>-1;
 }
 function sgSet(c, o){ var g=c.sg||{}; if(o.line!=null){ g.line=o.line; } if(o.nar!=null){ g.nar=o.nar; g.pos=o.pos||g.pos||'top'; } if(o.on!=null) g.on=o.on;
@@ -25378,7 +25449,11 @@ function srcSplit(c, line, nar){
     (previous.includes(npNorm(b))||srcHas(b)?keep:mv).push(b);
   });
   c.line=keep.join('\n');
-  var o={}; if(mv.length) o.line=mv.join('\n'); if(nar && nar.nar) { o.nar=nar.nar; o.pos=nar.pos||'top'; }
+  var o={}; if(mv.length) o.line=mv.join('\n');
+  if(nar && nar.nar){
+    if(dlgAssignment(nar.nar)?.who==='나레이션') narSet(c,nar);
+    else { o.nar=nar.nar; o.pos=nar.pos||'top'; }
+  }
   if(o.line!=null || o.nar!=null) sgSet(c, o);
   return mv.length+(o.nar?1:0);
 }
