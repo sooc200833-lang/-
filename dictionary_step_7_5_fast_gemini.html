@@ -6906,7 +6906,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     try{
       var h=Object.assign({'Content-Type':'application/json'},HD), lh=lastHash();
       if(!force&&lh) h['If-Match']=lh;
-      var r=await fetch(U,{method:'PUT',headers:h,body:s,keepalive:s.length<60000});
+      var r=await fetch(U,{method:'PUT',headers:h,body:s,keepalive:new Blob([s]).size<60000});   // 한도는 바이트(64KB). 한글은 글자 수보다 훨씬 커서 글자 수로 재면 큰 콘티 저장이 조용히 실패했다(2026-12-10)
       if(r.status===409){ fails=0; conflict(); return; }
       if(!r.ok) throw 0;
       var d=await r.json(); lsSet(KH,d.hash||''); lastStr=s; ready=true; fails=0; pushOk=true; hideBanner();

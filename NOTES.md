@@ -1038,3 +1038,30 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 폴더째 저장소에 올리지 않은 이유: `.nojekyll`이 없어 GitHub Pages가 Jekyll로 빌드하는데, 스킬 안 템플릿·스크립트에 `{{ }}`가 있어 Liquid 처리로 사이트 빌드가 깨질 수 있다. zip은 그대로 나간다.
 - 사전 데이터가 바뀌면 다시 뽑기: `node .claude/skills/manga-cliche/scripts/extract.mjs`(원본 HTML을 위쪽 폴더에서 찾는다) → PowerShell `Compress-Archive -Path .claude\skills\manga-cliche -DestinationPath skills\manga-cliche.zip -Force` → 커밋.
 - Claude 세션 중 `.claude` 폴더 쓰기가 훅으로 막히는 세션이 있다(이번 추출 세션). 그때는 다른 곳에 만든 뒤 사용자 요청으로 복사했다.
+
+## 2026-12-10 사이트 조종 스킬(manga-site-pilot)
+- 사용자의 크롬(Claude in Chrome)에서 Claude가 콘티 구성기 1~8단계를 대신 누르고, 단계마다 「사이트 결과 + Claude 의견」을 보여 주고 확인받은 뒤 다음으로 간다. GPT 그림 단계는 ChatGPT 웹에 첨부·요청문을 직접 올리고 결과를 받아 사이트에 올린다(7단계는 격자 분할·적용 → 8단계 PSD).
+- 위치: 이 PC `.claude/skills/manga-site-pilot/`(SKILL.md + reference/site-map.md·chatgpt.md). `.claude/`는 git 제외라 저장소에 없음.
+- 시범 운행(로컬 8123, 시험 콘티 12컷)에서 확인: ① 요청문 993자·첨부 1장이 ChatGPT 입력창에 그대로 들어감, 받아 둔 ChatGPT 격자(1448×1086)가 724×543 4칸으로 나뉘어 9~12번 컷에 적용, 8단계 안내 「12컷 중 GPT 완성 그림 4컷」.
+- 자동 조작에서만 생기는 함정(스킬에 적어 둠): ① 전에 `window.open`·`navigator.clipboard.writeText`를 막지 않으면 복사가 끝나지 않아 ① 버튼이 잠긴다 / 크롬은 자동 조작 다운로드를 탭마다 첫 1개만 받는다 → 사용자가 사이트에 「자동 다운로드 허용」을 해 줘야 PSD까지 받아진다 / 같은 주소 탭이 둘이면 storage 이벤트로 서로 새로고침된다.
+- 사이트 수정 후보: `batchCopyNow`에 1~2초 시간 제한(넘으면 실패로 보고 「프롬프트 보기·복사」 펼치기).
+- 40컷 실행(2026-12-10, 로컬 8765, 「[초반] 동네 제과점 3대째 후계 · 40컷」 → 41컷·대사 18컷·나레이션 9컷·시트 5장·배경 8장면·3D 구도 30컷)에서 찾은 **사이트 버그**: 콘티 파일 동기화(`/api/boards/current` PUT)가 `keepalive: s.length<60000`으로 글자 수를 보는데, 한글 콘티는 글자 수 40,545여도 UTF-8로 65,607바이트라 크롬 keepalive 한도(64KB)에 걸려 fetch가 거절된다 → 화면엔 「동기화: 켜짐」인데 파일은 옛 판 그대로. 수정 후보: `new Blob([s]).size<60000`(바이트). 같은 곳에서, 새로 연 페이지는 파일 해시가 저장해 둔 해시와 같으면 화면 판을 저장된 것으로 본다(내용 비교 없음).
+- 같은 실행에서: 흐름 점검 목록은 대사·나레이션을 넣은 뒤 저절로 다시 돌지 않아 옛 경고(이미 해결된 것)가 남는다.
+- 같은 날 이어서: 위 keepalive 버그를 본문에서 고침(`keepalive:new Blob([s]).size<60000`, 문법 검사 통과, **커밋 안 함**). 스킬에 「자율 모드」(알아서·끝까지면 묻지 않고 추천대로 1~8단계)와 「PC 로컬은 로컬 Claude Code(sonnet) 연결 확인」을 넣음. 7단계 시작: 41컷이 5묶음(1–9 3×3, 10–17·18–25·26–33·34–41 각 2×4), 묶음 1을 ChatGPT(대화 「3x3 만화 격자 image」)에 보냄 — 사용자가 토큰 소진으로 중단을 요청해 결과 받기·사이트 올리기·2~5묶음·8단계는 안 함.
+- 2026-12-12: 스킬에 「GPT 릴레이」 추가(`.claude/skills/manga-site-pilot/scripts/`). 사이트 탭에 넣는 `site-relay.js`가 사이트의 내려받기·복사·새 창을 가로채 로컬 서버 `/api/art/export-pilot-*`(=`local/data/art/`)에 저장하고(이름이 `export-`로 시작해 사이트 그림 동기화가 IndexedDB로 끌어가지 않음), `__relay.give`가 서버 파일을 사이트 파일 칸에 넣는다. ChatGPT 탭엔 `gpt-relay.js`(숨은 파일 칸으로 받은 요청문을 붙여넣기·보내기·상태·그림/글 받기), PC는 `relay.ps1`(install/togpt/tosite/list/clean, 900KB 넘는 그림은 JPG로 줄임 — 크롬 확장의 file_upload가 큰 파일에서 실패해서). 목적: 요청문·그림을 Claude가 읽고 다시 쓰지 않게 해 토큰 절약 + 크롬 「탭마다 다운로드 1개」 제한 피하기. PC 쪽은 시험 통과, 브라우저 쪽은 크롬 연결이 끊겨 미시험.
+- 스킬 1·4단계를 새 흐름(외부 AI 원고 → `#ct-manuscript-file` → `#ct-write` 원고 분석해 컷 배치 → `#ct-c3from-script`)으로 고침.
+- 2026-12-12 GPT 릴레이 실제 시험(크롬): 묶음 1·2(1~17컷) GPT 그림을 사이트에 적용 — 받기·보내기 양쪽 모두 동작. 67KB 판이 PC 파일에 저장되는 것도 확인(keepalive 수정 효과). 묶음 3~5와 8단계는 아직.
+
+## 2026-12-12 · 7단계 남은 묶음 한 번에 (ChatGPT 대화 여러 개 동시)
+- 묶음 3~5(18~41컷)를 ChatGPT 대화 세 개에 동시에 보내 약 2분에 모두 받음 → 41컷 전부 그림 적용, PC 파일(`local/data/boards/current.json`)과 화면 일치 확인.
+- 함정: 새 대화 입력창에 예전 초안이 남아 있음(지우고 붙여넣기). 묶음 3은 빈 흰 말풍선을 그려 와서 같은 대화에 한 번 다시 요청.
+- 묶음을 순서 없이 넣으면(4·5 먼저) 8단계에서 18~25컷만 3D 인형으로 남아 「순서가 다르다」처럼 보인다 → 앞 묶음부터 넣거나 다 받은 뒤 한꺼번에 적용.
+- 사이트 AI는 브라우저마다 설정이 따로: 크롬은 로컬 Codex(ChatGPT 계정), 엣지는 로컬 Claude Code(sonnet). Codex가 켜져 있으면 제미나이 API는 안 씀.
+- Codex 앱용 절차서: `~/.codex/skills/manga-site-pilot/SKILL.md`(원본·도구는 `.claude/skills/manga-site-pilot/`), 저장소의 `AGENTS.md`는 이 PC 전용(`.git/info/exclude`). Codex 앱이 자기 브라우저 기능(크롬)으로 같은 릴레이를 쓴다. 아직 Codex로 실제 돌려 보지는 않음.
+- 남은 일: 8단계(완성 콘티 다듬기·PSD).
+
+## 2026-12-12 · 41컷 콘티 8단계 완료 (완성 콘티·레이어 PSD)
+- 「완성 콘티 만들기」: 41컷 → 4파트(장면 경계, 세로 12000px 이하) 몇 초 만에 완료. `완성콘티.zip`(59MB, 대사있음·대사없음 각 4장, 폭 800).
+- 「레이어 PSD ⬇」 4파트: 51/43/37/11MB, 각 레이어 11개. 받은 파일은 다운로드 폴더 「제과점 콘티 41컷」에 모아 둠.
+- 릴레이(스킬 `scripts/site-relay.js`): 59MB zip이 서버 한도(그림 40MB, PSD 200MB)에 걸려 413 → 39MB 넘는 파일은 크롬 다운로드로 넘기게 고침.
+- 확인: 말풍선이 얼굴을 크게 가리는 컷 없음. 17·31컷은 앞 컷 위 작은 겹침 칸으로 들어감. 말풍선 자리 손질은 「최종 편집」에서 사용자가 하면 됨.
