@@ -3491,6 +3491,10 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
 #il-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.8rem;margin-top:.65rem}
 .illustration-result{margin:0;max-width:32rem;overflow-wrap:anywhere}
 .illustration-result img{width:100%;height:min(18rem,65vw);object-fit:contain;background:var(--il-paper);border:1px solid var(--il-rule)}
+.illustration-result .il-layers{margin-top:.5rem}
+.illustration-result .il-layer-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.45rem 0}
+.illustration-result .il-layer-row img{width:4.5rem;height:4.5rem;flex:none;background:repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/12px 12px}
+.illustration-result .il-layer-row textarea{flex:1 1 100%;font-size:.8rem}
 #illustration-workspace [hidden]{display:none!important}
 @media(max-width:760px){.illustration-columns{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -21790,21 +21794,27 @@ async function batchExportLayers(cut){
   var src=batchLayerSources(cut);
   var [original,people,background]=await Promise.all([window.__ppArt.get(cut.art),src.people,src.background].map(loadImg));
   if(!original||!people||!background) throw Error('7단계에서 완성컷과 두 레이어 이미지를 확인해 주세요.');
+  return gptLayerStack(original,people,background);
+}
+// 완성 그림 + GPT가 다시 그린 인물만(투명)·배경만 그림 → 배경 색·선·원본, 인물 색·선·원본 층. 작업실(__illustrationConti.layerFile)도 같이 쓴다.
+// 한쪽이 없으면(배경 원화는 인물 없음, 시트·소품은 배경 없음) 그쪽 층은 뺀다.
+function gptLayerStack(original,people,background){
   var width=original.width,height=original.height;
-  if(!layerMatchesFrame(people,width,height)||!layerMatchesFrame(background,width,height)) throw Error('레이어와 완성컷의 가로세로 비율이 달라요.');
+  if(people&&!layerMatchesFrame(people,width,height)||background&&!layerMatchesFrame(background,width,height)) throw Error('레이어와 완성컷의 가로세로 비율이 달라요.');
   var canvases=[people,background].map(function(image){
-    var canvas=layerCanvas(width,height);canvas.getContext('2d').drawImage(image,0,0,width,height);return canvas;
+    var canvas=layerCanvas(width,height);if(image) canvas.getContext('2d').drawImage(image,0,0,width,height);return canvas;
   });
   var actor=canvases[0].getContext('2d').getImageData(0,0,width,height).data;
   var base=canvases[1].getContext('2d').getImageData(0,0,width,height).data;
   var mask=Uint8Array.from({length:width*height},function(_,i){return actor[i*4+3]>0?1:0;});
   var layers=layerSplit(actor,mask,base,width,height,29,null,false);
-  return [
+  return (background?[
     {...layers[0],psdName:'Background color'}, {...layers[1],psdName:'Background lines'},
-    {name:'03-배경-원본',psdName:'Background original',canvas:canvases[1],hidden:true},
+    {name:'03-배경-원본',psdName:'Background original',canvas:canvases[1],hidden:true}
+  ]:[]).concat(people?[
     {...layers[2],name:'04-인물-색',psdName:'Character color'}, {...layers[3],name:'05-인물-선',psdName:'Character lines'},
     {name:'06-인물-원본',psdName:'Character original',canvas:canvases[0],hidden:true}
-  ];
+  ]:[]);
 }
 document.addEventListener('click',async function(event){
   var button=event.target.closest?.('[data-batch-layer-cut]');
@@ -30179,6 +30189,21 @@ window.__illustrationConti={
     return true;
   },
   backgroundRules:function(){ return bgPrompt({},0,1,true); },
+  layerFile:async function(o){
+    var A=window.__ppArt;
+    await A.ready();
+    var images=await Promise.all([o.original,o.people,o.background].map(function(id){ return id?loadImg(A.get(id)):null; }));
+    if(!images[0]) throw Error('원래 그림을 찾을 수 없어요.');
+    if(o.people&&!images[1]||o.background&&!images[2]) throw Error('올린 레이어 그림을 찾을 수 없어요. 다시 올려 주세요.');
+    if(!images[1]&&!images[2]) throw Error('나눌 레이어 그림이 없어요.');
+    var layers=gptLayerStack(images[0],images[1],images[2]), psd=o.format==='psd';
+    var blob=psd?layerPsd(layers):zipArchive(await Promise.all(layers.map(async function(layer){
+      return {name:layer.name+'.png',data:new Uint8Array(await (await layerPng(layer.canvas)).arrayBuffer())};
+    })));
+    var name=String(o.name||'').replace(/\.(png|jpe?g|webp)$/i,'').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').trim().slice(0,60)||'일러스트';
+    dlFile(new File([blob],name+'-레이어.'+(psd?'psd':'zip'),{type:psd?'image/vnd.adobe.photoshop':'application/zip'}));
+    return layers.filter(function(layer){ return !layer.hidden; }).length;
+  },
   send:async function(prompt,refs){
     var numbered=refs.map(function(r,i){
       return {...r,name:'참조-'+String(i+1).padStart(2,'0')+'-'+r.name};

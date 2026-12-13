@@ -96,6 +96,11 @@
   let promptEdited = false;
   let aiDirections = {scene:'',ids:[]};
   let variantChoices = null;
+  let layerTarget = null;
+  let layerNote = null;
+  const layerOpen = new Set();
+  const layerHead = '방금 만든(또는 첨부한) 이 그림을 바탕으로 편집해 주세요. 새로 그리지 말고 그 그림을 고치세요.\n';
+  const layerKeep = '캔버스 크기, 카메라, 위치, 크기는 원래 그림과 똑같이 유지하세요. 테두리, 글자, 말풍선 없이 한 장으로 반환하세요.';
   const ratios = ['1:1','2:3','3:4','4:5','9:16','3:2','4:3','16:9','2:1','3:1','원본 유지','자유'];
   const styles = [
     ...(bridge.sheetStyles?.() || []),
@@ -198,6 +203,7 @@
       </details>
       <button type="button" class="chip" data-il="result-file">받은 그림 올리기</button>
       <input type="file" id="il-result-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      <input type="file" id="il-layer-file" accept="image/png,image/jpeg,image/webp" hidden>
       <div id="il-results"></div>
     </div>`;
 
@@ -529,10 +535,65 @@
         ${url ? '<button class="chip" data-il="use-ref" type="button">편집 원본으로</button><button class="chip" data-il="asset" type="button">에셋에 넣기</button>' : ''}
         ${url && source ? '<button class="chip" data-il="apply" type="button">현재 선택 컷에 적용</button>' : ''}
         <button class="chip" data-il="hide-result" type="button">목록에서 빼기</button>
-        </div>${result.prompt ? '<details><summary>그림을 받을 때의 요청문</summary><pre>'+esc(result.prompt)+'</pre></details>' : ''}</figure>`;
+        </div>${url ? layerSection(result) : ''}${result.prompt ? '<details><summary>그림을 받을 때의 요청문</summary><pre>'+esc(result.prompt)+'</pre></details>' : ''}</figure>`;
     }).join('');
     $('#il-source').textContent = source ? '현재 적용할 콘티 · '+source.cut.n+'번 컷' : '';
     $('[data-il=layout]').hidden = !source;
+  }
+  // 받은 그림 → 7단계처럼 GPT에 인물만(투명)·배경만을 다시 요청해 올리면 사이트가 선·색 층으로 나눠 PSD를 만든다
+  function layerPlan(kind) {
+    if (kind === '배경 원화') return {people:false, background:false, direct:true};
+    if (presets[kind]?.sheet || kind === '소품·스티커') return {people:true, background:false};
+    return {people:true, background:true};
+  }
+  function layerName(kind, part) {
+    return part === 'background' ? '배경만' : kind === '소품·스티커' ? '소품만' : '인물만';
+  }
+  function layerAsk(kind, part) {
+    if (part === 'background') return layerHead+'인물과 인물이 손에 들거나 몸에 걸친 소품만 지우고, 가려져 있던 공간을 주변 배경과 자연스럽게 이어지게 메운 컬러 배경으로 만드세요. 탁자·진열대·바닥 등에 놓인 물건과 가구는 그대로 남기세요. 사람의 흔적·그림자 윤곽·글자를 남기지 말고 원근·색·조명은 바꾸지 마세요.\n'+layerKeep;
+    const subject = kind === '소품·스티커' ? '중앙의 소품' : '인물(손·발처럼 몸 일부만 보여도 포함)과 인물이 손에 들거나 몸에 걸친 소품';
+    return layerHead+subject+'만 남기고, 배경·바닥·하늘·가구와 그 위에 놓인 물건은 모두 지운 알파 투명 PNG로 만드세요. 흰색이나 체크무늬로 채우지 말고 실제 투명으로 저장하세요. 자세·표정·옷·색은 바꾸지 마세요.\n'+layerKeep;
+  }
+  function layerSection(result) {
+    const plan = layerPlan(result.kind), got = result.layers || {};
+    const parts = ['people','background'].filter(part => plan[part]);
+    const rows = parts.map(part => {
+      const url = got[part] && art()?.get(got[part]), name = layerName(result.kind, part);
+      return `<div class="il-layer-row">${url ? '<img alt="'+name+' 그림" src="'+esc(url)+'">' : ''}<b>${name}</b>
+        <span class="small">${url ? '올림' : '아직 없음'}</span>
+        <button class="chip" type="button" data-il="layer-copy" data-part="${part}">요청문 복사</button>
+        <button class="chip" type="button" data-il="layer-up" data-part="${part}">${name} 그림 올리기</button>
+        <textarea readonly rows="3" aria-label="${name} 요청문">${esc(layerAsk(result.kind, part))}</textarea></div>`;
+    }).join('');
+    const ready = plan.direct || !plan.background || parts.every(part => got[part] && art()?.has(got[part]));
+    const note = plan.direct ? '인물이 없는 배경 그림이라 요청 없이 바로 배경 선·색으로 나눠요.'
+      : !plan.background ? '원래 그림이 투명 배경이면 요청 없이 바로 나눌 수 있어요. 배경이 칠해져 있으면 아래 요청문으로 투명 PNG를 받아 올리세요.'
+      : '이 그림을 받은 ChatGPT 대화에 아래 요청문을 하나씩 보내고, 받은 그림을 올리세요. 다른 대화라면 이 그림을 함께 첨부하세요.';
+    const summary = plan.direct ? '' : ' · '+parts.map(part => layerName(result.kind, part)+(got[part] ? ' ✓' : ' –')).join(' · ');
+    return `<details class="il-layers"${layerOpen.has(result.id) ? ' open' : ''}><summary>레이어 PSD로 나누기${summary}</summary>
+      <p class="small">${note}</p>${rows}
+      <div class="illustration-actions"><button class="chip" type="button" data-il="layer-psd" data-format="psd"${ready ? '' : ' disabled'}>PSD 받기</button>
+      <button class="chip" type="button" data-il="layer-psd" data-format="zip"${ready ? '' : ' disabled'}>PNG ZIP 받기</button></div>
+      <p class="small" role="status">${layerNote?.id === result.id ? esc(layerNote.text) : ''}</p></details>`;
+  }
+  function imageInfo(url) {
+    return new Promise((resolve, reject) => {
+      if (!url) return reject(Error('원래 그림 파일을 찾을 수 없어요.'));
+      const image = new Image();
+      image.onerror = () => reject(Error('그림을 열 수 없어요.'));
+      image.onload = () => {
+        const w = image.naturalWidth, h = image.naturalHeight, k = Math.min(1, 256/Math.max(w,h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w*k)); canvas.height = Math.max(1, Math.round(h*k));
+        const g = canvas.getContext('2d');
+        g.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const data = g.getImageData(0, 0, canvas.width, canvas.height).data;
+        let clear = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i] < 250) clear++;
+        resolve({w, h, clear:clear/(data.length/4)});
+      };
+      image.src = url;
+    });
   }
   async function storeImage(url) {
     const id = uid();
@@ -686,6 +747,25 @@
     if (input.id === 'il-direction') return showDirection();
     if (input.id === 'il-variant-axis') return renderVariants();
     if (input.dataset.fix != null) return renderFix();
+    if (input.id === 'il-layer-file') {
+      const file = input.files[0], target = layerTarget;
+      input.value = ''; layerTarget = null;
+      if (!file || !target) return;
+      const report = text => { layerNote = {id:target.id, text}; renderImages(); };
+      return work(async () => {
+        const result = draft.results.find(item => item.id === target.id);
+        if (!result) throw Error('그림을 목록에서 찾을 수 없어요.');
+        const url = await readImage(file);
+        const [info, base] = await Promise.all([imageInfo(url), imageInfo(art()?.get(result.id))]);
+        if (Math.abs((info.w/info.h)/(base.w/base.h)-1) > .01) throw Error('원래 그림과 가로세로 비율이 달라요. 같은 비율로 다시 받아 주세요.');
+        if (target.part === 'people' && info.clear < .02) throw Error(layerName(result.kind,'people')+' 그림에 투명한 곳이 없어요. 배경을 지운 투명 PNG로 다시 받아 주세요.');
+        const old = result.layers?.[target.part];
+        result.layers = {...result.layers, [target.part]:await storeImage(url)};
+        if (old && old !== result.id) try { art().remove(old).catch(() => {}); } catch {}
+        save();
+        report(layerName(result.kind, target.part)+' 그림을 올렸어요.');
+      }, report);
+    }
     if (input.id === 'il-mode') {
       draft.mode = input.value; draft.ratio = presets[draft.mode].ratio; $('#il-ratio').value = draft.ratio;
     } else if (input.id === 'il-ratio') draft.ratio = input.value;
@@ -766,6 +846,22 @@
       });
     }
     const result = draft.results.find(item => item.id === button.closest('[data-result]')?.dataset.result);
+    if (action === 'layer-up') {
+      layerTarget = {id:result.id, part:button.dataset.part};
+      layerOpen.add(result.id);
+      return $('#il-layer-file').click();
+    }
+    if (action === 'layer-copy') {
+      const box = button.closest('.il-layer-row').querySelector('textarea');
+      const status = button.closest('.il-layers').querySelector('[role=status]');
+      const note = text => { status.textContent = text; layerNote = {id:result.id, text}; };
+      layerOpen.add(result.id);
+      Promise.resolve().then(() => navigator.clipboard.writeText(box.value)).then(
+        () => note(layerName(result.kind, button.dataset.part)+' 요청문을 복사했어요. 그림을 받은 ChatGPT 대화에 붙여 넣으세요.'),
+        () => { box.focus(); box.select(); note('자동 복사가 막혔어요. 선택된 요청문을 Ctrl+C로 복사하세요.'); });
+      return;
+    }
+    const layerReport = text => { layerNote = {id:result?.id, text}; renderImages(); };
     return work(async () => {
       if (action === 'cut') return importCut(Number($('#il-cut').value));
       if (action === 'reset') {
@@ -855,6 +951,21 @@
         localStorage.setItem('assetLib',JSON.stringify(library));
         refreshCatalog();
         return message('에셋 모음에 넣었어요.');
+      } else if (action === 'layer-psd') {
+        layerOpen.add(result.id);
+        const plan = layerPlan(result.kind), got = result.layers || {};
+        const ids = {original:result.id, people:got.people, background:got.background};
+        if (plan.direct) { ids.people = null; ids.background = result.id; }
+        else if (!plan.background) {
+          ids.background = null;
+          if (!ids.people) {
+            if ((await imageInfo(art()?.get(result.id))).clear < .02) throw Error('원래 그림에 투명한 배경이 없어요. '+layerName(result.kind,'people')+' 요청문으로 투명 PNG를 받아 올려 주세요.');
+            ids.people = result.id;
+          }
+        } else if (!ids.people || !ids.background) throw Error('인물만·배경만 그림을 모두 올려 주세요.');
+        const psd = button.dataset.format === 'psd';
+        const count = await bridge.layerFile({...ids, format:button.dataset.format, name:result.name});
+        layerNote = {id:result.id, text:psd ? 'PSD 파일을 내려받았어요. 선·색 층 '+count+'개와 숨긴 원본 층이 들어 있어요.' : 'PNG ZIP 파일을 내려받았어요. 선·색 그림 '+count+'장과 원본 그림이 들어 있어요.'};
       } else if (action === 'regenerate') {
         if (!window.confirm('직접 편집한 요청문을 입력 항목으로 다시 조합할까요?')) return;
         promptEdited = false; delete draft.customPrompt;
@@ -876,7 +987,7 @@
         return message('그림 요청 보내기 창을 열었어요.');
       }
       save(); renderImages(); renderPrompt();
-    });
+    }, action === 'layer-psd' ? layerReport : message);
   });
   function openWorkspace() {
     renderAiAvailability();
