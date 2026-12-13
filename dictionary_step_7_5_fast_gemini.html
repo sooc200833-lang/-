@@ -3458,6 +3458,46 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <div id="play-root"></div>
 </section>
 
+<style>
+/* [[CSS:illustration]] */
+#illustration-workspace{--il-rule:color-mix(in srgb,currentColor 24%,transparent);--il-paper:color-mix(in srgb,currentColor 4%,transparent)}
+.illustration-heading{display:flex;align-items:end;flex-wrap:wrap;gap:.75rem 2rem;border-bottom:2px solid var(--il-rule);padding-block:.5rem 1rem}
+.illustration-heading h2{margin:0;font-family:"맑은 고딕",sans-serif;font-size:clamp(1.55rem,4vw,2.5rem);letter-spacing:-.06em}
+#illustration-workspace .illustration-heading label{flex:1;min-width:min(15rem,100%);max-width:30rem}
+.illustration-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1rem,3vw,2rem);margin-block:1rem}
+.illustration-columns h3,.illustration-results h3{margin:.2rem 0 .65rem}
+.illustration-output{background:var(--il-paper);border:1px solid var(--il-rule);padding:clamp(.7rem,2vw,1.15rem);align-self:start}
+#illustration-workspace label{display:grid;gap:.3rem;font-weight:650;min-width:0}
+#illustration-workspace textarea,#illustration-workspace input:not([type=file]),#illustration-workspace select{min-width:0;width:100%;box-sizing:border-box;padding:.52rem .6rem;border:1px solid var(--il-rule);border-radius:5px;background:var(--card,Canvas);color:inherit;font:inherit;font-weight:400}
+#illustration-workspace textarea{resize:vertical;line-height:1.5}
+#illustration-workspace :focus-visible{outline:2px solid #567ad7;outline-offset:2px}
+.illustration-pair{display:grid;grid-template-columns:1fr 1fr;gap:.65rem}
+.illustration-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;margin-block:.5rem}
+#illustration-workspace .illustration-actions select{flex:1 1 10rem}
+.illustration-brief details{border-top:1px solid var(--il-rule);padding:.6rem 0}
+.illustration-brief summary{cursor:pointer;font-weight:700}
+.illustration-fields{display:grid;gap:.65rem;padding:.65rem 0 .2rem}
+.illustration-site{display:grid;gap:1rem;padding:.7rem 0 .2rem}
+.illustration-site fieldset{border:1px solid var(--il-rule);padding:.55rem .65rem;min-width:0;margin:0}
+.illustration-site legend{font-weight:700;padding-inline:.25rem}
+.illustration-site .il-choice{display:flex!important;align-items:center;gap:.5rem;padding:.3rem 0;overflow-wrap:anywhere}
+#illustration-workspace input[type=checkbox]{width:auto;flex:none;padding:0;margin:0}
+.il-person-list{max-height:14rem;overflow:auto;margin-block:.3rem}
+.illustration-ref{display:grid;grid-template-columns:4rem minmax(0,1fr) auto;align-items:center;gap:.6rem;border-top:1px solid var(--il-rule);padding:.45rem 0;overflow-wrap:anywhere}
+.illustration-ref img{width:100%;height:3.5rem;object-fit:contain}
+.illustration-ref select{margin-top:.2rem}
+.illustration-prompt{margin-top:1rem}
+.illustration-results{border-top:1px solid var(--il-rule);padding-top:1rem}
+#il-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.8rem;margin-top:.65rem}
+.illustration-result{margin:0;max-width:32rem;overflow-wrap:anywhere}
+.illustration-result img{width:100%;height:min(18rem,65vw);object-fit:contain;background:var(--il-paper);border:1px solid var(--il-rule)}
+#illustration-workspace [hidden]{display:none!important}
+@media(max-width:760px){.illustration-columns{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="blk" id="illustration">
+  <div id="illustration-workspace"></div>
+</section>
+
 <section class="blk" id="charsheet">
   <h2 class="big">캐릭터 시트 생성기</h2>
   <div id="charsheet-root"></div>
@@ -6023,6 +6063,7 @@ function hsUse(h, F){
 window.PAGE_ON=window.PAGE_ON||{};   // 페이지를 열 때 부를 함수 (id → fn)
 var PAGES=[
  {g:'생성기·구성기',id:'seqwork',t:'장편 만화 작업',d:'캐릭터와 세계관을 정하고, 연재 기획부터 화별 줄거리·대사·콘티까지 단계별로 만든다.'},
+ {g:'생성기·구성기',id:'illustration',t:'AI 일러스트 작업실',d:'콘티·캐릭터 시트·배경을 모아 그림을 요청하고, 받은 그림을 콘티나 에셋 모음에 넣는다.'},
  {g:'생성기·구성기',id:'charsheet',t:'캐릭터 시트 생성기',d:'인물 하나의 턴어라운드·표정·얼굴 각도·의상·포즈·컬러 시트를 GPT로. 생김새는 AI가 짜 주고, 받은 그림은 인물별로 모은다.'},
  {g:'생성기·구성기',id:'shuffle',t:'랜덤 구성기',d:'소재·클리셰·엔딩을 한 번에. 연재 모드와 고정 지원.'},
  {g:'생성기·구성기',id:'ideacomp',t:'아이디어 구성기',d:'적어 둔 아이디어로 소재·클리셰·엔딩·주인공을 골라 구성안을 만든다.'},
@@ -7596,9 +7637,9 @@ function extCall(model, system, user, onText, maxTok, opts){
         var m=String((d.error&&d.error.message)||tx||'');
         if(r.status===401){ onText('키가 올바르지 않습니다. AI 연결에서 '+name+' API 키를 다시 넣는다.'); return; }
         if(r.status===400 && !opts._noFormat && /response_format/i.test(m)){ again({_noFormat:true}); return; }
-        if(r.status===400 && !opts._small && /max_tokens|max_completion_tokens/i.test(m)){ again({_small:true}); return; }
+        if(r.status===400 && !opts._small && !opts.keepModel && /max_tokens|max_completion_tokens/i.test(m)){ again({_small:true}); return; }
         if(/insufficient_quota|credit balance|billing/i.test(tx)){ onText('오류: '+name+' API 잔액(크레딧)이 없다. 챗 구독과는 별도로 API 결제 화면에서 충전해야 한다.'); return; }
-        if((r.status===429||r.status>=500) && !opts._again){ again({_again:true}, 5000); return; }
+        if((r.status===429||r.status>=500) && !opts._again && !opts.keepModel){ again({_again:true}, 5000); return; }
         onText('오류 '+r.status+' — '+name+': '+m.slice(0,160)); return;
       }
       var u=d.usage||{}, t='', stop='';
@@ -7708,7 +7749,7 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
        // 다시 부르기는 아껴 쓴다. 예전엔 503 한 번에 같은 모델 3번 + 다른 모델 3번까지 불러 무료 한도를 스스로 소진했다.
        // 붐빔은 한 번 재시도 후 대체 모델을 고려한다. 요청 한도는 안내 시간 이후 같은 모델로 한 번 재시도한다.
        var cap=1;
-       if(m==='RETRY' && (e.kind==='busy'||e.kind==='quota') && n<cap && !opts._alt){
+       if(m==='RETRY' && (e.kind==='busy'||e.kind==='quota') && n<cap && !opts._alt && !opts.keepModel){
          var wait=e.kind==='quota' ? (e.wait?Math.ceil(e.wait)+1000:60000) : 2000;
          if(wait<=65000){
            opts._n=n+1; onText('생각하는 중…');
@@ -7720,7 +7761,7 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
          onText('무료 요청 한도에 걸렸어요 (429). '+Math.ceil((e.wait||60000)/1000)+'초 뒤 이 단계만 다시 눌러 주세요.');
          return;
        }
-       if(!opts._alt){
+       if(!opts._alt && !opts.keepModel){
          var alt=aiAlt(cur, e.kind);
          if(alt && alt!==cur){ var o2=Object.assign({},opts,{model:alt,_alt:true,_n:9,_noThink:false});
            aiCall(system,user,function(t){ onText((t==='생각하는 중…'||aiIsErr(t))?t:t+'\n\n(「'+cur+'」이 '+(m==='ZERO'?'무료 등급에서 안 돼서':(e.kind==='day'?'오늘 한도를 다 써서':(e.kind==='quota'?'한도에 걸려':'붐벼서')))+' 이번만 「'+alt+'」로 대신 불렀다)'); },maxTok,_retry,o2);
@@ -7728,12 +7769,13 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
        }
        onText(m==='ZERO' ? '「'+cur+'」은 무료 등급에서 쓸 수 없는 모델이다. AI 연결에서 Flash 계열을 고른다.'
          : e.kind==='day' ? '오늘 쓸 수 있는 제미나이 무료 한도를 다 썼다. 한국 시간 오후 4~5시쯤 풀린다. AI 스튜디오에서 결제를 켜면 한도가 크게 늘어난다.'
+         : opts.keepModel ? '구글 서버가 지금 붐빈다 (503). 잠시 뒤 다시 눌러 주세요.'
          : '구글 서버가 지금 붐빈다 (503). 몇 번 다시 시도하고 다른 모델로도 해 봤지만 안 됐다. 잠시 뒤 다시 누른다.');
        return;
      }
      if(m==='MODEL_GONE'){
        if(opts._routed){ aiCall(system,user,function(t){ onText((t==='생각하는 중…'||aiIsErr(t))?t:t+'\n\n(「이야기 모델」을 쓸 수 없어 기본 모델로 불렀다)'); },maxTok,_retry,Object.assign({},opts,{model:undefined, job:null, _routed:false})); return; }
-       if(!_retry){
+       if(!_retry && !opts.keepModel){
          var old=AIMODEL, nu=ormFallback(old);
          if(nu && nu!==old){ AIMODEL=nu; aiSave(); if(typeof ormFill==='function') ormFill('');
            aiCall(system,user,function(t){ onText(t==='생각하는 중…'?t:t+'\n\n(「'+old+'」은 쓸 수 없는 모델이라 「'+nu+'」로 바꿔 다시 불렀다)'); },maxTok,true,Object.assign({},opts,{model:nu}));
@@ -7905,7 +7947,7 @@ function saveFile(name, text, type){
   }catch(e){ return false; }
 }
 function stampName(){ var d=new Date(); return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2); }
-var BK_KEYS=['seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks','userPoses','userC3'];
+var BK_KEYS=['illustrationWorkspace','seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks','userPoses','userC3'];
 function bkDump(){
   var o={app:'manga-cliche-dictionary', v:1, dataVer:DATA_VER, at:new Date().toISOString(), data:{}};
   BK_KEYS.forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!==null) o.data[k]=v; }catch(e){} });
@@ -8007,7 +8049,7 @@ function bkRestore(text){
 // ----- 구글 드라이브 동기화 -----
 var GD={cid:'417231648429-1nvh529u0ueum3n5k199t4dlu7u7p8jt.apps.googleusercontent.com', scope:'https://www.googleapis.com/auth/drive.appdata', file:'manga-sync.json',
   token:null, exp:0, client:null, fileId:null, busy:false, timer:null, applying:false, pending:false};
-var GD_KEYS=['seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','seqWork','seqWorks','userPoses','userC3'];
+var GD_KEYS=['illustrationWorkspace','seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','seqWork','seqWorks','userPoses','userC3'];
 // 기록 묶음 형식 {items:{id:{…, at:ms}}, gone:{id:ms}} — 등장인물(mangaCast)·글 보관함(mangaTexts)
 var REC_KEYS=['mangaCast','mangaTexts','mangaCuts','contiSaved','userPoses','userC3'];
 function recLoad(key){ var o=null; try{ o=JSON.parse(localStorage.getItem(key)||'null'); }catch(e){}
@@ -8149,7 +8191,7 @@ function gdMerge(L,R,B){
   if(L.seqVers!==undefined || R.seqVers!==undefined){ var lv=J(L.seqVers,{})||{}, rv=J(R.seqVers,{})||{}, mv={}; Object.keys(lv).concat(Object.keys(rv)).forEach(function(k){ var seen={}; mv[k]=(lv[k]||[]).concat(rv[k]||[]).filter(function(v){ if(!v||seen[v.id]) return false; seen[v.id]=1; return true; }).sort(function(a,b){ return b.at-a.at; }).slice(0,40); }); out.seqVers=JSON.stringify(mv); }   // 저장 기록은 양쪽을 합친다
   if(L.seqWork!==undefined || R.seqWork!==undefined){ var lsq=J(L.seqWork,null), rsq=J(R.seqWork,null); out.seqWork=(!rsq || (lsq && (lsq.at||0)>=(rsq.at||0))) ? L.seqWork : R.seqWork; if(out.seqWork==null) delete out.seqWork; }
   if(L.seqWorks!==undefined || R.seqWorks!==undefined){ var lw=J(L.seqWorks,{})||{}, rw=J(R.seqWorks,{})||{}, mw={}; Object.keys(lw).concat(Object.keys(rw)).forEach(function(k){ var x=lw[k], y=rw[k]; mw[k]=(!y || (x && (x.at||0)>=(y.at||0))) ? x : y; }); out.seqWorks=JSON.stringify(mw); }
-  ['pinoTodo','arcForm','deskLayout','favPick'].forEach(function(k){ var l=L[k], r=R[k], b=B[k];
+  ['pinoTodo','arcForm','deskLayout','favPick','illustrationWorkspace'].forEach(function(k){ var l=L[k], r=R[k], b=B[k];
     var v=(l===r)?l:(l===b?r:l); if(v!==undefined && v!==null) out[k]=v; });
   if(gdKeysOn()) GD_AIKEYS.forEach(function(k){ var l=L[k]||'', r=R[k]||'', b=B[k]||'';
     var v = !l ? r : (!r ? l : (l===r ? l : (l===b ? r : l)));
@@ -19141,10 +19183,10 @@ function gsPhone(){ try{ var m=navigator.userAgentData; if(m&&m.mobile===true) r
   return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }
 function gsPng(file){ if(file.type==='image/png') return Promise.resolve(file);
   return new Promise(function(res,rej){ var u=URL.createObjectURL(file), im=new Image(); im.onload=function(){ var cv=document.createElement('canvas'); cv.width=im.naturalWidth; cv.height=im.naturalHeight; cv.getContext('2d').drawImage(im,0,0); URL.revokeObjectURL(u); cv.toBlob(function(b){ b?res(b):rej(Error('png')); },'image/png'); }; im.onerror=function(){ URL.revokeObjectURL(u); rej(Error('img')); }; im.src=u; }); }
-function gsDialog(text, files, note){
+function gsDialog(text, files, note, provider){
   files=files||[]; text=String(text||'');
   var old=document.querySelector('dialog[data-gpt-send]'); if(old) old.close();
-  var gem=(window.imgAI?imgAI():'gpt')==='gm', AN=window.imgAIName?imgAIName():'ChatGPT', from=document.activeElement, urls=[], pngs=[], copied=false, many=files.length>0;
+  var gem=provider?provider==='gm':(window.imgAI?imgAI():'gpt')==='gm', AN=gem?'Gemini':'ChatGPT', from=document.activeElement, urls=[], pngs=[], copied=false, many=files.length>0;
   var esc=function(s){ return String(s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
   var dlg=document.createElement('dialog'); dlg.className='gs-dlg'; dlg.dataset.gptSend='1'; dlg.setAttribute('aria-labelledby','gs-title');
   var figs=files.map(function(f,i){ var u=URL.createObjectURL(f); urls.push(u);
@@ -19189,7 +19231,8 @@ function gsDialog(text, files, note){
     else if(k==='imgsave') savePng(i);
     else if(k==='zip') zipAll(b);
     else if(k==='share'){ var p=sharePayload(); navigator.share(p).then(function(){ say('text','공유 창을 열었어요'+(many&&!p.files?' (이 환경은 사진 공유를 못 해서 요청문만 보냈어요)':'')+'.'); },function(er){ if(er&&er.name==='AbortError') say('text','공유를 취소했어요.'); else say('text','앱 공유를 열지 못했어요 — 「요청문 복사」를 쓰세요.',true); }); }
-    else if(k==='open'){ var t=ta.value, enc=encodeURIComponent(t), pre=!gem&&!many&&t&&enc.length<=1800;   // 사진이 있으면 미리 채우지 않는다(주소로 넣은 요청문은 사진 없이 바로 보내질 수 있다) b.href=(gem?'https://gemini.google.com/app':'https://chatgpt.com/')+(pre?'?q='+enc:'');
+    else if(k==='open'){ var t=ta.value, enc=encodeURIComponent(t), pre=!gem&&!many&&t&&enc.length<=1800;
+      b.href=(gem?'https://gemini.google.com/app':'https://chatgpt.com/')+(pre?'?q='+enc:'');
       say('open',AN+'를 새 탭으로 열었어요 — '+(pre?'요청문이 입력창에 미리 채워져요 (비어 있으면 붙여 넣으세요).':'입력창에 요청문을 붙여 넣으세요 (Ctrl+V).')+(copied||pre?'':' 요청문 복사도 함께 시도했어요.')); if(!copied&&!pre) copyText(); } });
   dlg.addEventListener('dragstart',function(e){ var im=e.target; if(!im||im.tagName!=='IMG'||!e.dataTransfer) return; var f=files[+im.dataset.i]; if(!f) return;
     try{ e.dataTransfer.effectAllowed='copy'; e.dataTransfer.items.add(f); }catch(x){} try{ e.dataTransfer.setData('DownloadURL',(f.type||'image/png')+':'+f.name+':'+im.src); }catch(y){} });
@@ -20965,11 +21008,11 @@ function bgOf(x){ return sbgFind(x); }
 window.__ctScenes=function(){ if(!B||!B.cuts) return []; return sceneList().map(function(x){ return {a:x.a, b:x.b, name:dispNm(x.name||'')||String(x.place||'')||('장면 '+x.a)}; }); };
 window.__ctSetBg=function(a, id){ if(!B) return false; var L=sceneList(), x=null; L.forEach(function(q){ if(q.a===a) x=q; }); if(!x) return false; B.sceneBg=B.sceneBg||{};
   B.sceneBg[a]=Object.assign(B.sceneBg[a]||{}, {art:id, nm:dispNm(x.name||'')}); delete B.sceneBg[a].use; delete B.sceneBg[a].none; save(); try{ renderBg(); renderScenes(); renderShChk(); renderBoard(); }catch(er){} return true; };
-function bgPrompt(x, i, n){ var g=bgOf(x)||{};
+function bgPrompt(x, i, n, rulesOnly){ var g=rulesOnly?{}:bgOf(x)||{};
   return (n>1?'=== BACKGROUND '+(i+1)+': '+dispNm(x.name||'')+' ===\n':'')+'Draw ONE image: a wide PANORAMA background for a Korean webtoon scene, aspect ratio 3:1 (very wide), one continuous wide view of the place from eye level with restrained perspective distortion.\n'+
     'It will be cropped into many panels (wide shots and close-ups), so: keep the horizon at about 45% height across the whole width, straight vertical lines, even detail everywhere, and spread distinct areas from left to right (e.g. entrance, main area, window/view, corner details) so each crop looks different.\n'+
-    'NO characters, NO people, NO text. Clean line art, full color, consistent lighting.\n'+
-    'Location: '+(g.place||x.place||'')+'\nDetails: '+(g.en||g.ko||'')+'\nTime & lighting: '+(g.light||''); }
+    'NO characters, NO people, NO text. Clean line art, full color, consistent lighting.'+
+    (rulesOnly?'':'\nLocation: '+(g.place||x.place||'')+'\nDetails: '+(g.en||g.ko||'')+'\nTime & lighting: '+(g.light||'')); }
 function backgroundConceptGroups(board){
   var groups=new Map();
   sceneList().forEach(function(scene){
@@ -23064,6 +23107,9 @@ function openEdit(f,show3d){
     sl.addEventListener('change', paint); paint(); })();
   (function(){ var r=document.createElement('div'); r.className='filterbar ct-gpt';
     r.innerHTML='<button class="chip ct-go" type="button" data-cg="gpt">🖌 GPT로 이 컷 그리기</button><button class="chip" type="button" data-cg="copy">요청문만 복사</button>'+ctCutArtUploadButton(c)+''+(c.art?'<button class="chip" type="button" data-cg="x">그림 빼기</button>':'');
+    var studio=document.createElement('a'); studio.href='#illustration'; studio.className='chip'; studio.textContent='일러스트 작업실로';
+    studio.addEventListener('click',function(e){ e.preventDefault(); window.__illustrationOpen?.(c.n, studio); });
+    r.append(studio);
     r.insertAdjacentHTML('beforeend','<span class="small" data-stage6-upload-message aria-live="polite"></span>');
     ed.append(r);fold('그림 가져오기·GPT',[r],false);
     r.addEventListener('click', function(e){ var b=e.target.closest('[data-cg]'); if(!b) return; e.stopPropagation(); var a=b.dataset.cg;
@@ -30052,6 +30098,102 @@ window.__ctCanSwitch=function(mode){return mode===ctImageMode||!(running||redoBu
 window.__ctIsShown=function(){return shown;};
 // 로컬 작업용(2026-12-06): 콘티 화면을 안 열어도 판 B를 읽어 둔다(화면은 안 그린다)
 window.__ctEnsure=function(){ if(shown||B) return; load(); };
+// [[MOD:illustration]] 작업실과 현재 콘티의 연결
+window.__illustrationConti={
+  aiReady:function(){
+    if(!aiReady()) return false;
+    if(localClaudeEnabled) return !!(localClaudeModel&&localClaudeModels.length);
+    if(localCodexEnabled) return !!(localCodexModel&&localCodexModels.length);
+    return !!(AIMODEL&&aiApiReady());
+  },
+  ask:async function(kind,data){
+    if(!this.aiReady()) throw Error('AI 연결에서 사용할 모델을 설정해 주세요.');
+    var tasks={
+      fill:[420,'그림 종류와 장면, 현재 입력을 참고해 요청한 빈 칸만 채운다. 각 값은 한국어 한 문장 65자 이내. 원문의 인물과 사건을 유지한다. 없는 대사·인물·설정은 지어내지 않는다. 사전 참고는 필요한 것만 사용한다. 지정된 키와 문자열 값을 가진 JSON만 반환한다.'],
+      directions:[160,'장면에 구체적으로 어울리는 연출 이름을 후보에서 관련 순으로 최대 3개 고른다. 맞는 후보가 부족하면 더 적게 반환한다. 이름을 그대로 복사한다. JSON만: {"names":["후보 이름"]}'],
+      variants:[320,'현재 그림 요청문의 지정된 축 하나만 바꾼 서로 다른 3안을 제안한다. 다른 요소와 필수 조건은 그대로 둔다. 각 안은 바꿀 지시만 한국어 한 문장 75자 이내로 쓴다. 전체 요청문을 다시 쓰지 않는다. JSON만: {"variants":["첫 지시","둘째 지시","셋째 지시"]}']
+    };
+    var task=tasks[kind];
+    if(!task) throw Error('지원하지 않는 일러스트 보조 기능이에요.');
+    var raw=await aiAsk(task[1],JSON.stringify(data),task[0],{json:true,temperature:.35,keepModel:true});
+    if(aiIsErr(raw)) throw Error(String(raw).trim().slice(0,180));
+    var text=String(raw||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+    try{
+      var result=JSON.parse(text);
+      if(result&&typeof result==='object'&&!Array.isArray(result)) return result;
+    }catch(e){}
+    throw Error('AI 응답을 읽을 수 없어요. 다시 눌러 주세요.');
+  },
+  people:function(){
+    window.__ctEnsure();
+    return (B?.chars||[]).filter(function(c){ return c.name; }).map(function(c){
+      return {name:c.name,look:c.sheet?.lookEn||c.sheet?.look||ctLook(c.name),sheetArt:c.sheetArt};
+    });
+  },
+  backgrounds:function(){
+    window.__ctEnsure();
+    return Object.entries(B?.sceneBg||{}).filter(function(entry){ return entry[1]?.art; }).map(function(entry){
+      var g=entry[1];
+      return {id:g.art,name:'콘티 '+entry[0]+'번 컷 · '+(g.nm||g.place||'장면 배경'),role:'background'};
+    });
+  },
+  shortWorks:function(){
+    return Object.values(recLoad('contiSaved').items).filter(function(item){ return item.autoComic; }).flatMap(function(item){
+      var board;
+      try{ board=B?.sid===item.id?B:JSON.parse(item.board); }catch(e){ return []; }
+      if(!board) return [];
+      var writing=board.autoWriting||{}, people=(board.chars||[]).filter(function(c){ return c.name; });
+      var lead=people.find(function(c){ return /주인공|protagonist/i.test(c.role||''); })||people[0];
+      return [{id:item.id,name:item.name,logline:board.fun?.logline||writing.logline||writing.idea||writing.plot||'',lead:lead?{name:lead.name,look:lead.sheet?.lookEn||lead.sheet?.look||lead.note}:null}];
+    });
+  },
+  list:function(){ window.__ctEnsure(); return (B?.cuts||[]).filter(function(c){ return c.scr||c.hint||c.art||c.s3||c.imagePoseArt; }).map(function(c){ return {n:c.n, text:c.scr||c.hint||''}; }); },
+  get:async function(n){
+    window.__ctEnsure();
+    var board=B, c=board?.cuts?.find(function(c){ return c.n===n; });
+    if(!c) throw Error('현재 콘티에서 이 컷을 찾을 수 없어요.');
+    await window.__ppArt.ready();
+    if(B!==board||!B.cuts.includes(c)) throw Error('콘티가 바뀌었어요. 컷을 다시 선택하세요.');
+    var refs=refImgs([c]).map(function(r){ return {...r, role:r.name.endsWith('배경')?'background':r.name==='라인업'?'layout':'character'}; });
+    var ratio=cutRatio(c);
+    var shot=SHOTS.find(function(s){ return s[0]===c.k; }), angle=ANGS.find(function(a){ return a[0]===c.ang; });
+    return {scene:c.scr||c.hint||'', ratio:ratio===.5?'2:1':ratio===16/9?'9:16':ratio===4/3?'3:4':'4:3',
+      composition:[shot?.[1],angle?.[1],stage3dPrompt(c,true),window.__perspBlock(c)].filter(Boolean).join('\n'),
+      characters:ctWho(c).map(function(name){ return [name,ctLook(name)].filter(Boolean).join(' / '); }).join('\n'),
+      setting:cutBgLine(c, sceneOfCut(n)).trim(), mood:'',
+      refs:refs, cut:c, board:board};
+  },
+  layout:async function(source){
+    var c=source.cut, board=source.board;
+    if(B!==board||!B.cuts.includes(c)) throw Error('콘티가 바뀌었어요. 컷을 다시 선택하세요.');
+    var u=window.__ppArt.get(c.imagePoseArt);
+    if(u) return u;
+    var cv=await batch3d([c],{cols:1,rows:1},1000,{ratio:cutRatio(c)});
+    if(B!==board||!B.cuts.includes(c)) throw Error('콘티가 바뀌었어요. 컷을 다시 선택하세요.');
+    return cv.toDataURL('image/png');
+  },
+  apply:function(source,id){
+    if(window.__stale||B!==source.board||!B.cuts.includes(source.cut)||!window.__ppArt.has(id)) return false;
+    source.cut.art=id; delete B.exported; save(); refreshCut(source.cut.n);
+    try{ renderKey(); stepNav(); }catch(e){}
+    return true;
+  },
+  backgroundRules:function(){ return bgPrompt({},0,1,true); },
+  send:async function(prompt,refs){
+    var numbered=refs.map(function(r,i){
+      return {...r,name:'참조-'+String(i+1).padStart(2,'0')+'-'+r.name};
+    });
+    if(numbered.length>5) numbered=numbered.filter(function(r){ return r.role==='base'; }).concat(numbered.filter(function(r){ return r.role!=='base'; }));
+    var attachments=await cap5(numbered);
+    var files=await Promise.all(attachments.map(async function(r){
+      var blob=await fetch(r.u).then(function(response){ return response.blob(); });
+      var ext=blob.type==='image/webp'?'.webp':blob.type==='image/jpeg'?'.jpg':'.png';
+      var name=r.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_');
+      return new File([blob],name+ext,{type:blob.type});
+    }));
+    return gsDialog(prompt,files,'요청문에 표시된 번호와 사진 이름을 맞춰 첨부하세요.','gpt');
+  }
+};
 // 파일에서 받은 판을 화면에 반영(되돌리기 가능). 화면이 열려 있으면 다시 그린다
 window.__ctReloadBoard=function(msg){
   snapUndo('파일에서 불러오기 전으로 되돌리기','파일에서 불러오기 전 판으로 되돌렸다.');
@@ -33419,12 +33561,12 @@ function profPrompt(name, hint){
 function parseProf(txt){ var map={'이름':'name','성별':'gender','나이':'age','머리':'hair','눈':'eyes','옷':'outfit','복장':'outfit','특징':'extra','소품':'extra','성격':'trait'}, o={}, n=0;
   String(txt).split('\n').forEach(function(l){ var m=l.match(/^\s*[-*•]?\s*\**\s*([가-힣]+)\s*\**\s*[:：]\s*(.+)$/); if(m && map[m[1]]){ o[map[m[1]]]=m[2].replace(/\*+/g,'').trim(); n++; } }); return n?o:null; }
 function lookFromProf(o){ return [o.gender&&(/남/.test(o.gender)?'male':'female'), o.age, o.hair&&'hair '+o.hair, o.eyes&&'eyes '+o.eyes, o.outfit&&'outfit '+o.outfit, o.extra].filter(Boolean).join('; '); }
-function sheetPrompt(name, lay){
-  var ex=LAY[lay], cr=lay.split('x').map(Number), mob=name===MOB;
-  var who=mob?'a generic background EXTRA student (plain hair, school uniform)':lookText(name);
-  return '⚠ OUTPUT: a PNG with a FULLY TRANSPARENT background (alpha channel) — no background color, no floor, no shadow. This is a cut-out sheet.\nCreate ONE image: a character expression sprite sheet for a webtoon game.\n\nCHARACTER: '+who+'\nSTYLE: '+STYLES[SET.style||0]+(mob?', slightly muted colors':'')+'\n\n'+
+function sheetPrompt(name, lay, rulesOnly){
+  var ex=rulesOnly&&lay==='3x2'?['n','smile','panic','angry','sad','shock']:LAY[lay], cr=lay.split('x').map(Number), mob=name===MOB;
+  var who=rulesOnly?'':mob?'a generic background EXTRA student (plain hair, school uniform)':lookText(name);
+  return (rulesOnly?'':'⚠ OUTPUT: a PNG with a FULLY TRANSPARENT background (alpha channel) — no background color, no floor, no shadow. This is a cut-out sheet.\nCreate ONE image: a character expression sprite sheet for a webtoon game.\n\nCHARACTER: '+who+'\nSTYLE: '+STYLES[SET.style||0]+(mob?', slightly muted colors':'')+'\n\n')+
    (mob?'EYES MUST NOT BE VISIBLE in any cell: eyes completely hidden under thick bangs or a soft shadow over the upper face. Show emotion ONLY with mouth, blush, sweat, tears, vein marks.\n\n':'')+
-   'LAYOUT: a strict grid of '+cr[0]+' columns x '+cr[1]+' rows = '+ex.length+' cells, evenly spaced, same size. The SAME character in every cell (identical face, hair, outfit, accessories), UPPER BODY (waist-up) with BOTH shoulders and arms fully visible and not cropped, facing front, same size and position. TRANSPARENT background (PNG with alpha channel; if transparency is impossible, use flat pure white #FFFFFF with no texture, no shadow, no gradient), no borders, no text, no numbers, clear empty gaps between cells.\n\n'+
+   'LAYOUT: a strict grid of '+cr[0]+' columns x '+cr[1]+' rows = '+ex.length+' cells, evenly spaced, same size. The SAME character in every cell (identical face, hair, outfit, accessories), '+(rulesOnly?'FACE ONLY':'UPPER BODY (waist-up) with BOTH shoulders and arms fully visible and not cropped')+', facing front, same size and position. TRANSPARENT background (PNG with alpha channel; if transparency is impossible, use flat pure white #FFFFFF with no texture, no shadow, no gradient), no borders, no text, no numbers, clear empty gaps between cells.\n\n'+
    'EXPRESSIONS in reading order (left to right, top to bottom):\n'+ex.map(function(k,i){ return (i+1)+'. '+(mob?MOBEN[k]:EMEN[k]); }).join('\n')+'\n\nOnly the expression changes between cells.';
 }
 
@@ -33745,10 +33887,15 @@ function save(){ LS('csDraft',D); }
 function castList(){ return window.__castList?window.__castList():[]; }
 function idx(){ return LG('csIndex',{}); }
 function base(){ return 'CHARACTER: '+(D.name||'unnamed')+(D.role?' ('+D.role+')':'')+'. Appearance: '+(D.look||'(describe)')+'.'+(D.persona?' Personality: '+D.persona+'.':'')+'\nSTYLE: '+STY[D.style]+', full color. Keep the design EXACTLY identical in every drawing on the sheet.\n\n'; }
-function promptOf(k){ var t=TYPES.filter(function(x){ return x[0]===k; })[0]; if(!t) return '';
+function promptOf(k, rulesOnly){ var t=TYPES.filter(function(x){ return x[0]===k; })[0]; if(!t) return '';
+  if(rulesOnly&&k==='turn') return 'Exactly two rows with wide empty gaps (white on the white fallback). TOP ROW: '+t[3]({})+' BOTTOM ROW: six equally sized front-facing expressions of the same character, in order: neutral, smile, flustered, angry, sad, surprised. Repeat the exact face, hair, outfit and identifying features throughout.';
   if(k==='face'){ syncProf(); return window.__ppFix?window.__ppFix.sheetPrompt(D.name,'3x3'):''; }
   return '⚠ OUTPUT: a PNG with a FULLY TRANSPARENT background (alpha channel) — no background color, no floor, no shadow. This is a cut-out sheet.\nCreate ONE image.\n'+base()+t[3](D); }
 function syncProf(){ if(!D.name) return; var a=LG('ppProf',{}); a[D.name]=Object.assign(a[D.name]||{},{look:[D.look,D.role].filter(Boolean).join(', ')}); LS('ppProf',a); }
+if(window.__illustrationConti) window.__illustrationConti.characterRules=function(){ return promptOf('turn',true); };
+if(window.__illustrationConti) window.__illustrationConti.sheetStyles=function(){
+  return STYN.map(function(name,i){ return [name,STY[i]]; });
+};
 function html(){
   var cl=castList(), ix=idx()[D.name]||{}, art=window.__ppArt;
   var s='<p class="lede">인물 한 명의 <b>캐릭터 시트</b>를 GPT로 그리게 한다. 생김새는 비워 두면 AI가 짜 준다. 받은 그림을 올리면 인물별로 모아 두고, 표정 시트는 잘라서 클리셰 플레이·콘티 장면의 얼굴로 쓴다.</p>';
@@ -33976,5 +34123,6 @@ render();
 })();
 // [[/MOD:assets]]
 </script>
+<script src="illustration_workspace.js"></script>
 </body>
 </html>
