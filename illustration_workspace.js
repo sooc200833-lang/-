@@ -328,10 +328,13 @@
     list.innerHTML = active ? variantChoices.values.map((entry,index) => '<li>'+esc(entry)+
       ' <button class="chip" type="button" data-il="use-variant" data-index="'+index+'">이 안 적용</button></li>').join('') : '';
   }
+  let aiRecheck = 0;
   function renderAiAvailability() {
     const ready = Boolean(bridge.aiReady?.());
     root.querySelectorAll('[data-ai-connection]').forEach(note => { note.hidden = ready; });
-    root.querySelectorAll('[data-il^="ai-"]').forEach(button => { button.disabled = !ready; });
+    root.querySelectorAll('[data-il^="ai-"]').forEach(button => { button.disabled = !ready || busy; });
+    clearTimeout(aiRecheck);
+    if (!ready && location.hash === '#illustration') aiRecheck = setTimeout(renderAiAvailability, 2000);
   }
   function renderFix() {
     const ids = [...root.querySelectorAll('[data-fix]:checked')].map(input => input.dataset.fix);
