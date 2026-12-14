@@ -4072,7 +4072,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
       <button class="chip" id="bk-copy">백업 내용 복사</button>
       <span class="count" id="bk-msg"></span>
     </div>
-    <p class="small">압축 백업에는 저장된 콘티와 그림이 들어갑니다. 공유 전에 작품과 메모가 포함되어 있는지 확인하세요.</p>
+    <p class="small">압축 백업에는 글·콘티·메모와 함께 이 기기에만 있는 그림(콘티 컷, 일러스트 작업실, 캐릭터 시트와 표정, 에셋)이 들어갑니다. 다른 기기로 옮기거나 캐시를 지우기 전에 받아 두세요. 공유 전에 작품과 메모가 포함되어 있는지 확인하세요.</p>
     <textarea id="bk-paste" rows="3" placeholder="파일 대신 복사한 백업 내용을 여기에 붙여 넣고 아래 버튼을 누른다"></textarea>
     <div class="filterbar"><button class="chip" id="bk-restore">붙여 넣은 내용으로 복원</button></div>
   </details>
@@ -7260,7 +7260,9 @@ var GM_PRICE_AT='2026-11-30', GM_PRICE=[
   ['gemini-4-neon',0,3.00,15.00],
   ['gemini-4-carbon',0,2.00,10.00,'2026-12-01',4.00,20.00],
   ['gemini-4-argon',0,2.00,10.00,'2026-12-01',4.00,20.00],
-  ['gemini-2.5-flash-lite',1,0.10,0.40]
+  ['gemini-2.5-flash-lite',1,0.10,0.40],
+  ['gemini-2.5-flash',1,0.30,2.50],   // 옛 이름: 구글이 3.5 Flash-Lite로 돌린다(2026-12-14 확인) — 그 요금
+  ['gemini-2.5-pro',1,0.75,3.75,'2027-01-01',1.50,7.50]   // 옛 이름: 3.8 Flash로 돌린다 — 그 요금
 ];
 // OpenAI 표준 텍스트 API, 100만 토큰당 USD [입력, 캐시 입력, 출력].
 var OA_PRICE={
@@ -7368,13 +7370,13 @@ function ormTextOK(m){
 function ormPickRec(list){
   var fam=[
     [/^gemini-[\d.]+-flash(-\d+)?$/, 'Flash — 빠르고 한국어 무난, 무료 한도 넉넉한 편'],
-    [/^gemini-[\d.]+-flash-lite(-\d+)?$/, 'Flash-Lite — 가장 가볍고 무료 한도가 가장 넉넉함'],
-    [/^gemini-[\d.]+-pro(-\d+)?$/, 'Pro — 문장 품질 우선, 무료 한도 적음']
-  ];   // 4세대(hydrogen·carbon·neon)는 요금 때문에 추천에 넣지 않는다(사용자 결정 2026-11-28). 전체 목록에서 직접 고를 수는 있다
+    [/^gemini-[\d.]+-flash-lite(-\d+)?$/, 'Flash-Lite — 가장 가볍고 무료 한도가 가장 넉넉함']
+  ];   // 4세대(hydrogen·carbon·neon)는 요금 때문에 추천에 넣지 않는다(사용자 결정 2026-11-28). Pro도 뺐다(사용자 결정 2026-12-14, Pro가 Hydrogen보다 비쌈). 전체 목록에서 직접 고를 수는 있다
   var rec=[];
   fam.forEach(function(f){
-    var c=list.filter(function(m){ return f[0].test(m.id); });
-    if(!c.length){ var loose=new RegExp(f[0].source.replace('(-\\d+)?$','(-\\d+|-preview[\\w-]*)?$')); c=list.filter(function(m){ return loose.test(m.id); }); }
+    var ok=function(m){ return !gmHeavy(m.id) && !GM_OLD.test(m.id); };   // 값이 오른 판(예: 2027-01-01부터 3.6·3.8 Flash)과 다른 모델로 돌려지는 옛 이름은 추천하지 않는다
+    var c=list.filter(function(m){ return f[0].test(m.id) && ok(m); });
+    if(!c.length){ var loose=new RegExp(f[0].source.replace('(-\\d+)?$','(-\\d+|-preview[\\w-]*)?$')); c=list.filter(function(m){ return loose.test(m.id) && ok(m); }); }
     c.sort(function(a,b){ return (gmVer(b.id)-gmVer(a.id)) || (/preview/.test(a.id)?1:0)-(/preview/.test(b.id)?1:0); });
     if(c[0]) rec.push({m:c[0], why:f[1]});
   });
@@ -7409,8 +7411,11 @@ function ormFill(filter){
 }
 function ormHas(id){ return !!(ORM.list && ORM.list.some(function(m){ return m.id===id; })); }
 var GM_HEAVY=/pro|carbon|neon|hydrogen|argon/, GM_DEFAULT='gemini-3.5-flash-lite';   // 무거운(유료 위주) 계열 · 목록을 못 받았을 때 기본 모델
+// 무거운 모델: 이름이 무거운 계열이거나, 오늘 요금이 4세대 Hydrogen(출력 $7.50) 이상. 2027-01-01부터 3.6·3.8 Flash도 여기에 든다
+function gmHeavy(id){ var p=gmPriceOf(id); return GM_HEAVY.test(id) || !!(p && p.o>=7.5); }
+var GM_OLD=/^gemini-2\.5-(flash|pro)$/;   // 구글이 다른 모델로 돌리는 옛 이름(2.5 Flash→3.5 Flash-Lite, 2.5 Pro→3.8 Flash, 2026-12-14 확인)
 function ormFallback(except){
-  var r=ORM.rec.filter(function(x){ return x.m.id!==except && !GM_HEAVY.test(x.m.id) && !(typeof qIsOut==='function' && qIsOut(x.m.id)); })[0];
+  var r=ORM.rec.filter(function(x){ return x.m.id!==except && !gmHeavy(x.m.id) && !(typeof qIsOut==='function' && qIsOut(x.m.id)); })[0];
   return r?r.m.id:(ORM.rec[0]?ORM.rec[0].m.id:GM_DEFAULT);
 }
 function ormLoad(force){
@@ -7492,7 +7497,7 @@ function qMark(id){
 function aiLastErr(t){ try{ localStorage.setItem('aiLastErr',new Date().toLocaleString()+' · '+t); }catch(e){} var el=document.getElementById('ai-lasterr'); if(el) el.textContent='최근 문제: '+new Date().toLocaleTimeString()+' · '+t; }
 function aiAlt(except, kind){
   // 붐빔·한도일 때 이번 호출만 대신 부를 모델. 가벼운 Flash 계열부터
-  var ids=((ORM&&ORM.rec)||[]).map(function(r){ return r.m.id; }).filter(function(id){ return id!==except && !qIsOut(id) && !GM_HEAVY.test(id); });
+  var ids=((ORM&&ORM.rec)||[]).map(function(r){ return r.m.id; }).filter(function(id){ return id!==except && !qIsOut(id) && !gmHeavy(id); });
   if(kind==='quota'||kind==='day'){ var lite=ids.filter(function(id){ return /lite/.test(id); }); if(lite.length) return lite[0]; }
   return ids[0]||'';
 }
@@ -7956,7 +7961,8 @@ function saveFile(name, text, type){
   }catch(e){ return false; }
 }
 function stampName(){ var d=new Date(); return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2); }
-var BK_KEYS=['illustrationWorkspace','seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks','userPoses','userC3'];
+var BK_KEYS=['illustrationWorkspace','seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks','userPoses','userC3',
+  'ppProf','csIndex','csDraft','sprHead','iaImgs','iaNote','assetLib','fxStyles','contiRefs','cpDraft','ixChats','ctAutoComicDraft','playSave'];   // 2026-12-14 백업 빈틈 메움: 인물 생김새·시트 색인·표정 머리·일러스트 그림·에셋·말풍선 스타일 등
 function bkDump(){
   var o={app:'manga-cliche-dictionary', v:1, dataVer:DATA_VER, at:new Date().toISOString(), data:{}};
   BK_KEYS.forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!==null) o.data[k]=v; }catch(e){} });
@@ -7966,20 +7972,76 @@ async function bkImageArchive(){
   var pack=JSON.parse(bkDump()), art=window.__ppArt;
   await art?.ready?.();
   if(!art?.ok()) throw Error('이 기기의 그림 저장소를 열 수 없어요.');
-  pack.v=2;pack.images=Object.create(null);
+  pack.v=2;pack.images=Object.create(null);pack.sprites=Object.create(null);
   gdArtRefs(pack.data).forEach(function(id){
     var url=art.get(id);
     if(gdImageURL(url)) pack.images[id]=url;
   });
-  var stream=new Blob([JSON.stringify(pack)]).stream().pipeThrough(new CompressionStream('gzip'));
-  return new Response(stream).blob();
+  var spr=art.sprites?await art.sprites():{};   // 캐릭터 표정 그림(시트에서 자른 얼굴, IndexedDB spr)
+  Object.keys(spr).forEach(function(name){ var m=bkSpriteOK(spr[name]); if(m) pack.sprites[name]=m; });
+  var images=pack.images; delete pack.images;
+  return bkPackBlob(pack, images);
 }
+function bkPackBlob(meta, images){   // 그림 문자열을 한 덩어리로 잇지 않고 조각째 압축한다(메모리, 2026-12-14). 결과는 meta에 images를 더한 gzip JSON
+  var head=JSON.stringify(meta), parts=[head.slice(0,-1)+(head.length>2?',':'')+'"images":{'], first=true;
+  Object.keys(images).forEach(function(id){ parts.push((first?'':',')+JSON.stringify(id)+':'+JSON.stringify(images[id])); first=false; });
+  parts.push('}}');
+  return new Response(new Blob(parts).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+}
+// [[MOD:workfile]] 작품 파일(2026-12-14): 콘티 저장소의 콘티 한 편을 그림·인물 표정·시트 색인과 함께 파일 하나(.webtoon = gzip JSON)로 옮긴다.
+// 불러오면 저장소에 새 콘티로 넣고, 이 기기의 다른 데이터는 덮지 않는다(같은 이름의 다른 그림은 새 이름으로, 이미 있는 인물 표정·색인은 그대로)
+function workNames(bd){ return (bd.chars||[]).map(function(c){ return c&&String(c.name||''); }).filter(function(n){ return n && n.length<=40; }); }
+function workPick(key, names){ var o={}, r={}; try{ o=JSON.parse(localStorage.getItem(key)||'{}')||{}; }catch(e){} names.forEach(function(n){ if(Object.hasOwn(o,n)) r[n]=o[n]; }); return r; }
+async function workExport(it){
+  var art=window.__ppArt; await art?.ready?.();
+  if(!art?.ok()) throw Error('이 기기의 그림 저장소를 열 수 없어요.');
+  var bd=null; try{ bd=JSON.parse(it.board); }catch(e){} if(!bd||!Array.isArray(bd.cuts)) throw Error('저장한 콘티를 읽지 못했어요.');
+  var names=workNames(bd), meta={app:'manga-cliche-dictionary', kind:'work', v:1, dataVer:DATA_VER, at:new Date().toISOString(), item:it,
+    csIndex:workPick('csIndex',names), ppProf:workPick('ppProf',names), sprHead:workPick('sprHead',names), sprites:{}};
+  var spr=art.sprites?await art.sprites():{}; names.forEach(function(n){ var m=bkSpriteOK(spr[n]); if(m) meta.sprites[n]=m; });
+  var images=Object.create(null);
+  gdArtRefs({board:it.board, sheets:meta.csIndex}).forEach(function(id){ var u=art.get(id); if(gdImageURL(u)) images[id]=u; });
+  return {blob:await bkPackBlob(meta, images), count:Object.keys(images).length, faces:Object.keys(meta.sprites).length};
+}
+async function workImport(file){
+  var art=window.__ppArt; await art?.ready?.();
+  if(!art?.ok()) throw Error('이 기기의 그림 저장소를 열 수 없어요.');
+  var pack=null; try{ pack=await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).json(); }catch(e){ throw Error('작품 파일이 아니거나 망가졌어요.'); }
+  if(pack?.app!=='manga-cliche-dictionary'||pack.kind!=='work'||!pack.item||typeof pack.item!=='object'||typeof pack.item.board!=='string'||
+      !pack.images||typeof pack.images!=='object'||Array.isArray(pack.images)) throw Error('작품 파일 형식이 아니에요.');
+  var bd=null; try{ bd=JSON.parse(pack.item.board); }catch(e){} if(!bd||!Array.isArray(bd.cuts)) throw Error('작품 파일의 콘티를 읽지 못했어요.');
+  var board=pack.item.board, cs=JSON.stringify(pack.csIndex&&typeof pack.csIndex==='object'&&!Array.isArray(pack.csIndex)?pack.csIndex:{}), map={}, added=0;
+  for(var id of Object.keys(pack.images)){
+    var u=pack.images[id]; if(!/^[A-Za-z0-9_-]{1,160}$/.test(id)||!gdImageURL(u)) continue;
+    var cur=art.get(id), nid=id;
+    if(cur===u) continue;
+    if(cur){ nid=(id.slice(0,120)+'_w'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)); map[id]=nid; }   // 같은 이름의 다른 그림이 이미 있으면 새 이름으로
+    await art.put(nid,u,true); added++;
+  }
+  Object.keys(map).forEach(function(id){ var re=new RegExp('"'+id+'"','g'); board=board.replace(re,'"'+map[id]+'"'); cs=cs.replace(re,'"'+map[id]+'"'); });
+  var it=Object.assign({}, pack.item, {board:board}); delete it.id; delete it.at; delete it.auto;
+  if(recList('contiSaved').some(function(x){ return x.name===it.name; })) it.name=String(it.name||'콘티').slice(0,40)+' (가져옴)';
+  it.created=Date.now(); recPut('contiSaved', it);
+  [['csIndex',JSON.parse(cs)],['ppProf',pack.ppProf]].forEach(function(p){ var src=p[1]; if(!src||typeof src!=='object'||Array.isArray(src)) return;
+    var o={}, ch=0; try{ o=JSON.parse(localStorage.getItem(p[0])||'{}')||{}; }catch(e){}
+    Object.keys(src).forEach(function(n){ if(n.length<=40 && !Object.hasOwn(o,n)){ o[n]=src[n]; ch=1; } });
+    if(ch) localStorage.setItem(p[0], JSON.stringify(o)); });
+  var spr=art.sprites?await art.sprites():{}, faces=0, skip=0;
+  if(pack.sprites&&typeof pack.sprites==='object'&&art.putSprite) for(var n of Object.keys(pack.sprites)){
+    var m=bkSpriteOK(pack.sprites[n]); if(!m||n.length>40) continue;
+    if(spr[n]){ skip++; continue; }
+    await art.putSprite(n,m,pack.sprHead&&pack.sprHead[n]?1:null); faces++;
+  }
+  return {name:it.name, images:added, faces:faces, skip:skip};
+}
+// [[/MOD:workfile]]
 async function bkReadImageArchive(file){
   var stream=file.stream().pipeThrough(new DecompressionStream('gzip'));
   var pack=await new Response(stream).json();
   if(pack?.app!=='manga-cliche-dictionary'||pack.v!==2||!pack.data||!pack.images||
-      Array.isArray(pack.data)||Array.isArray(pack.images)||typeof pack.data!=='object'||typeof pack.images!=='object')
-    throw Error('그림 포함 콘티 백업 형식이 아니에요.');
+      Array.isArray(pack.data)||Array.isArray(pack.images)||typeof pack.data!=='object'||typeof pack.images!=='object'||
+      pack.sprites!=null&&(typeof pack.sprites!=='object'||Array.isArray(pack.sprites)))
+    throw Error('그림 포함 백업 형식이 아니에요.');
   if(Object.keys(pack.data).some(function(key){return BK_KEYS.includes(key)&&typeof pack.data[key]!=='string';}))
     throw Error('백업의 콘티 데이터를 읽을 수 없어요.');
   return pack;
@@ -7993,7 +8055,16 @@ async function bkRestoreImages(pack){
     var url=pack.images[id];
     if(refs.has(id)&&gdImageURL(url)&&art.get(id)!==url) await art.put(id,url,true);
   }
+  if(pack.sprites&&art.putSprite) for(var name of Object.keys(pack.sprites)){
+    var m=bkSpriteOK(pack.sprites[name]);
+    if(m&&name.length<=40) await art.putSprite(name,m);
+  }
   bkRestore(JSON.stringify({data:pack.data}));
+}
+function bkSpriteOK(m){   // 표정 그림 한 명분 {표정: data URL}만 받는다
+  if(!m||typeof m!=='object'||Array.isArray(m)) return null;
+  var o={}, n=0; Object.keys(m).forEach(function(k){ if(/^[A-Za-z]{1,12}$/.test(k)&&gdImageURL(m[k])){ o[k]=m[k]; n++; } });
+  return n?o:null;
 }
 function bkRestore(text){
   var o=JSON.parse(text);
@@ -8009,7 +8080,7 @@ function bkRestore(text){
   });
   document.getElementById('bk-images').addEventListener('click',async function(e){
     var button=e.currentTarget;button.disabled=true;
-    say('콘티 그림을 압축하는 중…');
+    say('그림을 압축하는 중…');
     try{
       var archive=await bkImageArchive();
       if(!saveFile('manga-backup-'+stampName()+'.json.gz',archive,'application/gzip')) throw Error('다운로드를 열 수 없어요.');
@@ -8251,7 +8322,7 @@ function gdArtRefs(data){
       seen.add(value);Object.values(value).forEach(visit);
     }
   }
-  ['contiBoard','contiSaved'].forEach(function(key){visit(data?.[key]);});
+  Object.keys(data||{}).forEach(function(key){visit(data[key]);});   // 2026-12-14: 콘티만이 아니라 백업하는 모든 항목(일러스트·시트 색인·에셋 등)의 그림
   return refs;
 }
 function gdArtStatus(message){
@@ -15566,7 +15637,7 @@ function srcAll(){   // 대강 이야기 + 참고 글을 하나로
 /* ---------- 저장 ---------- */
 var B=null;
 function load(){ try{ B=JSON.parse(localStorage.getItem('contiBoard')||'null'); }catch(e){ B=null; } }
-function save(){ if(window.__stale) return; try{ if(B){ if(!root.classList.contains('ct-choosing')) B.projectStep=CSTEP||1; B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); if(typeof stTouch==='function') stTouch(); } }catch(e){} }   // 드라이브에서 받은 뒤(새로고침 전)에는 덮어쓰지 않는다. 바꾸면 드라이브에도 올라간다(GD_KEYS)
+function save(){ if(window.__stale) return; try{ if(B){ if(!root.classList.contains('ct-choosing')) B.projectStep=CSTEP||1; B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); if(typeof stTouch==='function') stTouch(); save.warned=0; } }catch(e){ if(!save.warned){ save.warned=1; var w=document.getElementById('ct-stat'), tx='저장 공간이 가득 차서 콘티를 저장하지 못했어요. 「백업」을 받은 뒤 콘티 저장소에서 안 쓰는 콘티를 지워 주세요.'; if(w) w.textContent=tx; try{ alert(tx); }catch(x){} } } }   // 드라이브에서 받은 뒤(새로고침 전)에는 덮어쓰지 않는다. 바꾸면 드라이브에도 올라간다(GD_KEYS)
 function srcGet(){ try{ return JSON.parse(localStorage.getItem('contiSrc')||'null'); }catch(e){ return null; } }
 
 /* ---------- 클리셰의 연출 도구 → 구도 순서 ---------- */
@@ -19669,7 +19740,7 @@ function psdMergedRle(d,W,H){ var head=2+8*H, buf=new Uint8Array(head+4*H*(W+Mat
 // PSD v1, 8비트 RGB+투명, 층마다 투명하지 않은 범위만 RLE로. layers는 위가 앞: [{name 한글, psdName 영문, canvas, hidden}]. 층 그림판은 압축한 뒤 바로 비운다(메모리)
 async function psdWrite(W,H,layers){
   var merged=document.createElement('canvas'); merged.width=W; merged.height=H; var mg=merged.getContext('2d'), records=[], chans=[], total=2, ids=[0,1,2,-1];
-  for(var i=layers.length-1;i>=0;i--){ var ly=layers[i], cv=ly.canvas, d=cv.getContext('2d').getImageData(0,0,W,H).data, x0=W, y0=H, x1=0, y1=0;
+  for(var i=layers.length-1;i>=0;i--){ var ly=layers[i], cv=ly.canvas||await ly.make(), d=cv.getContext('2d').getImageData(0,0,W,H).data, x0=W, y0=H, x1=0, y1=0;   // make: 층을 이때 그린다(메모리)
     for(var y=0;y<H;y++){ var b=y*W*4+3, a=0, z=W-1; while(a<W && !d[b+a*4]) a++; if(a===W) continue; while(!d[b+z*4]) z--; if(a<x0) x0=a; if(z+1>x1) x1=z+1; if(y<y0) y0=y; y1=y+1; }
     var empty=x1<=x0; if(empty){ x0=y0=x1=y1=0; }
     var ch=[0,1,2,3].map(function(c){ return empty?new Uint8Array(2):psdRle(d,W,c,x0,y0,x1,y1); });
@@ -19687,33 +19758,33 @@ async function psdWrite(W,H,layers){
     u32=function(n){ return psdBytes(4,function(v){ v.setUint32(0,n); }); };
   return new Blob([head,u32(8+total+pad.length),u32(total+pad.length),psdBytes(2,function(v){ v.setInt16(0,-layers.length); })].concat(records,chans,[pad,u32(0),mrg]),{type:'image/vnd.adobe.photoshop'}); }
 // 파트 하나를 층으로 그려 PSD(Blob)로. warn(배열)에 층 없이 대체한 컷을 적는다. pg(글)로 진행을 알린다. opt: border(컷 테두리 층), pi·pn(파트 번호·수, 진행 표시용)
+// 2026-12-14 메모리: 층 그림판 12장을 원고 크기로 한꺼번에 만들지 않는다. 컷마다 그림 조각을 PNG로 줄여 두고, PSD를 쓸 때 층을 한 장씩 그려 압축한 뒤 바로 버린다(최대: 층 1장 + 합본 1장)
 async function spRenderPsd(p,opt,warn,pg){ opt=opt||{}; warn=warn||[]; pg=pg||function(){};
-  var L=spLayout(p), W=L.W, H=L.H, A=window.__ppArt, mk=function(){ var cv=document.createElement('canvas'); cv.width=W; cv.height=H; return cv; },
-    K={nar:mk(), bub:mk(), bor:opt.border?mk():null, chl:mk(), chc:mk(), bgl:mk(), bgc:mk(), wht:mk(), pap:mk(), bgo:mk(), cho:mk(), org:mk()}, G={};
-  Object.keys(K).forEach(function(k){ if(K[k]) G[k]=K[k].getContext('2d'); }); G.pap.fillStyle='#fff'; G.pap.fillRect(0,0,W,H);
-  var PIC=['bgc','bgl','chc','chl','bgo','cho','org'], MAP={'배경-색':'bgc','배경-선':'bgl','배경-원본':'bgo','인물-색':'chc','인물-선':'chl','인물-원본':'cho'}, n=p.cuts.length;
-  for(var j=0;j<n;j++){ var r=L.cuts[j], c=r.c, put={}, au=c.art&&A&&A.get(c.art), img=au?await loadImg(au):null, bs=batchLayerSources(c), ls=null;
+  var L=spLayout(p), W=L.W, H=L.H, A=window.__ppArt, n=p.cuts.length, pieces=[],
+    PIC=['bgc','bgl','chc','chl','bgo','cho','org'], MAP={'배경-색':'bgc','배경-선':'bgl','배경-원본':'bgo','인물-색':'chc','인물-선':'chl','인물-원본':'cho'},
+    keep=function(cv){ return new Promise(function(res){ try{ cv.toBlob(function(b){ res(b||cv); },'image/png'); }catch(e){ res(cv); } }); };   // 못 줄이면 그림판을 그대로 둔다
+  for(var j=0;j<n;j++){ var r=L.cuts[j], c=r.c, put={items:fxBubbles(c)}, au=c.art&&A&&A.get(c.art), img=au?await loadImg(au):null, bs=batchLayerSources(c), ls=null;
     pg('파트 '+(opt.pi||1)+' · 컷 '+(j+1)+'/'+n);
     if(img && bs.people && bs.background){ try{ ls=await batchExportLayers(c); }catch(e){ ls=null; } }
-    G.wht.fillStyle='#fff'; if(r.ov) G.wht.fillRect(r.x-6,r.y-6,r.w+12,r.h+12); if(r.P){ shPath(G.wht,r.P); G.wht.fill(); } else G.wht.fillRect(r.x,r.y,r.w,r.h);
-    if(ls){ for(var q=0;q<ls.length;q++){ var key=MAP[String(ls[q].name).slice(3)]; if(!key) continue; var f=cutLayerFit(ls[q].canvas,c,W); spPlace(G[key],f,r); put[key]=1; f.width=f.height=0; ls[q].canvas.width=ls[q].canvas.height=0; }
-      var fo=cutLayerFit(img,c,W); spPlace(G.org,fo,r); put.org=1; fo.width=fo.height=0; }
+    if(ls){ for(var q=0;q<ls.length;q++){ var key=MAP[String(ls[q].name).slice(3)]; if(!key) continue; var f=cutLayerFit(ls[q].canvas,c,W), fb=await keep(f); put[key]=fb; if(fb!==f) f.width=f.height=0; ls[q].canvas.width=ls[q].canvas.height=0; }
+      var fo=cutLayerFit(img,c,W), ob=await keep(fo); put.org=ob; if(ob!==fo) fo.width=fo.height=0; }
     else { var cv;
       if(img){ cv=cutLayerFit(img,c,W); warn.push(c.n+'번 컷: 레이어 없음, 완성컷을 배경 색에'); }
       else { cv=await cutImg(c,W); warn.push(c.n+'번 컷: 레이어 없음(3D·완성컷 없음), 그린 그림을 배경 색에'); }
-      spPlace(G.bgc,cv,r); spPlace(G.org,cv,r); put.bgc=put.org=1; try{ if(cv.__pop){ cv.__pop.cv.width=cv.__pop.cv.height=0; cv.__pop=null; } }catch(e){} cv.width=cv.height=0; }
-    PIC.forEach(function(k){ if(!put[k]) spPlace(G[k],null,r); });
-    if(G.bor){ G.bor.strokeStyle='#111'; G.bor.lineWidth=3; if(r.P){ G.bor.save(); G.bor.lineJoin='round'; shPath(G.bor,r.P); G.bor.stroke(); G.bor.restore(); } else G.bor.strokeRect(r.x+1.5,r.y,r.w-3,r.h); }
-    var items=fxBubbles(c), w2=r.ov?r.w:W, tx=r.ov?r.x:0;   // 겹친 칸은 칸 폭 안에서 그린다(shFx와 같게)
-    G.bub.save(); G.bub.translate(tx,0); bubDrawAll(G.bub,items.filter(function(b){ return b.k==='b'||b.k==='t'; }),w2,r.h,r.y,L.fz); G.bub.restore();
-    G.nar.save(); G.nar.translate(tx,0); var nb=bubDrawAll(G.nar,items.filter(function(b){ return b.k==='n'; }),w2,r.h,r.y,L.fz); drawTransitionCaption(G.nar,c,w2,r.h,r.y,L.fz,nb); G.nar.restore();
-    await new Promise(function(res){ setTimeout(res,0); }); }
-  var layers=[{name:'나레이션·장면 전환 자막',psdName:'Narration and captions',canvas:K.nar},{name:'말풍선',psdName:'Speech bubbles',canvas:K.bub}];
-  if(K.bor) layers.push({name:'컷 테두리',psdName:'Panel borders',canvas:K.bor});
-  layers.push({name:'인물 선',psdName:'Character lines',canvas:K.chl},{name:'인물 색',psdName:'Character color',canvas:K.chc},{name:'배경 선',psdName:'Background lines',canvas:K.bgl},{name:'배경 색',psdName:'Background color',canvas:K.bgc},
-    {name:'컷 흰바탕',psdName:'Cut white',canvas:K.wht},{name:'페이지 바탕',psdName:'Page paper',canvas:K.pap},
-    {name:'배경 원본',psdName:'Background original',canvas:K.bgo,hidden:true},{name:'인물 원본',psdName:'Character original',canvas:K.cho,hidden:true},{name:'완성컷 원본',psdName:'Cut original',canvas:K.org,hidden:true});
-  pg('파트 '+(opt.pi||1)+' · PSD로 묶는 중'); return psdWrite(W,H,layers); }
+      var cb=await keep(cv); put.bgc=put.org=cb; try{ if(cv.__pop){ cv.__pop.cv.width=cv.__pop.cv.height=0; cv.__pop=null; } }catch(e){} if(cb!==cv) cv.width=cv.height=0; }
+    pieces.push(put); await new Promise(function(res){ setTimeout(res,0); }); }
+  var mk=function(){ var cv=document.createElement('canvas'); cv.width=W; cv.height=H; return cv; },
+    each=function(draw){ return async function(){ var cv=mk(), g=cv.getContext('2d'); for(var j=0;j<n;j++) await draw(g,L.cuts[j],pieces[j]); return cv; }; },
+    pic=function(k){ return each(async function(g,r,pc){ var s=pc[k], bm=s&&typeof Blob!=='undefined'&&s instanceof Blob?await createImageBitmap(s):s; spPlace(g,bm||null,r); if(bm&&bm.close&&bm!==s) bm.close(); }); },
+    talk=function(kinds,cap){ return each(function(g,r,pc){ var w2=r.ov?r.w:W, tx=r.ov?r.x:0;   // 겹친 칸은 칸 폭 안에서 그린다(shFx와 같게)
+      g.save(); g.translate(tx,0); var nb=bubDrawAll(g,pc.items.filter(function(b){ return kinds.indexOf(b.k)>-1; }),w2,r.h,r.y,L.fz); if(cap) drawTransitionCaption(g,r.c,w2,r.h,r.y,L.fz,nb); g.restore(); }); };
+  var layers=[{name:'나레이션·장면 전환 자막',psdName:'Narration and captions',make:talk(['n'],1)},{name:'말풍선',psdName:'Speech bubbles',make:talk(['b','t'])}];
+  if(opt.border) layers.push({name:'컷 테두리',psdName:'Panel borders',make:each(function(g,r){ g.strokeStyle='#111'; g.lineWidth=3; if(r.P){ g.save(); g.lineJoin='round'; shPath(g,r.P); g.stroke(); g.restore(); } else g.strokeRect(r.x+1.5,r.y,r.w-3,r.h); })});
+  layers.push({name:'인물 선',psdName:'Character lines',make:pic('chl')},{name:'인물 색',psdName:'Character color',make:pic('chc')},{name:'배경 선',psdName:'Background lines',make:pic('bgl')},{name:'배경 색',psdName:'Background color',make:pic('bgc')},
+    {name:'컷 흰바탕',psdName:'Cut white',make:each(function(g,r){ g.fillStyle='#fff'; if(r.ov) g.fillRect(r.x-6,r.y-6,r.w+12,r.h+12); if(r.P){ shPath(g,r.P); g.fill(); } else g.fillRect(r.x,r.y,r.w,r.h); })},
+    {name:'페이지 바탕',psdName:'Page paper',make:async function(){ var cv=mk(), g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); return cv; }},
+    {name:'배경 원본',psdName:'Background original',make:pic('bgo'),hidden:true},{name:'인물 원본',psdName:'Character original',make:pic('cho'),hidden:true},{name:'완성컷 원본',psdName:'Cut original',make:pic('org'),hidden:true});
+  pg('파트 '+(opt.pi||1)+' · PSD로 묶는 중'); try{ return await psdWrite(W,H,layers); } finally { pieces.length=0; } }
 window.__ctPsdWrite=psdWrite;   // 시험용: 층 그림판들을 PSD로
 // 로컬 서버 작업(export-psd)용: 파트마다 PSD 한 개. opt: border(컷 테두리 층), part(1부터, 한 파트만). 화면 상태는 건드리지 않는다
 window.__ctExportPsd=async function(opt,pg){ opt=opt||{}; pg=pg||function(){};
@@ -24331,10 +24402,8 @@ function applyLines(t, ch, pending){
 }
 var running=false;
 function strongModel(){
-  // 검토용 강한 모델: 추천 목록의 Pro 중 오늘 막히지 않은 것. 없으면 undefined → 고른 모델(AIMODEL)
-  if(extProv(AIMODEL)) return undefined;
-  var r=((typeof ORM!=='undefined'&&ORM.rec)||[]).filter(function(x){ return x && x.m && /pro/.test(x.m.id) && !qIsOut(x.m.id); })[0];
-  return r?r.m.id:undefined;
+  // 검토도 고른 모델(AIMODEL)로 한다. 예전에는 추천 목록의 Pro를 자동으로 썼으나 요금 때문에 껐다(사용자 결정 2026-12-14)
+  return undefined;
 }
 function ctWriteAsk(system, user, maxTok, opts){
   var timer;
@@ -31060,7 +31129,9 @@ function render(){
   var L=list(), F=folders(L), S=shown(L), cur=window.__ctStore?window.__ctStore.linked():null, auto=window.__ctStore?window.__ctStore.auto():true;
   var h='<p class="lede">콘티 구성기에서 저장한 콘티가 모인다. 열면 콘티 구성기로 불러오고, 고치는 대로 여기에도 저장된다. 드라이브 동기화에도 들어간다.</p>'+
     '<div class="filterbar"><button class="chip" type="button" data-sp="savecur">지금 콘티 구성기 판 저장</button>'+
-    '<label class="small"><input type="checkbox" data-sp="auto"'+(auto?' checked':'')+'> AI로 다 쓰면 자동 저장</label></div>'+
+    '<label class="small"><input type="checkbox" data-sp="auto"'+(auto?' checked':'')+'> AI로 다 쓰면 자동 저장</label>'+
+    '<label class="chip" style="cursor:pointer">작품 파일 불러오기<input type="file" class="st-imp" accept=".webtoon,.gz,application/gzip,application/octet-stream" hidden></label></div>'+
+    '<p class="small">「작품 파일로 받기」는 콘티 한 편을 그림·인물 표정과 함께 파일 하나로 만든다. 다른 기기에서 「작품 파일 불러오기」를 하면 저장소에 새 콘티로 들어가고, 그 기기의 다른 콘티는 그대로다.</p>'+
     '<div class="filterbar st-f"><input type="search" class="st-q" placeholder="이름·이야기·인물 찾기" value="'+esc(ST.q)+'">'+
     ['','manga','webtoon'].map(function(m){ return '<button class="chip'+(ST.mode===m?' on':'')+'" type="button" data-sp="mode" data-v="'+m+'">'+(m===''?'모두':m==='manga'?'만화':'웹툰')+'</button>'; }).join('')+
     (F.length>1?'<select class="st-fs" aria-label="폴더"><option value="">모든 폴더</option>'+F.map(function(f){ return '<option'+(ST.folder===f?' selected':'')+'>'+esc(f)+'</option>'; }).join('')+'</select>':'')+
@@ -31080,6 +31151,7 @@ function render(){
         '<button class="chip" type="button" data-sp="dup">복제</button>'+
         '<label class="small">폴더 <select class="st-mv"><option'+((x.folder||'기본')==='기본'?' selected':'')+'>기본</option>'+F.filter(function(f){ return f!=='기본'; }).map(function(f){ return '<option'+(x.folder===f?' selected':'')+'>'+esc(f)+'</option>'; }).join('')+'<option value="__new">새 폴더…</option></select></label>'+
         '<button class="chip" type="button" data-sp="copy">글로 복사</button>'+
+        '<button class="chip" type="button" data-sp="file">작품 파일로 받기</button>'+
         '<button class="chip" type="button" data-sp="del">'+(ST.arm===x.id?'한 번 더 누르면 지운다':'지우기')+'</button></div>'+
       '</article>'; }).join('')+'</div>';
   root.innerHTML=h; paint();
@@ -31124,10 +31196,18 @@ root.addEventListener('click', function(e){
   if(a==='copy'){ var bd=board(it); if(!bd) return; var tx=it.name+'\n'+textOf(bd);
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(tx):Promise.reject()).then(function(){ toast('글로 복사했다'); }, function(){ toast('복사하지 못했다'); }); return; }
   if(a==='del'){ if(ST.arm!==id){ ST.arm=id; render(); return; } ST.arm=''; recDel('contiSaved', id); render(); toast('「'+it.name+'」을 지웠다'); return; }
+  if(a==='file'){ b.disabled=true; toast('작품 파일을 만드는 중…');
+    workExport(it).then(function(r){ var nm=String(it.name||'콘티').replace(/[\\/:*?"<>|]/g,' ').trim().slice(0,40)||'콘티';
+      if(!saveFile(nm+'.webtoon', r.blob, 'application/gzip')) throw Error('다운로드를 열 수 없어요.');
+      toast('작품 파일을 받았어요 — 그림 '+r.count+'장'+(r.faces?' · 인물 표정 '+r.faces+'명':'')); })
+      .catch(function(er){ toast('작품 파일을 만들지 못했어요. '+(er&&er.message||'')); }).finally(function(){ b.disabled=false; }); return; }
 });
 root.addEventListener('change', function(e){
   var el=e.target;
   if(el.dataset && el.dataset.sp==='auto'){ try{ localStorage.setItem('ctAutoStore', el.checked?'1':'0'); }catch(er){} return; }
+  if(el.classList.contains('st-imp')){ var f=el.files&&el.files[0]; el.value=''; if(!f) return; toast('작품 파일을 불러오는 중…');
+    workImport(f).then(function(r){ render(); toast('「'+r.name+'」을 저장소에 넣었어요 — 새 그림 '+r.images+'장'+(r.faces?' · 인물 표정 '+r.faces+'명':'')+(r.skip?' · 이미 있는 인물 표정 '+r.skip+'명은 그대로 뒀어요':'')); },
+      function(er){ toast('불러오지 못했어요. '+(er&&er.message||'')); }); return; }
   if(el.classList.contains('st-fs')){ ST.folder=el.value; render(); return; }
   if(el.classList.contains('st-mv')){ var card=el.closest('.st-card'), it=null; recList('contiSaved').forEach(function(x){ if(x.id===card.dataset.id) it=x; }); if(!it) return;
     var v=el.value; if(v==='__new'){ v=(window.prompt?window.prompt('새 폴더 이름','')||'':'').trim(); if(!v){ render(); return; } }
@@ -33663,10 +33743,14 @@ var DB=null, SPR={}, ART={};
 function idb(){ try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){} return new Promise(function(res){ try{ var r=indexedDB.open('pp',1); r.onupgradeneeded=function(){ r.result.createObjectStore('spr',{keyPath:'id'}); r.result.createObjectStore('art',{keyPath:'id'}); }; r.onsuccess=function(){ DB=r.result; res(); }; r.onerror=function(){ res(); }; }catch(e){ res(); } }); }
 function all(st){ return new Promise(function(res){ if(!DB) return res([]); try{ var q=DB.transaction(st).objectStore(st).getAll(); q.onsuccess=function(){ res(q.result||[]); }; q.onerror=function(){ res([]); }; }catch(e){ res([]); } }); }
 function put(st,o,strict){ return new Promise(function(res,rej){
-  function fail(e){ if(strict) rej(e||Error('이미지 저장에 실패했습니다.')); else res(); }
+  function fail(e){ if(strict) rej(e||Error('이미지 저장에 실패했습니다.')); else { artWarn(); res(); } }
   if(!DB) return fail();
   try{ var t=DB.transaction(st,'readwrite'); t.objectStore(st).put(o); t.oncomplete=res; t.onerror=t.onabort=function(){fail(t.error);}; }catch(e){ fail(e); }
 }); }
+function artWarn(){   // 그림을 기기에 못 쓴 것을 한 번은 알린다(2026-12-14). 새로고침하면 사라질 수 있다
+  if(artWarn.done) return; artWarn.done=1;
+  try{ toast('그림을 이 기기에 저장하지 못했어요(저장 공간 부족·사생활 보호 창일 수 있어요). 새로고침하면 사라질 수 있으니 「그림 포함 압축 백업」을 받아 두세요.'); var s=document.getElementById('pp-toast'); if(s){ clearTimeout(toast.t); toast.t=setTimeout(function(){ s.className=''; },9000); } }catch(e){}
+}
 function del(st,id){ return new Promise(function(res){ if(!DB) return res(); try{ var t=DB.transaction(st,'readwrite'); t.objectStore(st).delete(id); t.oncomplete=res; t.onerror=res; }catch(e){ res(); } }); }
 function gameKey(){ var p=PL(); return p?String(p.at||p.hero.name+'|'+p.genre):''; }
 function cutSet(n){ var a=LG('ppCut',{}), k=gameKey(); return ((a[k]||{})[n])||{}; }
@@ -33959,6 +34043,8 @@ root.addEventListener('pointerup', function(){ if(!DR) return; if(DR.x!=null){ v
 
 window.__ppArt={ids:function(){ return Object.keys(ART); }, ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file){ return loadCanvas(file).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36), u=o.toDataURL('image/jpeg',.86); ART[id]=u; return put('art',{id:id,u:u}).then(function(){ return id; }); }); }};
 window.__ppDeco=function(){ try{ deco(); }catch(e){ console.error(e); } };
+window.__ppArt.sprites=function(){ return artReady.then(function(){ var o={}; Object.keys(SPR).forEach(function(k){ o[k]=SPR[k]; }); return o; }); };   // 백업용(2026-12-14)
+window.__ppArt.putSprite=function(name,m,head){ return put('spr',{id:name,m:m},true).then(function(){ SPR[name]=m; if(head!=null) sprHeadSet(name,!!head); try{ rerender(); }catch(e){} }); };
 
 // 캐릭터 시트 한 장(윗줄 전신 4 · 아랫줄 표정 6) → 전신·표정 자동 자르기 (2026-11-21)
 function urlCanvas(u){ return new Promise(function(res,rej){ var im=new Image(); im.onload=function(){ var k=Math.min(1,1800/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext('2d').drawImage(im,0,0,c.width,c.height); res(c); }; im.onerror=rej; im.src=u; }); }

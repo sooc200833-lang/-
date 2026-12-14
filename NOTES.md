@@ -1110,3 +1110,12 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 장편: `seqWork`/`seqWorks`에서 장르·소개(rough|idea)·목표·세계관(공개/숨은 설정 나눔, 숨은 것은 GM만 알고 조금씩 공개)·큰 흐름·최근 6화·캐릭터+엑스트라. 단편: 콘티 저장소 autoComic 프로젝트의 autoWriting(idea·plan·plot·novel 앞부분)·chars, 또는 지금 쓰는 아이디어 칸
 - 연기할 인물(기본 주인공, 인물 목록 없으면 「주인공」)·진행(선택지 3개+직접 말하기 / 자유 대화). 플레이 중 「세이브」 → 요약을 창의 「이어하기」에 붙이면 요청문에 들어감. 저장 localStorage `tgSave`({'seq:id'|'auto:id': 글}, 기기별·동기화 안 함)
 - 창구 `window.__textGame={build,seqList,autoList}`. jsdom 시험: 장편 샘플(숨은 설정 분리, 주인공 기본 선택, 이어하기 저장), 단편 아이디어만 있을 때 통과
+
+## 2026-12-14 0~1단계(요금·작품 보존) — 기획서 reports/「웹툰 제작 AI 기능 기획」 기준
+- Pro 자동 사용 끔(사용자 결정 2026-12-14, 11-28의 「strongModel은 Pro만」을 바꿈): `ormPickRec` 추천은 Flash·Flash-Lite 두 계열만, `strongModel()`은 늘 undefined(장면 나누기·흐름 점검도 고른 모델). Pro는 전체 목록에서 직접 고를 수만 있다
+- `gmHeavy(id)`: 이름이 무거운 계열(GM_HEAVY)이거나 오늘 요금 출력이 $7.50(4세대 Hydrogen) 이상. 추천·`ormFallback`·`aiAlt`가 쓴다 → 2027-01-01부터 3.6·3.8 Flash는 추천·자동 대체에서 빠지고 3 Flash 미리보기판이 Flash 자리에 온다. `GM_OLD`(gemini-2.5-flash·2.5-pro, 구글이 다른 모델로 돌리는 옛 이름)는 추천하지 않고, 요금표에 돌려지는 모델 요금으로 넣었다
+- 백업 빈틈: `BK_KEYS`에 ppProf·csIndex·csDraft·sprHead·iaImgs·iaNote·assetLib·fxStyles·contiRefs·cpDraft·ixChats·ctAutoComicDraft·playSave 추가(GD_KEYS 드라이브 동기화는 그대로). `gdArtRefs`는 콘티만이 아니라 백업하는 모든 항목에서 그림 id를 찾는다. 그림 포함 압축 백업에 캐릭터 표정 그림(IndexedDB spr)을 `pack.sprites`로 넣고 복원한다(`__ppArt.sprites()`·`putSprite(name,m,head)`, 검사 `bkSpriteOK`). 압축은 `bkPackBlob`이 그림을 조각째 이어 한 덩어리 문자열을 만들지 않는다
+- 저장 실패 알림: 콘티 `save()`가 localStorage에 못 쓰면 한 번 경고창+#ct-stat(성공하면 다시 알릴 수 있게 풀림). 그림 저장소 `put`이 non-strict로 실패하면 `artWarn` 알림 한 번(9초)
+- PSD 메모리: `spRenderPsd`가 층 그림판 12장을 원고 크기로 한꺼번에 만들지 않는다. 컷마다 층 조각을 PNG Blob으로 줄여 두고(`pieces`), `psdWrite`가 층마다 `make()`로 한 장씩 그려 압축하고 버린다(최대: 층 1장+합본 1장). 시험: 41컷 콘티 1파트(가짜 그림) 예전·새 방식 PSD가 21,009,862바이트로 한 바이트도 다르지 않음, 16초→20초
+- 작품 파일 `[[MOD:workfile]]`: 콘티 저장소 카드 「작품 파일로 받기」 → `<이름>.webtoon`(gzip JSON: kind:'work', item=contiSaved 기록, images, 인물별 sprites·csIndex·ppProf·sprHead). 위쪽 「작품 파일 불러오기」 → 저장소에 새 콘티로(이름이 겹치면 " (가져옴)"), 같은 id의 다른 그림은 `<id>_w…`로 바꿔 넣고 보드 글 안 id도 바꾼다, 이미 있는 인물 표정·색인은 덮지 않는다. 시험(8790): 41컷 받기 5.9MB → 불러오기·충돌 id 바꿈·열기 확인
+- 아직 안 한 1단계 항목: 작품·컷·인물 고정 ID, 통합 되돌리기, 완성 콘티 ZIP 순차 처리, 자동 시험 스크립트
