@@ -7962,7 +7962,7 @@ function saveFile(name, text, type){
 }
 function stampName(){ var d=new Date(); return d.getFullYear()+('0'+(d.getMonth()+1)).slice(-2)+('0'+d.getDate()).slice(-2); }
 var BK_KEYS=['illustrationWorkspace','seqVers','mangaFav','mangaFolders','folderMemo','pinoMemo','pinoTodo','arcForm','ideaText','userAdds','mangaCast','mangaTexts','deskLayout','favPick','mangaCuts','contiBoard','contiSaved','gmModel','mangaDataVer','seqWork','seqWorks','userPoses','userC3',
-  'ppProf','csIndex','csDraft','sprHead','iaImgs','iaNote','assetLib','fxStyles','contiRefs','cpDraft','ixChats','ctAutoComicDraft','playSave'];   // 2026-12-14 백업 빈틈 메움: 인물 생김새·시트 색인·표정 머리·일러스트 그림·에셋·말풍선 스타일 등
+  'ppProf','csIndex','csDraft','sprHead','iaImgs','iaNote','assetLib','fxStyles','contiRefs','cpDraft','ixChats','ctAutoComicDraft','playSave','upSpec'];   // 2026-12-14 백업 빈틈 메움: 인물 생김새·시트 색인·표정 머리·일러스트 그림·에셋·말풍선 스타일 등
 function bkDump(){
   var o={app:'manga-cliche-dictionary', v:1, dataVer:DATA_VER, at:new Date().toISOString(), data:{}};
   BK_KEYS.forEach(function(k){ try{ var v=localStorage.getItem(k); if(v!==null) o.data[k]=v; }catch(e){} });
@@ -19407,28 +19407,30 @@ function fxGap(c, prev){
 function fxBubbles(c){ var out=[];
   if(!(c.comicArt&&c.comicArt===c.art&&c.comicText)){ var cp=compOf(c), L=String(c.line||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean).slice(0,4);
     L.forEach(function(l,i){ var p=lnParse(l), ix=-1; cp.ppl.forEach(function(q,j){ if(q.nm===p.who) ix=j; }); var cx=ix>-1?cp.ppl[ix].x:[22,70,40,60][i], bp=(c.bp||[])[i], s=(c.bs||[])[i]||{}, th=p.kind==='think'||/^\(/.test(p.say);
-      out.push({k:'b', i:i, who:p.who||'', text:s.t!=null?s.t:p.say.replace(/^\((.*)\)$/,'$1'), sh:s.sh||(th?'think':'oval'), fs:s.fs||1, w:s.w||0, tail:s.tail||'auto', b:s.b==null?1:s.b, v:!!s.v, al:s.al||'c', hide:!!s.hide, sk:s.sk, sd:!!s.sd, sx:cx,
+      out.push({k:'b', i:i, who:p.who||'', text:s.t!=null?s.t:p.say.replace(/^\((.*)\)$/,'$1'), sh:s.sh||(th?'think':'oval'), fs:s.fs||1, w:s.w||0, tail:s.tail||'auto', b:s.b==null?1:s.b, v:!!s.v, al:s.al||'c', hide:!!s.hide, sk:s.sk, sd:!!s.sd, ff:s.ff||'', af:s.fs==null, sx:cx,
         x:bp?bp.x:Math.max(2,Math.min(55,cx-20)), y:bp?bp.y:4+i*16, ap:!bp, ln:s.ln}); });
     // 이어진 풍선: 직접 정했으면(ln 0/1) 그대로, 아니면 같은 사람이 바로 앞 풍선에 이어 말할 때 자동으로 잇는다
     out.forEach(function(b, i){ if(!i) return; var a=out[i-1], ok=a.sh!=='narr' && a.sh!=='none' && b.sh!=='narr' && b.sh!=='none'; b.lk=ok && (b.ln!=null?!!b.ln:(!!b.who && a.who===b.who)); });
     out.forEach(function(b, i){ b.hf=!!(out[i+1] && out[i+1].lk); });   // 뒤에 이어진 풍선이 있으면 꼬리는 마지막 풍선에만
-    if(c.nar){ var np=c.np, ns=c.ns||{}; out.push({k:'n', text:ns.t!=null?ns.t:c.nar, sh:ns.sh||'narr', fs:ns.fs||1, w:ns.w||0, tail:'none', b:ns.b?1:0, v:!!ns.v, al:ns.al||'l', hide:!!ns.hide, sk:ns.sk, sd:!!ns.sd, between:!np&&c.narPos==='between', x:np?np.x:3, y:np?np.y:(c.narPos==='top'?3:80)}); } }
-  (c.fxt||[]).forEach(function(t,j){ if(t) out.push({k:'t', j:j, text:t.t||'', sh:'none', fs:t.fs||2, rot:t.rot||0, col:t.col||'#111111', ol:t.ol==null?1:t.ol, b:t.b==null?1:t.b, v:!!t.v, sd:!!t.sd, al:'c', x:t.x==null?38:t.x, y:t.y==null?30:t.y}); });
+    if(c.nar){ var np=c.np, ns=c.ns||{}; out.push({k:'n', text:ns.t!=null?ns.t:c.nar, sh:ns.sh||'narr', fs:ns.fs||1, w:ns.w||0, tail:'none', b:ns.b?1:0, v:!!ns.v, al:ns.al||'l', hide:!!ns.hide, sk:ns.sk, sd:!!ns.sd, ff:ns.ff||'', af:ns.fs==null, between:!np&&c.narPos==='between', x:np?np.x:3, y:np?np.y:(c.narPos==='top'?3:80)}); } }
+  (c.fxt||[]).forEach(function(t,j){ if(t) out.push({k:'t', j:j, text:t.t||'', sh:'none', fs:t.fs||2, rot:t.rot||0, col:t.col||'#111111', ol:t.ol==null?1:t.ol, b:t.b==null?1:t.b, v:!!t.v, sd:!!t.sd, ff:t.ff||'', al:'c', x:t.x==null?38:t.x, y:t.y==null?30:t.y}); });
   return out; }
 var BUB_SH=[['oval','타원'],['round','동그라미'],['soft','둥근 네모'],['normal','알약'],['shout','외침'],['flash','집중 외침'],['think','생각'],['cloud','구름 말풍선'],['whisper','속삭임'],['tremble','떨림'],['phone','전화·기계'],['narr','나레이션 상자'],['none','글자만']];
 // 글 상자(cw×ch) 바깥으로 모양마다 얼마나 넓히나: 타원·동그라미는 글 네모를 품도록 √2배, 나머지는 글자 크기 f 배수의 여백
 var BUB_PAD={normal:[1,.55], soft:[.95,.7], whisper:[1,.55], tremble:[1.1,.65], shout:[1.5,1.05], flash:[1.45,1], think:[1.15,.8], cloud:[1.15,.8], phone:[1.05,.65], narr:[.6,.5], none:[.25,.2]};
 var BUB_SKETCH={oval:1, round:1, soft:1};   // 손그림 선이 기본인 모양(참고 그림처럼 살짝 흔들리는 선)
 // 줄바꿈: 띄어쓰기 단위로 넘기고, 한 낱말이 한 줄보다 길 때만 글자 단위로 자른다(「대/사야」처럼 낱말 가운데서 끊기지 않게)
+var BUB_CLOSE=/^[.,!?…~」』）)\]"'”’]+$/;   // 줄 첫머리에 오면 안 되는 닫는 부호(2026-12-14)
 function bubWrap(g, text, maxW){ var out=[]; String(text).split('\n').forEach(function(par){ var line='';
   par.split(/(\s+)/).filter(function(t){ return t!==''; }).forEach(function(tok){ var sp=/^\s+$/.test(tok), tt=line+tok;
     if(sp){ if(line) line=tt; return; }
+    if(BUB_CLOSE.test(tok) && line.trim()){ line=tt; return; }   // 「…」「!?」처럼 부호만 있는 낱말은 앞 줄에 붙인다
     if(g.measureText(tt).width<=maxW || !line.trim()){ if(g.measureText(tt).width<=maxW){ line=tt; return; } }
     else { out.push(line.replace(/\s+$/,'')); line=''; if(g.measureText(tok).width<=maxW){ line=tok; return; } }
-    tok.split('').forEach(function(ch){ var t2=line+ch; if(g.measureText(t2).width>maxW && line.trim()){ out.push(line); line=ch; } else line=t2; }); });
+    tok.split('').forEach(function(ch){ var t2=line+ch; if(g.measureText(t2).width>maxW && line.trim() && !BUB_CLOSE.test(ch)){ out.push(line); line=ch; } else line=t2; }); });
   out.push(line.replace(/\s+$/,'')); }); return out; }
-function bubLayout(g, b, W, H, y0, fz){ var f=Math.max(8, Math.round(22*fz*(b.fs||1))), sh=b.k==='t'?'none':(b.sh||'oval'), lh=f*1.3, L, cw, ch, w, h;
-  var maxW=b.w?W*b.w/100:W*(b.k==='n'?.7:b.k==='t'?.95:.42); g.font=(b.b?'bold ':'')+f+'px sans-serif';
+function bubLayout1(g, b, W, H, y0, fz, m){ var f=Math.max(8, Math.round(22*fz*(b.fs||1)*(m||1))), sh=b.k==='t'?'none':(b.sh||'oval'), lh=f*1.3, L, cw, ch, w, h;
+  var maxW=b.w?W*b.w/100:W*(b.k==='n'?.7:b.k==='t'?.95:.42); g.font=(b.b?'bold ':'')+f+'px '+bubFam(b);
   var ell=sh==='oval'||sh==='round', inner=ell?Math.max(f*2, maxW/1.42-f*.5):Math.max(f*2, maxW-2*f*((BUB_PAD[sh]||BUB_PAD.normal)[0]));
   if(b.v){ var per=Math.max(2, Math.floor(H*.75/(f*1.08))), cols=[]; String(b.text).split('\n').forEach(function(par){ var cs=par.split(''); if(!cs.length) cols.push([]); for(var i=0;i<cs.length;i+=per) cols.push(cs.slice(i,i+per)); });
     var mx=Math.max.apply(null, cols.map(function(q){ return q.length; }).concat([1])); cw=cols.length*f*1.25; ch=mx*f*1.08; L={cols:cols}; }
@@ -19437,6 +19439,26 @@ function bubLayout(g, b, W, H, y0, fz){ var f=Math.max(8, Math.round(22*fz*(b.fs
   if(ell){ var rx=cw/2*1.38+f*.6, ry=ch/2*1.38+f*.55; if(sh==='round'){ var r=Math.max(rx, ry); rx=r*1.04; ry=r*.96; } else ry=Math.max(ry, rx*.6); if(b.w){ rx=Math.max(rx, maxW/2); } w=rx*2; h=ry*2; }
   else { var pd=BUB_PAD[sh]||BUB_PAD.normal; w=cw+2*f*pd[0]; h=ch+2*f*pd[1]; if(b.w) w=Math.max(w, maxW); }
   return {f:f, sh:sh, lh:lh, L:L, cw:cw, ch:ch, x:W*b.x/100, y:y0+H*b.y/100, w:w, h:h}; }
+// 글자 크기 자동 맞춤(2026-12-14): 풍선이 컷에 비해 너무 커지면(대사 높이 62%·나레이션 50%·폭 100%를 넘으면) 글자를 0.6배까지 이분 탐색 8번으로 줄인다.
+// manga-image-translator(GPL-3.0)의 「글자 크기를 이분 탐색으로 좁힌다」는 생각만 빌려 새로 짰다. 글자 크기를 직접 정한 풍선과 효과음은 줄이지 않고, 넘치면 편집 화면에 「넘침」만 띄운다
+function bubLayout(g, b, W, H, y0, fz){ var o=bubLayout1(g, b, W, H, y0, fz, 1); if(b.k==='t') return o;
+  var mh=b.v?1e9:H*(b.k==='n'?.5:.62), fit=function(q){ return q.w<=W && q.h<=mh; }; if(fit(o)) return o;
+  if(!b.af){ o.over=1; return o; }
+  var lo=.6, hi=1, best=null; for(var i=0;i<8;i++){ var m=(lo+hi)/2, q=bubLayout1(g, b, W, H, y0, fz, m); if(fit(q)){ best=q; best.fit=m; lo=m; } else hi=m; }
+  if(!best){ best=bubLayout1(g, b, W, H, y0, fz, .6); best.fit=.6; if(!fit(best)) best.over=1; } return best; }
+// 말풍선 글꼴(2026-12-14): 구글 폰트에 있는 SIL OFL 한글 글꼴만 둔다(그림에 넣어 상업적으로 써도 된다). 판 기본 B.bf, 풍선마다 bs[i].ff·ns.ff·fxt[j].ff, 빈 값은 기기 기본 고딕.
+// 글꼴 파일은 누가 처음 고를 때만 받는다(쓰는 글자가 든 조각만). 완성 콘티·PSD는 다 받은 뒤 그린다(bubFontsReady). IBM Plex Sans KR은 사이트 화면용으로 이미 받는다
+var BUB_FONTS=[['','기기 기본 고딕',''],['Noto Sans KR','본고딕 (Noto Sans KR)','Noto+Sans+KR:wght@400;700'],['Nanum Gothic','나눔고딕','Nanum+Gothic:wght@400;700'],['IBM Plex Sans KR','IBM 플렉스 산스',''],['Gowun Dodum','고운돋움','Gowun+Dodum'],
+  ['Nanum Myeongjo','나눔명조 (나레이션)','Nanum+Myeongjo:wght@400;700'],['Nanum Pen Script','나눔손글씨 펜','Nanum+Pen+Script'],['Gaegu','개구 (손글씨)','Gaegu:wght@400;700'],['Jua','주아 (둥근 굵은 글씨)','Jua'],['Do Hyeon','도현 (외침)','Do+Hyeon'],['Black Han Sans','검은고딕 (효과음)','Black+Han+Sans']];
+function bubFam(b){ var f=(b&&b.ff)||(B&&B.bf)||''; return f?'"'+f+'", sans-serif':'sans-serif'; }
+function bubFontName(f){ var r=BUB_FONTS.filter(function(x){ return x[0]===f; })[0]; return r?r[1]:f; }
+var BUBF={css:null};
+function bubFontCss(){ if(!BUBF.css) BUBF.css=new Promise(function(res){ var l=document.createElement('link'); l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?'+BUB_FONTS.filter(function(f){ return f[2]; }).map(function(f){ return 'family='+f[2]; }).join('&')+'&display=swap';
+    l.onload=function(){ res(1); }; l.onerror=function(){ res(0); }; document.head.appendChild(l); setTimeout(function(){ res(0); }, 8000); }); return BUBF.css; }
+async function bubFontsReady(cuts){ var need={}; if(!document.fonts) return 0;
+  (cuts||[]).forEach(function(c){ try{ fxBubbles(c).forEach(function(b){ var f=b.ff||(B&&B.bf); if(!f) return; var k=(b.b?'bold ':'')+'22px "'+f+'"'; need[k]=(need[k]||'')+b.text; }); }catch(e){} });
+  var ks=Object.keys(need); if(!ks.length) return 0; await bubFontCss();
+  await Promise.race([Promise.all(ks.map(function(k){ return document.fonts.load(k, need[k].slice(0,4000)||'가').catch(function(){}); })), new Promise(function(r){ setTimeout(r, 10000); })]); return 1; }
 // 테두리 점(닫힌 다각형). 손그림이면 점마다 바깥쪽으로 살짝 흔든다 — 같은 풍선은 늘 같은 흔들림(글로 씨앗)
 function bubSeed(t){ var s=7; t=String(t||''); for(var i=0;i<t.length;i++) s=(s*31+t.charCodeAt(i))%9973; return s/9973*6.28; }
 function bubOutline(sh, x, y, w, h, f, sk, seed){ var cx=x+w/2, cy=y+h/2, p=[], i, n;
@@ -19502,7 +19524,7 @@ function bubDraw(g, b, W, H, y0, fz, opt){ opt=opt||{}; if(b.hide && !opt.ed) re
         var e0=pts.reduce(function(m, q){ var d=(q[0]-tip[0])*(q[0]-tip[0])+(q[1]-tip[1])*(q[1]-tip[1]); return d<m[0]?[d,q]:m; }, [1e18, pts[0]])[1];
         g.lineWidth=lw; [[.28,.42,.3],[.62,.27,.2],[.95,.16,.12]].forEach(function(q){ var px2=e0[0]+(tip[0]-e0[0])*q[0], py2=e0[1]+(tip[1]-e0[1])*q[0]; g.beginPath(); g.ellipse(px2, py2, f*q[1], f*q[2], 0, 0, Math.PI*2); g.fill(); g.stroke(); }); } } }
   if(doTx){   // 글 — 글 상자를 모양 가운데에
-    var ink=b.k==='t'?(b.col||'#111111'):'#111', outl=sh==='none' && (b.k!=='t' || b.ol), tx0=cx-o.cw/2, ty0=cy-o.ch/2; g.fillStyle=ink; g.font=(b.b?'bold ':'')+f+'px sans-serif'; g.textBaseline='alphabetic';
+    var ink=b.k==='t'?(b.col||'#111111'):'#111', outl=sh==='none' && (b.k!=='t' || b.ol), tx0=cx-o.cw/2, ty0=cy-o.ch/2; g.fillStyle=ink; g.font=(b.b?'bold ':'')+f+'px '+bubFam(b); g.textBaseline='alphabetic';
     if(outl){ g.lineWidth=Math.max(3, f*.22); g.strokeStyle=(b.k==='t' && /^#f{3,6}$/i.test(ink))?'#111':'#fff'; }
     if(b.k==='t' && b.sd) shadow(1);
     var put=function(t, tx, ty){ if(outl) g.strokeText(t, tx, ty); g.fillText(t, tx, ty); };
@@ -19511,7 +19533,8 @@ function bubDraw(g, b, W, H, y0, fz, opt){ opt=opt||{}; if(b.hide && !opt.ed) re
   g.restore();
   if(doSel){ g.save(); g.strokeStyle='#2563eb'; g.lineWidth=2; g.setLineDash([6,4]); g.strokeRect(x-6, y-6, w+12, h+12); g.setLineDash([]); g.fillStyle='#2563eb';
     g.fillRect(x+w-2, y+h-2, 14, 14); if(tip){ g.beginPath(); g.arc(tip[0], tip[1], 9, 0, Math.PI*2); g.fill(); } g.restore(); }
-  return {x:x, y:y, w:w, h:h, tip:tip}; }
+  if((!ph||ph==='sel') && opt.ed && o.over){ g.save(); g.font='bold 18px sans-serif'; var lb='넘침', tw=g.measureText(lb).width+12; g.fillStyle='#d62828'; g.fillRect(x, y-24, tw, 22); g.fillStyle='#fff'; g.textAlign='left'; g.textBaseline='alphabetic'; g.fillText(lb, x+6, y-7); g.restore(); }   // 편집 화면에만
+  return {x:x, y:y, w:w, h:h, tip:tip, over:o.over?1:0, fit:o.fit||1}; }
 // 이어진 풍선의 목: 두 몸통에서 서로 가장 가까운 테두리 점을 잇는 가운데가 잘록한 띠. 양 끝은 몸통 안쪽으로 조금 밀어 넣어 칠할 때 이음매가 덮이게
 function bubNeck(g, A, Bq, mode){ var near=function(P, tx, ty){ var bi=0, bd=1e18; P.pts.forEach(function(q, i){ var d=(q[0]-tx)*(q[0]-tx)+(q[1]-ty)*(q[1]-ty); if(d<bd){ bd=d; bi=i; } }); return P.pts[bi]; };
   if(!A.pts.length || !Bq.pts.length) return; var pa=near(A, Bq.cx, Bq.cy), pb=near(Bq, A.cx, A.cy), dx=pb[0]-pa[0], dy=pb[1]-pa[1], ln=Math.hypot(dx, dy); if(ln<Math.min(A.f, Bq.f)) return;   // 한 글자 크기보다 가까우면(겹친 것 포함) 목 없이 둔다
@@ -19553,14 +19576,16 @@ function fxHit(e){ var ds=[].slice.call(document.querySelectorAll('#ct-fx .fx-cu
     for(var m=I.L.length-1;m>=0;m--){ var b=I.L[m].box; if(p.x>=b.x-8 && p.x<=b.x+b.w+8 && p.y>=b.y-8 && p.y<=b.y+b.h+8) return {n:n, it:I.L[m], mode:'move', p:p}; } }
   return null; }
 function fxRender(){ var box=document.getElementById('ct-fx'); if(!box||!B||!B.cuts) return; var cuts=B.cuts.filter(function(c){ return c.scr||c.art; }); FXS=null;
-  box.innerHTML='<div class="fx-bar"><label>글자 크기(전체) <input type="range" min="70" max="160" step="5" value="'+(B.fz||100)+'" data-fx="fz"></label><label>컷 간격(전체) <input type="range" min="0" max="300" step="10" value="'+(B.gk!=null?B.gk:100)+'" data-fx="gk" aria-label="컷 간격 전체 배율"> <span id="fx-gkv">'+(B.gk!=null?B.gk:100)+'%</span></label><button class="chip" type="button" data-fx="undo">↶ 되돌리기</button><button class="chip" type="button" data-fx="reset">말풍선 자동 위치로</button><button class="chip" type="button" data-fx="stylereset">모양·글자 원래대로</button><button class="chip" type="button" data-fx="sizereset">컷 크기 원래대로</button></div><div class="fx-strip"></div>'+
+  box.innerHTML='<div class="fx-bar"><label>글자 크기(전체) <input type="range" min="70" max="160" step="5" value="'+(B.fz||100)+'" data-fx="fz"></label><label>글꼴 <select data-fx="bf" aria-label="말풍선 기본 글꼴">'+BUB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+((B.bf||'')===f[0]?' selected':'')+'>'+f[1]+'</option>'; }).join('')+'</select></label><label>컷 간격(전체) <input type="range" min="0" max="300" step="10" value="'+(B.gk!=null?B.gk:100)+'" data-fx="gk" aria-label="컷 간격 전체 배율"> <span id="fx-gkv">'+(B.gk!=null?B.gk:100)+'%</span></label><button class="chip" type="button" data-fx="undo">↶ 되돌리기</button><button class="chip" type="button" data-fx="reset">말풍선 자동 위치로</button><button class="chip" type="button" data-fx="stylereset">모양·글자 원래대로</button><button class="chip" type="button" data-fx="sizereset">컷 크기 원래대로</button></div><div class="fx-strip"></div>'+
     '<p class="small">말풍선·나레이션·글자를 누르면 아래에 편집 상자가 열린다. 끌어서 옮기고(컷 밖 간격에도 놓인다), 고른 풍선의 ● 꼬리 끝과 ■ 모서리를 끌어 꼬리 방향·폭을 바꾼다. 컷의 「＋글자」로 효과음을 넣는다. 컷 아래 ⇕로 컷 높이, 「간격」으로 다음 컷과의 거리.</p><div class="fx-pan" id="fx-pan"></div>';
   var st=box.querySelector('.fx-strip'), W=st.clientWidth||360;
   cuts.forEach(function(c,i){ var gap=fxGap(c, cuts[i-1]), d=document.createElement('div'); d.className='fx-cut'; d.dataset.n=c.n; d.style.marginTop=(gap*W/800)+'px'; d.style.aspectRatio=String(1/fxRatio(c));
     d.innerHTML='<span class="fx-num">'+c.n+'</span><span class="fx-gap"><select data-fxg="'+c.n+'" aria-label="'+c.n+'번 컷 앞 간격">'+[['','간격 자동'],['8','붙임'],['60','보통'],['140','여백'],['260','긴 여백']].map(function(o){ return '<option value="'+o[0]+'"'+(String(c.gpx==null?'':c.gpx)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></span><span class="fx-h" data-fxh="'+c.n+'" title="끌어서 컷 높이">⇕</span><button type="button" class="fx-add" data-fxadd="'+c.n+'">＋글자</button><canvas class="fx-ov" aria-hidden="true"></canvas>';
     st.appendChild(d); fxPaint(c.n);
     cutImg(c, 800).then(function(cv){ var im=document.createElement('img'); im.alt=c.n+'번 컷'; im.src=cv.toDataURL('image/jpeg',.82); d.insertBefore(im, d.firstChild); }); });
-  fxWire(st); fxPanel(); }
+  fxWire(st); fxPanel(); bubFontsReady(cuts).then(function(x){ if(x && FX.on) fxPaintAll(); }); }
+document.addEventListener('change', function(e){ var t=e.target; if(!(t.dataset && t.dataset.fx==='bf' && B)) return; if(t.value) B.bf=t.value; else delete B.bf; save(); fxPaintAll(); fxPanel(); try{ spPaint(); }catch(er){}
+  bubFontsReady(B.cuts).then(function(x){ if(x && FX.on){ fxPaintAll(); fxPanel(); } }); });
 function fxWire(st){ var drag=null;
   st.addEventListener('touchstart', function(e){ var t=e.touches&&e.touches[0]; if(!t || e.target.closest('select,button')) return; if(e.target.closest('.fx-h') || fxHit(t)) e.preventDefault(); }, {passive:false});   // 풍선을 끌 때 화면이 같이 밀리지 않게
   st.addEventListener('pointerdown', function(e){ if(e.target.closest('select,button,.fx-gap')) return; var hh=e.target.closest('.fx-h');
@@ -19590,6 +19615,9 @@ function fxPanel(){ var P=document.getElementById('fx-pan'); if(!P) return; var 
     '<textarea data-fp="t" rows="2" aria-label="글 (줄바꿈 가능)">'+cesc(b.text)+'</textarea>';
   if(!T) h+='<div class="fx-pr">'+BUB_SH.map(function(s){ return ch('sh', s[0], s[1], b.sh===s[0]); }).join('')+'</div>';
   h+='<div class="fx-pr">'+rg('fs','글자 크기',.6,T?6:2.4,.1,b.fs||1)+(T?rg('rot','회전',-45,45,1,b.rot||0):rg('w','폭 (0=자동)',0,98,1,b.w||0))+'</div>';
+  h+='<div class="fx-pr"><label>글꼴 <select data-fp="ff">'+BUB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+((b.ff||'')===f[0]?' selected':'')+'>'+(f[0]?f[1]:'판 기본 글꼴 ('+bubFontName(B.bf||'')+')')+'</option>'; }).join('')+'</select></label></div>';
+  if(it.box.over) h+='<p class="small" style="color:#b91c1c">⚠ 글이 이 컷에 비해 길어 '+(b.af?'글자를 가장 작게 줄여도 ':'')+'풍선이 넘쳐요. 글을 줄이거나 컷 높이(⇕)를 키우세요.</p>';
+  else if(it.box.fit<1) h+='<p class="small">글이 길어 글자를 '+Math.round(it.box.fit*100)+'%로 줄였어요. 글자 크기를 직접 정하면 줄이지 않아요.</p>';
   var skOn=b.sk==null?!!BUB_SKETCH[b.sh]:!!b.sk;
   h+='<div class="fx-pr">'+ch('b', b.b?0:1, '굵게', b.b)+ch('v', b.v?0:1, '세로쓰기', b.v)+(T?'':ch('al','l','왼쪽',b.al==='l')+ch('al','c','가운데',b.al==='c')+ch('al','r','오른쪽',b.al==='r'))+'</div>';
   h+='<div class="fx-pr">'+(T?'':ch('sk', skOn?0:1, '손그림 선', skOn))+ch('sd', b.sd?0:1, '그림자', b.sd)+'</div>';
@@ -19600,15 +19628,15 @@ function fxPanel(){ var P=document.getElementById('fx-pan'); if(!P) return; var 
   P.innerHTML=h; P.classList.add('on'); }
 document.addEventListener('input', function(e){ var t=e.target, k=t.dataset&&t.dataset.fp; if(!k || !FXS || !B) return; var c=B.cuts[FXS.n-1], it=fxSelItem(); if(!c||!it) return; var s=fxSt(c, it.b);
   if(!fxInp){ fxPush([c]); fxInp=1; }   // 한 번 고치는 동안은 되돌리기 한 칸
-  if(k==='t') s.t=t.value; else if(k==='fs') s.fs=+t.value; else if(k==='w'){ if(+t.value) s.w=+t.value; else delete s.w; } else if(k==='rot') s.rot=+t.value; else if(k==='colx') s.col=t.value; else return;
+  if(k==='t') s.t=t.value; else if(k==='fs') s.fs=+t.value; else if(k==='w'){ if(+t.value) s.w=+t.value; else delete s.w; } else if(k==='rot') s.rot=+t.value; else if(k==='colx') s.col=t.value; else if(k==='ff'){ if(t.value) s.ff=t.value; else delete s.ff; bubFontsReady([c]).then(function(x){ if(x) fxPaint(c.n); }); } else return;
   fxPaint(FXS.n); clearTimeout(fxSv); fxSv=setTimeout(save, 400); });
 document.addEventListener('change', function(e){ if(e.target.dataset && e.target.dataset.fp) fxInp=0; });
 document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('[data-fp],[data-fxadd]'); if(!t || !B) return; fxInp=0;
   if(t.dataset.fxadd){ var c0=B.cuts[+t.dataset.fxadd-1], p0=FXS&&FXS.n; if(!c0) return; fxPush([c0]); c0.fxt=(c0.fxt||[]).concat([{t:'쾅!', x:38, y:30, fs:2.4, rot:-8, col:'#111111', ol:1}]); FXS={n:c0.n, k:'t', j:c0.fxt.length-1}; save(); if(p0 && p0!==c0.n) fxPaint(p0); fxPaint(c0.n); fxPanel(); return; }
   var k=t.dataset.fp, v=t.dataset.v; if(k==='undo'){ fxUndo(); return; } if(!FXS) return; if(k==='close'){ var n0=FXS.n; FXS=null; fxPaint(n0); fxPanel(); return; }
   var c=B.cuts[FXS.n-1], it=fxSelItem(); if(!c||!it) return; var b=it.b, s;
-  if(k==='ssave'){ var SL=fxStyles(); SL.unshift(b.k==='t'?{fs:b.fs, b:b.b, v:b.v, col:b.col, ol:b.ol, rot:b.rot, sd:b.sd?1:0}:{sh:b.sh, fs:b.fs, b:b.b, v:b.v, al:b.al, sk:b.sk, sd:b.sd?1:0}); try{ localStorage.setItem('fxStyles', JSON.stringify(SL.slice(0,6))); }catch(er){} fxPanel(); stat('스타일을 저장했다 — 다른 풍선을 고르고 「스타일 n」을 누르면 같은 모양이 된다'); return; }
-  if(k==='scene'){ var sc=null; try{ sc=sceneOfCut(c.n); }catch(er){} var cs=B.cuts.slice((sc?sc.a:c.n)-1, sc?sc.b:c.n), pk={sh:b.sh, fs:b.fs, b:b.b, v:b.v, al:b.al, sk:b.sk, sd:b.sd?1:0}, cnt=0; fxPush(cs);
+  if(k==='ssave'){ var SL=fxStyles(); SL.unshift(b.k==='t'?{fs:b.fs, b:b.b, v:b.v, col:b.col, ol:b.ol, rot:b.rot, sd:b.sd?1:0, ff:b.ff||null}:{sh:b.sh, fs:b.af?null:b.fs, b:b.b, v:b.v, al:b.al, sk:b.sk, sd:b.sd?1:0, ff:b.ff||null}); try{ localStorage.setItem('fxStyles', JSON.stringify(SL.slice(0,6))); }catch(er){} fxPanel(); stat('스타일을 저장했다 — 다른 풍선을 고르고 「스타일 n」을 누르면 같은 모양이 된다'); return; }
+  if(k==='scene'){ var sc=null; try{ sc=sceneOfCut(c.n); }catch(er){} var cs=B.cuts.slice((sc?sc.a:c.n)-1, sc?sc.b:c.n), pk={sh:b.sh, fs:b.af?null:b.fs, b:b.b, v:b.v, al:b.al, sk:b.sk, sd:b.sd?1:0, ff:b.ff||null}, cnt=0; fxPush(cs);
     cs.forEach(function(c2){ fxBubbles(c2).forEach(function(b2){ if(b2.k!=='b') return; Object.assign(fxSt(c2, b2), pk); cnt++; }); fxPaint(c2.n); }); save(); stat('이 장면 풍선 '+cnt+'개를 같은 모양으로 맞췄다'); return; }
   fxPush([c]);
   if(k==='del'){ c.fxt.splice(b.j, 1); if(!c.fxt.length) delete c.fxt; FXS=null; }
@@ -19696,7 +19724,7 @@ function spPlan(){ var cuts=spCuts(), parts=[], cur=null, h=0;
       cur={cuts:[],lead:lead}; parts.push(cur); h=Math.max(40,lead);
     }   // 반을 넘겼으면 장면이 바뀌는 곳에서 끊는다
     else h+=gp; cur.cuts.push(c); h+=ch; });
-  parts.forEach(function(p){ p.key=spHash(JSON.stringify([B.fz||100, p.cuts, p.cuts.map(function(c,i){ return i?fxGap(c,p.cuts[i-1]):p.lead; }), p.cuts.map(trBackgroundKey), 'pad3'])); p.a=p.cuts[0].n; p.b=p.cuts[p.cuts.length-1].n; });
+  parts.forEach(function(p){ p.key=spHash(JSON.stringify([B.fz||100, B.bf||'', p.cuts, p.cuts.map(function(c,i){ return i?fxGap(c,p.cuts[i-1]):p.lead; }), p.cuts.map(trBackgroundKey), 'pad3fit1'])); p.a=p.cuts[0].n; p.b=p.cuts[p.cuts.length-1].n; });
   return parts; }
 function spBlob(cv){ return new Promise(function(res, rej){ try{ cv.toBlob(function(b){ if(b) res(b); else rej(Error('그림이 너무 크거나 메모리가 모자라다')); }, 'image/png'); }catch(e){ rej(e); } }); }
 // 파트의 컷 배치(위치·크기·칸 모양·겹침)를 한 곳에서 계산 — 완성 콘티 PNG(spRender)와 PSD(spRenderPsd)가 같이 쓴다
@@ -19710,7 +19738,7 @@ async function spRender(p, onCut){ var L=spLayout(p), W=L.W, fz=L.fz, hs=L.hs, g
   for(var j=0;j<p.cuts.length;j++){ if(SP.stop) throw Error('멈춤'); y+=gaps[j]; ys.push(y); var h=hs[j], cv=await cutImg(p.cuts[j], W);
     shPaint(g,p.cuts[j],p.cuts[j-1],cv,W,y,h);
     cv.width=cv.height=0; y+=h; if(onCut) onCut(); await new Promise(function(r){ setTimeout(r,0); }); }
-  var n=await spBlob(out); p.cuts.forEach(function(c,j){ shFx(g, c, p.cuts[j-1], W, hs[j], ys[j], fz); }); var t=await spBlob(out); out.width=out.height=0;
+  var n=await spBlob(out); await bubFontsReady(p.cuts); p.cuts.forEach(function(c,j){ shFx(g, c, p.cuts[j-1], W, hs[j], ys[j], fz); }); var t=await spBlob(out); out.width=out.height=0;
   return {t:t, n:n}; }
 // [[MOD:psd-export]] 단편 만화 완성 콘티 → 클립스튜디오용 레이어 PSD (2026-12-06)
 // 층(위가 앞): 나레이션·장면 전환 자막 / 말풍선(+효과음, 이미지) / [컷 테두리] / 인물 선 / 인물 색 / 배경 선 / 배경 색 / 컷 흰바탕 / 페이지 바탕 / 숨김 원본 3층(배경·인물·완성컷).
@@ -19759,7 +19787,7 @@ async function psdWrite(W,H,layers){
   return new Blob([head,u32(8+total+pad.length),u32(total+pad.length),psdBytes(2,function(v){ v.setInt16(0,-layers.length); })].concat(records,chans,[pad,u32(0),mrg]),{type:'image/vnd.adobe.photoshop'}); }
 // 파트 하나를 층으로 그려 PSD(Blob)로. warn(배열)에 층 없이 대체한 컷을 적는다. pg(글)로 진행을 알린다. opt: border(컷 테두리 층), pi·pn(파트 번호·수, 진행 표시용)
 // 2026-12-14 메모리: 층 그림판 12장을 원고 크기로 한꺼번에 만들지 않는다. 컷마다 그림 조각을 PNG로 줄여 두고, PSD를 쓸 때 층을 한 장씩 그려 압축한 뒤 바로 버린다(최대: 층 1장 + 합본 1장)
-async function spRenderPsd(p,opt,warn,pg){ opt=opt||{}; warn=warn||[]; pg=pg||function(){};
+async function spRenderPsd(p,opt,warn,pg){ opt=opt||{}; warn=warn||[]; pg=pg||function(){}; await bubFontsReady(p.cuts);
   var L=spLayout(p), W=L.W, H=L.H, A=window.__ppArt, n=p.cuts.length, pieces=[],
     PIC=['bgc','bgl','chc','chl','bgo','cho','org'], MAP={'배경-색':'bgc','배경-선':'bgl','배경-원본':'bgo','인물-색':'chc','인물-선':'chl','인물-원본':'cho'},
     keep=function(cv){ return new Promise(function(res){ try{ cv.toBlob(function(b){ res(b||cv); },'image/png'); }catch(e){ res(cv); } }); };   // 못 줄이면 그림판을 그대로 둔다
@@ -19864,6 +19892,83 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
     return; }
   if((k==='t'||k==='n') && parts[i] && SP.cache[parts[i].key]) dlFile(new File([SP.cache[parts[i].key][k]], spName(i, parts.length, k==='t'), {type:'image/png'})); });
 function exportStrips(){ spRun(); }
+// [[MOD:upload-slice]] 플랫폼에 올리기용으로 자르기(2026-12-14)
+// 완성 콘티(대사 있는 판)의 파트들을 이어진 한 줄로 보고 규격(폭·한 장 높이·장당 용량)에 맞춰 여러 장으로 자른다. 메모리에는 파트 그림 하나와 앞 파트에서 남은 꼬리만 둔다.
+// 자르는 줄 찾기는 SmartStitch(MIT, Copyright (c) MechTechnology)의 방식을 옮겼다: 목표 높이에서 위로 올라가며 가로로 이웃한 픽셀 밝기 차가 모두 25 이하(민감도 90)인 줄을 찾고,
+// 조각이 목표의 40%보다 짧아지면 포기한다. 여기에 「12px 이상 이어진 빈 띠를 먼저, 띠의 가운데에서」를 더해 글자만 있는 말풍선의 줄 사이를 피한다. 높이 상한을 넘으면 플랫폼이 다시 자르므로
+// 원본처럼 아래로 찾지 않고 목표 높이에서 그대로 자른다(「그림을 가로질러 자른 곳」으로 센다). 원본의 마지막 경계 H-1은 H로 고쳤다(맨 아래 줄이 빠지지 않게)
+var UP={run:0, msg:'', open:0};
+var UP_PRE={webtoon:{nm:'WEBTOON 캔버스 (글로벌)', w:800, h:1280, mb:2, tot:20, max:100, fmt:'jpg', note:'한 장 800×1280px·2MB 이하, 한 화 20MB·100장 이하, JPG·PNG (WEBTOON 창작자 안내서). 더 크면 WEBTOON이 알아서 자르고 줄인다.'},
+  naver:{nm:'네이버 도전만화 (확인 필요)', w:690, h:2000, mb:2, tot:50, max:0, fmt:'jpg', note:'자료마다 규격이 다르다(폭 690px·장당 5MB·JPG / 폭 600px·10장·장당 2MB). 올리기 전에 도전만화 올리기 화면의 안내를 확인하고, 다르면 「직접 입력」으로 맞춘다.'},
+  custom:{nm:'직접 입력', w:800, h:1280, mb:2, tot:20, max:100, fmt:'jpg', note:''}};
+function upSpec(){ var s={}; try{ s=JSON.parse(localStorage.getItem('upSpec')||'{}')||{}; }catch(e){} var pre=Object.hasOwn(UP_PRE, s.pre)?s.pre:'webtoon', o=Object.assign({}, UP_PRE[pre], {pre:pre});
+  if(pre==='custom' && s.c && typeof s.c==='object'){ var c=s.c, cl=function(v, a, b, d){ v=+v; return v>=a && v<=b?v:d; };
+    o.w=Math.round(cl(c.w,300,1600,o.w)); o.h=Math.round(cl(c.h,300,12000,o.h)); o.mb=cl(c.mb,.1,50,o.mb); o.tot=cl(c.tot,1,1000,o.tot); o.max=Math.round(cl(c.max,0,999,o.max)); o.fmt=c.fmt==='png'?'png':'jpg'; }
+  o.h=Math.min(o.h, Math.floor(16e6/o.w));   // 휴대폰 그림판 한도(약 1,600만 화소)를 넘지 않게
+  return o; }
+function upPaint(){ var box=document.getElementById('ct-up'); if(!box||!B||!B.cuts) return; if(!spCuts().length){ box.innerHTML=''; return; } var s=upSpec(), cu=s.pre==='custom';
+  var num=function(k, lab, mn, mx, st){ return '<label class="small">'+lab+' <input type="number" data-up="'+k+'" min="'+mn+'" max="'+mx+'" step="'+st+'" value="'+s[k]+'"'+(cu?'':' disabled')+' style="width:5.5em"></label>'; };
+  box.innerHTML='<details class="sv-all"'+(UP.open?' open':'')+'><summary>📤 플랫폼에 올리기용으로 자르기</summary>'+
+    '<p class="small">완성 콘티(대사 있는 판)를 올릴 곳의 규격에 맞춰 여러 장으로 잘라 ZIP 하나로 받는다. 컷 사이 빈 여백에서 자르고, 여백이 없으면 그림에서 고른 줄을 찾아 자른다. 장마다 용량이 넘으면 JPG 화질을 조금씩 낮춘다.</p>'+
+    '<div class="sv-act"><select data-up="pre" aria-label="올릴 곳">'+Object.keys(UP_PRE).map(function(k){ return '<option value="'+k+'"'+(k===s.pre?' selected':'')+'>'+UP_PRE[k].nm+'</option>'; }).join('')+'</select>'+
+    num('w','폭 px',300,1600,10)+num('h','한 장 높이 px',300,12000,10)+num('mb','장당 MB',.1,50,.1)+num('tot','한 화 MB',1,1000,1)+num('max','최대 장 수(0=제한 없음)',0,999,1)+
+    '<select data-up="fmt" aria-label="파일 형식"'+(cu?'':' disabled')+'><option value="jpg"'+(s.fmt==='jpg'?' selected':'')+'>JPG</option><option value="png"'+(s.fmt==='png'?' selected':'')+'>PNG</option></select></div>'+
+    (s.note?'<p class="small">'+cesc(s.note)+'</p>':'')+
+    '<div class="sv-act"><button class="chip ct-go" type="button" data-up="go"'+(UP.run?' disabled':'')+'>✂ 잘라서 ZIP 받기</button><span class="small" id="up-st">'+cesc(UP.msg||'')+'</span></div></details>';
+  box.querySelector('details').addEventListener('toggle', function(){ UP.open=this.open?1:0; }); }
+document.addEventListener('change', function(e){ var t=e.target, k=t.dataset&&t.dataset.up; if(!k||k==='go') return; var s={}; try{ s=JSON.parse(localStorage.getItem('upSpec')||'{}')||{}; }catch(er){}
+  if(k==='pre'){ var cur=upSpec(); s.pre=t.value; if(t.value==='custom' && !s.c) s.c={w:cur.w, h:cur.h, mb:cur.mb, tot:cur.tot, max:cur.max, fmt:cur.fmt}; }   // 직접 입력은 처음엔 고르기 전 규격에서 시작
+  else { s.c=s.c||{}; if(k==='fmt') s.c.fmt=t.value; else { var v=+t.value; if(!(v>=0)) return; s.c[k]=v; } }
+  try{ localStorage.setItem('upSpec', JSON.stringify(s)); }catch(er){} UP.open=1; upPaint(); });
+document.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('[data-up="go"]')) upRun(); });
+// 줄마다 「고른 줄인가」(가로로 이웃한 픽셀 밝기 차가 모두 25 이하) — 512줄씩 읽는다
+function upRows(bmp){ var W=bmp.width, H=bmp.height, ok=new Uint8Array(H), CH=512, cv=document.createElement('canvas'); cv.width=W; cv.height=CH; var g=cv.getContext('2d', {willReadFrequently:true});
+  for(var y0=0;y0<H;y0+=CH){ var h=Math.min(CH, H-y0); g.clearRect(0,0,W,CH); g.drawImage(bmp, 0, y0, W, h, 0, 0, W, h); var d=g.getImageData(0, 0, W, h).data;
+    for(var r=0;r<h;r++){ var i=r*W*4, prev=d[i]*.299+d[i+1]*.587+d[i+2]*.114, good=1; for(var x=1;x<W;x++){ i+=4; var l=d[i]*.299+d[i+1]*.587+d[i+2]*.114; if(l-prev>25 || prev-l>25){ good=0; break; } prev=l; } ok[y0+r]=good; } }
+  cv.width=cv.height=0; return ok; }
+// y0부터 한 장(T줄 이하)을 어디서 끊을지: ① 빈 띠(band줄 이상)의 가운데 ② 고른 줄 하나 ③ 못 찾으면 T에서 그대로
+function upCut(ok, S, y0, T, band){ var top=y0+T, lo=y0+Math.max(1, Math.floor(T*.4)), h=band>>1, H=ok.length, y;
+  for(y=top; y>lo; y--){ if(y-h<0 || y+h>H || S[y+h]-S[y-h]!==2*h) continue;
+    var a=y-h, b=y+h; while(a>lo && ok[a-1]) a--; while(b<H && ok[b]) b++; return {y:Math.max(lo+1, Math.min(top, Math.floor((a+b)/2)))}; }
+  for(y=top; y>lo; y--) if(ok[y]) return {y:y};
+  return {y:top, hard:1}; }
+async function upEncode(cv, s){ var enc=function(tp, q){ return new Promise(function(res, rej){ cv.toBlob(function(b){ if(b) res(b); else rej(Error('그림을 저장하지 못했다')); }, tp, q); }); };
+  if(s.fmt==='png') return enc('image/png');
+  var q=.92, b=await enc('image/jpeg', q); while(b.size>s.mb*1048576 && q>.55){ q-=.08; b=await enc('image/jpeg', q); } return b; }
+async function upSlice(blobs, s, msg){ var files=[], total=0, maxSize=0, big=0, hard=0, carry=null;   // carry: 앞 파트에서 아직 안 내보낸 꼬리 {cv, ok}
+  for(var pi=0; pi<blobs.length; pi++){
+    var bmp=await createImageBitmap(blobs[pi]), SW=bmp.width, k=s.w/SW, T=Math.max(50, Math.floor(s.h/k)), ok=upRows(bmp), cH=carry?carry.cv.height:0, H=cH+bmp.height, last=pi===blobs.length-1;
+    var all=new Uint8Array(H); if(carry) all.set(carry.ok, 0); all.set(ok, cH); var S=new Int32Array(H+1); for(var q=0;q<H;q++) S[q+1]=S[q]+all[q];
+    var y0=0;
+    while(H-y0>T || (last && y0<H)){ var y1;
+      if(H-y0<=T) y1=H; else { var r=upCut(all, S, y0, T, 12); y1=r.y; if(r.hard) hard++; }
+      var hOut=Math.max(1, Math.round((y1-y0)*k)), cv=document.createElement('canvas'); cv.width=s.w; cv.height=hOut; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0, 0, s.w, hOut); g.imageSmoothingQuality='high';
+      var put=function(src, sy, a, b){ var da=Math.round((a-y0)*k), db=Math.round((b-y0)*k); if(b>a && db>da) g.drawImage(src, 0, a-sy, SW, b-a, 0, da, s.w, db-da); };
+      if(carry && y0<cH) put(carry.cv, 0, y0, Math.min(y1, cH));
+      if(y1>cH) put(bmp, cH, Math.max(y0, cH), y1);
+      var bl=await upEncode(cv, s); cv.width=cv.height=0;
+      if(bl.size>s.mb*1048576) big++; total+=bl.size; maxSize=Math.max(maxSize, bl.size); files.push(new Uint8Array(await bl.arrayBuffer()));
+      msg('자르는 중… '+files.length+'장'); y0=y1; await new Promise(function(res){ setTimeout(res, 0); }); }
+    if(!last){ var rem=H-y0, nc=null;
+      if(rem>0){ nc=document.createElement('canvas'); nc.width=SW; nc.height=rem; var ng=nc.getContext('2d');
+        if(carry && y0<cH) ng.drawImage(carry.cv, 0, y0, SW, cH-y0, 0, 0, SW, cH-y0);
+        var a3=Math.max(y0, cH); ng.drawImage(bmp, 0, a3-cH, SW, H-a3, 0, a3-y0, SW, H-a3); }
+      if(carry) carry.cv.width=carry.cv.height=0;
+      carry=nc?{cv:nc, ok:all.slice(y0, H)}:null; }
+    if(bmp.close) bmp.close(); }
+  return {files:files, total:total, maxSize:maxSize, big:big, hard:hard}; }
+async function upRun(){ if(UP.run) return; var s=upSpec(), btn=document.querySelector('#ct-up [data-up="go"]'); UP.run=1; UP.open=1; if(btn) btn.disabled=true;
+  var msg=function(m){ UP.msg=m; var o=document.getElementById('up-st'); if(o) o.textContent=m; };
+  try{ msg('완성 콘티를 만드는 중…');
+    var out=(await window.__ctExportStrips('t', function(m){ msg('완성 콘티 '+m); })).filter(function(o){ return o.text; }).sort(function(a, b){ return a.i-b.i; });
+    if(!out.length) throw Error('완성 콘티가 없어요');
+    var r=await upSlice(out.map(function(o){ return o.blob; }), s, msg); msg('ZIP으로 묶는 중…');
+    dlFile(new File([zipArchive(r.files.map(function(f, i){ return {name:String(i+1).padStart(3,'0')+'.'+s.fmt, data:f}; }))], '올리기용-'+({webtoon:'WEBTOON',naver:'도전만화'}[s.pre]||'직접입력')+'-'+s.w+'px.zip', {type:'application/zip'}));
+    var w=[]; if(s.max && r.files.length>s.max) w.push('장 수가 '+s.max+'장을 넘어요'); if(r.total>s.tot*1048576) w.push('한 화 용량이 '+s.tot+'MB를 넘어요'); if(r.big) w.push(r.big+'장이 장당 '+s.mb+'MB를 넘어요'); if(r.hard) w.push('빈 여백이 없어 그림을 가로질러 자른 곳 '+r.hard+'곳');
+    msg(r.files.length+'장 · 합계 '+(r.total/1048576).toFixed(1)+'MB · 가장 큰 장 '+(r.maxSize/1048576).toFixed(2)+'MB'+(w.length?' · ⚠ '+w.join(' / '):' · 규격 안이에요')); }
+  catch(e){ msg('자르지 못했어요: '+((e&&e.message)||e)); }
+  finally{ UP.run=0; var b2=document.querySelector('#ct-up [data-up="go"]'); if(b2) b2.disabled=false; } }
+// [[/MOD:upload-slice]]
 function dlFile(f){ var a=document.createElement('a'); a.download=f.name; a.href=URL.createObjectURL(f); document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },2000); }
 // 애니메이션: 컷 시간 짐작 → 15초 클립으로 끊기 → 점검
 function cutSec(c){ var base={els:3,ls:2.5,fs:2.2,stand:2.2,two:2.2,ms:2,ots:2,bs:1.8,cu:1.6,ecu:1.3}[c.k]||2, say=String(c.line||'').replace(/^[^:\n]{1,12}:\s*/gm,'').replace(/\s+/g,''), nar=String(c.nar||'').replace(/\s+/g,'');
@@ -19936,12 +20041,12 @@ document.addEventListener('click', function(e){ var b=e.target.closest&&e.target
   if(k==='srtja'||k==='srtko'){ var lg=k==='srtja'?'ja':'ko'; if(!subLines(lg).length) return stat(lg==='ja'?'일본어 대사가 없다 — 먼저 「일본어로 옮기기」':'대사가 없다'); dlFile(new File([subSrt(lg)], 'subtitles-'+lg+'.srt', {type:'text/plain'})); stat('자막 파일을 저장했다 (클립마다 15초씩 이어 붙인 시간)'); } });
 function renderS8(){ var box=document.getElementById('ct-s8'); if(!box) return; if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var C=animClips(), tot=C.reduce(function(a,c){ return a+c.sec; },0), drawn=B.cuts.filter(function(c){ return c.art; }).length, n=B.cuts.length;   // 전체 컷 수(글 없는 컷도 센다 — 예전에는 글 있는 컷만 세어 「11컷 중 12컷」이 나왔다)
-  box.innerHTML='<div class="sv-all"><b>📜 완성 콘티</b> <span class="small">모든 컷을 일렬로 놓고 그 위에 말풍선·나레이션을 얹는다</span><p class="small">'+n+'컷 중 GPT 완성 그림 '+drawn+'컷 · 나머지는 3D 콘티 그림을 쓴다. 그림 올리기·자르기는 7단계에서.</p><div class="sv-act"><button class="chip" type="button" id="ct-fxopen">'+(FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)')+'</button><button class="chip ct-go" type="button" id="ct-strip">완성 콘티 만들기 (대사 있는 판 + 대사 없는 판)</button></div><div id="ct-sp"></div><div id="ct-fx"'+(FX.on?'':' hidden')+'></div></div>'+
+  box.innerHTML='<div class="sv-all"><b>📜 완성 콘티</b> <span class="small">모든 컷을 일렬로 놓고 그 위에 말풍선·나레이션을 얹는다</span><p class="small">'+n+'컷 중 GPT 완성 그림 '+drawn+'컷 · 나머지는 3D 콘티 그림을 쓴다. 그림 올리기·자르기는 7단계에서.</p><div class="sv-act"><button class="chip" type="button" id="ct-fxopen">'+(FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)')+'</button><button class="chip ct-go" type="button" id="ct-strip">완성 콘티 만들기 (대사 있는 판 + 대사 없는 판)</button></div><div id="ct-sp"></div><div id="ct-up"></div><div id="ct-fx"'+(FX.on?'':' hidden')+'></div></div>'+
     batchLayerDownloads()+ '<details class="sv-all"><summary>기존 15초 클립·자막 도구</summary><div class="sv-all"><b>🎬 Grok 애니메이션 프롬프트</b> <span class="small">한 클립 = 15초 · '+C.length+'개 클립</span><p class="small">Grok은 <b>클립 하나씩</b> 만든다. 「📤 Grok으로」는 그 클립의 <b>최종 컷 그림을 컷마다 따로</b>(shot1, shot2…)와, 샷마다 <b>구도·상황·대사</b>가 담긴 요청문을 준다. 7단계에서 올린 GPT 완성 컷이 있으면 그 그림을 쓴다.</p><div class="sv-act"><button class="chip" type="button" data-an="list">📋 클립마다 나열해서 복사</button></div>'+subBox()+
     '<ol class="an-l">'+C.map(function(cl,i){ var t=0; return '<li><b>클립 '+(i+1)+'</b> <span class="small">'+cl.cuts.length+'컷 · '+cl.sec.toFixed(1)+'초'+(cl.scene?' · '+cesc(dispNm(cl.scene.name||'')):'')+(cl.cutWhy?' · 다음 클립으로 끊음: '+cl.cutWhy:'')+'</span>'+
       (cl.warn.length?'<p class="an-w">⚠ '+cl.warn.map(cesc).join(' / ')+'</p>':'')+'<div class="an-t">'+cl.cuts.map(function(o){ var a=t; t+=o.sec; return '<div class="an-r"><span class="an-tm">'+a.toFixed(1)+'–'+t.toFixed(1)+'초 · '+o.c.n+'번</span> '+cesc(shotName(o.c.k))+' · '+cesc(o.c.scr||'')+(o.c.line?'<span class="an-d">'+cesc(String(o.c.line).replace(/\n/g,' / '))+'</span>':'')+(o.c.nar?'<span class="an-d an-n">▸ '+cesc(o.c.nar)+'</span>':'')+((o.c.ja||[]).filter(Boolean).length||o.c.narJa?'<span class="ja">'+cesc((o.c.ja||[]).filter(Boolean).join(' / ')+(o.c.narJa?' ('+o.c.narJa+')':''))+'</span>':'')+'</div>'; }).join('')+'</div>'+
       '<div class="sv-act"><button class="chip ct-go" type="button" data-an="grok" data-i="'+i+'">📤 Grok으로 (컷 그림 '+cl.cuts.length+'장 + 요청문)</button><button class="chip" type="button" data-an="one" data-i="'+i+'">요청문 복사</button></div></li>'; }).join('')+'</ol>'+
-    '<p class="small">시간은 샷 크기와 대사 길이로 짐작했다(한국어 초당 6~7자). 15초가 넘거나 장면이 바뀌거나 컷 5개(그림 5장 한도)·대사 5줄을 넘으면 다음 클립으로 끊고, 모자라면 비율대로 늘려 클립마다 딱 15초로 맞춘다. 시간을 바꾸려면 6단계에서 대사를 줄이거나 컷을 나눈다.</p></div></details>';  spPaint(); if(FX.on) fxRender(); }
+    '<p class="small">시간은 샷 크기와 대사 길이로 짐작했다(한국어 초당 6~7자). 15초가 넘거나 장면이 바뀌거나 컷 5개(그림 5장 한도)·대사 5줄을 넘으면 다음 클립으로 끊고, 모자라면 비율대로 늘려 클립마다 딱 15초로 맞춘다. 시간을 바꾸려면 6단계에서 대사를 줄이거나 컷을 나눈다.</p></div></details>';  spPaint(); upPaint(); if(FX.on) fxRender(); }
 document.addEventListener('click', function(e){ var t=e.target; if(!B) return;
   if(t.id==='ct-strip'){ exportStrips(); return; }
   var a=t.closest&&t.closest('[data-an]'); if(!a) return; var C=animClips(), k=a.dataset.an;
