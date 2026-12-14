@@ -3494,6 +3494,9 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
 .illustration-result{margin:0;max-width:32rem;overflow-wrap:anywhere}
 .illustration-result img{width:100%;height:min(18rem,65vw);object-fit:contain;background:var(--il-paper);border:1px solid var(--il-rule)}
 .illustration-result .il-layers{margin-top:.5rem}
+.illustration-auto{border:2px solid var(--il-rule);border-radius:.6rem;padding:.75rem;margin-bottom:1rem;background:var(--il-paper)}
+.illustration-auto h3{margin:0 0 .35rem}
+.illustration-auto textarea{width:100%;box-sizing:border-box}
 .illustration-result .il-layer-row{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.45rem 0}
 .illustration-result .il-layer-row img{width:4.5rem;height:4.5rem;flex:none;background:repeating-conic-gradient(#d8d8d8 0 25%,#fff 0 50%) 0 0/12px 12px}
 .illustration-result .il-layer-row textarea{flex:1 1 100%;font-size:.8rem}
@@ -17235,7 +17238,7 @@ function upThumb(cv, nm){ cv.dataset.k='ms'; cv.dataset.style='3d'; cv.dataset.n
   cv.dataset.scene3=JSON.stringify({p:[{p:nm,x:0,z:0,ry:0}], c:{s:'full',a:0,e:0,r:0,f:30,m:1,x:0,y:0,w:'t'}, o:[]}); queue(cv); }
 function upOpen(opt){
   opt=opt||{}; if(UPU.ov) return; var orig=opt.name||'', it=orig?UP_NAMES[orig]:null;
-  var S=UPU.S={P:upNorm(it?it.P:POSE3['']), hold:!!(it&&it.hold), orig:orig, hist:[], drag:0, saved:false, onSave:opt.onSave, cv:null, snap0:null};
+  var S=UPU.S={P:upNorm(it?it.P:(opt.start&&POSE3[opt.start])||POSE3['']), hold:!!(it?it.hold:opt.start&&(UP_HOLD[opt.start]||C3_HOLD.test(opt.start))), orig:orig, hist:[], drag:0, saved:false, onSave:opt.onSave, cv:null, snap0:null};
   var ov=UPU.ov=document.createElement('div'); ov.className='up-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','자세 만들기');
   var starts='<option value="">기본 서기</option>', grp={기본:[],캡처:[],내:[]}; Object.keys(POSE3).forEach(function(k){ if(!k||k===UP_TMP) return; (UP_NAMES[k]?grp.내:/^모캡/.test(k)?grp.캡처:grp.기본).push(k); });
   [['기본 자세',grp.기본],['내 자세',grp.내],['모션 캡처',grp.캡처]].forEach(function(g){ if(g[1].length) starts+='<optgroup label="'+g[0]+'">'+g[1].map(function(k){ return '<option value="'+c3Esc(k)+'">'+c3Esc(k)+'</option>'; }).join('')+'</optgroup>'; });
@@ -17260,7 +17263,7 @@ function upOpen(opt){
   ov.addEventListener('change', function(e){ var t=e.target; S.drag=0;
     if(t.classList.contains('up-prop')){ push(); S.P.prop=t.value; upSyncUI(); upDraw(); }
     else if(t.classList.contains('up-hold')){ push(); S.hold=t.checked; upSyncUI(); } });
-  var close=function(force){ if(!force && !S.saved && upClone(S)!==S.snap0 && !confirm('저장하지 않은 변경이 있다. 닫을까?')) return; delete POSE3[UP_TMP]; ov.remove(); document.documentElement.classList.remove('up-lock'); UPU.ov=null; UPU.S=null; document.removeEventListener('keydown', onKey); };
+  var close=function(force){ if(!force && !S.saved && upClone(S)!==S.snap0 && !confirm('저장하지 않은 변경이 있다. 닫을까?')) return; delete POSE3[UP_TMP]; ov.remove(); if(!OCU.ov) document.documentElement.classList.remove('up-lock'); UPU.ov=null; UPU.S=null; document.removeEventListener('keydown', onKey); };
   var onKey=function(e){ if(e.key==='Escape') close(); }; document.addEventListener('keydown', onKey);
   ov.addEventListener('click', function(e){ var b=e.target.closest('[data-up]'); if(!b) return; var a=b.getAttribute('data-up');
     if(a==='close') return close();
@@ -17272,7 +17275,7 @@ function upOpen(opt){
     if(a==='save'){ var nm=ov.querySelector('.up-name').value.trim().replace(/\s+/g,' '), er=upNameErr(nm, S.orig); if(er){ msg(er); ov.querySelector('.up-name').focus(); return; }
       if(S.orig && nm!==S.orig){ recDel(UP_KEY, S.orig); } upPut(nm, S.hold, S.P); upLoad(); S.saved=true; upRefresh(); if(S.onSave) try{ S.onSave(nm); }catch(er2){} msg('저장했다: '+nm); close(true); return; }
     if(a==='del'){ if(!confirm('「'+S.orig+'」 자세를 지울까? 이 자세를 쓴 컷은 기본 자세로 보인다.')) return; recDel(UP_KEY, S.orig); upLoad(); S.saved=true; upRefresh(); close(true); } });
-  setTimeout(function(){ var n=ov.querySelector('.up-name'); if(n && !orig) n.focus(); },50);
+  setTimeout(function(){ var n=ov.querySelector('.up-name'); if(n && !orig){ if(opt.nameHint && !n.value) n.value=opt.nameHint; n.focus(); } },50);
 }
 function upSyncSelects(sel){   // 열려 있는 컷 편집의 자세 칸에도 새 이름을 넣는다
   var done=0;   // 새로 만든 자세는 자세가 비어 있는 첫 인물에만 고른다
@@ -17362,7 +17365,7 @@ function ocFitImg(){ var S=OCU.S; if(!S||!S.img) return; var im=OCU.ov.querySele
 function ocOpen(opt){
   opt=opt||{}; if(OCU.ov) return; var orig=opt.name||'', it=orig?OC_NAMES[orig]:null, S;
   if(it){ var e0=ocEntry(it.line); S=ocFromEntry(e0, it.cat); S.name=orig; } else if(opt.from && C3_BY[opt.from]){ S=ocFromEntry(C3_BY[opt.from]); S.name=''; } else S=ocBlank();
-  S.sel=0; S.mode='cam'; S.img=''; S.op=60; S.orig=orig; S.saved=false; S.onSave=opt.onSave; S.drag=null;
+  S.sel=0; S.mode='cam'; S.img=''; S.op=60; S.orig=orig; S.saved=false; S.onSave=opt.onSave; S.drag=null; S.onAttach=opt.onAttach; if(opt.w && C3_RATIO[opt.w] && !it && !opt.from){ S.cam.w=opt.w; S.wManual=1; }
   OCU.S=S; var ov=OCU.ov=document.createElement('div'); ov.className='oc-ov'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label','그림에 맞춰 구도 만들기');
   var poses={기본:[],내:[],캡처:[]}; Object.keys(POSE3).forEach(function(k){ if(!ocPoseOk(k)) return; (UP_NAMES[k]?poses.내:/^모캡/.test(k)?poses.캡처:poses.기본).push(k); });
   var po='<option value="">그냥 서기</option>'+[['기본 자세',poses.기본],['내 자세',poses.내],['모션 캡처',poses.캡처]].map(function(g){ return g[1].length?'<optgroup label="'+g[0]+'">'+g[1].map(function(k){ return '<option value="'+c3Esc(k)+'">'+c3Esc(k)+'</option>'; }).join('')+'</optgroup>':''; }).join('');
@@ -17376,7 +17379,7 @@ function ocOpen(opt){
    '<label class="oc-sl"><span>그림 투명도</span><input type="range" class="oc-op" min="0" max="100" step="1" value="60" aria-label="그림 투명도"><output></output></label>'+
    '<label class="oc-row">칸 모양 <select class="oc-w" data-ocs="cam.w">'+Object.keys(OC_WN).map(function(k){ return '<option value="'+k+'">'+OC_WN[k]+'</option>'; }).join('')+'</select></label>'+
    '<p class="small">그림은 이 기기에서만 쓴다. 어디로도 보내지 않고, 저장하지 않는다(저작권). 저장되는 건 구도 한 줄뿐이다. 그림을 고르면 비율에 가장 가까운 칸 모양으로 맞춘다.</p></details>'+
-   '<details class="oc-g" open><summary>2 · 인물 (1~4명)</summary><div class="oc-row oc-pcs">'+[0,1,2,3].map(function(i){ return '<button type="button" class="chip oc-pc" data-i="'+i+'" aria-pressed="false">'+(i+1)+'번</button>'; }).join('')+'<button type="button" class="chip" data-oc="padd">＋ 인물</button><button type="button" class="chip" data-oc="pdel">－ 이 인물</button></div><p class="small oc-pn"></p>'+
+   '<details class="oc-g" open><summary>2 · 인물 (1~4명)</summary><div class="oc-row oc-pcs">'+[0,1,2,3].map(function(i){ return '<button type="button" class="chip oc-pc" data-i="'+i+'" aria-pressed="false">'+(i+1)+'번</button>'; }).join('')+'<button type="button" class="chip" data-oc="padd">＋ 인물</button><button type="button" class="chip" data-oc="pdel">－ 이 인물</button><button type="button" class="chip" data-oc="pose">이 인물 자세 자세히 고치기</button></div><p class="small oc-pn"></p>'+
    '<label class="oc-row">자세 <select data-ocs="p.p">'+po+'</select></label><label class="oc-row">표정 <select data-ocs="p.e">'+D3_EMO_KO.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('')+'</select></label>'+
    '<label class="oc-row">소품 <select data-ocs="p.pr">'+D3_PROP_KO.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('')+'</select></label>'+sl('p','p')+'</details>'+
    '<details class="oc-g" open><summary>3 · 카메라</summary><label class="oc-row">거리 <select class="oc-shot">'+OC_SHOTS.map(function(k){ return '<option value="'+k+'">'+C3_SHOTS[k]+'</option>'; }).join('')+'</select></label>'+sl('cam','cam')+
@@ -17387,7 +17390,7 @@ function ocOpen(opt){
    '<label class="oc-row">갈래 <select class="oc-cat">'+C3_CATS.filter(function(c){ return c[0]!==OC_CAT; }).map(function(c){ return '<option value="'+c[0]+'">'+c3Esc(c[1])+'</option>'; }).join('')+'</select></label>'+
    '<label class="oc-row">의도 <input type="text" class="oc-desc" maxlength="60" placeholder="이 구도로 보여 주려는 것"></label>'+
    '<p class="small">갈래는 한 줄을 개발자 목록(C3_SRC)에 붙일 때 쓰는 분류다. 내 화면에서는 「내 구도」에 모인다.</p></details></div></div>'+
-   '<div class="oc-ft"><span class="small oc-msg" role="status"></span><button type="button" class="chip" data-oc="copy">한 줄 복사</button><button type="button" class="chip" data-oc="save">저장</button>'+(orig?'<button type="button" class="chip" data-oc="del">지우기</button>':'')+'</div></div>';
+   '<div class="oc-ft"><span class="small oc-msg" role="status"></span>'+(opt.onAttach?'<button type="button" class="chip ct-go" data-oc="attach">작업실에 구도 그림으로 넣기</button>':'')+'<button type="button" class="chip" data-oc="copy">한 줄 복사</button><button type="button" class="chip" data-oc="save">저장</button>'+(orig?'<button type="button" class="chip" data-oc="del">지우기</button>':'')+'</div></div>';
   document.body.appendChild(ov); document.documentElement.classList.add('up-lock');
   S.cv=ov.querySelector('.oc-cv'); var cv=S.cv; cv.dataset.k='ms'; cv.dataset.style='3d'; cv.dataset.nolabel='1'; cv.dataset.nob='1'; cv.dataset.seed='7'; cv.dataset.set='none';
   var img=ov.querySelector('.oc-img'), msg=function(t){ ov.querySelector('.oc-msg').textContent=t||''; };
@@ -17411,13 +17414,16 @@ function ocOpen(opt){
     ocSync(); ocDraw(); });
   var up=function(){ last=null; }; hit.addEventListener('pointerup', up); hit.addEventListener('pointercancel', up);
   var close=function(force){ if(!force && !S.saved && ocSave1(S)!==S.snap0 && !confirm('저장하지 않은 변경이 있다. 닫을까?')) return; if(S.img) URL.revokeObjectURL(S.img); ov.remove(); document.documentElement.classList.remove('up-lock'); OCU.ov=null; OCU.S=null; document.removeEventListener('keydown', onKey); };
-  var onKey=function(e){ if(e.key==='Escape') close(); }; document.addEventListener('keydown', onKey);
+  var onKey=function(e){ if(e.key==='Escape' && !UPU.ov) close(); }; document.addEventListener('keydown', onKey);
   var copy=function(txt){ return (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).catch(function(){ var ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;left:-999px'; document.body.appendChild(ta); ta.select(); var ok=false; try{ ok=document.execCommand('copy'); }catch(x){} ta.remove(); if(!ok) throw 0; }); };
   ov.addEventListener('click', function(e){ var m=e.target.closest('[data-md]'); if(m){ S.mode=m.getAttribute('data-md'); return ocSync(); }
     var pc=e.target.closest('.oc-pc'); if(pc){ var i=+pc.getAttribute('data-i'); if(i<S.p.length){ S.sel=i; ocSync(); } return; }
     var b=e.target.closest('[data-oc]'); if(!b) return; var a=b.getAttribute('data-oc');
     if(a==='close') return close();
     if(a==='pick') return ov.querySelector('.oc-file').click();
+    if(a==='pose'){ var cur=S.p[S.sel]; if(!cur) return; upOpen({start:cur.p, nameHint:String(cur.p||'서기').replace(/[|;,=<>"'\\\/]/g,' ').trim().slice(0,15)+' 고침', onSave:function(nm){ if(OCU.S!==S||S.p.indexOf(cur)<0) return; cur.p=nm; ocSync(); ocDraw(); msg('「'+nm+'」 자세를 '+(S.p.indexOf(cur)+1)+'번 인물에 넣었다.'); }}); return; }
+    if(a==='attach'){ var e3=ocEntry(ocLine(S)); if(!e3||!e3.p.length) return msg('인물이 없다.'); b.disabled=true; msg('구도 그림을 만드는 중…');
+      ocRender(e3,1024).then(function(url){ if(OCU.S!==S) return; S.saved=true; var cb=S.onAttach; close(true); try{ cb(url,{name:S.name.trim()}); }catch(x){} }, function(er){ b.disabled=false; msg(er&&er.message||'그림을 만들지 못했다.'); }); return; }
     if(a==='noimg'){ if(S.img) URL.revokeObjectURL(S.img); S.img=''; img.removeAttribute('src'); img.hidden=true; ocSync(); return; }
     if(a==='padd'){ if(S.p.length>=4) return; var n=S.p.length+1; S.p.forEach(function(q,i){ q.x=Math.round((i-(n-1)/2)*1.1*20)/20; }); S.p.push({p:'',x:Math.round(((n-1)-(n-1)/2)*1.1*20)/20,z:0,ry:0,y:0,e:'',pr:''}); S.sel=n-1; return rd(); }
     if(a==='pdel'){ if(S.p.length<=1) return; S.p.splice(S.sel,1); S.cam.t=null; S.cam.ots=null; S.cam.pov=null; S.sel=Math.max(0,S.sel-1); return rd(); }
@@ -17430,6 +17436,21 @@ function ocOpen(opt){
 }
 function ocRemount(){ var el=C3U&&C3U.el; if(!el||!el.isConnected||!window.__c3) return; C3U.el=null; window.__c3.mount(el); }
 function ocRefresh(){ ocRemount(); }
+// [[MOD:illustration]] 지금 구도를 큰 그림 한 장으로 (일러스트 작업실의 구도 첨부용, 2026-12-14). 화면의 3D 칸과 같은 설정으로 따로 그린다
+async function ocRender(e,width){
+  var ar=C3_RATIO[e.cam.w]||4/3, panel=document.createElement('canvas');
+  panel.style.cssText='position:fixed;left:-10000px;top:0;width:'+width+'px;height:'+Math.round(width/ar)+'px';
+  panel.dataset.k='ms'; panel.dataset.style='3d'; panel.dataset.nolabel='1'; panel.dataset.nob='1'; panel.dataset.seed='7'; panel.dataset.set='none'; panel.dataset.scene3=c3Data(e);
+  document.body.appendChild(panel);
+  try{
+    if(!D3.st) d3Load(); if(!window.rough) needRough(function(){});
+    var until=Date.now()+41000;
+    while((D3.st===1||!window.rough)&&D3.st!==-1&&Date.now()<until) await new Promise(function(r){ setTimeout(r,150); });
+    if(!d3Ready()||!window.rough) throw Error('3D 화면을 준비하지 못했다. 인터넷 연결을 확인한다.');
+    if(!drawCv(panel)) throw Error('3D 그림을 그리지 못했다.');
+    return panel.toDataURL('image/png');
+  }finally{ panel.remove(); }
+}
 function ocBarRender(){ var b=OCU.bar; if(!b||!b.isConnected) return; var L=Object.keys(OC_NAMES); b.querySelector('.oc-n').textContent=L.length?'내 구도 '+L.length+'개':'아직 없다';
   var box=b.querySelector('.oc-list'); box.innerHTML=''; L.forEach(function(nm){ var d=document.createElement('div'); d.className='oc-it'; d.setAttribute('data-nm',nm); var e=C3_BY[nm];
     d.innerHTML='<canvas class="oc-th" role="img" aria-label="'+c3Esc(nm)+'"></canvas><b>'+c3Esc(nm)+'</b><span class="small">'+e.p.length+'명</span><button type="button" class="chip" data-ocb="edit">고치기</button><button type="button" class="chip" data-ocb="copy">한 줄 복사</button><button type="button" class="chip" data-ocb="del">지우기</button>'; box.appendChild(d); ocThumb(d.querySelector('canvas'), e); }); }
@@ -30123,7 +30144,8 @@ window.__illustrationConti={
     var tasks={
       fill:[420,'그림 종류와 장면, 현재 입력을 참고해 요청한 빈 칸만 채운다. 각 값은 한국어 한 문장 65자 이내. 원문의 인물과 사건을 유지한다. 없는 대사·인물·설정은 지어내지 않는다. 사전 참고는 필요한 것만 사용한다. 지정된 키와 문자열 값을 가진 JSON만 반환한다.'],
       directions:[160,'장면에 구체적으로 어울리는 연출 이름을 후보에서 관련 순으로 최대 3개 고른다. 맞는 후보가 부족하면 더 적게 반환한다. 이름을 그대로 복사한다. JSON만: {"names":["후보 이름"]}'],
-      variants:[320,'현재 그림 요청문의 지정된 축 하나만 바꾼 서로 다른 3안을 제안한다. 다른 요소와 필수 조건은 그대로 둔다. 각 안은 바꿀 지시만 한국어 한 문장 75자 이내로 쓴다. 전체 요청문을 다시 쓰지 않는다. JSON만: {"variants":["첫 지시","둘째 지시","셋째 지시"]}']
+      variants:[320,'현재 그림 요청문의 지정된 축 하나만 바꾼 서로 다른 3안을 제안한다. 다른 요소와 필수 조건은 그대로 둔다. 각 안은 바꿀 지시만 한국어 한 문장 75자 이내로 쓴다. 전체 요청문을 다시 쓰지 않는다. JSON만: {"variants":["첫 지시","둘째 지시","셋째 지시"]}'],
+      auto:[900,'사용자가 한 줄로 말한 그림 요청을 일러스트 작업 계획으로 바꾼다. kind와 ratio는 후보에서 하나씩 그대로 고른다. people·places·directions·style·work·cut은 주어진 후보 문자열(cut은 번호)만 그대로 골라 쓰고, 맞는 것이 없으면 비운다(people 최대 4, places 최대 1, directions 최대 3). 요청에 없는 인물·사건·설정·대사는 지어내지 않는다. fields는 그림에 필요한 칸만 한국어 한두 문장 90자 이내로 쓴다: scene(그릴 순간), action(포즈·표정·시선), mood(분위기), setting(장소·시간·날씨), composition(카메라·샷·앵글·원근), light(조명·색), space(여백·말풍선·제목 자리). characters에는 people 후보에 없는 인물만 「이름 / 생김새」로 한 줄씩 쓴다. title은 12자 안팎의 짧은 작업 이름. note는 이렇게 고른 까닭을 사용자에게 알려 줄 한국어 한 문장. JSON만: {"kind":"","ratio":"","title":"","cut":0,"work":"","people":[],"places":[],"directions":[],"style":"","fields":{"scene":"","action":"","mood":"","setting":"","composition":"","light":"","space":"","characters":""},"note":""}']
     };
     var task=tasks[kind];
     if(!task) throw Error('지원하지 않는 일러스트 보조 기능이에요.');
@@ -30191,6 +30213,12 @@ window.__illustrationConti={
     return true;
   },
   backgroundRules:function(){ return bgPrompt({},0,1,true); },
+  compose3d:function(o){
+    if(OCU.ov||UPU.ov) return false;
+    var m=String(o&&o.ratio||'').match(/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/);
+    ocOpen({onAttach:o&&o.onAttach, w:m?ocNearW(+m[1]/+m[2]):''});
+    return !!OCU.ov;
+  },
   layerFile:async function(o){
     var A=window.__ppArt;
     await A.ready();

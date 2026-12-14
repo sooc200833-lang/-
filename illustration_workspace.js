@@ -97,6 +97,7 @@
   let aiDirections = {scene:'',ids:[]};
   let variantChoices = null;
   let layerTarget = null;
+  let autoUndo = null;
   let layerNote = null;
   const layerOpen = new Set();
   const layerHead = '방금 만든(또는 첨부한) 이 그림을 바탕으로 편집해 주세요. 새로 그리지 말고 그 그림을 고치세요.\n';
@@ -121,6 +122,15 @@
     </header>
     <div class="illustration-columns">
       <div class="illustration-brief">
+        <section class="illustration-auto" aria-labelledby="il-auto-title">
+          <h3 id="il-auto-title">AI에게 맡기기</h3>
+          <p class="small">처음이면 여기부터. 무엇을 그릴지 한 줄만 쓰고 누르면 AI가 그림 종류·인물·배경·연출·첨부를 골라 아래 칸과 요청문을 채워요. 확인한 뒤 「그림 요청 보내기」만 누르면 돼요.</p>
+          <textarea id="il-auto-text" rows="2" aria-label="그릴 그림 한 줄" placeholder="예: 하윤이 비 오는 제과점 앞에서 우산을 접는 장면 / 12번 컷을 완성 그림으로 / 톡, 톡 표지"></textarea>
+          <div class="illustration-actions"><button type="button" class="chip ct-go" data-il="ai-auto">AI에게 맡기기</button>
+          <button type="button" class="chip" data-il="undo-auto" hidden>맡기기 전으로</button></div>
+          <p class="small" data-ai-connection hidden>AI 연결에서 사용할 모델을 설정하세요.</p>
+          <p class="small" id="il-auto-status" role="status"></p>
+        </section>
         <div class="illustration-pair">
           <label>그림 종류<select id="il-mode">${options(Object.keys(presets).map(name => [name, name]), draft.mode)}</select></label>
           <label>화면 비율<select id="il-ratio">${options(ratios.map(name => [name, name]), draft.ratio)}</select></label>
@@ -171,7 +181,9 @@
         <h3>첨부할 참고 그림</h3>
         <div class="illustration-actions"><select id="il-upload-role" aria-label="추가할 이미지의 역할">${options(Object.entries(roles).map(([id, [name]]) => [id, name]), 'style')}</select>
           <button type="button" class="chip" data-il="reference-file">그림 파일 추가</button>
-          <input type="file" id="il-reference-file" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
+          <input type="file" id="il-reference-file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+          <button type="button" class="chip" data-il="compose3d">3D 인형으로 구도 만들기</button></div>
+        <p class="small">3D 인형을 놓고 끌어서 자리·방향·카메라를 맞추고, 「이 인물 자세 자세히 고치기」로 팔·다리·머리 관절을 고친 뒤 「작업실에 구도 그림으로 넣기」를 누르면 구도 그림으로 첨부돼요.</p>
         <div id="il-references"></div>
         <label class="illustration-prompt">그림 요청문<textarea id="il-prompt" rows="12" spellcheck="false"></textarea></label>
         <p id="il-prompt-check" class="small" role="status"></p>
@@ -692,6 +704,91 @@
     save(); loadInputs();
     report(changes.map(({id}) => fillFields[id]).join('·')+' 칸을 채웠어요.'+(promptEdited?' 직접 편집한 요청문은 유지했어요.':''));
   }
+  // [AI에게 맡기기] 한 줄 요청 → AI가 사이트 후보(종류·인물·배경·연출·화풍·작품·컷)에서 고르고 빈 칸을 쓴다. 고른 이름은 후보와 똑같을 때만 쓴다
+  async function autoPlan(report) {
+    const request = oneLine($('#il-auto-text').value);
+    if (!request) return report('무엇을 그릴지 한 줄로 적어 주세요.');
+    const kinds = Object.keys(presets).filter(name => !presets[name].edit);
+    const cuts = bridge.list();
+    const cutList = /\d+\s*번|컷|콘티/.test(request) ? cuts.slice(0,120).map(c => c.n+'. '+limit(oneLine(c.text),40)) : [];
+    const ranked = rankDirections(request);
+    const candidates = ranked.filter((card,i) => ranked.findIndex(item => item.name === card.name) === i).slice(0,30);
+    const places = catalogRefs.filter(ref => ref.role === 'background').slice(0,40);
+    report('AI가 그림 계획을 짜는 중…');
+    const plan = await bridge.ask('auto',{request:limit(request,400),kinds,ratios:ratios.filter(name => name !== '원본 유지'),
+      people:catalogPeople.slice(0,40).map(person => person.name),places:places.map(ref => ref.name),cuts:cutList,
+      works:catalogWorks.slice(0,20).map(entry => oneLine(entry.name)).filter(Boolean),
+      directions:candidates.map(card => card.name),styles:styles.map(([name]) => name)});
+    const text = value => typeof value === 'string' ? oneLine(value) : '';
+    const list = value => (Array.isArray(value) ? value : []).map(text).filter(Boolean);
+    const planFields = plan.fields && typeof plan.fields === 'object' ? plan.fields : {};
+    autoUndo = {draft:JSON.parse(JSON.stringify({...draft,results:[]})),source,promptEdited};
+    const kind = kinds.includes(text(plan.kind)) ? text(plan.kind) : '완성 일러스트';
+    draft = {mode:kind,ratio:presets[kind].ratio,title:'',fields:{},refs:[],results:draft.results};
+    source = null; promptEdited = false; variantChoices = null; aiDirections = {scene:'',ids:[]};
+    $('#il-cut').value = '';
+    const done = [];
+    const cutNumber = Number(plan.cut);
+    if (cutList.length && cutNumber && cuts.some(c => c.n === cutNumber)) {
+      await importCut(cutNumber);
+      let composed = false;
+      try {
+        const url = await bridge.layout(source);
+        if (!draft.refs.some(ref => art().get(ref.id) === url)) {
+          addReference({id:await storeImage(url),name:source.cut.n+'번 컷 구도',role:'layout',fromCut:true});
+          composed = true;
+        }
+      } catch {}
+      if (composed) message(cutNumber+'번 컷과 3D 구도 그림을 가져왔어요.');
+      done.push(cutNumber+'번 컷'+(composed ? '·3D 구도' : ''));
+    } else if (!presets[kind].fixedRatio && ratios.includes(text(plan.ratio)) && text(plan.ratio) !== '원본 유지') draft.ratio = text(plan.ratio);
+    const preset = presets[draft.mode];
+    const entry = !source && catalogWorks.find(item => oneLine(item.name) && oneLine(item.name) === text(plan.work));
+    if (entry) {
+      draft.title = limit(oneLine(entry.name),100);
+      if (includesSection(preset,'action') && entry.logline) draft.fields.scene = limit(oneLine(entry.logline),260);
+      if (includesSection(preset,'characters') && entry.lead && !field('characters')) draft.fields.characters = personLine(entry.lead);
+      done.push('작품 '+oneLine(entry.name));
+    }
+    if (includesSection(preset,'characters')) {
+      const lines = cleanLines(field('characters'));
+      const known = new Set(lines.map(line => personKey(line.split(/\s*[/｜|:]\s*/)[0].replace(/^[-•]\s*/,''))));
+      const chosen = catalogPeople.filter(person => list(plan.people).some(name => personKey(name) === person.key)).slice(0,4);
+      let sheets = 0;
+      for (const person of chosen) {
+        if (!known.has(person.key)) { lines.push(personLine(person)); known.add(person.key); }
+        const ref = person.refs[0];
+        if (ref && !draft.refs.some(item => item.id === ref.id)) { addReference({...ref}); sheets++; }
+      }
+      for (const line of cleanLines(planFields.characters).slice(0,4)) {
+        const name = personKey(line.split(/\s*[/｜|:]\s*/)[0].replace(/^[-•]\s*/,''));
+        if (name && !known.has(name)) { lines.push(limit(oneLine(line),160)); known.add(name); }
+      }
+      if (lines.length) draft.fields.characters = lines.join('\n');
+      if (chosen.length) done.push('인물 '+chosen.map(person => person.name).join('·')+(sheets ? '(시트 '+sheets+'장)' : ''));
+    }
+    const place = !source && includesSection(preset,'setting') && places.find(ref => ref.name === list(plan.places)[0]);
+    if (place && !draft.refs.some(ref => ref.id === place.id)) { addReference({...place}); done.push('배경 그림'); }
+    const written = ['scene','action','mood','setting','composition','light','space'].filter(id =>
+      !field(id) && text(planFields[id]) && Object.entries(sectionFields).some(([name,[,ids]]) => ids.includes(id) && includesSection(preset,name)));
+    for (const id of written) draft.fields[id] = limit(text(planFields[id]),120);
+    let added = 0;
+    for (const name of list(plan.directions).slice(0,3)) {
+      const card = candidates.find(item => item.name === name);
+      if (!card || !includesSection(preset,'composition')) continue;
+      const lines = cleanLines(field(card.field));
+      if (!lines.includes(card.line)) { draft.fields[card.field] = [...lines,card.line].join('\n'); added++; }
+    }
+    if (added) done.push('연출 '+added+'개');
+    const style = styles.find(([name]) => name === text(plan.style));
+    if (style) { draft.fields.style = [field('style'),style[1]].filter(Boolean).join('\n'); done.push('화풍 '+style[0]); }
+    if (!draft.title) draft.title = limit(text(plan.title) || request,100);
+    save(); loadInputs(); renderImages();
+    $('[data-il=undo-auto]').hidden = false;
+    const note = text(plan.note);
+    report(['종류 '+draft.mode,'비율 '+(preset.fixedRatio ? preset.ratio : draft.ratio),...done].join(' · ')+
+      '. 아래 칸과 요청문을 확인하고 「그림 요청 보내기」를 누르세요.'+(note ? ' AI 설명: '+limit(note,140) : ''));
+  }
   async function askDirections(report) {
     const scene = field('scene');
     if (!scene) return report('그리고 싶은 순간을 먼저 적어 주세요.');
@@ -798,6 +895,7 @@
     const action = button.dataset.il;
     if (action.endsWith('-file')) return $('#il-'+action).click();
     const assist = {
+      'ai-auto':[autoPlan,'#il-auto-status'],
       'ai-fill':[fillFromScene,'#il-fill-status'],
       'ai-directions':[askDirections,'#il-site-status'],
       'ai-variants':[askVariants,'#il-variant-status']
@@ -807,6 +905,27 @@
       const [run, selector] = assist;
       const report = text => { $(selector).textContent = text; };
       return work(() => run(report),report);
+    }
+    if (action === 'compose3d') {
+      const opened = bridge.compose3d?.({ratio:draft.ratio, onAttach:(url, info) => work(async () => {
+        const count = draft.refs.filter(ref => ref.role === 'layout').length;
+        addReference({id:await storeImage(url), name:(oneLine(info?.name) || '3D 구도')+(count ? ' '+(count+1) : ''), role:'layout'});
+        save(); renderImages(); renderPrompt();
+        message('3D 구도 그림을 첨부했어요. 요청문에는 「구도·3D 콘티」로 들어가요.');
+      })});
+      if (!opened) message('3D 편집 창을 열지 못했어요. 열려 있는 3D 창을 닫고 다시 누르세요.');
+      return;
+    }
+    if (action === 'undo-auto') {
+      if (!autoUndo) return;
+      draft = {...autoUndo.draft,results:draft.results};
+      source = autoUndo.source; promptEdited = autoUndo.promptEdited; autoUndo = null;
+      if (promptEdited && typeof draft.customPrompt === 'string') $('#il-prompt').value = draft.customPrompt;
+      $('#il-cut').value = source ? String(source.cut.n) : '';
+      save(); loadInputs(); renderImages();
+      button.hidden = true;
+      $('#il-auto-status').textContent = '맡기기 전 입력으로 되돌렸어요.';
+      return;
     }
     if (action === 'undo-fill') {
       for (const {id,value,previous} of draft.fillUndo || []) {
