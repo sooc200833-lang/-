@@ -1609,6 +1609,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 #ct-flow .ct-stats,#ct-flow .ct-scenebar{display:none}
 .ct-ed .ct-cdfx,.ct-ed .ct-dynl,.ct-ed .ct-gpt,.ct-ed .ct-bc,.ct-ed .ct-bcbox{display:none!important}
 .scm{border-top:1px dashed var(--rule);padding-top:.3rem;margin:.35rem 0}.scm>summary{cursor:pointer;color:var(--ink-3)}.scm>div,.scm>p,.scm>ul{margin:.3rem 0}.scm-r{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.scm-r input{flex:1;min-width:9rem;font:inherit}.scm-st{padding-left:1.1rem}.scm-c{display:inline-flex;align-items:center;gap:.2rem}   /* [[CSS:scenemem]] */
+.a7-th{position:relative;width:96px;height:96px;flex:none;display:block}.a7-th>img{display:flex}.a7-th>i{position:absolute;border:2px solid #d93025;border-radius:3px;pointer-events:none;box-sizing:border-box}.a7-th>i.b{border-color:#1a73e8}.a7-tfbar{margin:.3rem 0}.a7-chk p.ok,.a7-chk.ok{color:var(--ink-2)}   /* [[CSS:textfind]] */
 .a7-chk{margin:.35rem 0 0;font-size:.85rem}.a7-chk ul{margin:.2rem 0 .3rem;padding-left:1.1rem;color:var(--mark)}.a7-chk.ok{color:var(--ink-2)}   /* [[CSS:artcheck]] */
 .a7-l{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.5rem;max-height:34rem;overflow:auto}.a7-l li{display:flex;gap:.6rem;align-items:flex-start;border-top:1px solid var(--rule-hard,#ccc);padding-top:.5rem}
 .a7-l img,.a7-no{width:96px;height:96px;flex:none;object-fit:contain;border:1px solid var(--rule-hard,#ccc);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--ink-3)}.a7-l li>div{min-width:0;flex:1}
@@ -22872,8 +22873,8 @@ document.addEventListener('click',function(event){
 });
 function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
   if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
-  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary><ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);
-    return '<li>'+(u?'<img data-zoom="1" alt="'+c.n+'번 컷 그림" src="'+u+'">':'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
+  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
+    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
   var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
   window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board) return; c.art=id; delete B.exported; save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
@@ -22910,13 +22911,18 @@ function a7Read(t, c, W){ if(aiIsErr(t) || /^오류/.test(String(t))) throw Erro
   if(p!=null && !W.skip && (p<E || (W.measured && p>E))) w.unshift({k:'인원', t:'콘티 '+E+'명'+(E?'('+W.names.join('·')+')':'')+', 그림 '+p+'명'});
   return {a:c.art, p:p, e:E, nm:W.names.slice(), w:w, at:Date.now()}; }
 function a7ChkBtn(c){ var b=a7Busy[c.n]; return '<button type="button" class="chip" data-a7chk="'+c.n+'"'+(b?' disabled':'')+' title="AI가 이 그림 한 장을 보고 틀린 곳(글자·말풍선·손·인원·옷·머리)만 적는다 — 누를 때 AI 1번">'+(b?'🔎 확인 중…':(c.artChk && c.artChk.a===c.art?'🔎 다시 확인':'🔎 그림 확인'))+'</button>'; }
-function a7ChkHTML(c, u){ var r=c.artChk; if(!r || r.a!==c.art) return ''; var w=r.w||[];
-  if(!w.length) return '<p class="small a7-chk ok">🔎 틀린 곳을 찾지 못했다'+(r.p!=null?' (그림 속 인물 '+r.p+'명)':'')+'</p>';
+function a7ChkHTML(c, u){ var r=c.artChk, ok=!!(r && r.a===c.art), w=ok?(r.w||[]):[], T=tfOf(c), tw=T?T.w:[], h='';
+  if(ok) h+=w.length?'<ul>'+w.map(function(x){ return '<li><b>'+cesc(x.k)+'</b> '+cesc(x.t)+'</li>'; }).join('')+'</ul>':'<p class="small ok">🔎 틀린 곳을 찾지 못했다'+(r.p!=null?' (그림 속 인물 '+r.p+'명)':'')+'</p>';
+  if(T) h+='<p class="small'+(tw.length?'':' ok')+'">🔤 '+cesc(tfSum(T))+'</p>';   // [[MOD:textfind]]
+  if(!h) return ''; if(!w.length && !tw.length) return '<div class="a7-chk ok">'+h+'</div>';
   var ext=/^data:image\/jpe?g/.test(u)?'jpg':/^data:image\/webp/.test(u)?'webp':'png';
-  return '<div class="a7-chk"><ul>'+w.map(function(x){ return '<li><b>'+cesc(x.k)+'</b> '+cesc(x.t)+'</li>'; }).join('')+'</ul><div class="filterbar"><button type="button" class="chip" data-a7fix="'+c.n+'">📋 고침 요청문 복사</button><a class="chip" download="컷'+c.n+'.'+ext+'" href="'+cesc(u)+'">⬇ 이 컷 그림 받기</a></div><p class="small">요청문과 이 컷 그림을 ChatGPT에 함께 보내고, 고쳐 받은 그림은 위 「바꾸기」로 올린다.</p></div>'; }
-function a7FixText(c){ var r=c.artChk; if(!r || r.a!==c.art || !r.w || !r.w.length) return ''; var nm=r.nm||[], Q=['첨부한 그림(콘티 '+c.n+'번 컷)을 고쳐 주세요. 구도·카메라·인물 자리·자세·배경은 그대로 두고 아래만 바꿉니다.'];
-  r.w.forEach(function(x){ var f=x.k==='인원'?'사람 수를 콘티대로 '+r.e+'명'+(nm.length?'('+nm.join('·')+')':'')+'으로 맞춰 주세요 — 더 그려진 사람은 지우고 빠진 사람은 넣어 주세요.':(A7_FIX[x.k]||''); Q.push('- '+x.k+'('+x.t+')'+(f?': '+f:'')); });
-  if(r.w.some(function(x){ return /^(옷|머리|얼굴|인원)$/.test(x.k); })){ var lk=a7Look(c, nm); if(lk.length) Q.push('인물 고정 외모:\n'+lk.join('\n')); }
+  return '<div class="a7-chk">'+h+'<div class="filterbar"><button type="button" class="chip" data-a7fix="'+c.n+'">📋 고침 요청문 복사</button><a class="chip" download="컷'+c.n+'.'+ext+'" href="'+cesc(u)+'">⬇ 이 컷 그림 받기</a></div><p class="small">요청문과 이 컷 그림을 ChatGPT에 함께 보내고, 고쳐 받은 그림은 위 「바꾸기」로 올린다.</p></div>'; }
+function a7FixText(c){ var r=c.artChk, ok=!!(r && r.a===c.art && r.w && r.w.length), T=tfOf(c), loc={}; if(!ok && !(T && T.w.length)) return '';
+  var nm=ok?(r.nm||[]):[], Q=['첨부한 그림(콘티 '+c.n+'번 컷)을 고쳐 주세요. 구도·카메라·인물 자리·자세·배경은 그대로 두고 아래만 바꿉니다.'];
+  (T?T.w:[]).forEach(function(x){ var a=loc[x.k]||(loc[x.k]=[]); if(a.indexOf(x.t)<0) a.push(x.t); });   // [[MOD:textfind]] 기기 안에서 찾은 자리
+  (ok?r.w:[]).forEach(function(x){ var f=x.k==='인원'?'사람 수를 콘티대로 '+r.e+'명'+(nm.length?'('+nm.join('·')+')':'')+'으로 맞춰 주세요 — 더 그려진 사람은 지우고 빠진 사람은 넣어 주세요.':(A7_FIX[x.k]||''), at=loc[x.k]; Q.push('- '+x.k+'('+x.t+(at?' · 자리: '+at.join('·'):'')+')'+(f?': '+f:'')); delete loc[x.k]; });
+  Object.keys(loc).forEach(function(k){ Q.push('- '+k+'(자리: '+loc[k].join('·')+'): '+(A7_FIX[k]||'')); });
+  if(ok && r.w.some(function(x){ return /^(옷|머리|얼굴|인원)$/.test(x.k); })){ var lk=a7Look(c, nm); if(lk.length) Q.push('인물 고정 외모:\n'+lk.join('\n')); }
   Q.push('결과는 같은 화면 비율의 컬러 완성 그림 한 장, 글자·말풍선 없이.'); return Q.join('\n'); }
 document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7chk],[data-a7fix]'); if(!t || !B) return; var c=B.cuts[+(t.dataset.a7chk||t.dataset.a7fix)-1]; if(!c) return;
   if(t.dataset.a7fix!=null){ var q=a7FixText(c); if(q) ctCopy(q); return; }
@@ -22927,6 +22933,53 @@ document.addEventListener('click', function(e){ var t=e.target.closest && e.targ
   .then(function(){ delete a7Busy[c.n]; if(B===board) renderArt7(); }); });
 window.__artCheck={want:a7Want, read:a7Read, fix:a7FixText, ask:a7Ask};
 // [[/MOD:artcheck]]
+// [[MOD:textfind]] 4단계 「그림 속 글자·말풍선 찾기」(2026-12-15) — 7단계 「컷 그림 올리기·편집」의 그림을 기기 안 브라우저 AI로 훑어 GPT가 멋대로 그린 말풍선·글자를 찾는다. AI 요금 없음.
+// 모델: ogkalu/comic-text-and-bubble-detector(Apache-2.0)의 detector-v4-s_int8.onnx 11.1MB — 처음 누를 때만 받고(Cache Storage에 둠) comic-text-worker.js(Web Worker, onnxruntime-web 1.23.2 wasm)에서 돈다.
+// 결과 c.txtChk={a:찾은 그림 id, r:가로÷세로, w:[{k:'말풍선'|'글자', t:자리, b:[x1,y1,x2,y2] 0~1]}, at} — c.art가 바뀌면 안 보인다. batchSignature에서 뺐다. 「그림 확인」(artcheck)의 고침 요청문에 자리가 같이 들어간다
+// 문턱(TF_MIN): 말풍선 .45 · 말풍선 속 글자 .35 · 바깥 글자 .3 — 합성 그림 시험에서 글자 든 말풍선 .97, 간판 .90, 효과음 .26~, 머리 동그라미를 말풍선으로 본 것 .30
+var TF_MIN=[.45, .35, .3], tfW=null, tfSeq=0, tfWait={}, tfReady=false, tfJob=null, tfMsg='';
+function tfOf(c){ var T=c && c.txtChk; return T && T.a===c.art && Array.isArray(T.w)?T:null; }
+function tfLoc(b){ var cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2, col=cx<.34?'왼쪽':cx>.66?'오른쪽':'', row=cy<.34?'위':cy>.66?'아래':''; return col&&row?col+' '+row:(col||row||'가운데'); }
+function tfIn(p, q){ var cx=(p[0]+p[2])/2, cy=(p[1]+p[3])/2; return cx>=q[0] && cx<=q[2] && cy>=q[1] && cy<=q[3]; }
+function tfIoU(p, q){ var w=Math.max(0, Math.min(p[2], q[2])-Math.max(p[0], q[0])), h=Math.max(0, Math.min(p[3], q[3])-Math.max(p[1], q[1])), o=w*h, A=function(b){ return (b[2]-b[0])*(b[3]-b[1]); }; return o/Math.max(1e-6, A(p)+A(q)-o); }
+function tfRead(found, r){ var K=(found||[]).filter(function(f){ return f && f.b && f.s>=(TF_MIN[f.l]==null?1:TF_MIN[f.l]); }), bub=[], txt=[];
+  K.forEach(function(f){ if(f.l===0 && !bub.some(function(q){ return tfIoU(q, f.b)>.5; }) && bub.length<8) bub.push(f.b); });
+  K.forEach(function(f){ if(f.l===0) return; if(f.l===1 && bub.some(function(q){ return tfIn(f.b, q); })) return; if(!txt.some(function(q){ return tfIoU(q, f.b)>.5 || tfIn(f.b, q) || tfIn(q, f.b); }) && txt.length<8) txt.push(f.b); });   // 찾은 말풍선 안의 글자는 그 말풍선에 묶는다
+  var R=function(b){ return b.map(function(v){ return Math.round(v*1000)/1000; }); };
+  return {r:Math.round((r||1)*1000)/1000, w:bub.map(function(b){ return {k:'말풍선', t:tfLoc(b), b:R(b)}; }).concat(txt.map(function(b){ return {k:'글자', t:tfLoc(b), b:R(b)}; }))}; }
+function tfSum(T){ if(!T.w.length) return '그림 속 글자·말풍선 없음 (기기 안에서 찾음)'; var o=[];
+  ['말풍선','글자'].forEach(function(k){ var L=T.w.filter(function(x){ return x.k===k; }); if(!L.length) return; var at=[]; L.forEach(function(x){ if(at.indexOf(x.t)<0) at.push(x.t); }); o.push(k+' '+L.length+(k==='말풍선'?'개':'곳')+'('+at.join('·')+')'); });
+  return o.join(' · ')+' — 기기 안에서 찾음'; }
+function tfThumb(c, u, alt){ var T=tfOf(c), img='<img data-zoom="1" alt="'+alt+'" src="'+u+'">'; if(!T || !T.w.length) return img;
+  var ar=T.r||1, cw=ar>=1?1:ar, ch=ar>=1?1/ar:1, ox=(1-cw)/2, oy=(1-ch)/2, P=function(v){ return (Math.round(v*1000)/10)+'%'; };
+  return '<span class="a7-th">'+img+T.w.map(function(x){ var b=x.b; return '<i class="'+(x.k==='말풍선'?'b':'t')+'" style="left:'+P(ox+b[0]*cw)+';top:'+P(oy+b[1]*ch)+';width:'+P((b[2]-b[0])*cw)+';height:'+P((b[3]-b[1])*ch)+'"></i>'; }).join('')+'</span>'; }
+function tfBar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art && A && A.get(c.art); }), done=P.filter(tfOf), hit=done.filter(function(c){ return tfOf(c).w.length; });
+  var lab=tfJob?'⏹ 찾기 멈추기':(done.length && done.length===P.length?'🔤 글자·말풍선 다시 찾기':'🔤 그림 속 글자·말풍선 찾기');
+  return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7tf="all"'+(P.length?'':' disabled')+' title="브라우저 안에서 도는 AI로 컷 그림의 말풍선·글자를 찾는다 — AI 요금 없음, 처음 한 번 모델 약 11MB">'+lab+'</button><span class="small" id="a7-tf-st" role="status">'+cesc(tfJob?tfMsg:(done.length?done.length+'/'+P.length+'컷 찾음'+(hit.length?' · 글자·말풍선 있는 컷: '+hit.map(function(c){ return c.n; }).join('·')+'번':' · 모두 깨끗'):'AI 요금 없음 · 처음 한 번 모델 약 11MB'))+'</span></div>'; }
+function tfStatus(s){ tfMsg=s; var el=document.getElementById('a7-tf-st'); if(el) el.textContent=s; }
+function tfWorker(){ if(tfW) return tfW; tfW=new Worker('./comic-text-worker.js');
+  tfW.onmessage=function(e){ var d=e.data||{}; if(d.stage){ if(d.stage==='download') tfStatus('모델 약 11MB 받는 중 (처음 한 번)…'); else if(d.stage==='load') tfStatus('모델 여는 중…'); else if(d.stage==='detect') tfReady=true; return; }
+    var p=tfWait[d.id]; if(!p) return; delete tfWait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d.found||[]); };
+  tfW.onerror=function(){ tfKill('브라우저 AI를 열지 못했다'); }; return tfW; }
+function tfKill(msg){ Object.keys(tfWait).forEach(function(k){ clearTimeout(tfWait[k].t); tfWait[k].rj(Error(msg)); }); tfWait={}; if(tfW){ try{ tfW.terminate(); }catch(e){} } tfW=null; tfReady=false; }
+function tfLight(im, found){ var L=(found||[]).filter(function(f){ return f.l===0 && f.s>=TF_MIN[0]; }); if(!L.length) return; try{   // 모델은 글자 든 상자(간판·검은 나레이션 상자)나 어두운 몸통도 말풍선으로 본다 — 안쪽이 밝지 않으면 안에 글자가 있을 때만 「글자」로, 없으면 버린다
+  var s=Math.min(1, 256/Math.max(im.naturalWidth||im.width, im.naturalHeight||im.height)), cw=Math.max(1, Math.round((im.naturalWidth||im.width)*s)), ch=Math.max(1, Math.round((im.naturalHeight||im.height)*s)), cv=document.createElement('canvas'); cv.width=cw; cv.height=ch; var x=cv.getContext('2d', {willReadFrequently:true}); x.drawImage(im, 0, 0, cw, ch);
+  L.forEach(function(f){ var b=f.b, mx=(b[2]-b[0])*.2, my=(b[3]-b[1])*.2, x0=Math.floor((b[0]+mx)*cw), y0=Math.floor((b[1]+my)*ch), x1=Math.ceil((b[2]-mx)*cw), y1=Math.ceil((b[3]-my)*ch); if(x1-x0<2 || y1-y0<2) return; var d=x.getImageData(x0, y0, x1-x0, y1-y0).data, n=0, lt=0;
+    for(var i=0;i<d.length;i+=4){ n++; if(d[i]*.299+d[i+1]*.587+d[i+2]*.114>200) lt++; } if(lt/n>=.5) return; if(found.some(function(q){ return q.l===1 && q.s>=.25 && tfIn(q.b, b); })){ f.l=2; f.s=Math.max(f.s, TF_MIN[2]); f.box=1; } else f.s=0; }); }catch(e){} }   // 밝지 않고 안에 글자도 없으면 버린다(어두운 몸통·상자를 말풍선으로 본 것)
+function tfDetect(u){ if(!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return Promise.reject(Error('이 브라우저는 기기 안 AI를 못 쓴다'));
+  return loadImg(u).then(function(im){ if(!im) throw Error('그림을 열지 못했다'); var w=im.naturalWidth||im.width, h=im.naturalHeight||im.height;
+    return createImageBitmap(im).then(function(bm){ return new Promise(function(rs, rj){ var id=++tfSeq, wk=tfWorker(), to=setTimeout(function(){ if(tfWait[id]) tfKill('시간이 너무 오래 걸린다'); }, tfReady?60000:180000);
+      tfWait[id]={rs:rs, rj:rj, t:to}; try{ wk.postMessage({id:id, bitmap:bm, w:w, h:h}, [bm]); }catch(er){ clearTimeout(to); delete tfWait[id]; rj(er); } }); }).then(function(found){ tfLight(im, found); return tfRead(found, w/h); }); }); }
+async function tfScan(){ if(tfJob){ tfJob.stop=1; tfStatus('멈추는 중…'); return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art); }); if(!P.length) return;
+  var L=P.filter(function(c){ return !tfOf(c); }); if(!L.length) L=P;   // 다 찾았으면 다시 찾기
+  var job=tfJob={stop:0}, n=0, hit=0, err=''; tfMsg='준비 중…'; renderArt7();
+  for(var i=0;i<L.length;i++){ var c=L[i], id=c.art; if(job.stop || B!==board) break; tfStatus((tfReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+c.n+'번 찾는 중 ('+(i+1)+'/'+L.length+')');
+    try{ var R=await tfDetect(A.get(id)); if(B!==board) break; if(c.art===id){ c.txtChk=Object.assign({a:id, at:Date.now()}, R); n++; if(R.w.length) hit++; save(); } }catch(er){ err=String(er&&er.message||er).slice(0, 60); break; }
+    if(i%6===5) renderArt7(); }
+  tfJob=null; if(B===board){ renderArt7(); stat(err?'글자·말풍선 찾기를 멈췄다: '+err:(job.stop?'글자·말풍선 찾기를 멈췄다 — ':'글자·말풍선 찾기: ')+n+'컷 봄'+(hit?' · '+hit+'컷에 있음 — 그 컷의 「📋 고침 요청문 복사」로 다시 받는다':'')); } }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7tf]'); if(!t || !B) return; tfScan(); });
+window.__textFind={read:tfRead, detect:tfDetect, scan:tfScan, sum:tfSum};
+// [[/MOD:textfind]]
 function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -28742,7 +28795,7 @@ function batchAsk(button,action){
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
-    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
+    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
 function batchGroupKey(cuts){
