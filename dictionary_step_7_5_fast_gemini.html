@@ -1915,6 +1915,7 @@ html.up-lock{overflow:hidden}
 .up-ctl{padding:.5rem .7rem 1rem; display:grid; gap:.45rem}
 .up-row{display:flex; gap:.4rem; flex-wrap:wrap; align-items:center}
 .up-pp{display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-start;margin:.2rem 0}.up-pp>canvas{width:120px;height:auto;border:1px solid var(--rule);border-radius:4px;flex:none}.up-pp>div{flex:1;min-width:140px}.up-pp p{margin:.15rem 0}/* [[CSS:photopose]] */
+.ff-pal{display:flex;flex-wrap:wrap;gap:.35rem .8rem;align-items:center;margin:.35rem 0}.ff-grp{display:inline-flex;flex-wrap:wrap;gap:.25rem;align-items:center}.ff-grp>.small{margin-right:.15rem}.ff-sw{width:28px;height:28px;border:1px solid var(--rule-hard,#888);border-radius:50%;padding:0;cursor:pointer}.ff-now input{width:44px;height:30px;padding:0;vertical-align:middle}.ff-box canvas{cursor:crosshair}/* [[CSS:flatfill]] */
 .up-row label{display:flex; gap:.35rem; align-items:center; font-size:.85rem}
 .up-row select,.up-nm input{font:inherit; font-size:.88rem; padding:.25rem .4rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard); min-width:0}
 .up-nm{flex:1 1 12rem} .up-nm input{flex:1}
@@ -22107,7 +22108,7 @@ function layerPng(canvas){
     canvas.toBlob(function(blob){if(blob) resolve(blob);else reject(Error('PNG를 만들지 못했어요.'));},'image/png');
   });
 }
-// PSD v1, 8-bit RGB with four raw channels. The records run from top to bottom.
+// PSD v1, 8-bit RGB with four raw channels. layers[0] is the bottom layer; the records run from bottom to top like Photoshop and psdWrite (2026-12-15: they ran top to bottom, so Photoshop put the background colour on top)
 function layerPsd(layers){
   var width=layers[0].canvas.width,height=layers[0].canvas.height,pixels=width*height;
   var output=[], records=[], channelData=[], merged=layerCanvas(width,height), mergedCtx=merged.getContext('2d');
@@ -22134,7 +22135,7 @@ function layerPsd(layers){
     }
   }
   layers.forEach(function(layer){if(!layer.hidden) mergedCtx.drawImage(layer.canvas,0,0);});
-  for(var index=layers.length-1;index>=0;index--){
+  for(var index=0;index<layers.length;index++){
     var layer=layers[index], name=layer.name.slice(3).replace('-',' ');
     var ascii=new TextEncoder().encode(layer.psdName||fallback[index]||'Layer');
     var pascalSize=Math.ceil((ascii.length+1)/4)*4;
@@ -23216,6 +23217,94 @@ function upBack(n){ var c=B && B.cuts[n-1], U=c && c.artUp, A=window.__ppArt; if
 document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7x2],[data-a7x2back]'); if(!t || !B || t.disabled) return; if(t.dataset.a7x2back!=null){ upBack(+t.dataset.a7x2back); return; } if(t.dataset.a7x2==='all') upScan(); else upCut(+t.dataset.a7x2); });
 window.__upscale={run:upRun, one:upOne, scan:upScan, cut:upCut, back:upBack, job:function(){ return upJob; }};
 // [[/MOD:upscale]]
+// [[MOD:flatfill]] 4단계 「밑색 칠하기」(2026-12-15) — 선화에 색을 고르고 누르면 선 밖으로 넘치지 않게 채운다(네이버 웹툰 AI 페인터의 흐름을 본뜸). 모델 없음, AI 요금 없음.
+// 채우기는 flat-fill-worker.js: trapped-ball(선 틈보다 큰 공만 지나가게 채운 뒤 공 크기만큼 넓히고 선 밑으로 2px) — FlatMagic의 생각만 빌리고 코드는 안 씀(백엔드 GPL). 「틈 막기」가 공 반지름(기본 2px = 4px보다 좁은 틈은 막힘)
+// 「빈 곳 모두 나누기」: 아직 안 칠한 곳을 구역마다 다른 옅은 색으로 나누고 선·자투리는 가까운 구역 색으로 — 그 뒤 구역을 눌러 색만 바꾼다. 다시 칠할 때는 같은 색이던 선 밑 픽셀도 같이 바꾼다
+// 색: 지금 콘티 인물 설정집 색(ch.bible.colors, [[MOD:bible]])·기본 색 12개·색 고르기·💧 색 따기. 결과: 밑색 층(투명 PNG)·PSD(밑색 아래, 선화 위 — layerPsd)·합친 PNG
+// 여는 곳: 에셋 모음 카드 「🎨 밑색」, 「🎨 선화에 밑색 칠하기」(파일 → 에셋으로 넣고 바로 연다). 저장은 에셋의 x.flat(IndexedDB art). 다른 곳에서는 window.__flatFill.open(src, {name, flat, onSave(dataUrl)→Promise})
+var FF_BASE=[['#f6dcc8','밝은 피부'],['#e3b08c','피부'],['#ffffff','흰색'],['#c9ced6','회색'],['#2a2a30','검정'],['#6b4a35','갈색'],['#d94a4a','빨강'],['#f2c14e','노랑'],['#5aa469','초록'],['#4a78c2','파랑'],['#7a5cc2','보라'],['#f29bb2','분홍']];
+var ffOpenNow=null;
+function ffRgb(h){ var m=/^#?([0-9a-f]{6})$/i.exec(h||''), v=m?parseInt(m[1],16):0; return [v>>16&255, v>>8&255, v&255]; }
+function ffHex(r,g,b){ return '#'+[r,g,b].map(function(v){ return ('0'+(v|0).toString(16)).slice(-2); }).join(''); }
+function ffPastel(k){ var h=(k*137.508)%360/360, s=.42, l=.8, q=l+s-l*s, p=2*l-q, f=function(t){ t=(t+1)%1; return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p; }; return [Math.round(f(h+1/3)*255), Math.round(f(h)*255), Math.round(f(h-1/3)*255)]; }
+function ffAutoTh(lum){ var hist=new Uint32Array(256), n=0, k, acc=0, m; for(k=0;k<lum.length;k++) if(lum[k]<250){ hist[lum[k]]++; n++; } if(n<50) return 200;   // 잉크(밝기 250 미만) 밝기의 가운데값과 종이 사이 — 진한 선화는 200, 연한 연필·회색 선은 245까지
+  for(m=0;m<256;m++){ acc+=hist[m]; if(acc>=n/2) break; } return Math.round(Math.max(200, Math.min(245, m+(250-m)*.5))); }
+function ffCastSw(){ var out=[]; try{ ((B&&B.chars)||[]).forEach(function(ch){ var c=bibOf(ch).colors||{}, sw=BIB_PARTS.filter(function(p){ return /^#[0-9a-f]{6}$/i.test(c[p[0]]||''); }).map(function(p){ return [c[p[0]], (ch.name||'')+' '+p[1]]; }); if(sw.length) out.push({name:ch.name||'', sw:sw}); }); }catch(e){} return out; }
+async function ffOpen(src, opt){ opt=opt||{}; if(ffOpenNow) return; if(!window.Worker) throw Error('이 브라우저는 밑색 칠하기를 못 쓴다');
+  var im=await loadImg(src); if(!im) throw Error('선화를 열지 못했다'); var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, N=W*H; if(N>8000000) throw Error('800만 픽셀 이하 그림만 칠할 수 있다');
+  var dlg=document.createElement('dialog'); ffOpenNow=dlg; dlg.className='se-box ct-layer-editor ff-box';
+  var cast=ffCastSw(), sw=function(h,t){ return '<button type="button" class="ff-sw" data-ffc="'+h+'" style="background:'+h+'" title="'+cesc(t+' '+h)+'" aria-label="'+cesc(t)+'"></button>'; };
+  dlg.innerHTML='<div class="se-head"><b id="ff-title">🎨 밑색 칠하기'+(opt.name?' · '+cesc(opt.name):'')+'</b><button type="button" class="se-x" data-ff="close" aria-label="닫기">✕</button></div>'+
+    '<p class="small">색을 고르고 선화 안을 누르면 선 밖으로 넘치지 않게 칠한다. 선이 조금 끊겨도 「틈 막기」보다 좁은 틈은 막는다. 모델 없음 · AI 요금 없음</p>'+
+    '<div class="filterbar"><button type="button" class="chip on" data-ff="fill" aria-pressed="true">채우기</button><button type="button" class="chip" data-ff="erase" aria-pressed="false">지우기</button><button type="button" class="chip" data-ff="pick" aria-pressed="false">💧 색 따기</button>'+
+    '<label>선 인식 <select name="th"><option value="auto">자동</option><option value="200">진한 선만</option><option value="235">연한 선까지</option><option value="248">아주 연한 선까지</option></select></label><label>틈 막기 <select name="gap"><option value="0">없음</option><option value="1">1px</option><option value="2" selected>2px</option><option value="3">3px</option><option value="5">5px</option></select></label><button type="button" class="chip" data-ff="undo" disabled>되돌리기</button></div>'+
+    '<div class="ff-pal"><label class="ff-now">지금 색 <input type="color" name="color" value="#f6dcc8"></label>'+(cast.length?cast.map(function(g){ return '<span class="ff-grp"><span class="small">'+cesc(g.name)+'</span>'+g.sw.map(function(s){ return sw(s[0], s[1]); }).join('')+'</span>'; }).join(''):'')+
+    '<span class="ff-grp"><span class="small">기본</span>'+FF_BASE.map(function(s){ return sw(s[0], s[1]); }).join('')+'</span></div>'+
+    '<div class="filterbar"><button type="button" class="chip" data-ff="auto" title="아직 안 칠한 곳을 구역마다 다른 옅은 색으로 나눈다 — 그다음 구역을 눌러 색만 바꾼다">빈 곳 모두 나누기</button><label><input type="checkbox" name="lines" checked> 선화 보기</label><label>보기 <select name="zoom"><option value="1">화면에 맞춤</option><option value="2">실제 크기</option></select></label></div>'+
+    '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="선화와 밑색"></canvas></div></div>'+
+    '<div class="filterbar">'+(opt.onSave?'<button type="button" class="chip ct-go" data-ff="save">✓ 저장</button>':'')+'<button type="button" class="chip" data-ff="psd">PSD 받기 (선화·밑색)</button><button type="button" class="chip" data-ff="png">밑색 PNG</button><button type="button" class="chip" data-ff="merged">합친 PNG</button></div><p class="small" role="status"></p>';
+  document.body.appendChild(dlg); dlg.showModal();
+  var cv=dlg.querySelector('canvas'), g=cv.getContext('2d'), st=dlg.querySelector('[role=status]'), colorIn=dlg.querySelector('[name=color]'), gapIn=dlg.querySelector('[name=gap]'), linesIn=dlg.querySelector('[name=lines]');
+  cv.width=W; cv.height=H;
+  var flat=layerCanvas(W,H), fg=flat.getContext('2d', {willReadFrequently:true}), lineC=layerCanvas(W,H), lg=lineC.getContext('2d', {willReadFrequently:true});
+  lg.fillStyle='#fff'; lg.fillRect(0,0,W,H); lg.drawImage(im,0,0); var sd=lg.getImageData(0,0,W,H), lum=new Uint8Array(N), ld=lg.createImageData(W,H);
+  for(var i=0;i<N;i++){ var R=sd.data[i*4], G=sd.data[i*4+1], Bl=sd.data[i*4+2], al=255-Math.min(R,G,Bl); lum[i]=Math.round(R*.299+G*.587+Bl*.114);   // 선화 층: 흰 종이만 투명으로 빼고 선 색은 남긴다(흰색→투명)
+    if(al>0){ ld.data[i*4]=Math.round(255-(255-R)*255/al); ld.data[i*4+1]=Math.round(255-(255-G)*255/al); ld.data[i*4+2]=Math.round(255-(255-Bl)*255/al); ld.data[i*4+3]=al; } }
+  lg.clearRect(0,0,W,H); lg.putImageData(ld,0,0);
+  var autoTh=ffAutoTh(lum), TH=autoTh, isLine=function(i){ return lum[i]<TH; };
+  dlg.querySelector('[name=th] option[value=auto]').textContent='자동 ('+(autoTh>=240?'연한 선':autoTh>215?'보통 선':'진한 선')+')';
+  if(opt.flat){ var fi=await loadImg(opt.flat); if(fi) fg.drawImage(fi,0,0,W,H); }
+  var tool='fill', busy=false, dirty=false, undo=[], seq=0, wait={}, armClose=false;
+  var wk=new Worker('./flat-fill-worker.js'), ready;
+  function init(){ ready=new Promise(function(rs,rj){ wait[0]={rs:rs, rj:rj}; }); wk.postMessage({t:'init', w:W, h:H, lum:lum, th:TH}); }
+  wk.onmessage=function(e){ var d=e.data||{}; if(d.t==='ready'){ wait[0].rs(); delete wait[0]; return; } var p=wait[d.id]; if(!p) return; delete wait[d.id]; if(d.error) p.rj(Error(d.error)); else p.rs(d); };
+  wk.onerror=function(){ Object.keys(wait).forEach(function(k){ wait[k].rj(Error('칠하기 도구를 열지 못했다')); }); wait={}; };
+  init();
+  function ask(msg){ return ready.then(function(){ return new Promise(function(rs,rj){ var id=++seq; wait[id]={rs:rs, rj:rj}; msg.id=id; wk.postMessage(msg); }); }); }
+  function draw(){ g.clearRect(0,0,W,H); g.drawImage(flat,0,0); if(linesIn.checked) g.drawImage(lineC,0,0); }
+  function say(t){ st.textContent=t; }
+  function setTool(t){ tool=t; ['fill','erase','pick'].forEach(function(k){ var b=dlg.querySelector('[data-ff="'+k+'"]'); b.classList.toggle('on', k===t); b.setAttribute('aria-pressed', String(k===t)); }); }
+  function snap(){ undo.push(fg.getImageData(0,0,W,H)); if(undo.length>10) undo.shift(); dlg.querySelector('[data-ff="undo"]').disabled=false; dirty=true; armClose=false; }
+  function at(e){ var r=cv.getBoundingClientRect(); return [Math.max(0,Math.min(W-1,Math.floor((e.clientX-r.left)*W/r.width))), Math.max(0,Math.min(H-1,Math.floor((e.clientY-r.top)*H/r.height)))]; }
+  async function tap(x,y){ var fd=fg.getImageData(0,0,W,H), D=fd.data, s=(y*W+x)*4;
+    if(tool==='pick'){ if(D[s+3]>0){ colorIn.value=ffHex(D[s],D[s+1],D[s+2]); setTool('fill'); say('이 색을 골랐다 '+colorIn.value); } else say('아직 안 칠한 곳이다'); return; }
+    busy=true; say('칠하는 중…');
+    try{ var r=await ask({t:'fill', x:x, y:y, r:+gapIn.value}); if(!r.n){ say('선 위를 눌렀다 — 선 사이 빈 곳을 누른다'); return; }
+      var m=r.mask, o=-1, k;   // 다시 칠할 때: 누른 곳의 예전 색과 같은 색인 선 밑 픽셀도 같이 바꾼다(「빈 곳 모두 나누기」 뒤 색 바꾸기)
+      for(k=0;k<N;k++) if(m[k] && !isLine(k)){ o=k; break; }
+      if(o>=0 && D[o*4+3]>0){ var or=D[o*4], og=D[o*4+1], ob=D[o*4+2], q=[], h=0; for(k=0;k<N;k++) if(m[k]) q.push(k);
+        while(h<q.length){ var j=q[h++], xx=j%W; [xx>0?j-1:-1, xx<W-1?j+1:-1, j-W, j+W].forEach(function(n){ if(n<0||n>=N||m[n]||!isLine(n)) return; var p=n*4; if(D[p+3]>0 && D[p]===or && D[p+1]===og && D[p+2]===ob){ m[n]=1; q.push(n); } }); } }
+      snap(); var c=ffRgb(colorIn.value);
+      for(k=0;k<N;k++) if(m[k]){ var p=k*4; if(tool==='erase') D[p+3]=0; else { D[p]=c[0]; D[p+1]=c[1]; D[p+2]=c[2]; D[p+3]=255; } }
+      fg.putImageData(fd,0,0); draw(); say((tool==='erase'?'지웠다':'칠했다')+' · '+r.n.toLocaleString()+'픽셀');
+    }catch(er){ say('칠하지 못했다: '+(er&&er.message||er)); } finally{ busy=false; } }
+  async function autoAll(){ var fd=fg.getImageData(0,0,W,H), D=fd.data, filled=new Uint8Array(N), k; for(k=0;k<N;k++) filled[k]=D[k*4+3]>0?1:0;
+    busy=true; say('빈 곳을 구역으로 나누는 중…');
+    try{ var r=await ask({t:'auto', r:Math.max(1,+gapIn.value), min:Math.max(24, Math.round(N/20000)), filled:filled}); if(!r.count){ say('나눌 빈 곳이 없다'); return; }
+      snap(); var L=r.labels, pal={}; for(k=0;k<N;k++){ var v=L[k]; if(!v) continue; var c=pal[v]||(pal[v]=ffPastel(v)), p=k*4; D[p]=c[0]; D[p+1]=c[1]; D[p+2]=c[2]; D[p+3]=255; }
+      fg.putImageData(fd,0,0); draw(); say(r.count+'구역으로 나눴다 — 색을 고르고 구역을 눌러 바꾼다');
+    }catch(er){ say('나누지 못했다: '+(er&&er.message||er)); } finally{ busy=false; } }
+  function outName(t){ return String(opt.name||'선화').replace(/[\\/:*?"<>|]+/g,'_').slice(0,60)+'_'+t; }
+  function merged(){ var m=layerCanvas(W,H), x=m.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.drawImage(flat,0,0); x.drawImage(lineC,0,0); return m; }
+  function close(force){ if(!force && dirty && opt.onSave && !armClose){ armClose=true; say('저장 안 한 밑색이 있다 — 닫으려면 한 번 더 누른다'); return; } try{ wk.terminate(); }catch(e){} ffOpenNow=null; dlg.close(); dlg.remove(); }
+  dlg.addEventListener('cancel', function(e){ e.preventDefault(); close(false); });
+  cv.addEventListener('pointerdown', function(e){ if(busy) return; e.preventDefault(); var p=at(e); tap(p[0], p[1]); });
+  linesIn.addEventListener('change', draw);
+  dlg.querySelector('[name=th]').addEventListener('change', function(e){ TH=e.target.value==='auto'?autoTh:+e.target.value; init(); say('선 인식을 바꿨다 — 이제부터 칠하는 곳에 쓴다'); });
+  dlg.querySelector('[name=zoom]').addEventListener('change', function(e){ dlg.querySelector('.ct-layer-canvas-scroll').dataset.zoom=e.target.value; });
+  dlg.addEventListener('click', function(e){ var c=e.target.closest('[data-ffc]'); if(c){ colorIn.value=c.dataset.ffc; if(tool!=='fill') setTool('fill'); say('색: '+(c.getAttribute('aria-label')||'')+' '+c.dataset.ffc); return; }
+    var b=e.target.closest('[data-ff]'); if(!b || busy) return; var a=b.dataset.ff;
+    if(a==='close') return close(false); if(a==='fill'||a==='erase'||a==='pick') return setTool(a);
+    if(a==='undo'){ if(undo.length){ fg.putImageData(undo.pop(),0,0); draw(); b.disabled=!undo.length; dirty=true; } return; }
+    if(a==='auto') return autoAll();
+    if(a==='png') return layerPng(flat).then(function(bl){ dlFile(new File([bl], outName('밑색.png'), {type:'image/png'})); say('밑색 층(투명 PNG)을 내려받았다'); });
+    if(a==='merged') return layerPng(merged()).then(function(bl){ dlFile(new File([bl], outName('합친그림.png'), {type:'image/png'})); say('합친 그림을 내려받았다'); });
+    if(a==='psd'){ var psd=layerPsd([{name:'01-밑색', psdName:'Flat colors', canvas:flat}, {name:'02-선화', psdName:'Line art', canvas:lineC}]); dlFile(new File([psd], outName('밑색.psd'), {type:psd.type})); say('PSD(밑색 층 위에 선화 층)를 내려받았다'); return; }
+    if(a==='save'){ busy=true; say('저장하는 중…'); Promise.resolve(opt.onSave(flat.toDataURL('image/png'))).then(function(){ dirty=false; say('저장했다'); }, function(er){ say('저장하지 못했다: '+(er&&er.message||er)); }).then(function(){ busy=false; }); return; } });
+  draw(); say(opt.flat?'저장해 둔 밑색을 불러왔다':'');
+  return {close:function(){ close(true); }, tap:tap, auto:autoAll, flat:flat, lines:lineC, ready:ready}; }
+window.__flatFill={open:function(src, opt){ return ffOpen(src, opt); }, busy:function(){ return !!ffOpenNow; }};
+// [[/MOD:flatfill]]
 function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -34967,6 +35056,8 @@ function cv(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h;
 // ---- 올리기
 function fromFile(f, max){ return new Promise(function(res){ var r=new FileReader(); r.onload=function(){ img(r.result).then(function(im){ if(!im) return res(null); var k=Math.min(1,(max||1800)/Math.max(im.width,im.height)), c=cv(Math.round(im.width*k),Math.round(im.height*k)); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   res(f.type==='image/png'||f.type==='image/webp'||f.type==='image/gif'?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.9)); }); }; r.onerror=function(){ res(null); }; r.readAsDataURL(f); }); }
+function flatOpen(x){ if(!window.__flatFill) return msg('밑색 칠하기를 못 연다'); var src=url(x.line)||url(x.orig); if(!src) return msg('그 그림이 이 브라우저에 없다');   // [[MOD:flatfill]] 저장은 x.flat
+  window.__flatFill.open(src, {name:x.name, flat:url(x.flat), onSave:function(d){ var id=x.flat||(x.id+'f'); return A().put(id, d).then(function(){ x.flat=id; save(); render(); msg('「'+x.name+'」 밑색을 저장했다'); }); }}).catch(function(er){ msg(String(er&&er.message||er)); }); }
 function addAsset(name, kind, dataUrl, extra){ var x=Object.assign({id:uid(), name:name||'이름 없음', kind:kind||'기타', at:Date.now()}, extra||{}); x.orig=x.orig||(x.id+'o'); var P=extra&&extra.orig?Promise.resolve():A().put(x.orig, dataUrl); return P.then(function(){ LIB.items.unshift(x); save(); return x; }); }
 // ---- 선화
 function box(g,W,H,r){ if(r<1) return g; var t=new Float32Array(g.length), o=new Float32Array(g.length), x,y,i,s,n,k=r*2+1;
@@ -34993,8 +35084,8 @@ function lineArt(src, o){ var W=src.width, H=src.height, n=W*H, d=src.getContext
 function save1(blob, name){ var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },4000); }
 function fname(s){ return String(s||'asset').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40)||'asset'; }
 function extOf(u){ var m=/^data:image\/(\w+)/.exec(u); return m?(m[1]==='jpeg'?'jpg':m[1]):'png'; }
-function dl(x, k){ var u=url(x[k]); if(!u) return msg('그 그림이 이 브라우저에 없다'); fetch(u).then(function(r){ return r.blob(); }).then(function(b){ save1(b, fname(x.name)+'_'+({orig:'원본',line:'선화',cut:'컷아웃'})[k]+'.'+extOf(u)); msg('내려받았다 — 다른 앱에서도 쓴다'); }); }
-function dlZip(list){ var jobs=[]; list.forEach(function(x){ ['orig','line','cut'].forEach(function(k){ var u=url(x[k]); if(u) jobs.push(fetch(u).then(function(r){ return r.arrayBuffer(); }).then(function(b){ return {name:fname(x.kind)+'/'+fname(x.name)+'_'+({orig:'원본',line:'선화',cut:'컷아웃'})[k]+'.'+extOf(u), data:new Uint8Array(b)}; })); }); });
+function dl(x, k){ var u=url(x[k]); if(!u) return msg('그 그림이 이 브라우저에 없다'); fetch(u).then(function(r){ return r.blob(); }).then(function(b){ save1(b, fname(x.name)+'_'+({orig:'원본',line:'선화',cut:'컷아웃',flat:'밑색'})[k]+'.'+extOf(u)); msg('내려받았다 — 다른 앱에서도 쓴다'); }); }
+function dlZip(list){ var jobs=[]; list.forEach(function(x){ ['orig','line','cut','flat'].forEach(function(k){ var u=url(x[k]); if(u) jobs.push(fetch(u).then(function(r){ return r.arrayBuffer(); }).then(function(b){ return {name:fname(x.kind)+'/'+fname(x.name)+'_'+({orig:'원본',line:'선화',cut:'컷아웃',flat:'밑색'})[k]+'.'+extOf(u), data:new Uint8Array(b)}; })); }); });
   if(!jobs.length) return msg('내려받을 그림이 없다'); msg('묶는 중…'); Promise.all(jobs).then(function(fs){ save1(zipArchive(fs),'에셋모음.zip'); msg(fs.length+'장을 ZIP 한 파일로 내려받았다'); }); }
 // ---- 프로젝트에서 가져오기(콘티 구성기의 장면 배경·사물·엑스트라 시트)
 function importProj(){ var b=null; try{ b=JSON.parse(localStorage.getItem('contiBoard')||'null'); }catch(e){} if(!b) return msg('콘티 구성기에 판이 없다'); var have={}, n=0, tasks=[]; LIB.items.forEach(function(x){ have[x.orig]=1; });
@@ -35008,14 +35099,14 @@ function render(){
   if(!A()){ root.innerHTML='<p class="small">그림 저장소를 여는 중…</p>'; return; }
   var L=list();
   root.innerHTML='<p class="small as-intro">배경·사물 그림을 모아 두고, 선화로 뽑거나 배경을 지워 PNG·ZIP으로 내려받는다. 콘티 구성기의 장면 배경으로도 바로 쓴다. 그림은 이 브라우저에만 저장되니 중요한 건 내려받아 둔다.</p>'+
-    '<div class="filterbar as-bar"><label class="chip sv-up">📥 그림 올리기<input type="file" accept="image/*" multiple hidden id="as-up"></label><button class="chip" type="button" id="as-imp">🔄 콘티 구성기에서 가져오기</button><button class="chip" type="button" id="as-zip">⬇ 지금 목록 ZIP</button></div>'+
+    '<div class="filterbar as-bar"><label class="chip sv-up">📥 그림 올리기<input type="file" accept="image/*" multiple hidden id="as-up"></label><button class="chip" type="button" id="as-imp">🔄 콘티 구성기에서 가져오기</button><button class="chip" type="button" id="as-zip">⬇ 지금 목록 ZIP</button><label class="chip sv-up" title="선화 파일을 에셋(기타)으로 넣고 바로 밑색 칠하기를 연다">🎨 선화에 밑색 칠하기<input type="file" accept="image/*" hidden id="as-flatup"></label></div>'+
     '<div class="filterbar">'+['전체'].concat(KINDS).map(function(k){ return '<button class="chip" type="button" data-fil="'+k+'" aria-pressed="'+(FIL===k)+'">'+k+(k==='전체'?'':' '+LIB.items.filter(function(x){ return x.kind===k; }).length)+'</button>'; }).join('')+'<input type="search" id="as-q" placeholder="이름 검색" value="'+esc(Q)+'"></div>'+
     catBar()+'<p class="small" id="as-msg" role="status">'+esc(MSG)+'</p><div id="as-ed"></div>'+packHTML()+'<h3 class="as-h">내 에셋</h3>'+
     (LIB.items.length?'<div class="filterbar"><button class="chip" type="button" id="as-clear">내 2D 에셋 전체 삭제 ('+LIB.items.length+')</button></div>':'')+
     (L.length?'<div class="as-grid">'+L.map(function(x){ var u=best(x); return '<div class="as-card'+(E&&E.id===x.id?' on':'')+'" data-id="'+x.id+'"><div class="as-th">'+(u?'<img alt="'+esc(x.name)+'" src="'+u+'">':'<span class="small st-warn">이 브라우저에 그림 없음</span>')+'</div>'+
       '<input class="as-nm" data-f="name" value="'+esc(x.name)+'" aria-label="이름"><select data-f="kind" aria-label="종류">'+KINDS.map(function(k){ return '<option'+(k===x.kind?' selected':'')+'>'+k+'</option>'; }).join('')+'</select>'+
-      '<div class="small as-bd">'+(x.cat?esc(x.cat)+' · ':'')+(x.orig?'원본 ':'')+(x.line?'· 선화 ':'')+(x.cut?'· 컷아웃':'')+'</div>'+
-      '<div class="as-act"><button type="button" class="chip" data-a="edit">✎ 선따기·지우기</button><details><summary class="small">⬇ 내려받기</summary>'+['orig','line','cut'].filter(function(k){ return x[k]; }).map(function(k){ return '<button type="button" class="chip" data-a="dl-'+k+'">'+({orig:'원본',line:'선화',cut:'컷아웃'})[k]+' PNG</button>'; }).join('')+'</details><button type="button" class="chip" data-a="del" aria-label="지우기">🗑</button></div></div>'; }).join('')+'</div>'
+      '<div class="small as-bd">'+(x.cat?esc(x.cat)+' · ':'')+(x.orig?'원본 ':'')+(x.line?'· 선화 ':'')+(x.cut?'· 컷아웃 ':'')+(x.flat?'· 밑색':'')+'</div>'+
+      '<div class="as-act"><button type="button" class="chip" data-a="edit">✎ 선따기·지우기</button><button type="button" class="chip" data-a="flat" title="선화에 색을 골라 누르면 선 밖으로 넘치지 않게 칠한다(선화가 있으면 선화에, 없으면 원본에)">🎨 밑색</button><details><summary class="small">⬇ 내려받기</summary>'+['orig','line','cut','flat'].filter(function(k){ return x[k]; }).map(function(k){ return '<button type="button" class="chip" data-a="dl-'+k+'">'+({orig:'원본',line:'선화',cut:'컷아웃',flat:'밑색'})[k]+' PNG</button>'; }).join('')+'</details><button type="button" class="chip" data-a="del" aria-label="지우기">🗑</button></div></div>'; }).join('')+'</div>'
       :'<p class="small">아직 비어 있다. 「그림 올리기」나 「콘티 구성기에서 가져오기」로 넣는다.</p>');
   if(E) paintEd();
 }
@@ -35098,6 +35189,8 @@ document.addEventListener('input', function(e){ var t=e.target; if(!root.contain
 document.addEventListener('change', function(e){ var t=e.target; if(!root.contains(t)) return;
   if(t.id==='as-up'){ var fs=[].slice.call(t.files||[]); if(!fs.length||!A()) return; msg('올리는 중…'); var kind=FIL==='전체'?'기타':FIL;
     fs.reduce(function(p,f){ return p.then(function(){ return fromFile(f).then(function(u){ if(u) return addAsset(f.name.replace(/\.[^.]+$/,''), kind, u); }); }); }, Promise.resolve()).then(function(){ t.value=''; render(); msg(fs.length+'장을 넣었다. 「✎ 선따기·지우기」로 선화를 뽑는다'); }); return; }
+  if(t.id==='as-flatup'){ var ff=t.files&&t.files[0]; t.value=''; if(!ff||!A()) return; msg('여는 중…');   // [[MOD:flatfill]] 선화 파일 → 에셋(기타)으로 넣고 바로 밑색 칠하기
+    fromFile(ff, 3000).then(function(u){ if(!u) return msg('그림을 읽지 못했다'); return addAsset(ff.name.replace(/\.[^.]+$/,''), '기타', u).then(function(x){ render(); msg('「'+x.name+'」을 넣었다 — 색을 골라 칠하고 「✓ 저장」'); flatOpen(x); }); }); return; }
   var c=t.closest&&t.closest('.as-card'); if(c&&t.dataset.f){ var x=find(c.dataset.id); if(x){ x[t.dataset.f]=t.value; save(); if(t.dataset.f==='kind') render(); } return; }
   if(t.dataset.e&&E){ E[t.dataset.e]=t.type==='checkbox'?t.checked:t.value; if(t.type!=='color') preview(); } });
 document.addEventListener('click', function(e){ var t=e.target; if(!t.closest||!root.contains(t)) return;
@@ -35115,6 +35208,7 @@ document.addEventListener('click', function(e){ var t=e.target; if(!t.closest||!
   if(t.closest('#as-pkzip')){ dlPack(); return; } var pvb=t.closest('[data-pkview]'); if(pvb){ pvOpen(pvb.dataset.pkview); return; } if(t.closest('#as-imp')){ importProj(); return; } if(t.closest('#as-zip')){ dlZip(list()); return; }
   var a=t.closest('[data-a]'); if(!a) return; var card=a.closest('.as-card'), act=a.dataset.a, x=card?find(card.dataset.id):(E&&find(E.id));
   if(act==='edit'&&x){ E={id:x.id, mode:'edge', auto:true, dens:11, sens:82, sm:1, thick:0, ink:'#222222', base:'transparent', rm:false, tol:34, orig:false}; render(); try{ document.getElementById('as-ed').scrollIntoView({block:'nearest'}); }catch(er){} return; }
+  if(act==='flat'&&x){ flatOpen(x); return; }   // [[MOD:flatfill]]
   if(act==='close'){ E=null; render(); return; }
   if(act==='del'&&x){ if(a.dataset.arm!=='1'){ a.dataset.arm='1'; a.textContent='한 번 더'; return; } LIB.items=LIB.items.filter(function(q){ return q!==x; }); if(E&&E.id===x.id) E=null; save(); render(); return; }
   if(act.indexOf('dl-')===0&&x){ dl(x, act.slice(3)); return; }
