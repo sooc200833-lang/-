@@ -3190,6 +3190,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   .batch-ask textarea{width:100%;box-sizing:border-box;margin:.3rem 0;font-size:.85rem}
   .gts-len{color:var(--ink-2,inherit);white-space:nowrap}
   .gts-len.warn{color:var(--mark);font-weight:700}
+  .gts-chk{margin:.35rem 0 0;color:var(--mark)}   /* [[CSS:shotcalc]] 요청 전 구도 검사 */
   .batch-result-paste{padding:.4rem .55rem;margin-top:.4rem;border:1px dashed var(--rule-hard);border-radius:6px}
   .batch-result-paste:focus,.batch-result-paste.is-dragging{outline:2px solid var(--note);outline-offset:1px}
   .batch-request .chip{min-height:40px;display:inline-flex;align-items:center}
@@ -18179,6 +18180,43 @@ function d3Sample(L){ if(L.length<=7) return L; var o=[]; for(var i=0;i<7;i++) o
 // 걷고 뛰는 자세는 허리 위 컷에서도 다리가 보여야 읽힌다
 var D3_TRAVEL=/^(달리기|돌진|점프|도약|비행|추락|착지|미끄러지며 착지|쓰러짐|모캡·달리기)/;
 var D3_LOCO=/^(걷기|달리기|돌진|계단 오르기|뒷걸음질|모캡·(걷기|달리기) \d+)$/;
+// [[MOD:shotcalc]] 3단계 「3D에서 샷 이름·배치 문장」·「요청 전 구도 검사」(2026-12-15) — 7단계 참고 격자(batch3d에 preview.meas)를 그린 카메라 그대로 인물마다 잰다. AI 호출 없음
+// 칸 안에 들어온 몸(머리·가슴·허리·무릎·발) → 보이는 범위 fr(long 전신이 작게·full 전신·knee 무릎 위·waist 허리 위·chest 가슴 위·face 얼굴·nohead 몸만 보이고 얼굴은 칸 밖·out 화면 밖),
+// 얼굴의 화면 가로 자리 x(-1 왼쪽 … 1 오른쪽, 좌우 뒤집기 반영), 카메라에서의 깊이 d, 얼굴을 가린 것 by(다른 인물 이름·'#set' 배경), 카메라가 몸 안 cam, 어깨 너머 앞사람 fg, 장면 무대에 함께 선 이 컷 밖의 사람 bg.
+// 블록 그림(blockref)으로 바꾸기 전, 인형 모양으로 잰다(GPT가 그릴 실제 사람에 더 가깝다)
+function d3Flat(cv){ var W=cv.width, H=cv.height; if(W<8 || H<8) return 0; var d=cv.getContext('2d').getImageData(0, 0, W, H).data, cnt={}, n=0, top=0;   // 칸을 고르게 192곳 찍어 같은 색(16단계로 뭉갠)이 85% 넘으면 1
+  for(var yy=0;yy<12;yy++) for(var xx=0;xx<16;xx++){ var i=((Math.floor((yy+.5)*H/12)*W)+Math.floor((xx+.5)*W/16))*4, key=(d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4); cnt[key]=(cnt[key]||0)+1; n++; if(cnt[key]>top) top=cnt[key]; }
+  return top/n>.85?1:0; }
+function d3Meas(cam, figs, VIS, mir, fg){
+  var T=window.THREE, fw=cam.getWorldDirection(new T.Vector3()), q=new T.Vector3(), ray=new T.Raycaster(), out=[];
+  cam.updateMatrixWorld(true);
+  var live=figs.filter(function(F){ return F && F.c && F.c.name && F.root && F.root.visible!==false && F.j && F.j.hd; });   // 장면 무대에서 이 컷 인물이 아닌 사람(F.i<0)도 참고 그림에 나오므로 잰다(bg)
+  var W=function(node, x, y, z){ return node?node.localToWorld(new T.Vector3(x||0, y||0, z||0)):null; };
+  var P=function(p){ if(!p) return null; var dz=q.copy(p).sub(cam.position).dot(fw); q.copy(p).project(cam); return {x:mir?-q.x:q.x, y:q.y, in:dz>cam.near && q.z<1 && Math.abs(q.x)<=1 && Math.abs(q.y)<=1}; };
+  var any=function(a){ return a.some(function(p){ return p && p.in; }); };
+  var shown=function(m){ if(!m.isMesh) return false; for(var o=m;o;o=o.parent) if(o.visible===false) return false; return m.material!==D3.M.out; };   // 면만(외곽선 LineSegments는 광선 판정 폭이 1m라 멀리서도 맞는다)
+  var sc=live.length?live[0].root.parent:null, blk={}; if(sc) sc.children.forEach(function(m){ var w=m.userData && m.userData.who; if(w && m.isMesh){ (blk[w]=blk[w]||[]).push(m); } });   // 입체 블록(blockref): 사람마다 블록 조각
+  var parts=function(G){ return [G.root].concat(blk[G.c.name]||[]); };   // 인형(블록일 땐 숨겨져 있어 안 맞는다) + 그 사람의 블록
+  var inBox=function(m, p){ if(!m.geometry) return false; if(!m.geometry.boundingBox) m.geometry.computeBoundingBox(); return m.geometry.boundingBox.containsPoint(m.worldToLocal(p.clone())); };
+  var hk='', hitBy=function(p, self){ var dir=p.clone().sub(cam.position), dist=dir.length(), who=''; hk=''; if(dist<.1) return ''; ray.set(cam.position, dir.divideScalar(dist)); ray.near=cam.near; ray.far=dist-.06;
+    live.forEach(function(G){ if(who || G===self) return; var h=ray.intersectObjects(parts(G), true).filter(function(h){ return shown(h.object); })[0]; if(h){ who=G.c.name; hk=h.object.userData.who?'block':h.object.material===D3.M.bg?'seat':'doll:'+(h.object.geometry&&h.object.geometry.type)+'@'+h.distance.toFixed(2); } });
+    if(!who && VIS && VIS.blocked(p)) who='#set'; return who; };
+  live.forEach(function(F){ F.root.updateMatrixWorld(true); var j=F.j;
+    var top=W(j.hd,0,.17,0), face=W(j.hd,0,0,.1), chin=W(j.hd,0,-.15,0), chest=j.sp?W(j.sp,0,.2,0):W(j['sh.L']), hip=W(j.hips), kn=[W(j['kn.L']), W(j['kn.R'])], ft=[j['kn.L']?W(j['kn.L'],0,-.46,.12):null, j['kn.R']?W(j['kn.R'],0,-.46,.12):null];
+    var eye=[W(j.hd,0,0,0), W(j.hd,-.045,.012,.12), W(j.hd,.045,.012,.12)].map(P);   // 머리 가운데·두 눈(아주 가까운 컷)
+    var pT=P(top), pF=P(face), pC=P(chin), pS=P(chest), pH=P(hip), pK=kn.map(P), pFt=ft.map(P), hd=any([pT,pF,pC].concat(eye)), fr;
+    if(!hd && !any([pS,pH]) && !any(pK) && !any(pFt)) fr='out';
+    else if(!hd) fr='nohead';
+    else if(any(pFt) && pT.in){ var fy=Math.min.apply(null, pFt.filter(function(p){ return p && p.in; }).map(function(p){ return p.y; })); fr=(pT.y-fy)/2<.34?'long':'full'; }
+    else if(any(pK)) fr='knee'; else if(pH && pH.in) fr='waist'; else if(pS && pS.in) fr='chest'; else fr='face';
+    var an=[pF,pC,pS,pH].filter(function(p){ return p && p.in; })[0]||pF, d=hip?hip.clone().sub(cam.position).dot(fw):0, inside=false;
+    var base=ft[0]&&ft[1]?ft[0].clone().add(ft[1]).multiplyScalar(.5):hip;
+    if(base && top){ var ab=top.clone().sub(base), u=Math.max(0, Math.min(1, cam.position.clone().sub(base).dot(ab)/ab.lengthSq())); inside=base.clone().addScaledVector(ab, u).distanceTo(cam.position)<.2; }
+    if(!inside) inside=(blk[F.c.name]||[]).some(function(m){ return shown(m) && inBox(m, cam.position); });
+    out.push({n:F.c.name, fr:fr, x:Math.round(an.x*100)/100, d:Math.round(d*100)/100, by:(fr==='out' || inside)?'':hitBy(face, F), byk:hk, cam:inside?1:0, fg:fg && fg.indexOf(F.c.name)>-1?1:0, bg:F.i<0?1:0}); });
+  return out;
+}
+// [[/MOD:shotcalc]]
 function draw3d(D, kind){
   if(!d3Ready() || !d3Want(D.cv)) return false;
   var T=window.THREE, R=D3.R, w=D.w, h=D.h, o=D.opt, k=o.k||'ms', S=D3_SHOT[k]||D3_SHOT.ms, cast=D.cast||[];
@@ -18331,14 +18369,14 @@ function draw3d(D, kind){
     figs.forEach(function(F, fi){ if(!F||!F.root||F.root.visible===false||!F.j) return; F.root.updateMatrixWorld(true);
       var en=bc.find(function(x){ return x.name===(F.c&&F.c.name); }), mat=new T.MeshStandardMaterial({color:(en&&en.color)||bk[fi%bk.length], roughness:.9});
       var W=function(node, lx, ly, lz){ var v=new T.Vector3(lx||0, ly||0, lz||0); return node?node.localToWorld(v):null; };
-      var seg=function(a, b, t, d){ if(!a||!b) return; var dir=new T.Vector3().subVectors(b,a), len=dir.length(); if(len<.02) return; var m=d3Box(sc, mat, t, len, d||t, (a.x+b.x)/2, (a.y+b.y)/2, (a.z+b.z)/2, true); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), dir.normalize()); };
+      var seg=function(a, b, t, d){ if(!a||!b) return; var dir=new T.Vector3().subVectors(b,a), len=dir.length(); if(len<.02) return; var m=d3Box(sc, mat, t, len, d||t, (a.x+b.x)/2, (a.y+b.y)/2, (a.z+b.z)/2, true); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), dir.normalize()); m.userData.who=F.c&&F.c.name; };
       var J=F.j, hdW=W(F.head||J.hd), hipW=W(J.hips), neck=hdW&&hipW?new T.Vector3().lerpVectors(hipW, hdW, .78):null, hr=F.hr||.12;
       // 사람 = 직육면체 하나(사용자: 「걍 직육면체, 불필요한 묘사는 덜고」). 서 있으면 발~머리, 앉아 있으면 엉덩이~머리. 팔·다리·손 없음
       // 몸 방향 그대로 세운다: 서면 발~머리 한 덩어리, 앉으면 엉덩이~머리, 몸이 꺾이면(무릎 꿇기·쪼그림·눕기·숙이기) 상체·하체 두 덩어리. 팔은 몸에서 멀리 뻗을 때만(가리키기·안기·붙잡기)
       var fw3=function(node){ if(!node) return null; var q=new T.Quaternion(); node.getWorldQuaternion(q); return new T.Vector3(0,0,1).applyQuaternion(q); };
       var put=function(a, b, wd, dp, face, m2){ if(!a||!b) return null; var y=new T.Vector3().subVectors(b,a), len=y.length(); if(len<.03) return null; y.normalize();
         var z=(face||new T.Vector3(0,0,1)).clone(); z.addScaledVector(y, -z.dot(y)); if(z.lengthSq()<1e-4){ z.set(0,0,1).addScaledVector(y,-y.z); } z.normalize(); var x=new T.Vector3().crossVectors(y,z);
-        var mb=d3Box(sc, m2||mat, wd, len, dp, (a.x+b.x)/2, (a.y+b.y)/2, (a.z+b.z)/2, true); mb.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z)); return mb; };
+        var mb=d3Box(sc, m2||mat, wd, len, dp, (a.x+b.x)/2, (a.y+b.y)/2, (a.z+b.z)/2, true); mb.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z)); mb.userData.who=F.c&&F.c.name; return mb; };   // who: [[MOD:shotcalc]] 가림 검사가 블록 주인을 안다
       var fL=W(J['kn.L'],0,-.425,0), fR=W(J['kn.R'],0,-.425,0), kLw=W(J['kn.L']), kRw=W(J['kn.R']);
       if(hipW && hdW){
         var face=fw3(J.hips)||fw3(F.root), up=new T.Vector3().subVectors(hdW,hipW).normalize(), top=hdW.clone().addScaledVector(up, hr*1.1);
@@ -18383,6 +18421,7 @@ function draw3d(D, kind){
       else if(stand){ m=d3Box(sc, om, pick[3], pick[2], pick[4], x, baseY+pick[2]/2, z, true); m.rotation.set(0, yaw, .12); }   // 세워 둔 긴 물건
       else { m=d3Box(sc, om, pick[2], pick[3], pick[4], x, baseY+pick[3]/2, z, true); m.rotation.y=yaw+(pick[1]==='long'?.35:0); } }
   })(); }
+  if(o.measOn){ D.cv._meas=null; try{ if(!o.hideActors && !o.objOnly && !PF && !/^(insert|empty|pov|bird)$/.test(k)) D.cv._meas=d3Meas(cam, figs, VIS, !!o.mir, STG && STG.ots?[STG.ots[1]]:(k==='ots'?figs.slice(1).map(function(F){ return F.c && F.c.name; }):[])); }catch(e){} }   // [[MOD:shotcalc]] 7단계 참고 격자: 그린 카메라·그려진 것(블록이면 블록) 그대로 잰다
   if(o.popLayer){ var keepS=new Set(figs.map(function(F){return F.root;}).concat(figureDetails, objG.filter(function(g){return g.userData&&g.userData.stageKind==='crowd';})));   // [[MOD:panels]] 인물 층: 배경·바닥·사물은 숨긴다
     sc.children.forEach(function(ch){ if(!ch.isLight && ch!==L.sun.target && !keepS.has(ch)) ch.visible=false; }); }
   var actorColors=o.actorColors?JSON.parse(o.actorColors):[], brushMaterials=[];
@@ -18403,6 +18442,7 @@ function draw3d(D, kind){
   brushMaterials.forEach(function(material){material.dispose();});
   var mir=!!o.mir; if(mir){ D.ctx.save(); D.ctx.translate(w,0); D.ctx.scale(-1,1); }
   D.ctx.drawImage(R.domElement, 0, -PEX, w, h+PEX); if(mir) D.ctx.restore();
+  if(o.measOn && D.cv._meas){ try{ D.cv._meas.flat=d3Flat(D.cv); }catch(e){} }   // [[MOD:shotcalc]] 참고 그림이 거의 한 색(카메라가 블록·인형에 붙음)
   if(!o.popLayer) d3Weather(D, md);
   // 머리 자리(말풍선 꼬리)·이름표
   var v=new T.Vector3(), up=new T.Vector3();
@@ -28230,6 +28270,46 @@ function gtsX(c, name){ var f=((window.__gptx&&window.__gptx.list)||[]).filter(f
 function gtsJosa(t){ return String(t).replace(/([^\s(]+)(은|을)\((는|를)\)/g, function(m, w, a, b){ return gfJ(w, a, b); }); }   // 「하린은(는)」「선생님을(를)」 → 받침에 맞게
 function gtsBack(c){ return C3R_BACK.test(String(c.gptVisualDirection||c.scr||'')); }   // 컷 글이 뒷모습(얼굴이 안 보이는 쪽)이라고 말하는가
 function gtsNW(c){ try{ return (whoOf(c)||[]).filter(function(w){ return w && w.name && w.name!=='?'; }).length; }catch(e){ return 0; } }   // 컷의 이름 있는 인물 수
+// [[MOD:shotcalc]] 짧은 요청문이 7단계 참고 격자에서 잰 값(d3Meas)을 쓴다 — 샷 이름은 컷에 적힌 샷이 아니라 참고 그림에 실제로 보이는 범위, 좌우·앞뒤도 그린 카메라 그대로(가림 검사가 카메라를 돌린 컷도 맞다).
+// 잰 값은 그 판의 준비물(batchPrep.meas)에만 있고 콘티가 바뀌면(batchSignature) 쓰지 않는다 → 준비 전이면 예전 글 그대로
+var GTS_SZ_NM={long:'롱숏(인물 작게, 전신)', full:'풀숏(전신)', knee:'니숏(무릎 위)', waist:'미디엄숏(허리 위)', chest:'바스트숏(가슴 위)', face:'클로즈업(얼굴)'};
+var GTS_SZ_SH={long:'전신·작게', full:'전신', knee:'무릎 위', waist:'허리 위', chest:'가슴 위', face:'얼굴'};
+var GTS_SZ_OF={els:'long', ls:'long', fs:'full', ms:'waist', bs:'chest', cu:'face', ecu:'face'}, GTS_SZ_ADD=/^(two|stand|back|crowd|frame)$/;
+var gtsMsCur=null;
+function gtsSzK(f){ return f==='long'?'full':f; }   // 사람마다 붙이는 범위는 전신(크게·작게)을 하나로 본다
+function gtsMsNow(){ var p=batchPrep; if(!B || !p || p.board!==B || !p.meas || !p.meas.size) return null; try{ return batchSignature(B)===p.signature?p.meas:null; }catch(e){ return null; } }
+function gtsMOf(c){ var M=gtsMsCur; if(!M || !c) return null; var m=M.get(c.n); return m && m.length?m:null; }
+function gtsWho(c){ try{ return (whoOf(c)||[]).map(function(w){ return w && w.name; }).filter(function(n){ return n && n!=='?'; }); }catch(e){ return []; } }
+function gtsMain(c, M){ var who=gtsWho(c), ok=function(e){ return e.fr!=='out' && e.fr!=='nohead' && !e.fg; }, L=M.filter(function(e){ return ok(e) && who.indexOf(e.n)>-1; }); if(!L.length) L=M.filter(function(e){ return ok(e) && !e.bg; }); if(!L.length) L=M.filter(ok);   // 카메라가 잡은 주인공: 화면 가운데에 가장 가까운 사람
+  return L.sort(function(a, b){ return Math.abs(a.x)-Math.abs(b.x); })[0]||null; }
+function gtsSidesM(c, s0, M){   // gfSides와 같은 모양 {names:[왼→오른], x, d, ots} — 참고 그림 화면 안에 들어온 사람(장면 무대의 다른 사람 포함)
+  var who=gtsWho(c), L=M.filter(function(e){ return e.fr!=='out' && (!(s0 && s0.ots) || s0.ots.indexOf(e.n)>-1 || who.indexOf(e.n)>-1); }); if(L.length<2) return null;   // 어깨 너머는 두 사람 + 컷 인물만(예전처럼)
+  var o={names:[], x:{}, d:{}, ots:null}; L.forEach(function(e){ o.x[e.n]=e.x; o.d[e.n]=e.d; }); o.names=L.map(function(e){ return e.n; }).sort(function(a, b){ return o.x[a]-o.x[b]; });
+  if(s0 && s0.ots && o.x[s0.ots[0]]!=null && o.x[s0.ots[1]]!=null) o.ots=s0.ots.slice(); return o; }
+function gtsFlowM(c, s){ var x=stgScene(c.n), wh=gtsWho(c); if(x) for(var n=c.n-1;n>=x.a && n>=c.n-6;n--){ var p=B.cuts[n-1]; if(!p || p.trGroup) continue; var sp=null; try{ sp=gfSides(p); }catch(e){} var Mp=gtsMOf(p); if(Mp) sp=gtsSidesM(p, sp, Mp); if(!sp) continue;   // gfPrevSides와 같은 규칙, 앞 컷도 잰 값이 있으면 그것으로
+    var sh=s.names.filter(function(q){ return sp.x[q]!=null; }), sw=sh.filter(function(q){ return wh.indexOf(q)>-1; }); if(sw.length>=2) sh=sw;   // 견줄 두 사람은 되도록 이 컷 인물
+    if(sh.length>=2){ var a=sh[0], b=sh[sh.length-1], cr=(s.x[a]-s.x[b])*(sp.x[a]-sp.x[b])<0; return {same:!cr, cross:cr}; } }
+  return {same:false, cross:false}; }
+function gtsChk(c, M){   // 요청 전 구도 검사: 컷 글의 인물이 참고 그림에서 화면 밖·얼굴이 칸 밖·얼굴이 가림·카메라가 몸 안(어깨 너머 앞사람은 몸 안만)
+  M=M||gtsMOf(c); if(!M) return []; if(M.flat && M.some(function(e){ return e.d>0 && e.d<.8; })) return ['참고 그림이 거의 한 색(카메라가 인물에 너무 붙음)']; var who=gtsWho(c), o=[];   // 한 색: 빈 배경이 넓은 컷은 문제가 아니다 — 인물이 카메라에 붙었을 때만
+  M.forEach(function(e){ if(who.indexOf(e.n)<0) return;
+    if(e.cam) o.push('카메라가 '+e.n+' 몸 안');
+    else if(e.fg) return;
+    else if(e.fr==='out') o.push(e.n+' 화면 밖');
+    else if(e.fr==='nohead') o.push(e.n+' 얼굴이 칸 밖');
+    else if(e.by) o.push(e.n+' 얼굴이 '+(e.by==='#set'?'배경에':e.by+'에게')+' 가림'); });
+  return o; }
+function gtsChkShow(cuts){ var bt=Array.prototype.find.call(batchPanel.querySelectorAll('.batch-request [data-batch="send"]'), function(b){ return b.cuts && b.cuts[0]===cuts[0]; }), row=bt&&bt.closest('.batch-request'); if(!row) return;
+  var own=!gtsMsCur; if(own) gtsMsCur=gtsMsNow(); var L=[];
+  try{ cuts.forEach(function(c){ var w=gtsChk(c); if(w.length) L.push(c.n+'번: '+w.join(', ')); }); }finally{ if(own) gtsMsCur=null; }
+  var el=row.querySelector('.gts-chk'); if(!L.length){ if(el) el.remove(); return; }
+  if(!el){ el=document.createElement('p'); el.className='small gts-chk'; var fb=row.querySelector('.filterbar'); if(fb) fb.after(el); else row.appendChild(el); }
+  el.textContent='⚠ 3D 참고 그림 확인 — '+L.join(' · ')+' (6단계에서 카메라·자리를 고치고 보내면 그림이 덜 빗나가요)'; }
+var gtsPrepT=0;
+function gtsAfterPrep(job, cached){ try{ if(job.length===1) gtsChkShow(job[0]); }catch(e){} if(!cached){ clearTimeout(gtsPrepT); gtsPrepT=setTimeout(function(){ try{ gtsLenRefresh(); }catch(e){} }, 200); } }   // 잰 값이 생겼으니 요청문 글자 수도 다시
+window.__shotcalc={ref:function(n){ var m=new Map(), c=B&&B.cuts[n-1]; if(!c) return Promise.resolve(null); return batch3d([c], {cols:1, rows:1}, 640, {ratio:.75, blocks:gptRefBlocks(), meas:m}).then(function(g){ return {url:g.toDataURL('image/png'), meas:m.get(n)||null}; }); },   // 시험·확인용: 그 컷의 참고 그림과 잰 값
+  meas:function(n){ var M=gtsMsNow(); return M?M.get(n)||null:null; }, check:function(c){ var own=!gtsMsCur; if(own) gtsMsCur=gtsMsNow(); try{ return gtsChk(c); }finally{ if(own) gtsMsCur=null; } }, now:gtsMsNow};
+// [[/MOD:shotcalc]]
 function gtsCam(c){
   var q=null, t=''; if(c.s3){ try{ q=c3Parts(c); }catch(e){} }
   if(q) t=gtsJosa(q.view)+q.mir;   // 도감 구도: 카메라 글에 샷 크기·앵글·어깨 너머가 들어 있다
@@ -28237,6 +28317,8 @@ function gtsCam(c){
     ks=ks.replace(/^(오른쪽|왼쪽)에서 비스듬히 약 (\d+)°/, function(m, s, d){ return +d>=140?'뒤에서':m; });   // 거의 뒤쪽 카메라(140° 이상)는 「오른쪽에서 약 160°」 대신 뒤에서
     if(/^정면/.test(ks) && gtsBack(c) && gtsNW(c)<2) ks=ks.replace(/^정면/, '뒤에서(뒷모습)');   // 글이 뒷모습인데 카메라가 정면이면 글을 따른다(2차 수정)
     if(sn==='뒷모습') ks=ks.replace(/^뒤에서(\(뒷모습\))?(,\s*)?/, '');   // 샷 이름이 이미 뒷모습이면 겹치지 않게
+    var mm=gtsMOf(c), me=mm?gtsMain(c, mm):null, kk=c.k||'ms';   // [[MOD:shotcalc]] 참고 그림에 실제로 보이는 범위가 적힌 샷과 다르면 그것으로
+    if(me && GTS_SZ_NM[me.fr]){ if(GTS_SZ_OF[kk]){ if(GTS_SZ_OF[kk]!==me.fr) sn=GTS_SZ_NM[me.fr]; } else if(GTS_SZ_ADD.test(kk)) sn+='('+GTS_SZ_SH[me.fr]+')'; }
     t=(sn==='어깨 너머' && ks.indexOf('어깨 너머')>-1)?ks:sn+(GTS_ANG[c.ang||'']?', '+GTS_ANG[c.ang]:'')+(ks?', '+ks:''); }
   if(c.focus) t+=', 집중선'; if(c.flash) t+=', 회상 테두리';
   return t;
@@ -28255,16 +28337,18 @@ function gtsPeople(c){
   if(q) out=q.P.map(function(p){ return tag(p.n)+' '+String(p.t).replace(/[,\s]+$/,'').replace(/,\s*/g,'·'); });   // 도감 구도: 자리·시선·자세가 이미 글로 들어 있다
   else{
     try{ s=gfSides(c); }catch(e){}
+    var mm=gtsMOf(c), me=mm?gtsMain(c, mm):null, mby={}; if(mm){ s=gtsSidesM(c, s, mm); mm.forEach(function(e){ mby[e.n]=e; }); }   // [[MOD:shotcalc]] 잰 값이 있으면 좌우·앞뒤는 그린 카메라 그대로
+    var mwho=gtsWho(c), msz=function(nm){ var e=mby[nm]; return e && me && e!==me && !e.fg && !e.bg && mwho.indexOf(nm)>-1 && GTS_SZ_SH[e.fr] && gtsSzK(e.fr)!==gtsSzK(me.fr)?'·'+GTS_SZ_SH[e.fr]:''; };   // 이 컷 인물 중 주인공과 보이는 범위가 다른 사람만(어깨 너머 앞사람·뒤에 선 사람 빼고)
     if(s){
       var n=s.names, N=n.length, ds=n.map(function(nm){ return s.d&&s.d[nm]!=null?s.d[nm]:null; }).filter(function(v){ return v!=null; }), dmin=Math.min.apply(null, ds), dmax=Math.max.apply(null, ds), deep=ds.length>1 && dmax-dmin>=.6;
       out=n.map(function(nm, i){
         var side=N===2?(i?'오른쪽':'왼쪽'):(i===0?'왼쪽':i===N-1?'오른쪽':(s.x[nm]<-.25?'왼쪽':s.x[nm]>.25?'오른쪽':'가운데')), t=side, d=s.d&&s.d[nm];
-        if(s.ots) t+=nm===s.ots[1]?'·앞(뒷모습)':'·이쪽을 봄'; else if(deep && d!=null){ if(d<=dmin+.01) t+='·앞'; else if(d>=dmax-.01) t+='·뒤'; }
-        var p=poseOf(nm); if(p) t+='·'+p; return tag(nm)+' '+t; });
+        if(s.ots){ if(nm===s.ots[1]) t+='·앞(뒷모습)'; else if(nm===s.ots[0]) t+='·이쪽을 봄'; } else if(deep && d!=null){ if(d<=dmin+.01) t+='·앞'; else if(d>=dmax-.01) t+='·뒤'; }
+        t+=msz(nm); var p=poseOf(nm); if(p) t+='·'+p; return tag(nm)+' '+t; });
       wl.forEach(function(w){ if(n.indexOf(w.name)<0 && w.name) out.push(tag(w.name)+(w.pose?' '+w.pose:'')); });
-      var fl=null; try{ fl=gfFlow(c, s); }catch(e){}
+      var fl=null; try{ fl=mm?gtsFlowM(c, s):gfFlow(c, s); }catch(e){}
       if(fl) tail=fl.cross?' (카메라가 반대편으로 넘어와 좌우가 앞 컷과 뒤집힘)':fl.same?' (앞 컷과 같은 좌우)':'';
-    }else out=wl.filter(function(w){ return w.name; }).map(function(w){ return tag(w.name)+(w.pose?' '+w.pose:''); });
+    }else out=wl.filter(function(w){ return w.name; }).map(function(w){ var e=mby[w.name], sd=e && e.fr!=='out' && !e.fg?(e.x<-.4?'화면 왼쪽':e.x>.4?'화면 오른쪽':''):'', a=[sd, w.pose].filter(Boolean).join('·'); return tag(w.name)+(a?' '+a:''); });   // [[MOD:shotcalc]] 한 사람도 화면 한쪽에 치우치면 그 쪽
   }
   if(!out.length) return '';
   return out.join(', ')+tail+(hand&&gptRefBlocks()?' — 이 칸의 참고 그림은 인형(손·소품 자리만 참고)':'');
@@ -28362,6 +28446,8 @@ function gtsRules(){ return '칸 사이·바깥 여백, 테두리, 숫자, 글�
 function gtsGrid(cuts, layout){ return '정확히 '+layout.cols+'열 × '+layout.rows+'행(위에서 아래로, 줄마다 왼쪽에서 오른쪽으로). 각 칸 4:3, 전체 비율 '+(layout.cols*4)+':'+(layout.rows*3)+'.'+(cuts.length<layout.cols*layout.rows?' 마지막 남는 칸은 비워 두세요.':''); }
 function gtsHead(cuts){ return gtsRef(cuts, true)+'\n'+gtsRules(); }   // 여러 묶음을 한 번에 보낼 때 맨 위에 한 번만
 function gtsPrompt(cuts, layout, opt){
+  var own=!gtsMsCur; if(own) gtsMsCur=gtsMsNow(); try{ return gtsPrompt0(cuts, layout, opt); }finally{ if(own) gtsMsCur=null; } }   // [[MOD:shotcalc]] 잰 값은 요청문 하나를 만드는 동안만
+function gtsPrompt0(cuts, layout, opt){
   opt=opt||{};
   var parts=[], prevBg=''; cuts.forEach(function(c, i){ var p=gtsCut(c, i, prevBg); prevBg=p.bg; parts.push(p); });
   var top=gtsRef(cuts)+'\n'+gtsGrid(cuts, layout)+'\n'+gtsRules(), grid=gtsGrid(cuts, layout), dropAll={};
@@ -28370,7 +28456,7 @@ function gtsPrompt(cuts, layout, opt){
   for(var k=0;k<GTS_DROP.length && b.length>budget;k++){ dropAll[GTS_DROP[k]]=1; b=body(); }
   return (opt.noHead?grid:top)+'\n\n'+b;
 }
-window.__gptshort={on:gtsOn, cut:function(c, i){ return gtsFitCut(gtsCut(c, i||0, ''), {}); }, prompt:gtsPrompt, head:gtsHead};
+window.__gptshort={on:gtsOn, cut:function(c, i){ var own=!gtsMsCur; if(own) gtsMsCur=gtsMsNow(); try{ return gtsFitCut(gtsCut(c, i||0, ''), {}); }finally{ if(own) gtsMsCur=null; } }, prompt:gtsPrompt, head:gtsHead};
 // 글자 수 표시 — 묶음 줄(① 요청문)과 「프롬프트 보기·복사」 옆. 켜고 끄기·참고 그림 방식을 바꾸면 다시 센다
 function gtsLenSet(el, n){ if(!el) return; el.textContent=n?'요청문 '+n.toLocaleString('ko-KR')+'자'+(n>GPT_LEN_WARN?' · 길어요':''):''; el.classList.toggle('warn', n>GPT_LEN_WARN); el.title=n>GPT_LEN_WARN?(gtsOn()?'요청문이 길어요. 컷 글이 길거나 묶음이 커서예요. 묶음 하나씩 보내거나 컷 글을 줄여 보세요.':'요청문이 길어요. ChatGPT가 뒤쪽 컷을 놓칠 수 있어요. 「짧은 요청문」을 켜 보세요.'):'ChatGPT에 붙여 넣는 글자 수(공백 포함)'; }
 var gtsQ=[], gtsTimer=0;
@@ -28442,6 +28528,7 @@ async function batch3d(cuts,layout,width,preview){
         if(preview.actorColors) panel.dataset.actorColors=JSON.stringify(preview.actorColors);
         if(!preview.hideActors){ var nop=gptNoPeople(c); if(nop){ panel.dataset.hideActors='1'; if(nop==='obj') panel.dataset.objOnly='1'; } }   // [[MOD:blockref]] 사람이 안 나오는 사물·전경 컷은 참고 그림에서도 인물을 뺀다(장면 무대의 인물이 끼어들던 것)
         if(preview.blocks){ panel.dataset.blocks='1'; if(!preview.actorColors) try{ panel.dataset.actorColors=JSON.stringify(cutActorPalette(B,c)); }catch(e){} }   // [[MOD:blockref]]
+        if(preview.meas) panel.dataset.measOn='1'; else delete panel.dataset.measOn;   // [[MOD:shotcalc]]
         var key=panel.dataset.bgid?'':d3SetOf(panel.dataset);
         if(D3_GLB[key]){
           d3Glb(key);
@@ -28450,13 +28537,14 @@ async function batch3d(cuts,layout,width,preview){
         }
       }
       if(!drawCv(panel)) throw Error(c.n+'번 컷의 3D 렌더링에 실패했습니다.');
+      if(preview && preview.meas){ preview.meas.set(c.n, panel._meas||null); panel._meas=null; }   // [[MOD:shotcalc]] 컷 번호 → 잰 값(그 판의 준비물 batchPrep에 묶여 콘티가 바뀌면 같이 버려진다)
       grid.getContext('2d').drawImage(panel,i%layout.cols*width,Math.floor(i/layout.cols)*height,width,height);
     }
     return grid;
   }finally{panel.remove();}
 }
-async function batchReferenceGrid(cuts,layout,width){
-  if(!cuts.some(function(c){return c.imagePoseArt;})) return batch3d(cuts,layout,width,{ratio:.75, blocks:gptRefBlocks()});
+async function batchReferenceGrid(cuts,layout,width,meas){
+  if(!cuts.some(function(c){return c.imagePoseArt;})) return batch3d(cuts,layout,width,{ratio:.75, blocks:gptRefBlocks(), meas:meas});
   var art=window.__ppArt;
   var sources=await Promise.all(cuts.map(async function(c){
     var id=c.imagePoseArt;
@@ -28466,7 +28554,7 @@ async function batchReferenceGrid(cuts,layout,width){
     return image;
   }));
   var remaining=cuts.filter(function(c,i){return !sources[i];});
-  var fallback=remaining.length?await batch3d(remaining,{cols:layout.cols,rows:Math.ceil(remaining.length/layout.cols)},width,{ratio:.75, blocks:gptRefBlocks()}):null;
+  var fallback=remaining.length?await batch3d(remaining,{cols:layout.cols,rows:Math.ceil(remaining.length/layout.cols)},width,{ratio:.75, blocks:gptRefBlocks(), meas:meas}):null;
   var height=width*3/4, grid=document.createElement('canvas');
   grid.width=layout.cols*width;grid.height=layout.rows*height;
   var ctx=grid.getContext('2d'), nextFallback=0;
@@ -28584,7 +28672,7 @@ async function batchPreparedGrid(prep,cuts,layout){
   var key=batchGroupKey(cuts), pending=prep.grids.get(key);
   if(!pending){
     pending=(async function(){
-      var canvas=await batchReferenceGrid(cuts,layout,prep.board.cuts.length>40?384:640);
+      var canvas=await batchReferenceGrid(cuts,layout,prep.board.cuts.length>40?384:640,prep.meas||(prep.meas=new Map()));
       var blob=await new Promise(function(resolve){canvas.toBlob(resolve,'image/png');});
       if(!blob) throw Error('컷 참고 격자 이미지를 만들 수 없습니다.');
       return blob;
@@ -28629,9 +28717,9 @@ async function batchPrepareVisible(){
         mark(job,'격자·시트 준비 중…');
         await entry.pending;
         if(!current()) return;
-        mark(job,'격자·시트 준비 완료');
+        mark(job,'격자·시트 준비 완료'); if(current()) gtsAfterPrep(job);   // [[MOD:shotcalc]]
         await new Promise(function(resolve){setTimeout(resolve,60);});
-      }else mark(job,'격자·시트 준비 완료');
+      }else{ mark(job,'격자·시트 준비 완료'); if(current()) gtsAfterPrep(job, true); }
     }
   }catch(err){
     mark(job,'보낼 때 다시 준비');
