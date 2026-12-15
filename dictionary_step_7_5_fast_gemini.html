@@ -1267,6 +1267,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-ed .filterbar{margin:0}
 #ct-chars{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:14px 12px; margin:0 0 1rem}
 .ct-ch{border:1px solid var(--line,#ddd);border-radius:12px;padding:.6rem}.ct-chh{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem}.ct-chh b{font-size:1.05rem}.ct-ch>canvas{max-width:180px}
+/* [[CSS:bible]] 인물 설정집 */ .ct-bible{border-top:1px dashed var(--rule);padding-top:.3rem}.ct-bible>summary{cursor:pointer;color:var(--ink-3)}.ct-bible>div,.ct-bible>label,.ct-bible>p{margin:.3rem 0}.ct-bible .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}.ct-bisw{display:inline-flex;align-items:center;gap:.25rem}.ct-bisw input[type=color]{width:1.7rem;height:1.3rem;padding:0;border:1px solid var(--rule);background:none}.ct-bix{border:0;background:none;cursor:pointer;padding:0 .15rem;color:var(--ink-3)}.ct-bip{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.ct-bip input{flex:1;min-width:9rem;font:inherit}.ct-bior{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;margin:.2rem 0}.ct-bior input{font:inherit}.ct-bior input[type=number]{width:4.2rem}.ct-bior input[type=text]{flex:1;min-width:9rem}.ct-biimgs{display:flex;gap:.4rem;flex-wrap:wrap}.ct-biimgs figure{margin:0;width:5.5rem}.ct-biimgs img{width:100%;height:5.5rem;object-fit:contain;background:#fff;border:1px solid var(--rule)}.ct-bipv{word-break:break-word;color:var(--ink-2)}
 .ct-chmore summary{cursor:pointer;color:var(--ink-3)}.ct-shed{border:1px solid var(--line,#ddd);border-radius:8px;display:grid;gap:.25rem;padding:.4rem}.ct-shed textarea{width:100%;font:inherit;font-size:.84rem}
 .ct-ch{display:grid; gap:4px; align-content:start; min-width:0}
 .ct-ch canvas{display:block; width:100%; aspect-ratio:4/3}
@@ -15492,7 +15493,7 @@ function renderChars(){
       if(ro) ro.observe(cv); else setTimeout(function(){ queue(cv); },0); f.appendChild(cv); }
     f.insertAdjacentHTML('beforeend','<div class="ct-tags">'+lookTags(ch.look)+'</div>'+(ch.sheet?'<dl class="ct-sheet small">'+[['성격','pers'],['말투','speech'],['원함','want'],['약점','fear'],['관계','rel'],['생김새','look']].map(function(r){ return ch.sheet[r[1]]?'<dt>'+r[0]+'</dt><dd>'+cesc(ch.sheet[r[1]])+'</dd>':''; }).join('')+'</dl>':(ch.note?'<span class="small">'+cesc(ch.note)+'</span>':''))+
       ((function(){ try{ return sheetEmoOpts(ch.name).length; }catch(e){ return 0; } })()?'<details class="ct-chff"><summary class="small">🙂 3D 얼굴 맞추기</summary><div class="ct-chffx" data-nm="'+cesc(ch.name)+'"></div></details>':'')+
-      '<div class="filterbar ct-chb">'+(su?'<button class="chip" type="button" data-shedit="'+i+'">✂ 시트 따기</button>':'')+'<label class="chip sv-up">'+(ch.sheetArt?'시트 바꾸기':'📥 시트 그림 넣기')+'<input type="file" accept="image/*" hidden data-shup="'+i+'"></label><button class="chip" type="button" data-cg="'+i+'">🖌 GPT 시트</button><button class="chip" type="button" data-ce="'+i+'">✎ 고치기</button></div>'+
+      bibHTML(ch,i)+'<div class="filterbar ct-chb">'+(su?'<button class="chip" type="button" data-shedit="'+i+'">✂ 시트 따기</button>':'')+'<label class="chip sv-up">'+(ch.sheetArt?'시트 바꾸기':'📥 시트 그림 넣기')+'<input type="file" accept="image/*" hidden data-shup="'+i+'"></label><button class="chip" type="button" data-cg="'+i+'">🖌 GPT 시트</button><button class="chip" type="button" data-ce="'+i+'">✎ 고치기</button></div>'+
       '<details class="ct-chmore"><summary class="small">더 보기</summary><div class="filterbar">'+(window.__castUpsert?'<button class="chip" type="button" data-cs="'+i+'">'+(window.__castFind&&window.__castFind(ch.name)?'등장인물 페이지에 반영':'등장인물 페이지에 넣기')+'</button>':'')+'<button class="chip" type="button" data-cd="'+i+'">지우기</button></div></details>');
     box.appendChild(f);
   });
@@ -25857,7 +25858,7 @@ var tsel=document.getElementById('ct-total');
 document.getElementById('ct-findch').addEventListener('click', findChars);
 // [[MOD:castkit]] 캐릭터 보관함 (2026-11-28) — 콘티 인물의 시트·그림을 등장인물(폴더)에 통째로 넣고, 다른 콘티·이미지 구성기에서 골라 꺼낸다.
 // kit = {sheet, sheetArt, bodies, serial, slice, art(캐릭터 색인 AI 그림), at}. 그림은 이 기기 IndexedDB id라 다른 기기에선 글(시트)만 온다.
-var KIT_KEYS=['sheet','sheetArt','bodies','serial','slice'];
+var KIT_KEYS=['sheet','sheetArt','bodies','serial','slice','bible'];   // bible = 인물 설정집([[MOD:bible]])
 function chKit(c){ var k={}; KIT_KEYS.forEach(function(f){ if(c && c[f]!=null && c[f]!=='') { try{ k[f]=JSON.parse(JSON.stringify(c[f])); }catch(e){} } }); return Object.keys(k).length?k:null; }
 function kitApply(c, kit){ if(!kit) return; KIT_KEYS.forEach(function(f){ if(kit[f]!=null && (c[f]==null || c[f]==='' || (f==='sheet' && !Object.keys(c.sheet||{}).length))) { try{ c[f]=JSON.parse(JSON.stringify(kit[f])); }catch(e){} } });
   if(kit.art && !c.sheetArt) c.sheetArt=kit.art; }
@@ -26010,6 +26011,78 @@ document.getElementById('ct-chars').addEventListener('click', function(e){
     stat(r==='new'?'「'+cc.name+'」을(를) 등장인물 페이지에 넣었다.':'등장인물 페이지의 「'+cc.name+'」 생김새를 맞췄다.'); renderChars(); } }
   if(t.dataset.cd!=null){ if(t.dataset.arm){ var gone=B.chars.splice(+t.dataset.cd,1)[0]; if(gone){ B.removed=B.removed||{}; B.removed[gone.name]=1; } save(); renderChars(); renderBoard(); } else { t.dataset.arm='1'; t.textContent='한 번 더'; } }
 });
+// [[MOD:bible]] 인물 설정집(3단계, 2026-12-15) — 2단계 인물 카드 안 접이식 「📘 설정집」. 새 단계를 만들지 않고, 이미 있는 시트·참고 그림을 보여 주고 고정할 것만 적는다
+// ch.bible={keep:[생김새(영어) 조각 중 📌 고정한 것], colors:{hair,eye,skin,wear,point:'#rrggbb'}, props:'늘 지니는 소품', outfits:[{n:컷 번호, t:'그 컷부터 입는 옷'}]} — 없으면 필드 자체가 없다
+// 7단계 ① 짧은 요청문의 「인물 고정 외모」 줄(gtsCastList → bibLine)이 이것을 쓴다. 보관함 저장(KIT_KEYS)에도 같이 간다
+var BIB_PARTS=[['hair','머리'],['eye','눈'],['skin','피부'],['wear','옷'],['point','포인트']], BIB_OPEN={};
+function bibOf(ch){ return ch && ch.bible && typeof ch.bible==='object'?ch.bible:{}; }
+function bibChips(ch){ var l=''; try{ l=String(chLookEn(ch)||''); }catch(e){} var seen={}; return l.replace(/\s+/g,' ').split(/\s*[,;]\s*/).map(function(s){ return s.trim().replace(/[.。]$/,''); }).filter(function(s){ if(!s || seen[s]) return false; seen[s]=1; return true; }); }
+function bibColorName(hex){ var m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return ''; var v=parseInt(m[1],16), r=(v>>16&255)/255, g=(v>>8&255)/255, b=(v&255)/255, mx=Math.max(r,g,b), mn=Math.min(r,g,b), l=(mx+mn)/2, d=mx-mn, s=d?d/(1-Math.abs(2*l-1)):0, h=0;
+  if(d){ if(mx===r) h=((g-b)/d)%6; else if(mx===g) h=(b-r)/d+2; else h=(r-g)/d+4; h*=60; if(h<0) h+=360; }
+  if(l<.12) return '검정'; if(l>.93) return '흰색'; if(s<.12 || d<.08) return l<.35?'짙은 회색':l<.7?'회색':'은회색';   // 채도가 낮거나 색 차이가 작으면(은발·흰 셔츠 등) 회색 계열
+  if(h>=15 && h<45){ if(l>.7) return h>=38?'연한 금색':'살구색'; if(l<.6 && s<.65) return l>.42?'밝은 갈색':'갈색'; return h>=38?'금색':'주황'; }
+  var n=h<15||h>=345?(l>.72?'분홍':'빨강'):h<65?(l<.4?'올리브':'노랑'):h<90?'연두':h<160?'초록':h<195?'청록':h<255?(l<.35?'남색':'파랑'):h<290?'보라':(l<.45?'자주':'분홍');
+  return /올리브|남색|자주/.test(n)?n:(l<.3?'어두운 ':l>.78?'연한 ':'')+n; }
+function bibOutfit(ch, cuts){ var o=(bibOf(ch).outfits||[]).filter(function(x){ return x && x.n>0 && String(x.t||'').trim(); }).slice().sort(function(a, b){ return a.n-b.n; }); if(!o.length || !cuts || !cuts.length) return '';
+  var ns=cuts.map(function(c){ return c.n; }), a=Math.min.apply(null, ns), z=Math.max.apply(null, ns), cur=null, inside=[];
+  o.forEach(function(x){ if(x.n<=a) cur=x; else if(x.n<=z) inside.push(x); });
+  if(!cur && !inside.length) return '';
+  var tx=function(x){ return String(x.t).replace(/\s+/g,' ').trim().slice(0, 80); };
+  if(!inside.length) return '옷(시트 대신): '+tx(cur);
+  return '옷: '+(cur?tx(cur):'시트대로')+' → '+inside.map(function(x){ return '원본 '+x.n+'번부터 '+tx(x); }).join(' → '); }
+function bibLine(ch, cuts){ var b=bibOf(ch), keep=(b.keep||[]).map(String).filter(Boolean), rest=bibChips(ch).filter(function(k){ return keep.indexOf(k)<0; });
+  var kt=keep.join(', '), room=Math.max(40, GTS_LOOK_MAX-kt.length), rt='', cut=false;
+  rest.forEach(function(k){ if(cut) return; var nx=rt?rt+', '+k:k; if(nx.length<=room) rt=nx; else { if(!rt) rt=k.slice(0, room); cut=true; } });
+  if(cut) rt+='…';
+  var parts=[]; if(kt) parts.push(kt+' (꼭 그대로)'+(rt?'; '+rt:'')); else if(rt) parts.push(rt);
+  var cs=BIB_PARTS.map(function(p){ var h=(b.colors||{})[p[0]]; return /^#[0-9a-f]{6}$/i.test(h||'')?p[1]+' '+h.toLowerCase()+'('+bibColorName(h)+')':''; }).filter(Boolean); if(cs.length) parts.push('색: '+cs.join(', '));
+  var pr=String(b.props||'').replace(/\s+/g,' ').trim().slice(0, 60); if(pr) parts.push('소품: '+pr);
+  var of=bibOutfit(ch, cuts); if(of) parts.push(of);
+  return parts.join(' / '); }
+function bibRefs(ch){ var A=window.__ppArt, out=[], seen={}; if(!A || !ch) return out; var g=function(id){ return id?A.get(id):''; }, S=ch.serial||{}, sv=null; try{ sv=serOf(ch.name); }catch(e){}   // 7단계 첨부(refImgs·batchReferenceImages)와 같은 그림
+  if(g(ch.sheetArt)) out.push({name:'시트', u:g(ch.sheetArt)});
+  if(g(S.head)) out.push({name:'연재 머리 각도 시트', u:g(S.head)}); if(g(S.out)) out.push({name:'연재 전신(조립) 시트', u:g(S.out)});
+  if(sv && g(sv.body)) out.push({name:'몸통 시트', u:g(sv.body)});
+  if(!g(ch.sheetArt) && g(ch.comicRef)) out.push({name:'원본 참고', u:g(ch.comicRef)});
+  return out.filter(function(r){ if(seen[r.u]) return false; seen[r.u]=1; return true; }); }
+function bibCount(b){ return (b.keep||[]).length+Object.keys(b.colors||{}).length+(b.props?1:0)+(b.outfits||[]).filter(function(o){ return o && String(o.t||'').trim(); }).length; }
+function bibPreview(ch){ return '- '+ch.name+': '+(bibLine(ch, (B&&B.cuts)||[])||'(아직 없음)'); }
+function bibHTML(ch, i){
+  var b=bibOf(ch), keep=b.keep||[], chips=bibChips(ch), n=bibCount(b), refs=bibRefs(ch), max=(B&&B.cuts&&B.cuts.length)||999;
+  keep.forEach(function(k){ if(chips.indexOf(k)<0) chips.push(k); });
+  return '<details class="ct-bible" data-bi="'+i+'"'+(BIB_OPEN[ch.name]?' open':'')+'><summary class="small">📘 설정집 — 바꾸지 말 것·색·소품·옷<span class="ct-bin">'+(n?' · '+n+'개':'')+'</span></summary>'+
+    '<p class="small">7단계 GPT 요청문에서 이 인물이 나오는 묶음마다 똑같은 글로 들어간다.</p>'+
+    '<div class="ct-bik"><span class="small">바꾸지 말 것 — 생김새 조각을 눌러 📌 고정</span><div class="filterbar">'+(chips.length?chips.map(function(k){ var on=keep.indexOf(k)>-1; return '<button type="button" class="chip'+(on?' on':'')+'" data-bk="'+cesc(k)+'" aria-pressed="'+on+'">'+(on?'📌 ':'')+cesc(k)+'</button>'; }).join(''):'<span class="small">「✎ 고치기」의 「생김새(영어, 그림용)」을 채우면 조각이 생긴다.</span>')+'</div></div>'+
+    '<div class="ct-bic"><span class="small">색 — 칸을 눌러 고르기</span><div class="filterbar">'+BIB_PARTS.map(function(p){ var h=(b.colors||{})[p[0]]; return '<label class="chip ct-bisw'+(h?' on':'')+'">'+p[1]+' <input type="color" data-bc="'+p[0]+'" value="'+(h||'#888888')+'" aria-label="'+p[1]+' 색"><span>'+(h?bibColorName(h):'없음')+'</span>'+(h?'<button type="button" class="ct-bix" data-bcx="'+p[0]+'" aria-label="'+p[1]+' 색 지우기">✕</button>':'')+'</label>'; }).join('')+'</div></div>'+
+    '<label class="small ct-bip">늘 지니는 소품 <input type="text" data-bp value="'+cesc(b.props||'')+'" placeholder="예: giant greatsword, silver necklace"></label>'+
+    '<div class="ct-bio"><span class="small">옷이 바뀌는 곳 (그 컷부터 시트 옷 대신)</span>'+(b.outfits||[]).map(function(o, j){ return '<div class="ct-bior"><input type="number" min="1" max="'+max+'" data-bon="'+j+'" value="'+(o.n||'')+'" aria-label="몇 번 컷부터"><span class="small">번 컷부터</span><input type="text" data-bot="'+j+'" value="'+cesc(o.t||'')+'" placeholder="예: black school uniform" aria-label="입는 옷"><button type="button" class="chip" data-bod="'+j+'" aria-label="이 옷 바뀜 지우기">✕</button></div>'; }).join('')+'<div class="filterbar"><button type="button" class="chip" data-boa>＋ 옷 바뀜 추가</button></div></div>'+
+    '<div class="ct-bia"><span class="small">7단계 첨부에 들어가는 그림</span><div class="ct-biimgs">'+(refs.length?refs.map(function(r){ return '<figure><img alt="'+cesc(ch.name+' '+r.name)+'" src="'+cesc(r.u)+'"><figcaption class="small">'+cesc(r.name)+'</figcaption></figure>'; }).join(''):'<span class="small">없음 — 시트 그림을 넣으면 붙는다</span>')+'</div></div>'+
+    '<p class="small ct-bipv"><b>요청문 줄</b> <span>'+cesc(bibPreview(ch))+'</span></p></details>'; }
+function bibAt(el){ var d=el && el.closest && el.closest('.ct-bible'); var ch=d?chars()[+d.dataset.bi]:null; return ch?{d:d, ch:ch}:null; }
+function bibSet(ch, f){ var b=JSON.parse(JSON.stringify(bibOf(ch))); f(b); if(b.keep && !b.keep.length) delete b.keep; if(b.colors && !Object.keys(b.colors).length) delete b.colors; if(!b.props) delete b.props; if(b.outfits && !b.outfits.length) delete b.outfits;
+  if(Object.keys(b).length) ch.bible=b; else delete ch.bible; save(); }
+function bibRedraw(x){ var w=document.createElement('div'); w.innerHTML=bibHTML(x.ch, x.d.dataset.bi); var nd=w.firstChild; nd.open=true; x.d.replaceWith(nd); return nd; }
+function bibMeta(x){ var n=bibCount(bibOf(x.ch)), s=x.d.querySelector('.ct-bin'), p=x.d.querySelector('.ct-bipv span'); if(s) s.textContent=n?' · '+n+'개':''; if(p) p.textContent=bibPreview(x.ch); }
+(function(){ var box=document.getElementById('ct-chars'); if(!box) return;
+  box.addEventListener('toggle', function(e){ var d=e.target; if(!d.classList || !d.classList.contains('ct-bible')) return; var ch=chars()[+d.dataset.bi]; if(ch) BIB_OPEN[ch.name]=d.open; }, true);
+  box.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-bk],[data-bcx],[data-bod],[data-boa]'); var x=bibAt(t); if(!x || !B) return; e.preventDefault();
+    if(t.dataset.bk!=null){ var k=t.dataset.bk; bibSet(x.ch, function(b){ var a=b.keep||[], j=a.indexOf(k); if(j>-1) a.splice(j, 1); else a.push(k); b.keep=a; }); }
+    else if(t.dataset.bcx!=null){ bibSet(x.ch, function(b){ if(b.colors) delete b.colors[t.dataset.bcx]; }); }
+    else if(t.dataset.bod!=null){ bibSet(x.ch, function(b){ (b.outfits||[]).splice(+t.dataset.bod, 1); }); }
+    else { bibSet(x.ch, function(b){ var o=b.outfits||[], last=o.length?+o[o.length-1].n||0:0; o.push({n:Math.max(1, Math.min(B.cuts.length||1, last+1)), t:''}); b.outfits=o; }); }
+    var nd=bibRedraw(x); if(t.hasAttribute('data-boa')){ var ins=nd.querySelectorAll('[data-bot]'); if(ins.length) ins[ins.length-1].focus(); } });
+  box.addEventListener('input', function(e){ var t=e.target; if(!t.dataset || !t.dataset.bc) return; var s=t.nextElementSibling; if(s) s.textContent=bibColorName(t.value); });
+  box.addEventListener('change', function(e){ var t=e.target, x=bibAt(t); if(!x || !B || !t.dataset) return;
+    var row=function(b){ var o=b.outfits||[]; return o[+(t.dataset.bon!=null?t.dataset.bon:t.dataset.bot)]; };
+    if(t.dataset.bc){ bibSet(x.ch, function(b){ b.colors=b.colors||{}; b.colors[t.dataset.bc]=String(t.value).toLowerCase(); }); bibRedraw(x); return; }
+    if(t.hasAttribute('data-bp')) bibSet(x.ch, function(b){ b.props=String(t.value).replace(/\s+/g,' ').trim().slice(0, 80); });
+    else if(t.dataset.bon!=null) bibSet(x.ch, function(b){ var r=row(b); if(r) r.n=Math.max(1, Math.min(B.cuts.length||999, parseInt(t.value, 10)||1)); });
+    else if(t.dataset.bot!=null) bibSet(x.ch, function(b){ var r=row(b); if(r) r.t=String(t.value).replace(/\s+/g,' ').trim().slice(0, 120); });
+    else return;
+    bibMeta(x); });
+})();
+window.__ctBible={line:bibLine, chips:bibChips, color:bibColorName, refs:bibRefs};
+// [[/MOD:bible]]
 document.getElementById('ct-skel').addEventListener('click', function(){
   if(boardHasWork() || (B && ((B.scenes&&B.scenes.length) || (B.skScenes||[]).some(function(x){ return x.ed; })))) snapUndo('뼈대 깔기 전으로 되돌리기', '뼈대를 깔기 전 판으로 되돌렸다.');
   var nc=fresh(); if(B.target && B.total!==B.target) setTimeout(function(){ var st=document.getElementById('ct-stat'); if(st && !/목표/.test(st.textContent)) st.textContent+=' (목표 '+B.target+'컷 — 만화 한 줄 두 컷에 맞춰 '+(B.total>B.target?'+':'')+(B.total-B.target)+')'; },0); if(B.sid){ delete B.sid; save(); if(typeof stLinkPaint==='function') stLinkPaint(); } stat('뼈대를 깔았다. '+B.total+'컷 · 장면 '+((B.skScenes||[]).length)+'개. 누를 때마다 장면 나눔과 구도가 달라진다.'+(nc?' 이야기에 나오는 등장인물 '+nc+'명도 가져왔다.':''));
@@ -28206,8 +28279,7 @@ function gtsFitCut(p, dropAll){ var d=Object.assign({}, dropAll), t=gtsText(p, d
 // [[MOD:castlock]] 3단계 인물 일관성(2026-12-15) — 7단계 ① 요청문에 묶음에 나오는 인물의 「고정 외모」(2단계 생김새(영어, 그림용) = 시트를 그릴 때 쓴 글)를 매번 같은 글로 넣고,
 // 직전 묶음의 마지막 완성 컷(같은 장면이거나 같은 인물이 나올 때)을 첨부 한 장에 함께 붙인다. 짧은 요청문(gtsOn)에서만 글로 설명하고, 첨부 그림 이름표는 두 방식 모두 같다
 var GTS_LOOK_MAX=120, GTS_LOOK_N=5;
-function gtsCastList(cuts){ var seen={}, out=[]; (cuts||[]).forEach(function(c){ flowNames(c).forEach(function(n){ if(seen[n] || out.length>=GTS_LOOK_N) return; seen[n]=1; var ch=chOf(n); if(!ch) return; var l=''; try{ l=String(chLookEn(ch)||''); }catch(e){} l=l.replace(/\s+/g,' ').trim(); if(!l) return;
-    if(l.length>GTS_LOOK_MAX){ var k=l.lastIndexOf(',', GTS_LOOK_MAX); l=l.slice(0, k>60?k:GTS_LOOK_MAX).trim()+'…'; } out.push([n, l]); }); }); return out; }
+function gtsCastList(cuts){ var seen={}, out=[]; (cuts||[]).forEach(function(c){ flowNames(c).forEach(function(n){ if(seen[n] || out.length>=GTS_LOOK_N) return; seen[n]=1; var ch=chOf(n); if(!ch) return; var l=bibLine(ch, cuts); if(l) out.push([n, l]); }); }); return out; }   // 줄 만들기는 설정집(bibLine) — 고정 조각·색·소품·이 묶음의 옷
 function gtsPrevCut(cuts){ if(!B || !cuts || !cuts.length) return null; var A=window.__ppArt, first=cuts.reduce(function(m, c){ return c.n<m.n?c:m; }, cuts[0]), p=B.cuts[first.n-2];
   if(!p || cuts.indexOf(p)>-1 || !(p.art && p.comicArt===p.art) || !A || !A.get(p.art)) return null;
   var pn=flowNames(p), share=cuts.some(function(c){ return flowNames(c).some(function(n){ return pn.indexOf(n)>-1; }); }), sa=sceneOfCut(p.n), sb=sceneOfCut(first.n);
@@ -28215,7 +28287,7 @@ function gtsPrevCut(cuts){ if(!B || !cuts || !cuts.length) return null; var A=wi
 function gtsPrevName(p, short){ return '직전 컷 · 원본 '+p.n+'번'+(short?'':' (얼굴·옷 이어 가기, 구도는 따라 하지 말 것)'); }
 function gtsLock(cuts){ var o=[], p=gtsPrevCut(cuts), L=gtsCastList(cuts);
   if(p) o.push('첨부의 「'+gtsPrevName(p, 1)+'」과 얼굴·머리·옷·색을 이어 가세요(그 그림의 구도·자세는 따라 하지 말 것).');
-  if(L.length) o.push('인물 고정 외모(모든 칸에서 머리·눈·체형·옷·소품 그대로):\n'+L.map(function(x){ return '- '+x[0]+': '+x[1]; }).join('\n'));
+  if(L.length) o.push('인물 고정 외모(모든 칸에서 머리·눈·체형·옷·소품 그대로'+(L.some(function(x){ return /(^| \/ )옷[:(]/.test(x[1]); })?' — 옷이 적힌 인물은 그 옷으로':'')+'):\n'+L.map(function(x){ return '- '+x[0]+': '+x[1]; }).join('\n'));
   return o.length?'\n'+o.join('\n'):''; }
 window.__ctCastLock={list:gtsCastList, prev:gtsPrevCut, text:gtsLock};
 // [[/MOD:castlock]]
