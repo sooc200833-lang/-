@@ -3164,6 +3164,12 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <h2 class="big" id="ct-heading">콘티 구성기</h2>
   <p class="lede" id="ct-intro">위에서부터 <b>한 단계씩</b> 진행한다. 단계마다 AI가 먼저 만들어 주고, 고친 다음 「다음 단계」로 넘어간다.</p>
   <style>
+  /* [[CSS:ctable]] */
+  #conti.ct-choosing #ct-table{display:none}
+  #ct-table{max-width:100%;overflow-wrap:anywhere;margin:.35rem 0}
+  #ct-table .chip{min-height:40px;max-width:100%;white-space:normal;margin:.12rem 0}
+  #ct-table .ct-preview div{white-space:pre-wrap;max-height:34vh;overflow:auto;padding:.4rem;border:1px solid var(--rule)}
+  /* [[/CSS:ctable]] */
   #conti.ct-choosing > :is(.ct-steps,.ct-step,#ct-stwarn,#ct-project-open,.lede){display:none!important}
   #conti:not(.ct-image-mode) .ct-image-work,#conti.ct-image-mode .ct-text-work{display:none!important}
   .ct-image-cards{display:grid;gap:.6rem}
@@ -3262,6 +3268,17 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   </div>
   <button type="button" class="chip" id="ct-project-open" hidden>프로젝트 선택</button>
   <nav class="ct-steps" id="ct-steps" aria-label="콘티 단계"></nav>
+  <div id="ct-table" class="small" hidden>
+    <button type="button" class="chip ct-export">📋 콘티 표 내보내기(CSV)</button>
+    <button type="button" class="chip ct-import">📥 콘티 표 들여오기</button>
+    <input type="file" accept=".csv" hidden>
+    <span role="status"></span>
+    <button type="button" class="chip ct-undo" hidden>되돌리기</button>
+    <div class="ct-preview" hidden><div></div>
+      <button type="button" class="chip ct-apply">적용</button>
+      <button type="button" class="chip ct-cancel">취소</button>
+    </div>
+  </div>
   <p class="small" id="ct-stat" role="status"></p>
 
   <div class="ct-step" data-st="1">
@@ -20754,7 +20771,7 @@ function stepDone(n){ var st=(document.getElementById('ct-story')||{}).value||''
   if(n===8) return !!(B&&B.exported);
   if(n===9) return !!(B&&Object.keys(B.grokSavedClips||{}).length);
   return false; }
-function stepNav(){ var nv=document.getElementById('ct-steps'); if(!nv) return; var gm=gptMode(); setTimeout(function(){ var on=nv.querySelector('.ct-stb.on'); if(on) nv.scrollLeft=Math.max(0,on.offsetLeft-nv.clientWidth/2+on.offsetWidth/2); },0); try{ var w=document.getElementById('ct-stwarn'); if(!w){ w=document.createElement('div'); w.id='ct-stwarn'; nv.after(w); } w.innerHTML=storeWarn()+(function(){ try{ return funLine(); }catch(e){ return ''; } })(); }catch(e){}
+function stepNav(){ ctable.refresh(); var nv=document.getElementById('ct-steps'); if(!nv) return; var gm=gptMode(); setTimeout(function(){ var on=nv.querySelector('.ct-stb.on'); if(on) nv.scrollLeft=Math.max(0,on.offsetLeft-nv.clientWidth/2+on.offsetWidth/2); },0); try{ var w=document.getElementById('ct-stwarn'); if(!w){ w=document.createElement('div'); w.id='ct-stwarn'; nv.after(w); } w.innerHTML=storeWarn()+(function(){ try{ return funLine(); }catch(e){ return ''; } })(); }catch(e){}
   document.querySelectorAll('#conti .ct-gmh').forEach(function(h){ h.innerHTML='<span class="ct-gm small">시트 여러 장을 GPT에 <button type="button" class="chip'+(gm==='all'?' on':'')+'" data-gm="all">한 번에 모두</button><button type="button" class="chip'+(gm==='step'?' on':'')+'" data-gm="step">한 장씩 (「다음」)</button></span>'+(window.imgAIChips?window.imgAIChips():''); });
   nv.innerHTML=ctVisibleSteps().map(function(s){ return '<button type="button" class="ct-stb'+(s[0]===CSTEP?' on':'')+(stepDone(s[0])?' done':'')+'" data-step="'+s[0]+'"'+(s[0]===CSTEP?' aria-current="step"':'')+'><i>'+(stepDone(s[0])&&s[0]!==CSTEP?'✓':s[0])+'</i>'+s[1]+'</button>'; }).join(''); }
 function goStep(n, noScroll){ if(+n===2.5&&!ctImageMode) n=3; if(+n!==CSTEP) try{ stat(''); }catch(e){} if(CSTEP===9&&+n!==9) grokClearPhotos(); CSTEP=Math.max(1,Math.min(9,+n||1)); if(B && B.projectStep!==CSTEP && !root.classList.contains('ct-choosing')){B.projectStep=CSTEP;save();} try{ localStorage.setItem('ctStep',CSTEP); }catch(e){}
@@ -20908,6 +20925,163 @@ document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest||
  if(t.id==='cmp75-png'){var cv=document.getElementById('cmp75-cv');if(!cv)return;var a=document.createElement('a');a.download='webtoon_cut_'+c.n+'.png';a.href=cv.toDataURL('image/png');a.click();}
 });
 
+// [[MOD:ctable]] 콘티 표 왕복. batchId로 찾고 scr·line·nar·who·gptVisualDirection만 고친다.
+// 시험 window.__ctable: toCsv(판), parse(글 또는 바이트), diff(판,행들), apply(차이), undo(차이)
+var ctable=(function(){
+  var fields={scr:'컷 글',line:'대사·화자',nar:'나레이션',who:'인물',gptVisualDirection:'GPT 방향'};
+  var headers=['컷 ID','컷 번호','장면','장소'].concat(Object.values(fields));
+  function value(c,k){
+    return k==='who'?(c.who||[]).map(x=>x||'?').join(', '):String(c[k]||'');
+  }
+  function toCsv(board){
+    batchEnsureCutIds(board);
+    var rows=[headers];
+    board.cuts.forEach(function(c){
+      var scene=board===B && sceneOfCut(c.n);
+      rows.push([c.batchId,c.n,scene?.name||'',c.place||scene?.place||''].concat(Object.keys(fields).map(k=>value(c,k))));
+    });
+    function quote(v){ return '"'+String(v).replace(/\r\n?|\n/g,'\r\n').replace(/"/g,'""')+'"'; }
+    return '\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n';
+  }
+  function parse(s){
+    if(typeof s!=='string'){
+      try{ s=new TextDecoder('utf-8',{fatal:true}).decode(s); }
+      catch(e){ s=new TextDecoder('euc-kr',{fatal:true}).decode(s); }
+    }
+    s=s.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+    var rows=[],row=[],cell='',quoted=false,closed=false;
+    for(var i=0;i<=s.length;i++){
+      var ch=s[i];
+      if(quoted){
+        if(ch===undefined) throw Error('닫히지 않은 따옴표가 있어요.');
+        if(ch!=='"') cell+=ch;
+        else if(s[i+1]==='"'){ cell+='"'; i++; }
+        else { quoted=false; closed=true; }
+      }else if(ch===','||ch==='\n'||ch===undefined){
+        row.push(cell); cell=''; closed=false;
+        if(ch!==','){
+          if(row.length>1||row[0].trim()) rows.push(row);
+          row=[];
+        }
+      }else if(closed || (ch==='"' && cell)) throw Error('따옴표 위치를 확인해 주세요.');
+      else if(ch==='"') quoted=true;
+      else cell+=ch;
+    }
+    return rows;
+  }
+  function diff(board,rows){
+    var h=(rows[0]||[]).map(x=>x.trim()), id=h.indexOf('컷 ID'), num=h.indexOf('컷 번호');
+    var keys=Object.keys(fields).filter(k=>h.includes(fields[k]));
+    if((id<0&&num<0)||!keys.length||new Set(h).size!==h.length) throw Error('첫 줄의 열 이름을 확인해 주세요.');
+    var ids=new Map(board.cuts.filter(c=>c.batchId).map(c=>[c.batchId,c]));
+    var numbers=new Map(board.cuts.map(c=>[String(c.n),c])), seen=new Set(), changes=[], unmatched=[];
+    rows.slice(1).forEach(function(row,i){
+      if(row.length!==h.length) throw Error((i+2)+'행의 칸 수를 확인해 주세요.');
+      var key=row[id]?.trim(), c=key?ids.get(key):numbers.get(row[num]?.trim());
+      if(!c){ unmatched.push(i+2); return; }
+      if(seen.has(c)) throw Error(c.n+'번 컷이 중복됐어요.');
+      seen.add(c);
+      keys.forEach(function(k){
+        var text=row[h.indexOf(fields[k])].trim(), before=value(c,k);
+        if(text===before.trim().replace(/\r\n?/g,'\n')) return;
+        var next=text;
+        if(k==='who'){
+          if(text.split(/[,，、]/).filter(x=>x.trim()).length>3) throw Error(c.n+'번 인물은 3명까지예요.');
+          next=wpNames(text);
+          if(JSON.stringify(next)===JSON.stringify(c.who||[])) return;
+        }
+        changes.push({c,k,before,next,old:c[k],n:c.n});
+      });
+    });
+    return {board,changes,unmatched,missing:board.cuts.filter(c=>!seen.has(c)).map(c=>c.n)};
+  }
+  function write(plan,back){
+    if(!!plan.done!==back || plan.changes.some(({c,k,n,old,next})=>
+      plan.board.cuts[n-1]!==c || c[k] !== (back?next:old))) throw Error('컷이 달라졌어요. 표를 다시 확인해 주세요.');
+    plan.changes.forEach(function({c,k,next,old}){
+      if(back && old===undefined) delete c[k];
+      else c[k]=back?old:next;
+    });
+    plan.done=!back;
+  }
+  function apply(plan){ write(plan,false); }
+  function undo(plan){ write(plan,true); }
+  window.__ctable={toCsv,parse,diff,apply,undo};
+
+  var bar=document.getElementById('ct-table'), file=bar.querySelector('input'), info=bar.querySelector('[role=status]');
+  var preview=bar.querySelector('.ct-preview'), revert=bar.querySelector('.ct-undo'), last, pending, shown;
+  function changed(board){
+    if(!board||last?.board!==board) return [];
+    var set=new Set(last.changes.map(x=>x.c));
+    return board.cuts.filter(c=>set.has(c));
+  }
+  function cancel(){ pending=null; preview.hidden=true; preview.firstElementChild.textContent=''; }
+  function refresh(){
+    bar.hidden=!B?.cuts?.length;
+    if(shown!==B){ shown=B; cancel(); last=null; info.textContent=''; }
+    revert.hidden=!last;
+  }
+  function commit(plan,back){
+    if(!plan||plan.board!==B||window.__stale||batchBusy){ info.textContent='현재 판과 작업 상태를 확인해 주세요.'; return; }
+    try{ (back?undo:apply)(plan); }catch(e){ info.textContent=e.message; cancel(); return; }
+    last=back?null:plan;
+    cancel();
+    save();
+    document.getElementById('ct-batch-text').value='';
+    refresh();
+    info.textContent=back?'표 적용을 되돌렸어요.':'바뀐 컷: '+changed(B).map(c=>c.n).join('·')+'번';
+    renderAll(); renderSteps();
+  }
+  bar.querySelector('.ct-export').onclick=function(){
+    var csv=toCsv(B);
+    save();
+    var title=stItem(B.sid)?.name||B.story||'현재 판';
+    var url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    batchDownload(url,'콘티표-'+title.replace(/[\\/:*?"<>|\r\n]/g,' ').trim().slice(0,50)+'.csv');
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  bar.querySelector('.ct-import').onclick=()=>file.click();
+  file.onchange=async function(){
+    var source=file.files[0], board=B;
+    if(!source) return;
+    file.value=''; cancel();
+    try{
+      var bytes=await source.arrayBuffer();
+      if(board!==B) return;
+      var plan=diff(board,parse(bytes));
+      function around(a,b){ a=String(a).replace(/\n/g,' ↵ '); b=String(b).replace(/\n/g,' ↵ '); var p=0; while(p<a.length&&p<b.length&&a[p]===b[p]) p++; var s=Math.max(0,p-12), w=a.slice(s,s+36); return ((s?'…':'')+w+(a.length>s+36?'…':''))||'(빈칸)'; }   // 바뀐 곳 근처를 보여 준다(Claude)
+      info.textContent=[plan.changes.length?'변경 '+plan.changes.length+'칸':'변경 없음',
+        plan.unmatched.length?'일치하지 않는 행 '+plan.unmatched.join('·'):'',
+        plan.missing.length?'표에 없는 컷 '+plan.missing.join('·')+'번':''].filter(Boolean).join(' / ');
+      if(!plan.changes.length) return;
+      pending=plan;
+      preview.firstElementChild.textContent=plan.changes.map(x=>x.n+'번 '+fields[x.k]+'  '+around(x.before,value({[x.k]:x.next},x.k))+' → '+around(value({[x.k]:x.next},x.k),x.before)).join('\n');
+      preview.hidden=false;
+    }catch(e){ info.textContent='표를 읽지 못했어요. '+e.message; }
+  };
+  bar.querySelector('.ct-apply').onclick=()=>commit(pending,false);
+  bar.querySelector('.ct-cancel').onclick=function(){ cancel(); info.textContent='취소했어요.'; };
+  revert.onclick=()=>commit(last,true);
+  function requests(board,groups,list,addRow,current){
+    var edits=changed(board);
+    if(!edits.length) return;
+    var first=list.firstChild;
+    batchGroups(edits).forEach(function(cuts){
+      var same=groups.find(g=>batchGroupKey(g)===batchGroupKey(cuts));
+      var row;
+      if(same) row=Array.from(list.querySelectorAll('[data-batch="send"]')).find(b=>b.cuts===same).closest('.batch-request');
+      else {
+        addRow(cuts,null);
+        row=list.lastElementChild;
+        current.add(batchKey(cuts.map(c=>c.batchId)));
+      }
+      row.querySelector('strong').prepend('표에서 바뀐 컷 · ');
+      list.insertBefore(row,first);
+    });
+  }
+  return {refresh,requests};
+})();
+// [[/MOD:ctable]]
 function renderSteps(){ stepNav();
   var home=document.getElementById(ctImageMode?'ct-image-sheet-home':'ct-sheet-home');
   var cards=document.getElementById('ct-character-management'), props=document.getElementById('ct-props');
@@ -28888,6 +29062,7 @@ function renderBatch(){
     if(cuts.every(function(c){return c.batchId;})) current.add(batchKey(cuts.map(function(c){return c.batchId;})));
     addRow(cuts,null);
   });
+  ctable.requests(board,groups,list,addRow,current);
   var saved=Object.values(board?.batchGrids||{});
   if(board?.batchGrid) saved.push(board.batchGrid);
   saved.forEach(function(layout){
@@ -29355,7 +29530,7 @@ async function batchPrepareVisible(){
     if(!current()) return;
     var target=job.length>1?document.getElementById('ct-batch-all-status'):
       Array.from(batchPanel.querySelectorAll('.batch-request [data-batch="send"]')).find(function(b){
-        return b.cuts[0]===job[0][0];
+        return batchGroupKey(b.cuts)===batchGroupKey(job[0]);
       })?.parentElement.querySelector('.batch-prep-status');
     if(target) target.textContent=text;
   }
