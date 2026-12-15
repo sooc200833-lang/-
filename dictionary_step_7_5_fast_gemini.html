@@ -23001,8 +23001,8 @@ document.addEventListener('click',function(event){
 });
 function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
   if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
-  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
-    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
+  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+upBar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
+    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+upBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
   var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
   window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board) return; c.art=id; delete B.exported; save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
@@ -23177,6 +23177,45 @@ document.addEventListener('change', function(e){ var t=e.target; if(!(t.dataset 
   var m=t.checked?fbMoved():0; stat(t.checked?'자동 자리 말풍선이 얼굴을 피한다'+(m?' — '+m+'개 옮김':''):'얼굴 피하기를 껐다 — 말풍선이 원래 자동 자리로 돌아간다'); });
 window.__faceBub={detect:fbDetect, cut:fbCut, avoid:fbAvoid, scan:fbScan, moved:fbMoved};
 // [[/MOD:facebub]]
+// [[MOD:upscale]] 4단계 「작은 컷 그림 2배 확대」(2026-12-15) — 7단계 「컷 그림 올리기·편집」에서 컷 그림을 waifu2x(MIT, nagadomi/nunif의 unlimited:waifu2x)로 기기 안에서 2배 키운다. AI 요금 없음.
+// 모델: swin_unet/art noise0_scale2x 16.7MB(deepghs/waifu2x_onnx 거울, 판 고정) — waifu2x-worker.js(onnxruntime-web 1.23.2, WebGPU가 있으면 WebGPU·없으면 wasm, 256 조각 + 이음매 섞기), 처음만 받고 Cache Storage ct-models-v1
+// 「작은 그림 2배 확대」는 폭 800px(완성 콘티 폭) 미만인 그림만, 컷 하나의 「🔍 2배 확대」는 폭 1100px 미만이면. 결과는 __ppArt.fromFile(폭 1100 상한, JPEG .86)로 새 그림 id.
+// 원래 그림은 지우지 않고 c.artUp={from:처음 그림 id, to:키운 그림 id, w:[처음 폭,높이], at}에 둬 「↩ 확대 전으로」. 같은 그림을 키운 것이라 0~1 좌표인 txtChk·faceChk·artChk는 새 id로 넘긴다(되돌릴 때도). batchSignature에서 artUp을 뺐다
+var UP_MIN=800, UP_MAX=1100, upW=null, upWait={}, upSeq=0, upReady=false, upJob=null, upMsg='';
+function upStatus(s){ upMsg=s; var el=document.getElementById('a7-up-st'); if(el) el.textContent=s; }
+function upArm(id, ms){ var p=upWait[id]; if(!p) return; clearTimeout(p.t); p.t=setTimeout(function(){ if(upWait[id]) upKill('시간이 너무 오래 걸린다'); }, ms); }
+function upWorker(){ if(upW) return upW; upW=new Worker('./waifu2x-worker.js');
+  upW.onmessage=function(e){ var d=e.data||{}; if(d.stage){ if(d.stage==='download') upStatus('확대 모델 약 17MB 받는 중 (처음 한 번)…'); else if(d.stage==='load') upStatus('확대 모델 여는 중…'); else if(d.stage==='run') upReady=true; else if(d.stage==='tile'){ upArm(d.id, 120000); if(upJob) upStatus(upJob.lab+' · '+d.done+'/'+d.total+'조각'); } return; }
+    var p=upWait[d.id]; if(!p) return; delete upWait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d); };
+  upW.onerror=function(){ upKill('브라우저 AI를 열지 못했다'); }; return upW; }
+function upKill(msg){ Object.keys(upWait).forEach(function(k){ clearTimeout(upWait[k].t); upWait[k].rj(Error(msg)); }); upWait={}; if(upW){ try{ upW.terminate(); }catch(e){} } upW=null; upReady=false; }
+function upRun(im){ if(!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return Promise.reject(Error('이 브라우저는 기기 안 AI를 못 쓴다'));
+  return createImageBitmap(im).then(function(bm){ return new Promise(function(rs, rj){ var id=++upSeq, wk=upWorker(); upWait[id]={rs:rs, rj:rj, t:0}; upArm(id, upReady?120000:420000);
+    try{ wk.postMessage({id:id, bitmap:bm}, [bm]); }catch(er){ clearTimeout(upWait[id].t); delete upWait[id]; rj(er); } }); }); }
+function upCarry(c, from, to){ ['txtChk','faceChk','artChk'].forEach(function(k){ if(c[k] && c[k].a===from) c[k].a=to; }); }
+async function upOne(c, board, max, go){ var A=window.__ppArt, id=c.art, u=id && A && A.get(id); if(!u) return 0; var im=await loadImg(u); if(!im) throw Error('그림을 열지 못했다');
+  var w=im.naturalWidth||im.width, h=im.naturalHeight||im.height; if(w>=max) return 0; if(go) go();
+  var R=await upRun(im); if(B!==board || c.art!==id) return 0;
+  var nid=await A.fromFile(new File([R.blob], 'cut-'+c.n+'-x2.png', {type:'image/png'})); if(B!==board || c.art!==id) return 0;
+  var U=c.artUp && c.artUp.to===id ? c.artUp : null; c.art=nid; c.artUp={from:U?U.from:id, to:nid, w:U?U.w:[w, h], at:Date.now()}; upCarry(c, id, nid); delete board.exported; save(); return 1; }
+function upBar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art && A && A.get(c.art); }), m=P.filter(function(c){ return c.artUp && c.artUp.to===c.art; }).length, all=upJob && !upJob.one;
+  return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7x2="all"'+(P.length && !(upJob && upJob.one)?'':' disabled')+' title="폭 800px보다 작은 컷 그림을 브라우저 안 AI(waifu2x)로 2배 키운다 — AI 요금 없음, 처음 한 번 모델 약 17MB, 한 컷 10~40초">'+(all?'⏹ 확대 멈추기':'🔍 작은 그림 2배 확대')+'</button><span class="small" id="a7-up-st" role="status">'+cesc(upJob?upMsg:(m?m+'컷 확대함 · ':'')+'폭 800px 미만만 · AI 요금 없음 · 처음 한 번 모델 약 17MB')+'</span></div>'; }
+function upBtn(c){ var on=c.artUp && c.artUp.to===c.art, busy=upJob && upJob.one===c.n;
+  return '<button type="button" class="chip" data-a7x2="'+c.n+'"'+(upJob?' disabled':'')+' title="이 컷 그림을 브라우저 안 AI(waifu2x)로 2배 키운다(폭 1100px 상한) — AI 요금 없음">'+(busy?'🔍 확대 중…':'🔍 2배 확대')+'</button>'+(on?'<button type="button" class="chip" data-a7x2back="'+c.n+'"'+(upJob?' disabled':'')+' title="확대하기 전 그림으로 되돌린다">↩ 확대 전으로</button>':''); }
+async function upScan(){ if(upJob){ if(!upJob.one){ upJob.stop=1; upStatus('멈추는 중…'); upKill('멈췄다'); } return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art); }); if(!P.length) return;
+  var job=upJob={stop:0, lab:''}, n=0, big=0, err=''; upMsg='그림 크기 재는 중…'; renderArt7();
+  for(var i=0;i<P.length;i++){ var c=P[i], r=0; if(job.stop || B!==board) break;
+    try{ r=await upOne(c, board, UP_MIN, function(){ job.lab=(upReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+c.n+'번 확대 중 ('+(i+1)+'/'+P.length+')'; upStatus(job.lab); }); if(r){ n++; if(B===board) renderKey(); } else big++; }
+    catch(er){ if(!job.stop) err=String(er&&er.message||er).slice(0, 60); break; } }
+  upJob=null; if(B===board){ renderKey(); stat(!err && !job.stop && !n && big?'작은 그림이 없다 — 컷 그림 '+big+'장 모두 폭 800px 이상':err?'그림 확대를 멈췄다: '+err:(job.stop?'그림 확대를 멈췄다 — ':'작은 그림 확대: ')+n+'컷을 2배로'+(big?' · 폭 800px 이상 '+big+'컷은 그대로':'')+(n?' — 컷마다 「↩ 확대 전으로」로 되돌릴 수 있다':'')); } }
+async function upCut(n){ if(upJob || !B) return; var board=B, c=B.cuts[n-1]; if(!c) return; var job=upJob={stop:0, one:n, lab:n+'번 확대 중'}, r=0, err=''; upMsg=job.lab; renderArt7();
+  try{ r=await upOne(c, board, UP_MAX, function(){ upStatus((upReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+job.lab); }); }catch(er){ err=String(er&&er.message||er).slice(0, 60); }
+  upJob=null; if(B===board){ renderKey(); stat(err?n+'번 그림을 확대하지 못했다: '+err:r?n+'번 컷 그림을 2배로 키웠다 — 마음에 안 들면 「↩ 확대 전으로」':n+'번 그림은 이미 크다(폭 1100px 이상)'); } }
+function upBack(n){ var c=B && B.cuts[n-1], U=c && c.artUp, A=window.__ppArt; if(!U || U.to!==c.art) return; if(!A || !A.get(U.from)){ stat('확대 전 그림이 이 기기에 없다'); return; }
+  upCarry(c, U.to, U.from); c.art=U.from; delete c.artUp; delete B.exported; save(); renderKey(); stat(n+'번 컷 그림을 확대 전으로 되돌렸다'); }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7x2],[data-a7x2back]'); if(!t || !B || t.disabled) return; if(t.dataset.a7x2back!=null){ upBack(+t.dataset.a7x2back); return; } if(t.dataset.a7x2==='all') upScan(); else upCut(+t.dataset.a7x2); });
+window.__upscale={run:upRun, one:upOne, scan:upScan, cut:upCut, back:upBack, job:function(){ return upJob; }};
+// [[/MOD:upscale]]
 function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -28992,7 +29031,7 @@ function batchAsk(button,action){
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
-    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
+    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'||key==='artUp'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
 function batchGroupKey(cuts){
