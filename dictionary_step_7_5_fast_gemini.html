@@ -1719,6 +1719,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ce-box .ce-prev{position:relative;width:100%;border:1px solid var(--line,#ccc);touch-action:none}.ce-prev img{cursor:grab}
 .ce-ctl{display:grid;gap:.4rem;font-size:.82rem}.ce-ctl fieldset{border:1px solid var(--line,#ddd);border-radius:8px;padding:.4rem .6rem;display:grid;gap:.25rem}.ce-ctl label{display:grid;grid-template-columns:5.5em 1fr;align-items:center;gap:.4rem}.ce-ctl .ce-chk{display:inline-flex;gap:.3rem}
 .fx-bar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.4rem 0;font-size:.8rem}
+.fb-bar{display:inline-flex;flex-wrap:wrap;gap:.35rem;align-items:center}.fb-bar label{display:inline-flex;gap:.2rem;align-items:center}/* [[CSS:facebub]] */
 .fx-strip{position:relative;max-width:520px;margin:0 auto;padding-bottom:60px;font-size:var(--fx-f,10px)}
 .fx-cut{position:relative;border:2px solid #111;background:#f4f4f4;overflow:visible}.fx-cut>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .fx-num{position:absolute;left:-1.6rem;top:0;font-size:.7rem;color:var(--ink-3)}.fx-gap{position:absolute;right:0;top:-1.6rem;font-size:.7rem}.fx-gap select{font-size:.7rem}
@@ -19462,6 +19463,7 @@ function fxBubbles(c){ var out=[];
     out.forEach(function(b, i){ b.hf=!!(out[i+1] && out[i+1].lk); });   // 뒤에 이어진 풍선이 있으면 꼬리는 마지막 풍선에만
     if(c.nar){ var np=c.np, ns=c.ns||{}; out.push({k:'n', text:ns.t!=null?ns.t:c.nar, sh:ns.sh||'narr', fs:ns.fs||1, w:ns.w||0, tail:'none', b:ns.b?1:0, v:!!ns.v, al:ns.al||'l', hide:!!ns.hide, sk:ns.sk, sd:!!ns.sd, ff:ns.ff||'', af:ns.fs==null, between:!np&&c.narPos==='between', x:np?np.x:3, y:np?np.y:(c.narPos==='top'?3:80)}); } }
   (c.fxt||[]).forEach(function(t,j){ if(t) out.push({k:'t', j:j, text:t.t||'', sh:'none', fs:t.fs||2, rot:t.rot||0, col:t.col||'#111111', ol:t.ol==null?1:t.ol, b:t.b==null?1:t.b, v:!!t.v, sd:!!t.sd, ff:t.ff||'', al:'c', x:t.x==null?38:t.x, y:t.y==null?30:t.y}); });
+  var FA=fbCut(c); if(FA) out.forEach(function(b){ if(b.k==='b' && b.ap){ b.fa=FA; b.x0=b.x; b.y0=b.y; } });   // [[MOD:facebub]] 얼굴 피하기
   return out; }
 var BUB_SH=[['oval','타원'],['round','동그라미'],['soft','둥근 네모'],['normal','알약'],['shout','외침'],['flash','집중 외침'],['think','생각'],['cloud','구름 말풍선'],['whisper','속삭임'],['tremble','떨림'],['phone','전화·기계'],['narr','나레이션 상자'],['none','글자만']];
 // 글 상자(cw×ch) 바깥으로 모양마다 얼마나 넓히나: 타원·동그라미는 글 네모를 품도록 √2배, 나머지는 글자 크기 f 배수의 여백
@@ -19593,6 +19595,7 @@ function bubNeck(g, A, Bq, mode){ var near=function(P, tx, ty){ var bi=0, bd=1e1
 function bubDrawAll(g, items, W, H, y0, fz, opt){ opt=opt||{}; var ed=!!opt.ed, P=[], necks=[];
   items.forEach(function(b, q){ if(b.hide && !ed){ P.push(null); return; }
     var Pb=bubPrep(g, b, W, H, y0, fz);
+    if(b.fa && !(b.lk && q>0 && P[q-1] && items[q-1].k==='b')) Pb=fbAvoid(g, b, Pb, P, items, q, W, H, y0, fz);   // [[MOD:facebub]]
     if(b.k==='b' && b.lk && b.ap && q>0 && P[q-1] && items[q-1].k==='b'){   // 자리를 안 옮긴 이어진 풍선: 앞 풍선에서 비스듬히 아래로 간격을 두고 놓아 목으로 잇는다(겹치지 않게)
       // 실제 테두리끼리 가장 가까운 거리가 글자 크기의 1.6배가 될 때까지 비스듬히(오른쪽 아래, 자리가 없으면 왼쪽 아래) 밀어낸다
       var A=P[q-1], want=Math.max(A.f, Pb.f)*1.6, edge=function(P2){ return P2.pts.length?P2.pts:[[P2.x,P2.y],[P2.x+P2.w,P2.y],[P2.x+P2.w,P2.y+P2.h],[P2.x,P2.y+P2.h]]; },
@@ -19624,7 +19627,7 @@ function fxHit(e){ var ds=[].slice.call(document.querySelectorAll('#ct-fx .fx-cu
     for(var m=I.L.length-1;m>=0;m--){ var b=I.L[m].box; if(p.x>=b.x-8 && p.x<=b.x+b.w+8 && p.y>=b.y-8 && p.y<=b.y+b.h+8) return {n:n, it:I.L[m], mode:'move', p:p}; } }
   return null; }
 function fxRender(){ var box=document.getElementById('ct-fx'); if(!box||!B||!B.cuts) return; var cuts=B.cuts.filter(function(c){ return c.scr||c.art; }); FXS=null;
-  box.innerHTML='<div class="fx-bar"><label>글자 크기(전체) <input type="range" min="70" max="160" step="5" value="'+(B.fz||100)+'" data-fx="fz"></label><label>글꼴 <select data-fx="bf" aria-label="말풍선 기본 글꼴">'+BUB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+((B.bf||'')===f[0]?' selected':'')+'>'+f[1]+'</option>'; }).join('')+'</select></label><label>컷 간격(전체) <input type="range" min="0" max="300" step="10" value="'+(B.gk!=null?B.gk:100)+'" data-fx="gk" aria-label="컷 간격 전체 배율"> <span id="fx-gkv">'+(B.gk!=null?B.gk:100)+'%</span></label><button class="chip" type="button" data-fx="undo">↶ 되돌리기</button><button class="chip" type="button" data-fx="reset">말풍선 자동 위치로</button><button class="chip" type="button" data-fx="stylereset">모양·글자 원래대로</button><button class="chip" type="button" data-fx="sizereset">컷 크기 원래대로</button></div><div class="fx-strip"></div>'+
+  box.innerHTML='<div class="fx-bar"><label>글자 크기(전체) <input type="range" min="70" max="160" step="5" value="'+(B.fz||100)+'" data-fx="fz"></label><label>글꼴 <select data-fx="bf" aria-label="말풍선 기본 글꼴">'+BUB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+((B.bf||'')===f[0]?' selected':'')+'>'+f[1]+'</option>'; }).join('')+'</select></label><label>컷 간격(전체) <input type="range" min="0" max="300" step="10" value="'+(B.gk!=null?B.gk:100)+'" data-fx="gk" aria-label="컷 간격 전체 배율"> <span id="fx-gkv">'+(B.gk!=null?B.gk:100)+'%</span></label><button class="chip" type="button" data-fx="undo">↶ 되돌리기</button><button class="chip" type="button" data-fx="reset">말풍선 자동 위치로</button><button class="chip" type="button" data-fx="stylereset">모양·글자 원래대로</button><button class="chip" type="button" data-fx="sizereset">컷 크기 원래대로</button>'+fbBar()+'</div><div class="fx-strip"></div>'+
     '<p class="small">말풍선·나레이션·글자를 누르면 아래에 편집 상자가 열린다. 끌어서 옮기고(컷 밖 간격에도 놓인다), 고른 풍선의 ● 꼬리 끝과 ■ 모서리를 끌어 꼬리 방향·폭을 바꾼다. 컷의 「＋글자」로 효과음을 넣는다. 컷 아래 ⇕로 컷 높이, 「간격」으로 다음 컷과의 거리.</p><div class="fx-pan" id="fx-pan"></div>';
   var st=box.querySelector('.fx-strip'), W=st.clientWidth||360;
   if(FX.io) FX.io.disconnect();   // 보이는 컷(화면 위아래 1500px 안)만 그린다(2026-12-14) — 긴 콘티를 열 때 컷 그림판 수십 장을 한꺼번에 만들지 않게
@@ -22980,6 +22983,75 @@ async function tfScan(){ if(tfJob){ tfJob.stop=1; tfStatus('멈추는 중…'); 
 document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7tf]'); if(!t || !B) return; tfScan(); });
 window.__textFind={read:tfRead, detect:tfDetect, scan:tfScan, sum:tfSum};
 // [[/MOD:textfind]]
+// [[MOD:facebub]] 4단계 「얼굴 피해 말풍선 놓기」(2026-12-15) — 8단계 최종 편집에서 컷 그림의 얼굴을 기기 안 브라우저 AI로 찾아, 자동 자리 말풍선이 몸통이나 꼬리로 얼굴을 덮으면 가까운 빈자리로 옮긴다. AI 요금 없음.
+// 모델: deepghs/anime_face_detection(MIT) face_detect_v1.4_n/model.onnx 12.1MB(YOLOv8, 문턱 .278 → .3) — 처음 누를 때만 받고(Cache Storage ct-models-v1) anime-face-worker.js(Web Worker, onnxruntime-web 1.23.2 wasm)에서 돈다.
+// 결과 c.faceChk={a:찾은 그림 id, r:가로÷세로, f:[[x1,y1,x2,y2,점수] 그림 0~1], at} — c.art가 바뀌면 안 쓴다. batchSignature에서 뺐다. B.fbOff면 피하지 않는다(「얼굴 피하기」 체크).
+// 옮기는 것: fxBubbles의 자동 자리(c.bp 없음) 대사 풍선 중 이어진 풍선이 아닌 것. 지금 자리가 얼굴을 안 덮으면 그대로 둔다. 손으로 옮긴 풍선·이어진 풍선(앞 풍선을 따라감)·나레이션·효과음은 그대로.
+// fxBubbles가 b.fa(칸 0~1 얼굴 상자)·b.x0·b.y0(원래 자리)를 붙이고 bubDrawAll이 fbAvoid를 부른다 — 편집 화면·완성 콘티·PSD·7단계 요청문의 말풍선 자리(gptBubInfo)가 모두 같은 자리를 쓴다
+var fbW=null, fbSeq=0, fbWait={}, fbReady=false, fbJob=null, fbMsg='';
+function fbOf(c){ var F=c && c.faceChk; return F && F.a===c.art && Array.isArray(F.f)?F:null; }
+function fbCover(iw, ih, W, H){ var k=Math.max(W/iw, H/ih); return {k:k, ox:(W-iw*k)/2, oy:(H-ih*k)/2}; }
+// 그림 0~1 → 8단계 칸 0~1: cutImg는 그림을 cutRatio 칸(완성 그림이면 fxRatio)에 꽉 채워 그리고, 편집 칸(fxRatio)은 그것을 다시 꽉 채운다(object-fit cover)
+function fbCut(c){ if(!B || B.fbOff) return null; var F=fbOf(c); if(!F || !F.f.length) return null;
+  var r=F.r||1, R2=fxRatio(c), R1=(c.comicArt && c.comicArt===c.art)?R2:cutRatio(c), a=fbCover(r, 1, 1, R1), b=fbCover(1, R1, 1, R2), out=[];
+  F.f.forEach(function(f){ var X=function(u){ return b.ox+(a.ox+u*r*a.k)*b.k; }, Y=function(v){ return (b.oy+(a.oy+v*a.k)*b.k)/R2; };
+    var q=[X(f[0]), Y(f[1]), X(f[2]), Y(f[3])].map(function(v){ return Math.max(0, Math.min(1, v)); }); if(q[2]-q[0]>.01 && q[3]-q[1]>.01) out.push(q); });
+  return out.length?out:null; }
+// 얼굴 덮음 = 얼굴 상자 안 7×7 점 중 풍선 모양(타원 풍선은 타원, 네모 풍선은 네모) 안에 든 몫 + 꼬리 선 위 5점 중 얼굴 안에 든 몫×0.6 (얼굴마다 더함)
+// 칸 안 격자 17×17에서 얼굴(×8)과 다른 풍선을 덜 덮고, 원래 자리(말한 사람 위·대사 순서대로 위에서 아래)에 가깝고, 읽는 순서(앞 풍선 아래, 또는 같은 높이의 오른쪽)를 지키는 자리
+function fbAvoid(g, b, Pb, P, items, q, W, H, y0, fz){ try{
+  var fa=b.fa; if(!fa || !fa.length || (b.tail && typeof b.tail==='object')) return Pb;
+  if(b.x0!=null && (b.x!==b.x0 || b.y!==b.y0)){ b.x=b.x0; b.y=b.y0; delete b.fm; Pb=bubPrep(g, b, W, H, y0, fz); }   // 같은 풍선을 다시 그려도 원래 자리에서 다시 고른다
+  var F=fa.map(function(f){ var fw=(f[2]-f[0])*W, fh=(f[3]-f[1])*H; return [f[0]*W-fw*.08, y0+f[1]*H-fh*.05, f[2]*W+fw*.08, y0+f[3]*H+fh*.05]; }),
+    w=Pb.w, h=Pb.h, f=Pb.f, tl=!!Pb.tip, len=f*1.25+Math.min(w, h)*.12, sx=W*(b.sx==null?50:b.sx)/100, ell=!/^(soft|normal|phone|narr|none)$/.test(Pb.sh), G=[];
+  F.forEach(function(Q){ for(var a=0;a<7;a++) for(var c=0;c<7;c++) G.push([Q[0]+(Q[2]-Q[0])*(a+.5)/7, Q[1]+(Q[3]-Q[1])*(c+.5)/7]); });
+  var inF=function(px, py){ return F.some(function(Q){ return px>=Q[0] && px<=Q[2] && py>=Q[1] && py<=Q[3]; }); },
+    face=function(x, y){ var n=0, rx=w/2, ry=h/2, cx=x+rx, cy=y+ry;
+      for(var i=0;i<G.length;i++){ var dx=G[i][0]-cx, dy=G[i][1]-cy; if(ell?(dx*dx)/(rx*rx)+(dy*dy)/(ry*ry)<=1:Math.abs(dx)<=rx && Math.abs(dy)<=ry) n++; }
+      var s=n/49; if(tl){ var sd=sx<cx-w*.1?-1:1, bx=cx+sd*w*.3, by=y+h*.85, tx=bx+sd*len*.45, ty=y+h*.93+len, m=0; for(var k=0;k<5;k++){ var t=(k+.5)/5; if(inF(bx+(tx-bx)*t, by+(ty-by)*t)) m++; } s+=.6*m/5; }   // bubTip과 같은 꼬리 자리
+      return s; };
+  var d0=face(Pb.x, Pb.y); if(d0<.03) return Pb;
+  var others=[]; P.forEach(function(p){ if(p) others.push([p.x, p.y, p.x+p.w, p.y+p.h]); });
+  for(var r=q+1;r<items.length;r++){ var it=items[r]; if(it.hide || it.lk) continue; try{ var Pr=bubPrep(g, it.fa && it.x0!=null?Object.assign({}, it, {x:it.x0, y:it.y0}):it, W, H, y0, fz); others.push([Pr.x, Pr.y, Pr.x+Pr.w, Pr.y+Pr.h]); }catch(e){} }   // 뒤에 오는 풍선·나레이션·효과음(원래 자리)
+  var prev=null; for(var k=q-1;k>=0;k--){ if(P[k] && items[k].k==='b'){ prev=P[k]; break; } }
+  var X0=W*.015, X1=Math.max(X0, W*.985-w), Y0=y0+H*.015, Y1=Math.max(Y0, y0+H*.985-h-(tl?len*.6:0)), best=null;
+  for(var i=0;i<=16;i++) for(var j=0;j<=16;j++){ var x=X0+(X1-X0)*i/16, y=Y0+(Y1-Y0)*j/16, R=[x, y, x+w, y+h];
+    var s=8*face(x, y)+others.reduce(function(t, o){ return t+6*rOv(R, o)/rArea(R); }, 0)+1.2*Math.abs(x-Pb.x)/W+1.6*Math.abs(y-Pb.y)/H+.4*(y-y0)/H;
+    if(prev && !(y>=prev.y+prev.h*.92 || (x+w/2>prev.cx && y>=prev.y-2))) s+=1.5;   // balOrd와 같은 읽는 순서
+    if(!best || s<best.s) best={s:s, x:x, y:y}; }
+  if(!best || face(best.x, best.y)>d0*.6) return Pb;   // 확실히 덜 덮을 때만 옮긴다
+  b.x=Math.round(best.x/W*1000)/10; b.y=Math.round((best.y-y0)/H*1000)/10; b.fm=1; return bubPrep(g, b, W, H, y0, fz);
+}catch(e){ return Pb; } }
+function fbMoved(){ if(!B) return 0; var cv=document.createElement('canvas'); cv.width=cv.height=1; var g=cv.getContext('2d'), fz=(B.fz||100)/100, m=0; if(!g) return 0;
+  B.cuts.forEach(function(c){ if(!fbCut(c)) return; try{ var it=fxBubbles(c); bubDrawAll(g, it, 800, Math.round(800*fxRatio(c)), 0, fz); it.forEach(function(b){ if(b.fm) m++; }); }catch(e){} }); return m; }
+function fbBar(){ var A=window.__ppArt, P=((B&&B.cuts)||[]).filter(function(c){ return c.art && A && A.get(c.art); }), done=P.filter(fbOf), nf=done.reduce(function(s, c){ return s+fbOf(c).f.length; }, 0);
+  var lab=fbJob?'⏹ 얼굴 찾기 멈추기':(done.length && done.length===P.length?'🙂 얼굴 다시 찾기':'🙂 얼굴 찾아 말풍선 비키기');
+  return '<span class="fb-bar"><button type="button" class="chip" data-fb="scan"'+(P.length?'':' disabled')+' title="브라우저 안에서 도는 AI로 컷 그림의 얼굴을 찾아, 자동 자리 말풍선이 얼굴을 가리면 가까운 빈자리로 옮긴다 — AI 요금 없음, 처음 한 번 모델 약 12MB">'+lab+'</button>'+
+    (done.length && !fbJob?'<label><input type="checkbox" data-fb="on"'+(B.fbOff?'':' checked')+'> 얼굴 피하기</label>':'')+'<span class="small" id="fb-st" role="status">'+cesc(fbJob?fbMsg:(done.length?done.length+'/'+P.length+'컷 · 얼굴 '+nf+'개':''))+'</span></span>'; }
+function fbStatus(s){ fbMsg=s; var el=document.getElementById('fb-st'); if(el) el.textContent=s; }
+function fbRefresh(paint){ var el=document.querySelector('#ct-fx .fb-bar'); if(el) el.outerHTML=fbBar(); if(paint){ if(FX.on) fxPaintAll(); try{ spPaint(); }catch(e){} } }
+function fbWorker(){ if(fbW) return fbW; fbW=new Worker('./anime-face-worker.js');
+  fbW.onmessage=function(e){ var d=e.data||{}; if(d.stage){ if(d.stage==='download') fbStatus('모델 약 12MB 받는 중 (처음 한 번)…'); else if(d.stage==='load') fbStatus('모델 여는 중…'); else if(d.stage==='detect') fbReady=true; return; }
+    var p=fbWait[d.id]; if(!p) return; delete fbWait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d.faces||[]); };
+  fbW.onerror=function(){ fbKill('브라우저 AI를 열지 못했다'); }; return fbW; }
+function fbKill(msg){ Object.keys(fbWait).forEach(function(k){ clearTimeout(fbWait[k].t); fbWait[k].rj(Error(msg)); }); fbWait={}; if(fbW){ try{ fbW.terminate(); }catch(e){} } fbW=null; fbReady=false; }
+function fbDetect(u){ if(!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return Promise.reject(Error('이 브라우저는 기기 안 AI를 못 쓴다'));
+  return loadImg(u).then(function(im){ if(!im) throw Error('그림을 열지 못했다'); var w=im.naturalWidth||im.width, h=im.naturalHeight||im.height;
+    return createImageBitmap(im).then(function(bm){ return new Promise(function(rs, rj){ var id=++fbSeq, wk=fbWorker(), to=setTimeout(function(){ if(fbWait[id]) fbKill('시간이 너무 오래 걸린다'); }, fbReady?60000:180000);
+      fbWait[id]={rs:rs, rj:rj, t:to}; try{ wk.postMessage({id:id, bitmap:bm}, [bm]); }catch(er){ clearTimeout(to); delete fbWait[id]; rj(er); } }); })
+    .then(function(f){ return {r:Math.round(w/h*1000)/1000, f:(f||[]).filter(function(x){ return Array.isArray(x) && x.length>=4; })}; }); }); }
+async function fbScan(){ if(fbJob){ fbJob.stop=1; fbStatus('멈추는 중…'); return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art); }); if(!P.length) return;
+  var L=P.filter(function(c){ return !fbOf(c); }); if(!L.length) L=P;   // 다 찾았으면 다시 찾기
+  var job=fbJob={stop:0}, n=0, nf=0, err=''; delete B.fbOff; fbMsg='준비 중…'; fbRefresh(false);
+  for(var i=0;i<L.length;i++){ var c=L[i], id=c.art; if(job.stop || B!==board) break; fbStatus((fbReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+c.n+'번 찾는 중 ('+(i+1)+'/'+L.length+')');
+    try{ var R=await fbDetect(A.get(id)); if(B!==board) break; if(c.art===id){ c.faceChk={a:id, r:R.r, f:R.f, at:Date.now()}; n++; nf+=R.f.length; save(); } }catch(er){ err=String(er&&er.message||er).slice(0, 60); break; } }
+  fbJob=null; if(B!==board) return; var mv=fbMoved(); fbRefresh(true);
+  stat(err?'얼굴 찾기를 멈췄다: '+err:(job.stop?'얼굴 찾기를 멈췄다 — ':'얼굴 찾기: ')+n+'컷 봄 · 얼굴 '+nf+'개'+(mv?' · 자동 자리 말풍선 '+mv+'개를 얼굴 밖으로 옮겼다':' · 얼굴을 가린 자동 자리 말풍선은 없다')); }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-fb="scan"]'); if(!t || !B) return; fbScan(); });
+document.addEventListener('change', function(e){ var t=e.target; if(!(t.dataset && t.dataset.fb==='on' && B)) return; if(t.checked) delete B.fbOff; else B.fbOff=1; save(); fbRefresh(true);
+  var m=t.checked?fbMoved():0; stat(t.checked?'자동 자리 말풍선이 얼굴을 피한다'+(m?' — '+m+'개 옮김':''):'얼굴 피하기를 껐다 — 말풍선이 원래 자동 자리로 돌아간다'); });
+window.__faceBub={detect:fbDetect, cut:fbCut, avoid:fbAvoid, scan:fbScan, moved:fbMoved};
+// [[/MOD:facebub]]
 function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -28795,7 +28867,7 @@ function batchAsk(button,action){
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
-    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
+    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
 function batchGroupKey(cuts){
