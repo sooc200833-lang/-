@@ -1608,6 +1608,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 #ct-board .ct-col,#ct-board .ct-artimg,#ct-board [data-stage6-image]{display:none!important}
 #ct-flow .ct-stats,#ct-flow .ct-scenebar{display:none}
 .ct-ed .ct-cdfx,.ct-ed .ct-dynl,.ct-ed .ct-gpt,.ct-ed .ct-bc,.ct-ed .ct-bcbox{display:none!important}
+.scm{border-top:1px dashed var(--rule);padding-top:.3rem;margin:.35rem 0}.scm>summary{cursor:pointer;color:var(--ink-3)}.scm>div,.scm>p,.scm>ul{margin:.3rem 0}.scm-r{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.scm-r input{flex:1;min-width:9rem;font:inherit}.scm-st{padding-left:1.1rem}.scm-c{display:inline-flex;align-items:center;gap:.2rem}   /* [[CSS:scenemem]] */
 .a7-chk{margin:.35rem 0 0;font-size:.85rem}.a7-chk ul{margin:.2rem 0 .3rem;padding-left:1.1rem;color:var(--mark)}.a7-chk.ok{color:var(--ink-2)}   /* [[CSS:artcheck]] */
 .a7-l{list-style:none;padding:0;margin:.5rem 0;display:grid;gap:.5rem;max-height:34rem;overflow:auto}.a7-l li{display:flex;gap:.6rem;align-items:flex-start;border-top:1px solid var(--rule-hard,#ccc);padding-top:.5rem}
 .a7-l img,.a7-no{width:96px;height:96px;flex:none;object-fit:contain;border:1px solid var(--rule-hard,#ccc);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--ink-3)}.a7-l li>div{min-width:0;flex:1}
@@ -21686,6 +21687,64 @@ function trPlanEditor(row,boundary,plan){
   };
   row.append(editor);
 }
+// [[MOD:scenemem]] 3단계 「장면 기억」(2026-12-15) — 장면마다 계속 보여야 하는 소품과 이어지는 상태(「원본 12번부터 술잔이 엎질러짐」)를 5단계 장면 카드에 적어 두고,
+// 7단계 ① 짧은 요청문 머리(gtsRef, 인물 고정 외모 다음)에 그 묶음이 걸친 장면마다 한 줄로 넣는다. AI 호출 없음.
+// 저장: 장면 첫 컷의 c.scMem={add:[직접 넣은 소품], off:[끈 후보], st:[{id:컷 batchId(없으면 장면 처음부터), t}]} — 컷에 붙어 있어 컷을 끼우거나 장면을 다시 나눠도 따라간다.
+// 장면 안의 scMem을 모두 합쳐 읽고, 고치면 장면 첫 컷 하나로 모은다. batchSignature에서 뺐다(참고 격자와 상관없음). B.sceneBg에 넣지 않은 까닭: 항목이 생기면 같은 장소 장면의 배경 물려받기(sbgFind)가 끊긴다
+// 후보 소품: 그 장면 컷 글(scr·gptVisualDirection)에서 SCM_WORDS 낱말이 두 컷 이상이나 인서트 컷에 나오면. 처음 나온 컷부터만 요청문에 넣는다
+var SCM_WORDS=['커피잔','찻잔','술잔','맥주잔','와인잔','유리잔','머그컵','술병','물병','약병','포션','물약','캔','시계','회중시계','접시','그릇','휴대폰','핸드폰','스마트폰','전화기','편지','봉투','쪽지','사진','메모','서류','영수증','티켓','카드','공책','일기장','앨범','수첩','교과서','마법서','두루마리','지도','의뢰서','계약서','열쇠','반지','동전','금화','목걸이','귀걸이','배지','펜던트','연필','우산','지팡이','꽃다발','담배','가방','배낭','상자','보물상자','선물','도시락','케이크','노트북','태블릿','쟁반','액자','거울','안경','선글라스','모자','인형','권총','소총','방패','대검','장검','단검','목검','도끼','화살','투구','횃불','촛불','양초','랜턴','등불','수정구','보석','깃발','양피지','노트','신문','전단지','포스터','촛대','술통','주머니','지갑','이어폰','헤드폰','마이크','카메라','리모컨','붕대','수건','담요','꽃병','화병','화분','바구니','빗자루','컵','잔','칼','검','펜','책','공','총','약','꽃','활','돈'];
+var SCM_RE=SCM_WORDS.map(function(w){ return [w, new RegExp('(^|[\\s,.·\'"「『(])'+w+(w.length===1?'(?=(을|를|이|가|으로|로|만))':'(?=(을|를|이|가|은|는|에|의|와|과|도|만|으로|로|까지|처럼|\\s|[.,!?…·\'"」』)]|$))'))]; });
+var scmOpen={};
+function scmScenes(){ var L=sceneList(); return L.length?L:(B&&B.cuts&&B.cuts.length?[{a:1, b:B.cuts.length, name:'전체'}]:[]); }
+function scmGet(x){ var m={add:[], off:[], st:[]}; for(var n=x.a;n<=x.b;n++){ var c=B.cuts[n-1], s=c&&c.scMem; if(!s) continue;
+    (s.add||[]).forEach(function(w){ if(m.add.indexOf(w)<0) m.add.push(w); }); (s.off||[]).forEach(function(w){ if(m.off.indexOf(w)<0) m.off.push(w); }); (s.st||[]).forEach(function(q){ if(q && q.t) m.st.push({id:q.id||'', t:q.t}); }); }
+  return m; }
+function scmPut(x, m){ for(var n=x.a;n<=x.b;n++){ var c=B.cuts[n-1]; if(c) delete c.scMem; } var h=B.cuts[x.a-1]; if(!h || !(m.add.length||m.off.length||m.st.length)) return; h.scMem={};
+  if(m.add.length) h.scMem.add=m.add.slice(0, 12); if(m.off.length) h.scMem.off=m.off.slice(0, 30); if(m.st.length) h.scMem.st=m.st.slice(0, 8).map(function(q){ return q.id?{id:q.id, t:q.t}:{t:q.t}; }); }
+function scmCand(x){ var hit={}, out=[]; for(var n=x.a;n<=x.b;n++){ var c=B.cuts[n-1]; if(!c) continue; var s=' '+String(c.scr||'')+' '+String(c.gptVisualDirection||'')+' ';
+    SCM_RE.forEach(function(r){ if(!r[1].test(s)) return; var h=hit[r[0]]||(hit[r[0]]={w:r[0], n:n, cnt:0}); h.cnt+=c.k==='insert'?2:1; }); }
+  Object.keys(hit).forEach(function(w){ var h=hit[w]; if(h.cnt<2) return; if(out.some(function(o){ return o.w.indexOf(w)>-1; })) return; out=out.filter(function(o){ return w.indexOf(o.w)<0; }); out.push(h); });   // 「술잔」이 있으면 「잔」은 뺀다
+  return out.sort(function(p, q){ return p.n-q.n; }).slice(0, 8); }
+function scmProps(x, m){ m=m||scmGet(x); var o=scmCand(x).filter(function(h){ return m.off.indexOf(h.w)<0; }).map(function(h){ return {w:h.w, n:h.n, auto:1}; });
+  m.add.forEach(function(w){ if(!o.some(function(h){ return h.w===w; })) o.push({w:w, n:x.a}); }); return o; }
+function scmStN(q, x){ if(!q.id) return x.a; for(var i=0;i<B.cuts.length;i++) if(B.cuts[i] && B.cuts[i].batchId===q.id) return i+1; return x.a; }
+function scmLine(x, lo, hi){ var m=scmGet(x), P=scmProps(x, m).filter(function(h){ return h.n<=hi; }), S=m.st.map(function(q){ return {n:scmStN(q, x), t:q.t}; }).filter(function(q){ return q.n<=hi; }).sort(function(p, q){ return p.n-q.n; });
+  if(!P.length && !S.length) return ''; var o=[];
+  if(P.length) o.push('소품 '+P.map(function(h){ return h.w+(h.n>lo?'(원본 '+h.n+'번부터)':''); }).join('·')+' — 나오는 칸마다 같은 모양·색');
+  S.forEach(function(q){ o.push((q.n>x.a?'원본 '+q.n+'번부터 ':'')+q.t); });
+  var s='「'+dispNm(x.name||'장면')+'」(원본 '+x.a+'–'+x.b+'번) '+o.join(' / '); return s.length>200?s.slice(0, 198)+'…':s; }
+function gtsMem(cuts){ if(!B || !cuts || !cuts.length) return ''; var seen={}, out=[];
+  cuts.slice().sort(function(p, q){ return p.n-q.n; }).forEach(function(c){ var x=null; try{ x=sceneOfCut(c.n); }catch(e){} if(!x && B.cuts.length) x={a:1, b:B.cuts.length, name:'전체'}; if(!x) return;
+    var k=x.a, e=seen[k]||(seen[k]={x:x, lo:c.n, hi:c.n}); e.lo=Math.min(e.lo, c.n); e.hi=Math.max(e.hi, c.n); });
+  Object.keys(seen).map(function(k){ return seen[k]; }).sort(function(p, q){ return p.x.a-q.x.a; }).forEach(function(e){ if(out.length>=6) return; var l=scmLine(e.x, e.lo, e.hi); if(l) out.push('- '+l); });
+  return out.length?'\n장면 기억(같은 장면 안에서 이어 그릴 것):\n'+out.join('\n'):''; }
+function scmHTML(x){ var m=scmGet(x), P=scmProps(x, m), off=m.off.filter(function(w){ return scmCand(x).some(function(h){ return h.w===w; }); }), N=P.length+m.st.length, opts='<option value="">장면 내내</option>';
+  for(var n=x.a+1;n<=x.b;n++){ var c=B.cuts[n-1]; if(c) opts+='<option value="'+n+'">원본 '+n+'번부터</option>'; }
+  return '<details class="scm"'+(scmOpen[x.a]?' open':'')+'><summary class="small">🧠 장면 기억 — 소품·이어지는 상태'+(N?' · '+N+'개':'')+'</summary>'+
+    '<p class="small">7단계 GPT 요청문에서 이 장면 컷이 든 묶음마다 들어간다. 소품 후보는 컷 글에 두 번 이상 나온 것(✕로 뺀다).</p>'+
+    '<div class="filterbar">'+(P.length?P.map(function(h){ return '<span class="chip scm-c">'+cesc(h.w)+(h.n>x.a?' <span class="small">'+h.n+'번~</span>':'')+'<button type="button" class="ct-bix" data-scm-off="'+cesc(h.w)+'" aria-label="'+cesc(h.w)+' 빼기">✕</button></span>'; }).join(''):'<span class="small">소품 없음</span>')+'</div>'+
+    (off.length?'<p class="small">뺀 후보: '+off.map(function(w){ return '<button type="button" class="chip" data-scm-on="'+cesc(w)+'">↺ '+cesc(w)+'</button>'; }).join(' ')+'</p>':'')+
+    '<div class="scm-r"><input type="text" class="scm-add" placeholder="소품 더하기 — 예: 깨진 꽃병, 붉은 의뢰서" aria-label="소품 더하기"><button type="button" class="chip" data-scm-addb>＋ 소품</button></div>'+
+    (m.st.length?'<ul class="scm-st">'+m.st.map(function(q, j){ var sn=scmStN(q, x); return '<li><span class="small">'+(sn>x.a?'원본 '+sn+'번부터':'장면 내내')+'</span> '+cesc(q.t)+'<button type="button" class="ct-bix" data-scm-rm="'+j+'" aria-label="이 상태 지우기">✕</button></li>'; }).join('')+'</ul>':'')+
+    '<div class="scm-r"><select class="scm-n" aria-label="언제부터">'+opts+'</select><input type="text" class="scm-t" placeholder="이어지는 상태 — 예: 술잔이 엎질러져 탁자가 젖음, 창밖에 비" aria-label="이어지는 상태"><button type="button" class="chip" data-scm-st>＋ 상태</button></div>'+
+    '<p class="small ct-bipv"><b>요청문 줄</b> <span>'+cesc(scmLine(x, x.a, x.b)||'없음')+'</span></p></details>'; }
+function scmAt(el){ var card=el.closest && el.closest('#ct-s5 .sv-sc'); if(!card || !B) return null; var x=scmScenes()[+card.dataset.bi]; return x?{card:card, x:x}:null; }
+function scmEdit(at, f, focus){ var m=scmGet(at.x); f(m); scmPut(at.x, m); scmOpen[at.x.a]=1; save(); var bi=at.card.dataset.bi; renderBg();
+  if(focus){ var el=document.querySelector('#ct-s5 .sv-sc[data-bi="'+bi+'"] '+focus); if(el) try{ el.focus(); }catch(e){} } }
+function scmAddProp(at){ var inp=at.card.querySelector('.scm-add'), v=String(inp&&inp.value||'').split(/[,，、]/).map(function(s){ return oneLn(s).slice(0, 30); }).filter(Boolean); if(!v.length) return;
+  scmEdit(at, function(m){ v.forEach(function(w){ m.off=m.off.filter(function(o){ return o!==w; }); if(m.add.indexOf(w)<0 && !scmCand(at.x).some(function(h){ return h.w===w; })) m.add.push(w); }); }, '.scm-add'); }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-scm-off],[data-scm-on],[data-scm-addb],[data-scm-st],[data-scm-rm]'); if(!t) return; var at=scmAt(t); if(!at) return;
+  if(t.dataset.scmOff!=null){ var w=t.dataset.scmOff; scmEdit(at, function(m){ if(m.add.indexOf(w)>-1) m.add=m.add.filter(function(o){ return o!==w; }); else if(m.off.indexOf(w)<0) m.off.push(w); }); return; }
+  if(t.dataset.scmOn!=null){ var w2=t.dataset.scmOn; scmEdit(at, function(m){ m.off=m.off.filter(function(o){ return o!==w2; }); }); return; }
+  if(t.hasAttribute('data-scm-addb')){ scmAddProp(at); return; }
+  if(t.hasAttribute('data-scm-rm')){ var j=+t.dataset.scmRm; scmEdit(at, function(m){ m.st.splice(j, 1); }); return; }
+  var tx=oneLn(at.card.querySelector('.scm-t').value).slice(0, 80), sn=+at.card.querySelector('.scm-n').value||0, c=sn?B.cuts[sn-1]:null; if(!tx) return;
+  if(c) batchEnsureCutIds(B); scmEdit(at, function(m){ m.st.push({id:c&&c.batchId||'', t:tx}); }, '.scm-t'); });
+document.addEventListener('keydown', function(e){ if(e.key!=='Enter' || e.isComposing || !e.target.classList) return; var t=e.target; if(!t.classList.contains('scm-add') && !t.classList.contains('scm-t')) return; var at=scmAt(t); if(!at) return; e.preventDefault();
+  if(t.classList.contains('scm-add')) scmAddProp(at); else at.card.querySelector('[data-scm-st]').click(); });
+document.addEventListener('toggle', function(e){ var d=e.target; if(!d.classList || !d.classList.contains('scm')) return; var at=scmAt(d); if(at) scmOpen[at.x.a]=d.open?1:0; }, true);
+window.__sceneMem={get:scmGet, cand:scmCand, props:scmProps, line:scmLine, text:gtsMem};
+// [[/MOD:scenemem]]
 function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   batchEnsureCutIds(B);
@@ -21695,7 +21754,7 @@ function renderBg(){ var box=document.getElementById('ct-s5'); if(!box) return;
       sceneBgCtl(x,i,1)+
       '<label class="small">장소 <input class="bg-pl" type="text" value="'+cesc(g.place||x.place||'')+'"></label>'+
       '<label class="small">배경 설정 <textarea class="bg-ko" rows="2" placeholder="예: 철망 울타리, 물탱크, 멀리 운동장">'+cesc(g.ko||'')+'</textarea></label>'+
-      '<label class="small">시간·빛 <input class="bg-li" type="text" value="'+cesc(g.light||'')+'" placeholder="예: 해 질 녘, 주황빛 역광"></label>'+
+      '<label class="small">시간·빛 <input class="bg-li" type="text" value="'+cesc(g.light||'')+'" placeholder="예: 해 질 녘, 주황빛 역광"></label>'+scmHTML(x)+   // [[MOD:scenemem]]
       (au?'<img class="sv-img" alt="'+(i+1)+'번 장면 배경" src="'+au+'">':'')+
       '<div class="sv-act"><button class="chip" type="button" data-bg="gpt">🖌 GPT로 배경 그리기</button><label class="chip sv-up">배경 올리기<input type="file" accept="image/*" hidden data-bgup="'+x.a+'"></label></div></div>'; }).join('');
   var actions=document.createElement('div');actions.className='filterbar';
@@ -28488,7 +28547,7 @@ function gtsRef(cuts, multi){
     (blk?'색 블록 하나가 사람 한 명이고 블록 위 검은 띠는 얼굴이 향한 쪽입니다(괄호의 색 = 그 인물의 블록). 블록 모양을 그리지 말고 컷 글의 동작·자세·표정으로 실제 인물을 그리세요.'
         :'인형의 자세·모양을 따라 그리지 말고 컷 글의 동작·자세·표정으로 실제 인물을 그리세요.')+
     (imp?' 손그림으로 보정한 칸은 덧그린 인물의 위치·자세·표정을 우선하세요.':'')+'\n'+
-    '캐릭터 시트는 얼굴·의상, 배경 시트는 공간·재질·조명의 기준입니다(시트 속 자세·각도는 따라 하지 말고 컷 글대로 새 자세·표정으로). 화풍과 색은 시트를 따르고 인물 윤곽은 또렷하게 그리세요.'+gtsLock(cuts);   // [[MOD:castlock]]
+    '캐릭터 시트는 얼굴·의상, 배경 시트는 공간·재질·조명의 기준입니다(시트 속 자세·각도는 따라 하지 말고 컷 글대로 새 자세·표정으로). 화풍과 색은 시트를 따르고 인물 윤곽은 또렷하게 그리세요.'+gtsLock(cuts)+gtsMem(cuts);   // [[MOD:castlock]] [[MOD:scenemem]]
 }
 function gtsRules(){ return '칸 사이·바깥 여백, 테두리, 숫자, 글자, 말풍선 없이 컬러 완성 격자 이미지 한 장으로 출력하세요. 컷마다 적힌 말풍선·나레이션 자리는 비워 두고 그 자리에 얼굴을 두지 마세요.'; }
 function gtsGrid(cuts, layout){ return '정확히 '+layout.cols+'열 × '+layout.rows+'행(위에서 아래로, 줄마다 왼쪽에서 오른쪽으로). 각 칸 4:3, 전체 비율 '+(layout.cols*4)+':'+(layout.rows*3)+'.'+(cuts.length<layout.cols*layout.rows?' 마지막 남는 칸은 비워 두세요.':''); }
@@ -28683,7 +28742,7 @@ function batchAsk(button,action){
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
-    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
+    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
 function batchGroupKey(cuts){
