@@ -3357,7 +3357,7 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
   <p class="small">AI가 원고와 확정 대사를 읽어 장면과 컷으로 배치해요. 컷을 확인한 뒤 3D 구도를 적용할 수 있어요.</p>
   <div class="filterbar ct-main"><button class="chip ct-go" id="ct-write" type="button">원고 분석해 컷 배치</button><button class="chip" id="ct-c3from-script" type="button">AI로 3D 구도 넣기</button><button class="chip ct-go" id="ct-resume" type="button" hidden>이어서 쓰기</button><button class="chip" id="ct-scenego" type="button" title="쓰기 전에 장면만 먼저 나눠 보고 고칠 때">이야기로 장면 나누기</button><a class="small ct-stlink" id="ct-stlink" href="#contis"></a></div>
   <details class="ct-more"><summary class="small">더 보기 — 뼈대·내보내기·저장소</summary>
-  <div class="filterbar"><button class="chip" id="ct-skel" type="button" title="이야기 없이 무작위로 연습용 뼈대를 깐다. 누를 때마다 다르다">뼈대만 깔기 (무작위)</button><button class="chip" id="ct-redraw" type="button">선 다시 긋기</button><button class="chip" id="ct-copy" type="button">글로 복사</button><button class="chip" id="ct-png" type="button">그림으로 저장</button></div>
+  <div class="filterbar"><button class="chip" id="ct-skel" type="button" title="이야기 없이 무작위로 연습용 뼈대를 깐다. 누를 때마다 다르다">뼈대만 깔기 (무작위)</button><button class="chip" id="ct-redraw" type="button">선 다시 긋기</button><button class="chip" id="ct-copy" type="button">글로 복사</button><button class="chip" id="ct-png" type="button">그림으로 저장</button><label class="chip" title="AI가 컷을 정해진 JSON 형식으로 답한다 — 말풍선 종류·효과음까지 받고, 형식이 깨지면 예전 한 줄 형식으로 한 번 다시 묻는다. 끄면 예전 한 줄 형식"><input type="checkbox" id="ct-wjson" checked> 컷을 JSON 형식으로 받기</label></div>
   <div id="ct-saved" class="ct-saved"></div>
   </details>
   <p class="small" id="ct-write-status" role="status" hidden></p>
@@ -7608,7 +7608,7 @@ function gmThink(id, opts, maxTok){
   if(/^gemini-2\.5-pro/.test(id)) return {thinkingBudget:128};
   if(gmVer(id)<3) return null;
   if(/lite/.test(id) && !opts.think) return null;   // Lite는 기본값(minimal)이 가장 싸다
-  var lv=opts.think || ((opts.json||opts.schema||(maxTok||900)<=700)?'low':'medium');
+  var lv=opts.think || ((((opts.json||opts.schema)&&!opts.thinkText)||(maxTok||900)<=700)?'low':'medium');   // thinkText: JSON으로 받지만 글쓰기처럼 생각(4단계 컷 JSON)
   return {thinkingLevel:lv};
 }
 function gmRaw(t){ try{ localStorage.setItem('aiLastRaw', new Date().toLocaleString()+' · '+String(t).slice(0,1500)); }catch(e){} var el=document.getElementById('ai-lastraw'); if(el) el.textContent=String(t).slice(0,1500); }
@@ -19408,10 +19408,11 @@ function fxGap(c, prev){
 // 컷 c에 남기는 값(모두 컷 기준 %): bp[i]={x,y} 대사 풍선 자리(예전 그대로) · bs[i]={sh 모양, fs 글자 배율, w 폭(0=자동), tail 'auto'|'none'|{x,y}, b 굵게, v 세로쓰기, al 정렬 l/c/r, t 바꾼 글(줄바꿈 가능), hide}
 //   np·ns 나레이션 자리·스타일 · fxt=[{t,x,y,fs,rot,col,ol(흰 외곽선),b,v}] 효과음·자유 글자. 판 B.fz는 전체 글자 배율(예전 그대로). 스타일 보관 localStorage fxStyles(6개).
 // 그리기는 bubLayout·bubDraw 하나 — 편집 화면(컷마다 위아래로 넉넉한 덮개 캔버스, 가상 폭 800)과 완성 콘티(drawFx)가 같은 그림을 쓴다.
+function fxSfxNext(c){ var used=(c&&c.fxt||[]).map(function(t){ return t&&t.t; }); return ((c&&c.sfx)||[]).filter(function(s){ return used.indexOf(s)<0; })[0]||''; }   // [[MOD:cutjson]] 4단계에서 받은 효과음 중 아직 안 넣은 것
 function fxBubbles(c){ var out=[];
   if(!(c.comicArt&&c.comicArt===c.art&&c.comicText)){ var cp=compOf(c), L=String(c.line||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean).slice(0,4);
     L.forEach(function(l,i){ var p=lnParse(l), ix=-1; cp.ppl.forEach(function(q,j){ if(q.nm===p.who) ix=j; }); var cx=ix>-1?cp.ppl[ix].x:[22,70,40,60][i], bp=(c.bp||[])[i], s=(c.bs||[])[i]||{}, th=p.kind==='think'||/^\(/.test(p.say);
-      out.push({k:'b', i:i, who:p.who||'', text:s.t!=null?s.t:p.say.replace(/^\((.*)\)$/,'$1'), sh:s.sh||(th?'think':'oval'), fs:s.fs||1, w:s.w||0, tail:s.tail||'auto', b:s.b==null?1:s.b, v:!!s.v, al:s.al||'c', hide:!!s.hide, sk:s.sk, sd:!!s.sd, ff:s.ff||'', af:s.fs==null, sx:cx,
+      out.push({k:'b', i:i, who:p.who||'', text:s.t!=null?s.t:p.say.replace(/^\((.*)\)$/,'$1'), sh:s.sh||(th?'think':fxKindSh(c, p.say)||'oval'), fs:s.fs||1, w:s.w||0, tail:s.tail||'auto', b:s.b==null?1:s.b, v:!!s.v, al:s.al||'c', hide:!!s.hide, sk:s.sk, sd:!!s.sd, ff:s.ff||'', af:s.fs==null, sx:cx,
         x:bp?bp.x:Math.max(2,Math.min(55,cx-20)), y:bp?bp.y:4+i*16, ap:!bp, ln:s.ln}); });
     // 이어진 풍선: 직접 정했으면(ln 0/1) 그대로, 아니면 같은 사람이 바로 앞 풍선에 이어 말할 때 자동으로 잇는다
     out.forEach(function(b, i){ if(!i) return; var a=out[i-1], ok=a.sh!=='narr' && a.sh!=='none' && b.sh!=='narr' && b.sh!=='none'; b.lk=ok && (b.ln!=null?!!b.ln:(!!b.who && a.who===b.who)); });
@@ -19586,7 +19587,7 @@ function fxRender(){ var box=document.getElementById('ct-fx'); if(!box||!B||!B.c
   if(FX.io) FX.io.disconnect();   // 보이는 컷(화면 위아래 1500px 안)만 그린다(2026-12-14) — 긴 콘티를 열 때 컷 그림판 수십 장을 한꺼번에 만들지 않게
   var io=FX.io=window.IntersectionObserver?new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ io.unobserve(en.target); fxShow(en.target); } }); }, {rootMargin:'1500px 0px'}):null;
   cuts.forEach(function(c,i){ var gap=fxGap(c, cuts[i-1]), d=document.createElement('div'); d.className='fx-cut'; d.dataset.n=c.n; d.style.marginTop=(gap*W/800)+'px'; d.style.aspectRatio=String(1/fxRatio(c));
-    d.innerHTML='<span class="fx-num">'+c.n+'</span><span class="fx-gap"><select data-fxg="'+c.n+'" aria-label="'+c.n+'번 컷 앞 간격">'+[['','간격 자동'],['8','붙임'],['60','보통'],['140','여백'],['260','긴 여백']].map(function(o){ return '<option value="'+o[0]+'"'+(String(c.gpx==null?'':c.gpx)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></span><span class="fx-h" data-fxh="'+c.n+'" title="끌어서 컷 높이">⇕</span><button type="button" class="fx-add" data-fxadd="'+c.n+'">＋글자</button><canvas class="fx-ov" aria-hidden="true"></canvas>';
+    d.innerHTML='<span class="fx-num">'+c.n+'</span><span class="fx-gap"><select data-fxg="'+c.n+'" aria-label="'+c.n+'번 컷 앞 간격">'+[['','간격 자동'],['8','붙임'],['60','보통'],['140','여백'],['260','긴 여백']].map(function(o){ return '<option value="'+o[0]+'"'+(String(c.gpx==null?'':c.gpx)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></span><span class="fx-h" data-fxh="'+c.n+'" title="끌어서 컷 높이">⇕</span><button type="button" class="fx-add" data-fxadd="'+c.n+'"'+(function(){ var sx=fxSfxNext(c); return sx?' title="AI가 적은 효과음 — 눌러서 넣기">＋효과음 「'+cesc(sx)+'」':'>＋글자'; })()+'</button><canvas class="fx-ov" aria-hidden="true"></canvas>';
     st.appendChild(d); if(io) io.observe(d); else fxShow(d); });
   fxWire(st); fxPanel(); bubFontsReady(cuts).then(function(x){ if(x && FX.on) fxPaintAll(); }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!(t.dataset && t.dataset.fx==='bf' && B)) return; if(t.value) B.bf=t.value; else delete B.bf; save(); fxPaintAll(); fxPanel(); try{ spPaint(); }catch(er){}
@@ -19639,7 +19640,7 @@ document.addEventListener('input', function(e){ var t=e.target, k=t.dataset&&t.d
   fxPaint(FXS.n); clearTimeout(fxSv); fxSv=setTimeout(save, 400); });
 document.addEventListener('change', function(e){ if(e.target.dataset && e.target.dataset.fp) fxInp=0; });
 document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('[data-fp],[data-fxadd]'); if(!t || !B) return; fxInp=0;
-  if(t.dataset.fxadd){ var c0=B.cuts[+t.dataset.fxadd-1], p0=FXS&&FXS.n; if(!c0) return; fxPush([c0]); c0.fxt=(c0.fxt||[]).concat([{t:'쾅!', x:38, y:30, fs:2.4, rot:-8, col:'#111111', ol:1}]); FXS={n:c0.n, k:'t', j:c0.fxt.length-1}; save(); if(p0 && p0!==c0.n) fxPaint(p0); fxPaint(c0.n); fxPanel(); return; }
+  if(t.dataset.fxadd){ var c0=B.cuts[+t.dataset.fxadd-1], p0=FXS&&FXS.n; if(!c0) return; fxPush([c0]); var sx0=fxSfxNext(c0); c0.fxt=(c0.fxt||[]).concat([{t:sx0||'쾅!', x:38, y:30, fs:2.4, rot:-8, col:'#111111', ol:1}]); if(sx0){ var fb=document.querySelector('#ct-fx [data-fxadd="'+c0.n+'"]'), nx=fxSfxNext(c0); if(fb){ if(nx) fb.textContent='＋효과음 「'+nx+'」'; else { fb.textContent='＋글자'; fb.removeAttribute('title'); } } } FXS={n:c0.n, k:'t', j:c0.fxt.length-1}; save(); if(p0 && p0!==c0.n) fxPaint(p0); fxPaint(c0.n); fxPanel(); return; }
   var k=t.dataset.fp, v=t.dataset.v; if(k==='undo'){ fxUndo(); return; } if(!FXS) return; if(k==='close'){ var n0=FXS.n; FXS=null; fxPaint(n0); fxPanel(); return; }
   var c=B.cuts[FXS.n-1], it=fxSelItem(); if(!c||!it) return; var b=it.b, s;
   if(k==='ssave'){ var SL=fxStyles(); SL.unshift(b.k==='t'?{fs:b.fs, b:b.b, v:b.v, col:b.col, ol:b.ol, rot:b.rot, sd:b.sd?1:0, ff:b.ff||null}:{sh:b.sh, fs:b.af?null:b.fs, b:b.b, v:b.v, al:b.al, sk:b.sk, sd:b.sd?1:0, ff:b.ff||null}); try{ localStorage.setItem('fxStyles', JSON.stringify(SL.slice(0,6))); }catch(er){} fxPanel(); stat('스타일을 저장했다 — 다른 풍선을 고르고 「스타일 n」을 누르면 같은 모양이 된다'); return; }
@@ -24236,7 +24237,7 @@ var DRAG={from:0, noClick:0, down:null};
 /* ---------- AI 콘티 쓰기 ---------- */
 var CSYS='당신은 한국 웹툰 콘티 작가다. 세로 스크롤 한 화면에 컷 한두 개가 보인다는 것을 알고, 컷 크기와 순서로 시간과 감정을 조절한다. 정해진 형식의 줄만 쓴다. 서론·설명·요약·마크다운 기호를 쓰지 않는다.'+KO_DLG;
 var CSYS_M='당신은 한국 만화 콘티 작가다. 펼친 두 쪽을 한 단위로 보고, 컷 크기와 순서, 쪽 넘김 자리로 시간과 감정을 조절한다. 정해진 형식의 줄만 쓴다. 서론·설명·요약·마크다운 기호를 쓰지 않는다.'+KO_DLG;
-function csys(){ return boardMode()==='webtoon'?CSYS:CSYS_M; }
+function csys(json){ var s=boardMode()==='webtoon'?CSYS:CSYS_M; return json?s.replace('정해진 형식의 줄만 쓴다.', '정해진 형식의 JSON 객체 하나만 쓴다.'):s; }
 /* 콘티 규칙 — 형식·범위 규칙 + 「만화 연출 문법」(#grammar)·「페이지 배분」(#pagemap)을 컷 단위로 줄인 연출 규칙 + 형식 예시 */
 var CEX=[
   '예1|ELS+부감|A|비 내리는 밤 버스 정류장, 지붕 아래 혼자 선 A||위: 막차가 끊긴 밤 열한 시.',
@@ -24250,10 +24251,57 @@ var CEX=[
   '예9|BS|A|우산 끝을 보던 A가 고개를 든다|…우리, 전에 본 적 있죠?|'
 ];
 // 콘티 규칙 (2026-10-17 정리): 형식 7개 + 연출 8개. 판형(만화·웹툰)에 맞는 것만 보내고, 서로 부딪치던 규칙은 하나로 합쳤다
-function contiRules(ch, hasScenes){
+// [[MOD:cutjson]] 3단계 컷 JSON 약속(2026-12-15) — 4단계 「원고 분석해 컷 배치」(writeAll)의 묶음마다 컷을 JSON(스키마)으로 받는다.
+// 받은 JSON은 예전 한 줄 형식(번호|구도|인물|화면|대사|나레이션)으로 바꿔 applyLines를 그대로 탄다(고정 컷·완성 그림 컷·빠진 컷·이어 쓰기 그대로).
+// 더 받는 것: 말풍선 종류(외침·속삭임 → 최종 편집 풍선 모양, 생각 → (괄호)), 효과음 sfx(화면 글·그림 요청에 넣지 않고 c.sfx → 최종 편집 「＋효과음」).
+// 형식이 깨지면: 한 줄 형식으로 답했으면 그대로 쓰고, 아니면 한 줄 형식으로 한 번만 다시 묻는다. 「더 보기」의 칩으로 끌 수 있다(localStorage ctWriteJson='0')
+function ctJsonOn(){ try{ return localStorage.getItem('ctWriteJson')!=='0'; }catch(e){ return true; } }
+var CT_JSON_FMT='JSON 객체 하나로 답한다: {"cuts":[컷, …]}. 컷 하나 = {"n":번호, "comp":구도 칸, "who":[인물 칸의 이름, 화면 왼쪽부터], "scr":화면 칸, "lines":[{"who":말한 사람, "kind":"말|생각|외침|속삭임", "text":대사}], "nar":{"pos":"위|아래|사이", "text":나레이션}, "sfx":[효과음]}. 아래 규칙의 「칸」은 이 항목들이다. 빈 칸은 ""·[]로 두거나 뺀다.';
+var CT_JSON_RULE='말풍선의 「이름: 」은 lines의 who에, 속마음·외침·속삭임은 (괄호)·! 대신 kind에 적는다. 효과음(쾅·휘익·두근 같은 소리 글자)은 화면 칸에 쓰지 않고 sfx에만, 소리가 장면을 살리는 컷에만 1~2개 쓴다.';
+function ctCexJson(){ return '{"cuts":['+NL0+CEX.map(function(r, i){ var p=r.split('|'), o={n:i+1, comp:p[1], who:p[2]?p[2].split(','):[], scr:p[3]};
+    var ls=String(p[4]||'').split(' / ').filter(Boolean).map(function(b){ var m=/^([^:]{1,12}):\s*(.*)$/.exec(b), tx=m?m[2]:b, k='말'; if(/^\(.*\)$/.test(tx)){ k='생각'; tx=tx.slice(1, -1); } else if(/!$/.test(tx)) k='외침'; return {who:m?m[1]:(o.who[0]||''), kind:k, text:tx}; });
+    if(ls.length) o.lines=ls; var nm=/^(위|아래|사이):\s*(.*)$/.exec(p[5]||''); if(nm) o.nar={pos:nm[1], text:nm[2]}; if(/빗줄기/.test(p[3])) o.sfx=['쏴아아'];
+    return JSON.stringify(o); }).join(','+NL0)+NL0+']}'; }
+var NL0='\n';
+function ctCutSchema(ch){ var S={type:'string'}; return {type:'object', properties:{cuts:{type:'array', minItems:1, maxItems:ch.b-ch.a+1, items:{type:'object', properties:{
+  n:{type:'integer', minimum:ch.a, maximum:ch.b}, comp:S, who:{type:'array', maxItems:3, items:S}, scr:S,
+  lines:{type:'array', maxItems:3, items:{type:'object', properties:{who:S, kind:{type:'string', enum:['말','생각','외침','속삭임']}, text:S}, required:['text']}},
+  nar:{type:'object', properties:{pos:{type:'string', enum:['위','아래','사이']}, text:S}}, sfx:{type:'array', maxItems:2, items:S}}, required:['n','comp','who','scr']}}}, required:['cuts']}; }
+function ctJsonSalvage(s){ var i=s.indexOf('['), out=[], d=0, st=-1, q=false, esc=false; if(i<0) return null;   // 길이 제한으로 끝이 잘린 응답: 끝까지 닫힌 컷만
+  for(var k=i+1;k<s.length;k++){ var c=s[k]; if(q){ if(esc) esc=false; else if(c==='\\') esc=true; else if(c==='"') q=false; continue; }
+    if(c==='"') q=true; else if(c==='{'){ if(!d) st=k; d++; } else if(c==='}'){ d--; if(!d && st>-1){ try{ out.push(JSON.parse(s.slice(st, k+1))); }catch(e){} st=-1; } } else if(c===']' && !d) break; }
+  return out.length?out:null; }
+function ctJsonCuts(t, ch){   // → {text:한 줄 형식, extra:{번호:{k:[{t,k}], sfx:[]}}} 또는 null(쓸 수 있는 컷이 없음)
+  var s=String(t||'').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''), o=null, list=null;
+  try{ o=JSON.parse(s); }catch(e){ var a=s.indexOf('{'), z=s.lastIndexOf('}'); if(a>-1 && z>a){ try{ o=JSON.parse(s.slice(a, z+1)); }catch(e2){} } }
+  if(o) list=Array.isArray(o)?o:(o && Array.isArray(o.cuts)?o.cuts:null);
+  if(!list) list=ctJsonSalvage(s);
+  if(!list || !list.length) return null;
+  var rows=[], extra={}, seen={};
+  list.forEach(function(x){ if(!x || typeof x!=='object') return; var n=parseInt(x.n, 10); if(!(n>=ch.a && n<=ch.b) || seen[n]) return; seen[n]=1;
+    var who=(Array.isArray(x.who)?x.who:String(x.who||'').split(/[,，]/)).map(oneLn).filter(function(v){ return v && !/^(없음|-|—)$/.test(v); }).slice(0, 3), kinds=[];
+    var bal=(Array.isArray(x.lines)?x.lines:[]).map(function(l){ if(!l) return ''; if(typeof l==='string') return oneLn(l); var tx=oneLn(l.text), w=oneLn(l.who), k=String(l.kind||'말'); if(!tx) return '';
+      if(w && tx.indexOf(w+':')===0) tx=tx.slice(w.length+1).trim(); if(k==='생각' && !/^\(.*\)$/.test(tx)) tx='('+tx+')'; if(k==='외침' || k==='속삭임') kinds.push({t:unq(tx), k:k}); return (w?w+': ':'')+tx; }).filter(Boolean);
+    var nr=x.nar && typeof x.nar==='object'?x.nar:(typeof x.nar==='string'?{text:x.nar}:null), nt=nr?oneLn(nr.text):'', np=nr && /^(위|아래|사이)$/.test(nr.pos)?nr.pos:'';
+    rows.push([n, oneLn(x.comp), who.join(','), oneLn(x.scr), bal.join(' / '), nt?(np?np+': ':'')+nt:''].join('|'));
+    extra[n]={k:kinds, sfx:(Array.isArray(x.sfx)?x.sfx:[]).map(function(v){ return oneLn(v).slice(0, 12); }).filter(Boolean).slice(0, 3)}; });
+  return rows.length?{text:rows.join('\n'), extra:extra}:null; }
+function ctJsonExtra(extra, before, after){   // 이번에 실제로 쓴 컷(before에 있었고 after에서 빠진 컷)에만 효과음·풍선 모양 — 한 줄 형식으로 다시 쓴 컷(extra 없음)은 예전 효과음·모양을 지운다
+  extra=extra||{}; before.forEach(function(n){ var c=B.cuts[n-1], x=extra[n]||{k:[], sfx:[]}; if(!c || c.s3lock || c.comicArt || after.has(n)) return;
+    if(x.sfx.length) c.sfx=x.sfx; else delete c.sfx;
+    var bk={}; x.k.forEach(function(q){ var key=npNorm(q.t); if(key) bk[key]=q.k==='외침'?'shout':'whisper'; });   // 대사 글자(문장부호·괄호 뺀 것) → 풍선 모양. 말풍선 칸에 바로 들어갔든 추천(c.sg)으로 갔든 같은 글이면 따라간다
+    if(Object.keys(bk).length) c.bk=bk; else delete c.bk; }); }
+function fxKindSh(c, say){ var k=c && c.bk && c.bk[npNorm(String(say||'').replace(/^\((.*)\)$/, '$1'))]; return k==='shout' || k==='whisper'?k:''; }   // [[MOD:cutjson]] fxBubbles 기본 모양
+function ctUnknownWho(){ if(!B) return ''; var known={}, cnt={}; chars().forEach(function(c){ known[c.name]=1; }); (B.props||[]).forEach(function(p){ if(p && p.name) known[p.name]=1; });   // JS 검사: 등장인물·엑스트라에 없는 이름
+  B.cuts.forEach(function(c){ (c.who||[]).forEach(function(n){ if(n && !known[n]) cnt[n]=(cnt[n]||0)+1; }); });
+  var ks=Object.keys(cnt); return ks.length?'등록 안 된 인물: '+ks.slice(0, 5).map(function(k){ return k+'('+cnt[k]+'컷)'; }).join(', ')+(ks.length>5?' 외 '+(ks.length-5)+'명':'')+' — 2단계에서 인물로 넣거나 이름을 맞추면 시트·3D가 따라간다.':''; }
+(function(){ var x=document.getElementById('ct-wjson'); if(!x) return; x.checked=ctJsonOn(); x.addEventListener('change', function(){ try{ localStorage.setItem('ctWriteJson', x.checked?'1':'0'); }catch(e){} stat(x.checked?'4단계 컷 배치를 JSON 형식으로 받는다(깨지면 한 줄 형식으로 다시).':'4단계 컷 배치를 예전 한 줄 형식으로 받는다.'); }); })();
+window.__ctCutJson={parse:ctJsonCuts, schema:ctCutSchema, example:ctCexJson, extra:ctJsonExtra, unknown:ctUnknownWho, on:ctJsonOn};
+// [[/MOD:cutjson]]
+function contiRules(ch, hasScenes, json){
   var wt=boardMode()==='webtoon';
   var R=[
-    '한 줄에 한 컷. 형식: 번호|구도|인물|화면|대사|나레이션 (칸이 비어도 | 는 모두 쓴다)',
+    json?CT_JSON_FMT:'한 줄에 한 컷. 형식: 번호|구도|인물|화면|대사|나레이션 (칸이 비어도 | 는 모두 쓴다)',
     '구도 칸: 샷 하나(ELS LS FS MS BS CU ECU TWO OTS STAND FRAME BIRD INSERT(사물·손만) POV(인물이 보는 화면) BACK(뒷모습) EMPTY(사람 없는 배경) CROWD(세 명 이상))에 필요하면 +앵글(부감·앙각·더치), 꼭 필요한 컷에만 +집중선(충격·결정적 순간)·+회상(과거). '+
       (wt ? '세로로 긴 한 컷은 +세로:쓰임, 폭을 다 쓰는 납작한 컷은 +가로:쓰임, 짧은 반응 두 컷을 나란히 둘 때는 둘 다 +작게. 스크롤을 멈추게 할 컷 앞에는 +여백(장면이 바뀔 때)·+긴 여백(시간이 크게 건너뛸 때), 이어지는 동작은 +붙임.'
           : '한 줄을 혼자 쓰는 가로로 긴 한 컷만 +가로:쓰임. 세로로 긴 컷(+세로)은 쓰지 않는다.')+
@@ -24270,6 +24318,7 @@ function contiRules(ch, hasScenes){
     srcOnly() ? '원고에 나레이션이 있으면 글자 그대로 옮긴다. 원고가 「사흘 뒤」처럼 시간·장소를 적어 둔 곳은 화면 칸에 그 장소·시간이 보이게 쓴다.' :
     '나레이션 칸은 비우는 것이 기본이다. 장면을 여는 컷, 시간·장소가 건너뛰는 곳(「사흘 뒤.」「그날 밤, 옥상.」), 대사 없는 컷의 속마음 독백에만, 3~4컷에 하나를 넘지 않게 25자 안쪽으로 쓴다. 그림·대사가 이미 말하는 것은 쓰지 않고, 웹소설이 있으면 그 서술을 줄여 쓴다. '+
       '앞에 자리를 적는다: 위:(컷 위쪽 자막) · 아래:(컷 아래쪽) · 사이:(앞 컷과 이 컷 사이 여백, 시간이 건너뛸 때). 적지 않으면 위.',
+    json?CT_JSON_RULE:'',
     (hasScenes ? '장면 배정표의 컷 범위를 그대로 지키고, 장면의 대사·행동은 웹소설에서, 컷 나눔은 컷별 콘티에서 살린다.'
                : '이야기의 사건을 처음부터 끝까지 순서대로 '+B.total+'컷에 나눠 담는다. 이번 구간('+ch.name+')에 해당하는 대목만 쓰고, 이야기를 앞당겨 끝내거나 같은 장면을 늘이지 않는다.')+
       ' 글끼리 다르면 대강 이야기 → 컷별 콘티 → 웹소설 → 줄거리 순으로 따르고, 이야기에 없는 설정은 만들지 않는다. '+ch.a+'번부터 '+ch.b+'번까지 빠짐없이 쓰고, 그 밖의 번호는 쓰지 않는다.'
@@ -24288,7 +24337,7 @@ function contiRules(ch, hasScenes){
   ];
   return '규칙\n'+R.filter(Boolean).map(function(x){ return '- '+x; }).join('\n')+
     '\n\n연출\n'+D.map(function(x){ return '- '+x; }).join('\n')+
-    '\n\n[형식·리듬 예시 — 예시의 내용·인물은 쓰지 않는다. 「예」 표시 없이 이번 범위의 번호로 쓴다]\n'+CEX.join('\n')+
+    (json?'\n\n[형식·리듬 예시 — 예시의 내용·인물은 쓰지 않는다. 번호는 이번 범위로 쓴다]\n'+ctCexJson():'\n\n[형식·리듬 예시 — 예시의 내용·인물은 쓰지 않는다. 「예」 표시 없이 이번 범위의 번호로 쓴다]\n'+CEX.join('\n'))+
     '\n\n이제 위 이야기로 '+ch.a+'번부터 '+ch.b+'번까지 쓴다.';
 }
 function chunks(){
@@ -24408,7 +24457,7 @@ function cutPrompt(ch){
   if(prev.length) L.push('[바로 앞 컷 — 번호|구도|인물|화면|대사|나레이션]\n'+prev.join('\n'));
   try{ var dq=scs.map(function(x){ return (x.sum||'')+' '+(x.show||'')+' '+(x.role||''); }).join(' ')+' '; for(var dn=ch.a;dn<=ch.b;dn++){ var dc0=B.cuts[dn-1]; if(dc0&&dc0.hint) dq+=dc0.hint+' '; } var dcx=dictCtx(dq+' '+dq+' '+srcAll().slice(0,6000), 5); if(dcx) L.push(dcx); }catch(e){}   // [[MOD:dictref]] 이 구간과 가까운 사전 항목
   try{ var fnb=funBlock(); if(fnb) L.push(fnb); }catch(e){}   // [[MOD:ctfun]] 주인공 목표·재미 요소
-  L.push(contiRules(ch, scs.length>0));
+  L.push(contiRules(ch, scs.length>0, !!ch.json));
   return L.join('\n\n');
 }
 /* ---------- 말풍선·나레이션 칸 ----------
@@ -24565,17 +24614,27 @@ function writeAll(fromN){
     if(i>=list.length){
       var blank=B.cuts.find(function(c){ return !c.scr && !c.comicArt; });
       if(!list.length || blank){ fail({a:blank?.n||0},blank?'화면 설명이 빈 컷이 남았어요.':'배치할 컷 범위를 찾지 못했어요.'); return; }
-      running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } delete B.flowPrev; renderS4(); stepNav(); ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷을 배치했어요. 「AI로 3D 구도 넣기」로 이어가세요.'); save(); return; }
+      running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } delete B.flowPrev; renderS4(); stepNav(); ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷을 배치했어요. 「AI로 3D 구도 넣기」로 이어가세요.'+(function(){ var u=ctUnknownWho(); return u?' ⚠ '+u:''; })()); save(); return; }
     var ch=list[i];
     ctWriteStatus((i+1)+'/'+list.length+' · '+ch.a+'–'+ch.b+'번 컷'+(dispNm(ch.name)?' 「'+dispNm(ch.name)+'」':'')+' 쓰는 중…');
-    Promise.resolve().then(function(){ return ctWriteAsk(csys(), cutPrompt(ch)+'\n\n[원고 분석] 원고를 새로 쓰지 않는다. 기존 사건·순서·인물·대사·나레이션을 컷에 배치한다. 컷별 콘티 원고의 번호와 내용은 가능한 한 그대로 따른다. 대사와 나레이션은 원문을 그대로 옮기고, 없는 칸은 비운다.', Math.min(2600, 200+(ch.b-ch.a+1)*120), {temperature:0.65, job:'story'}); }).then(function(t){
+    var askCh=function(json){ ch.json=json; return ctWriteAsk(csys(json), cutPrompt(ch)+'\n\n[원고 분석] 원고를 새로 쓰지 않는다. 기존 사건·순서·인물·대사·나레이션을 컷에 배치한다. 컷별 콘티 원고의 번호와 내용은 가능한 한 그대로 따른다. 대사와 나레이션은 원문을 그대로 옮기고, 없는 칸은 비운다.',
+      json?Math.min(4200, 300+(ch.b-ch.a+1)*190):Math.min(2600, 200+(ch.b-ch.a+1)*120), json?{temperature:0.65, job:'story', schema:ctCutSchema(ch), thinkText:1}:{temperature:0.65, job:'story'}); }, jx=null;   // [[MOD:cutjson]]
+    Promise.resolve().then(function(){ return askCh(ctJsonOn()); }).then(function(t){
+      if(aiIsErr(t) || !ch.json) return t;
+      var J=ctJsonCuts(t, ch); if(J){ jx=J.extra; return J.text; }
+      var raw=aiClean(t); if(String(raw).split(/\n/).some(function(l){ var r=lineParse(l); return r && r.n>=ch.a && r.n<=ch.b; })) return raw;   // JSON 대신 한 줄 형식으로 답했으면 그대로
+      ctWriteStatus((i+1)+'/'+list.length+' · '+ch.a+'–'+ch.b+'번 컷 — 형식이 깨져 한 줄 형식으로 한 번 더 묻는 중…');
+      return askCh(false);
+    }).then(function(t){
       if(aiIsErr(t)){ fail(ch, String(t)); return; }
       var pending=new Set();
       for(var n=ch.a;n<=ch.b;n++){
         var cut=B.cuts[n-1];
         if(cut && !cut.s3lock && !cut.comicArt) pending.add(n);
       }
+      var before=new Set(pending);
       applyLines(aiClean(t),ch,pending);
+      ctJsonExtra(jx, before, pending);
       save(); for(var n=ch.a;n<=ch.b;n++) refreshCut(n);
       if(pending.size){
         var missing=Array.from(pending);
