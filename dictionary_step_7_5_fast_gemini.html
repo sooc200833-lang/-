@@ -1614,6 +1614,10 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-moved{animation:ctMoved 1.2s ease-out}
 @keyframes ctMoved{from{background:var(--paper-2)} to{background:transparent}}
 @media (prefers-reduced-motion:reduce){ .ct-moved{animation:none} }
+/* [[CSS:undo]] */
+.ud-bar{align-items:center}
+.ud-bar button{white-space:normal;text-align:left}
+/* [[/CSS:undo]] */
 .ct-undo{display:inline-flex; flex-wrap:wrap; gap:.3rem; margin:-.4rem 0 .6rem}
 .ct-undo[hidden]{display:none}
 .ct-ed .ct-mv{align-items:center}
@@ -3308,7 +3312,6 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
     <button type="button" class="chip ct-import">📥 콘티 표 들여오기</button>
     <input type="file" accept=".csv" hidden>
     <span role="status"></span>
-    <button type="button" class="chip ct-undo" hidden>되돌리기</button>
     <div class="ct-preview" hidden><div></div>
       <button type="button" class="chip ct-apply">적용</button>
       <button type="button" class="chip ct-cancel">취소</button>
@@ -8503,9 +8506,11 @@ document.querySelectorAll('[data-gd-art]').forEach(function(button){
   });
 });
 function gdApply(data){
+  var previousBoard=localStorage.getItem('contiBoard');
   GD.applying=true;
   gdKeyList().forEach(function(k){ try{ if(data[k]===undefined){ if(GD_AIKEYS.indexOf(k)>-1) return; localStorage.removeItem(k); } else localStorage.setItem(k,data[k]); }catch(e){} });
   GD.applying=false;
+  if(previousBoard!==localStorage.getItem('contiBoard')) window.__undo?.clear();
 }
 function gdSame(a,b){ return gdKeyList().every(function(k){ return (a[k]||'')===(b[k]||''); }); }
 function gdSync(opts){
@@ -14079,10 +14084,10 @@ function alAdd(k,tool,what,cuts=[],board=B,step=CSTEP,persist=true){
 }
 function alAsk(system,user,maxTok,opts){
   var board=B, step=CSTEP;
-  return aiAsk(system,user,maxTok,alActive(board)?{...opts,alOnGemini:function(model){
+  return udHistory.ai(board, aiAsk(system,user,maxTok,alActive(board)?{...opts,alOnGemini:function(model){
     if(opts?.alModel) opts.alModel(model);
     alAdd('text',model,opts?.alLabel||'글 요청',opts?.alCuts||[],board,step);
-  }}:opts);
+  }}:opts));
 }
 function alRequest(tool,what,cuts,board=B){
   alAdd('request',tool,what,cuts,board);
@@ -15901,8 +15906,8 @@ function srcAll(){   // 대강 이야기 + 참고 글을 하나로
 
 /* ---------- 저장 ---------- */
 var B=null;
-function load(){ try{ B=JSON.parse(localStorage.getItem('contiBoard')||'null'); }catch(e){ B=null; } }
-function save(){ if(window.__stale) return; try{ if(B){ alHumanChanges(); if(!root.classList.contains('ct-choosing')) B.projectStep=CSTEP||1; B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); if(typeof stTouch==='function') stTouch(); alRefresh(); save.warned=0; } }catch(e){ if(!save.warned){ save.warned=1; var w=document.getElementById('ct-stat'), tx='저장 공간이 가득 차서 콘티를 저장하지 못했어요. 「백업」을 받은 뒤 콘티 저장소에서 안 쓰는 콘티를 지워 주세요.'; if(w) w.textContent=tx; try{ alert(tx); }catch(x){} } } }   // 드라이브에서 받은 뒤(새로고침 전)에는 덮어쓰지 않는다. 바꾸면 드라이브에도 올라간다(GD_KEYS)
+function load(){ try{ B=JSON.parse(localStorage.getItem('contiBoard')||'null'); }catch(e){ B=null; } udHistory.clear(); }
+function save(){ if(window.__stale) return; try{ if(B){ if(!udHistory.applying()) alHumanChanges(); if(!root.classList.contains('ct-choosing')) B.projectStep=CSTEP||1; B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); udHistory.record(); if(typeof stTouch==='function') stTouch(); alRefresh(); save.warned=0; } }catch(e){ if(!save.warned){ save.warned=1; var w=document.getElementById('ct-stat'), tx='저장 공간이 가득 차서 콘티를 저장하지 못했어요. 「백업」을 받은 뒤 콘티 저장소에서 안 쓰는 콘티를 지워 주세요.'; if(w) w.textContent=tx; try{ alert(tx); }catch(x){} } } }   // 드라이브에서 받은 뒤(새로고침 전)에는 덮어쓰지 않는다. 바꾸면 드라이브에도 올라간다(GD_KEYS)
 function srcGet(){ try{ return JSON.parse(localStorage.getItem('contiSrc')||'null'); }catch(e){ return null; } }
 
 /* ---------- 클리셰의 연출 도구 → 구도 순서 ---------- */
@@ -16985,7 +16990,7 @@ function c3ApplyAutoShot(c, e){
 }
 function c3AutoRules(note){
   if(!B||!B.cuts||!B.cuts.length) return stat('콘티 컷이 없다. 4단계에서 콘티를 먼저 만든다.');
-  var snap=JSON.stringify(B), used={}, done=0, kept=0, none=0;
+  var used={}, done=0, kept=0, none=0;
   B.cuts.forEach(function(c){ if(c.s3) used[c.s3]=(used[c.s3]||0)+1; });
   var FL=c3FlowBuild(); C3_FLOWMAP=FL&&FL.map;   // [[MOD:c3flow]]
   B.cuts.forEach(function(c){
@@ -16994,7 +16999,7 @@ function c3AutoRules(note){
     used[e.id]=(used[e.id]||0)+1; c3ApplyAutoShot(c,e); c3AltSave(c, L8); done++; });   // [[MOD:c3alt]]
   C3_FLOWMAP=null;
   if(!done) return stat('넣을 컷이 없다. 화면 글과 인물이 있는 컷에 넣는다 (이미 구도·그림이 있는 컷 '+kept+'개는 그대로).');
-  setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
+  setUndo('c3auto','3D 구도 자동 넣기');
   c3FlowSave(FL); save(); renderAll(); stat((note||'')+'3D 구도를 '+done+'컷에 넣었다'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(FL?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)':'')+(FL&&FL.pats?' · 고른 흐름 '+FL.pats+'장면':'')+'. 어색한 컷은 눌러서 바꾼다.');
 }
 // AI가 고른 배경·자리 순서·자세·표정을 컷에 넣는다. 목록에 없는 값은 버린다. 직접 고른 배경(setAi 없는 c.set)은 그대로
@@ -17050,8 +17055,8 @@ function edRestoreFields(ed, keep){ var cnt={}, by={}; keep.forEach(function(k){
 function c3AltPick(n, id){ var c=B&&B.cuts[n-1], e=C3_BY[id]; if(!c||!e) return;
   var fOld=document.querySelector('#conti .ct-cut[data-n="'+n+'"]')||document.querySelector('.ct-cut[data-n="'+n+'"]'), edOld=fOld&&fOld.querySelector('.ct-ed'), keepF=null; try{ keepF=edOld?edKeepFields(edOld):null; }catch(er){}
   if(c.s3lock) return stat('📌 고정한 컷이다. 📌를 눌러 고정을 푼 뒤 바꾼다.');
-  var cur=c3EntryOf(c), snap=JSON.stringify(B);
-  setUndo('c3alt','구도 바꾸기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('구도를 바꾸기 전으로 되돌렸다.'); });
+  var cur=c3EntryOf(c);
+  setUndo('c3alt','구도 변경 · '+n+'번 컷');
   var alt=(c.s3alt||[]).map(function(x){ return x===id&&cur?cur.id:x; });
   c3ApplyAutoShot(c, e); if(c.s3) try{ c3SlotMatch(c, C3_BY[c.s3]); }catch(er){} try{ c3OtsFace(c); }catch(er){}
   c.s3alt=alt.filter(function(x,i,a){ return x!==id && a.indexOf(x)===i; });
@@ -17117,7 +17122,7 @@ function c3AutoApply(redo){
   if(running) return stat('컷 배치가 끝난 뒤 3D 구도를 넣어 주세요.');
   if(window.__c3Busy) return stat('AI가 3D 구도를 고르는 중이다. 끝난 뒤 다시 누른다.');
   if(!aiReady()) return c3AutoRules('AI 키가 없어 구도가 빈 컷에만 규칙으로 넣었다(AI 연결에서 키를 넣으면 AI가 고른다). ');
-  var snap=JSON.stringify(B), used={}, T=[], kept=0, none=0, done=0, aiN=0, fb=0, CH=12, bid=B;
+  var used={}, T=[], kept=0, none=0, done=0, aiN=0, fb=0, CH=12, bid=B;
   if(!redo) B.cuts.forEach(function(c){ var id=c.s3||(c.s3i&&c.s3i.id); if(id) used[id]=(used[id]||0)+1; });
   var why={lock:0,s3:0,art:0,sp:0,scr:0,who:0,cand:0}, FL=c3FlowBuild(); C3_FLOWMAP=FL&&FL.map;   // [[MOD:c3flow]]
   B.cuts.forEach(function(c){
@@ -17136,7 +17141,7 @@ function c3AutoApply(redo){
   var SYS3='당신은 웹툰 콘티 연출가다. 컷 줄의 「역할」(공간·화자·반응·손·소품·여운·이동)에 맞는 구도를 우선 고른다. 컷마다 후보 3D 구도 하나, 배경, 구도의 자리마다 설 인물, 인물마다의 자세와 표정을 주어진 목록 안에서 고른다. 화면 글·대사에 적힌 상황과 다르면 안 된다. 줄거리·장면(장소·분위기)·앞뒤 컷의 사건과 감정의 흐름, 컷에 나오는 인물을 모두 고려하고, 앞뒤 컷과 시선·거리의 흐름이 이어지게 하고, 가까운 컷에서 같은 구도를 되풀이하지 않는다. 글에 없는 무기·마법·소품이 든 구도는 고르지 않는다. JSON만 답한다.';
   var finish=function(){ window.__c3Busy=0; btns.forEach(function(b,i){ b.disabled=false; b.textContent=btxt[i]; }); if(B!==bid) return stat('작업 중에 콘티를 바꿔서 결과를 넣지 않았다.');
     if(!done) return stat('넣을 컷이 없다.');
-    setUndo('c3auto','3D 구도 자동 넣기 되돌리기',function(){ B=JSON.parse(snap); save(); renderAll(); stat('3D 구도를 넣기 전으로 되돌렸다.'); });
+    setUndo('c3auto','3D 구도 자동 넣기');
     T.forEach(function(t){ c3AltSave(t.c, t.L0); if(t.vOld){ var a=t.c.s3alt||[]; if(a.indexOf(t.vOld)<0){ a=[t.vOld].concat(a).slice(0,3); t.c.s3alt=a; } } });   // [[MOD:c3alt]] [[MOD:c3vision]]
     if(hasFp) c3FlowSave(FL);
     save(); renderAll(); stat('3D 구도를 '+done+'컷에 넣었다 (AI가 고른 컷 '+aiN+(fb?' · 규칙으로 넣은 컷 '+fb+(lastErr?' — AI 오류: '+lastErr:''):'')+')'+(kept?' · 그대로 둔 컷 '+kept:'')+(none?' · 맞는 구도가 없거나 글·인물이 빈 컷 '+none:'')+(hasFp?' · 장면 흐름 '+Object.keys(FL.sums).length+'장면(아래 목록)'+(FL.pats?' · 고른 흐름 '+FL.pats+'장면':''):'')+'. '+((nRe||nFix||nFlip)?'검사에서 고친 컷: '+[nRe?'AI가 다시 고름 '+nRe:'', nFix?'규칙으로 바꿈 '+nFix:'', nFlip?'좌우 맞춤 '+nFlip:''].filter(Boolean).join(' · ')+'. ':'')+'어색한 컷은 눌러서 바꾼다.'+visTxt); };
@@ -20118,7 +20123,7 @@ const tlTranslate = (() => {
 
   window.__translate = {items, apply, view, stale, run, wrap:(text, code, width, measure = text => Array.from(text).length) =>
     wrap({measureText:value => ({width:measure(value)})}, text, code, width)};
-  return {current, suffix, display, wrap, segment, font, fontCss, paint};
+  return {current, suffix, display, wrap, segment, font, fontCss, paint, busy:()=>running};
 })();
 // [[/MOD:translate]]
 // [[MOD:bubble-edit]] 최종 편집: 말풍선·나레이션·효과음 글자를 자유롭게 (2026-11-28)
@@ -20291,10 +20296,10 @@ function bubDrawAll(g, items, W, H, y0, fz, opt){ opt=opt||{}; var ed=!!opt.ed, 
   var run=function(ph){ items.forEach(function(b, q){ if(P[q]) bubDraw(g, b, W, H, y0, fz, {ph:ph, P:P[q], ed:ed}); }); }, nk=function(md){ necks.forEach(function(n){ g.save(); if(n[2]) g.globalAlpha=.3; bubNeck(g, n[0], n[1], md); g.restore(); }); };
   run('st'); nk('st'); run('fl'); nk('fl'); run('tx');
   var out=[]; items.forEach(function(b, q){ if(!P[q]) return; var s=!!(opt.isSel && opt.isSel(b)); out.push({b:b, box:bubDraw(g, b, W, H, y0, fz, {ph:'sel', P:P[q], ed:ed, sel:s}), sel:s}); }); return out; }
-var FX={on:false}, FXS=null, FXB={}, FXU=[], fxInp=0, fxSv=0;
+var FX={on:false}, FXS=null, FXB={}, fxInp=0, fxSv=0;
 function fxSt(c, b){ if(b.k==='b'){ c.bs=c.bs||[]; return c.bs[b.i]=c.bs[b.i]||{}; } if(b.k==='n') return c.ns=c.ns||{}; return c.fxt[b.j]; }
-function fxPush(cs){ FXU.push(cs.map(function(c){ return {n:c.n, s:JSON.stringify({bp:c.bp, bs:c.bs, np:c.np, ns:c.ns, fxt:c.fxt})}; })); if(FXU.length>60) FXU.shift(); }
-function fxUndo(){ var u=FXU.pop(); if(!u) return stat('되돌릴 것이 없다'); u.forEach(function(e){ var c=B.cuts[e.n-1], o=JSON.parse(e.s); if(!c) return; ['bp','bs','np','ns','fxt'].forEach(function(k){ if(o[k]==null) delete c[k]; else c[k]=o[k]; }); fxPaint(e.n); }); save(); if(FXS && !fxSelItem()) FXS=null; fxPanel(); stat('되돌렸다'); }
+function fxPush(cs,label){ udHistory.label((label||'말풍선·효과음 편집')+(cs.length===1?' · '+cs[0].n+'번 컷':'')); }
+function fxUndo(){ return udHistory.undo(); }
 function fxStyles(){ try{ return JSON.parse(localStorage.getItem('fxStyles')||'[]')||[]; }catch(e){ return []; } }
 function fxPaint(n){ var d=document.querySelector('#ct-fx .fx-cut[data-n="'+n+'"]'), c=B&&B.cuts[n-1]; if(!d||!c) return; var cv=d.querySelector('canvas.fx-ov'); if(!cv) return;
   var Hc=Math.round(800*fxRatio(c)), y0=Math.round(Hc*.6), TH=Math.round(Hc*2.2); if(cv.width!==800 || cv.height!==TH){ cv.width=800; cv.height=TH; } var g=cv.getContext('2d'); g.clearRect(0, 0, 800, TH);
@@ -20310,7 +20315,7 @@ function fxHit(e){ var ds=[].slice.call(document.querySelectorAll('#ct-fx .fx-cu
     for(var m=I.L.length-1;m>=0;m--){ var b=I.L[m].box; if(p.x>=b.x-8 && p.x<=b.x+b.w+8 && p.y>=b.y-8 && p.y<=b.y+b.h+8) return {n:n, it:I.L[m], mode:'move', p:p}; } }
   return null; }
 function fxRender(){ var box=document.getElementById('ct-fx'); if(!box||!B||!B.cuts) return; var cuts=B.cuts.filter(function(c){ return c.scr||c.art; }); FXS=null;
-  box.innerHTML='<div class="fx-bar"><label>글자 크기(전체) <input type="range" min="70" max="160" step="5" value="'+(B.fz||100)+'" data-fx="fz"></label><label>글꼴 <select data-fx="bf" aria-label="말풍선 기본 글꼴">'+BUB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+((B.bf||'')===f[0]?' selected':'')+'>'+f[1]+'</option>'; }).join('')+'</select></label><label>컷 간격(전체) <input type="range" min="0" max="300" step="10" value="'+(B.gk!=null?B.gk:100)+'" data-fx="gk" aria-label="컷 간격 전체 배율"> <span id="fx-gkv">'+(B.gk!=null?B.gk:100)+'%</span></label><button class="chip" type="button" data-fx="undo">↶ 되돌리기</button><button class="chip" type="button" data-fx="reset">말풍선 자동 위치로</button><button class="chip" type="button" data-fx="stylereset">모양·글자 원래대로</button><button class="chip" type="button" data-fx="sizereset">컷 크기 원래대로</button>'+fbBar()+'</div><div class="fx-strip"></div>'+
+  box.innerHTML='<div class="fx-bar"><label>글자 크기(전체) <input type="range" min="70" max="160" step="5" value="'+(B.fz||100)+'" data-fx="fz"></label><label>글꼴 <select data-fx="bf" aria-label="말풍선 기본 글꼴">'+BUB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+((B.bf||'')===f[0]?' selected':'')+'>'+f[1]+'</option>'; }).join('')+'</select></label><label>컷 간격(전체) <input type="range" min="0" max="300" step="10" value="'+(B.gk!=null?B.gk:100)+'" data-fx="gk" aria-label="컷 간격 전체 배율"> <span id="fx-gkv">'+(B.gk!=null?B.gk:100)+'%</span></label><span class="ct-undo ud-bar" id="ct-fx-undo"></span><button class="chip" type="button" data-fx="reset">말풍선 자동 위치로</button><button class="chip" type="button" data-fx="stylereset">모양·글자 원래대로</button><button class="chip" type="button" data-fx="sizereset">컷 크기 원래대로</button>'+fbBar()+'</div><div class="fx-strip"></div>'+
     '<p class="small">말풍선·나레이션·글자를 누르면 아래에 편집 상자가 열린다. 끌어서 옮기고(컷 밖 간격에도 놓인다), 고른 풍선의 ● 꼬리 끝과 ■ 모서리를 끌어 꼬리 방향·폭을 바꾼다. 컷의 「＋글자」로 효과음을 넣는다. 컷 아래 ⇕로 컷 높이, 「간격」으로 다음 컷과의 거리.</p><div class="fx-pan" id="fx-pan"></div>';
   var st=box.querySelector('.fx-strip'), W=st.clientWidth||360;
   if(FX.io) FX.io.disconnect();   // 보이는 컷(화면 위아래 1500px 안)만 그린다(2026-12-14) — 긴 콘티를 열 때 컷 그림판 수십 장을 한꺼번에 만들지 않게
@@ -20318,7 +20323,7 @@ function fxRender(){ var box=document.getElementById('ct-fx'); if(!box||!B||!B.c
   cuts.forEach(function(c,i){ var gap=fxGap(c, cuts[i-1]), d=document.createElement('div'); d.className='fx-cut'; d.dataset.n=c.n; d.style.marginTop=(gap*W/800)+'px'; d.style.aspectRatio=String(1/fxRatio(c));
     d.innerHTML='<span class="fx-num">'+c.n+'</span><span class="fx-gap"><select data-fxg="'+c.n+'" aria-label="'+c.n+'번 컷 앞 간격">'+[['','간격 자동'],['8','붙임'],['60','보통'],['140','여백'],['260','긴 여백']].map(function(o){ return '<option value="'+o[0]+'"'+(String(c.gpx==null?'':c.gpx)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></span><span class="fx-h" data-fxh="'+c.n+'" title="끌어서 컷 높이">⇕</span><button type="button" class="fx-add" data-fxadd="'+c.n+'"'+(function(){ var sx=fxSfxNext(c); return sx?' title="AI가 적은 효과음 — 눌러서 넣기">＋효과음 「'+cesc(sx)+'」':'>＋글자'; })()+'</button><canvas class="fx-ov" aria-hidden="true"></canvas>';
     st.appendChild(d); if(io) io.observe(d); else fxShow(d); });
-  fxWire(st); fxPanel(); bubFontsReady(cuts).then(function(x){ if(x && FX.on) fxPaintAll(); }); }
+  fxWire(st); fxPanel(); undoPaint(); bubFontsReady(cuts).then(function(x){ if(x && FX.on) fxPaintAll(); }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!(t.dataset && t.dataset.fx==='bf' && B)) return; if(t.value) B.bf=t.value; else delete B.bf; save(); fxPaintAll(); fxPanel(); try{ spPaint(); }catch(er){}
   bubFontsReady(B.cuts).then(function(x){ if(x && FX.on){ fxPaintAll(); fxPanel(); } }); });
 function fxShow(d){ if(d.dataset.vis) return; d.dataset.vis='1'; var n=+d.dataset.n, c=B&&B.cuts[n-1]; if(!c) return; fxPaint(n);
@@ -20330,7 +20335,7 @@ function fxWire(st){ var drag=null;
     var hit=fxHit(e), prev=FXS&&FXS.n; if(!hit){ if(FXS){ FXS=null; fxPaint(prev); fxPanel(); } return; }
     e.preventDefault(); var c=B.cuts[hit.n-1], b=hit.it.b; FXS={n:hit.n, k:b.k, i:b.i, j:b.j}; if(prev && prev!==hit.n) fxPaint(prev);
     var fol=[]; if(b.k==='b' && hit.mode==='move'){ var LL=FXB[hit.n].L.map(function(q){ return q.b; }).filter(function(q){ return q.k==='b'; }); for(var fi=b.i+1;fi<LL.length && LL[fi] && LL[fi].lk;fi++) fol.push({i:LL[fi].i, x0:LL[fi].x, y0:LL[fi].y}); }   // 이어진 뒤 풍선은 같이 옮긴다
-    fxPush([c]); fxInp=0; drag={hit:hit, c:c, sx:hit.p.x, sy:hit.p.y, x0:b.x, y0:b.y, box:hit.it.box, fs0:b.fs||1, moved:0, fol:fol}; fxPaint(hit.n); fxPanel(); try{ st.setPointerCapture(e.pointerId); }catch(er){} });
+    fxInp=0; drag={hit:hit, c:c, sx:hit.p.x, sy:hit.p.y, x0:b.x, y0:b.y, box:hit.it.box, fs0:b.fs||1, moved:0, fol:fol}; fxPaint(hit.n); fxPanel(); try{ st.setPointerCapture(e.pointerId); }catch(er){} });
   st.addEventListener('pointermove', function(e){ if(!drag) return;
     if(drag.h){ var nh=Math.max(drag.r.width*.25, Math.min(drag.r.width*2.2, drag.h0+e.clientY-drag.sy)); drag.cut.style.aspectRatio=String(drag.r.width/nh); return; }
     var n=drag.hit.n, I=FXB[n], p=fxPt(n, e), c=drag.c, b=drag.hit.it.b; if(!p) return; var dx=p.x-drag.sx, dy=p.y-drag.sy; if(Math.abs(dx)+Math.abs(dy)>3) drag.moved=1; if(!drag.moved) return;
@@ -20342,13 +20347,13 @@ function fxWire(st){ var drag=null;
     fxPaint(n); });
   var up=function(){ if(!drag) return; var d=drag; drag=null;
     if(d.h){ var c=B.cuts[+d.cut.dataset.n-1], rr=d.cut.getBoundingClientRect(); var next=Math.round(rr.height/rr.width*100)/100; if(c.fr!==next){ c.fr=next; alAdd('human','','컷 크기',[c],B,8,false); } save(); fxPaint(c.n); return; }
-    if(!d.moved) FXU.pop(); else { alAdd('human','','말풍선·자막',[d.c],B,8,false); save(); fxPanel(); } };   // 누르기만 했으면 되돌리기 칸을 남기지 않는다
+    if(d.moved){ fxPush([d.c], d.hit.mode==='move'?'말풍선·나레이션 옮김':'말풍선 모양 변경'); alAdd('human','','말풍선·자막',[d.c],B,8,false); save(); fxPanel(); } };   // 누르기만 했으면 되돌리기 칸을 남기지 않는다
   st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up); }
 function fxPanel(){ var P=document.getElementById('fx-pan'); if(!P) return; var it=fxSelItem();
   if(!it){ P.classList.remove('on'); P.innerHTML='<p class="small">말풍선·나레이션·글자를 누르면 여기에서 모양·글자·꼬리를 바꾼다.</p>'; return; }
   var b=it.b, c=B.cuts[FXS.n-1], T=b.k==='t', ch=function(k, v, lab, on){ return '<button type="button" class="chip'+(on?' on':'')+'" data-fp="'+k+'" data-v="'+v+'" aria-pressed="'+!!on+'">'+lab+'</button>'; },
     rg=function(k, lab, mn, mx, stp, val){ return '<label>'+lab+' <input type="range" data-fp="'+k+'" min="'+mn+'" max="'+mx+'" step="'+stp+'" value="'+val+'"></label>'; };
-  var h='<div class="fx-pr"><b>'+c.n+'번 컷 · '+(b.k==='b'?'대사 '+(b.i+1)+(b.who?' ('+cesc(b.who)+')':''):b.k==='n'?'나레이션':'글자·효과음')+'</b><span class="fx-sp"></span>'+ch('undo',1,'↶',0)+ch('close',1,'닫기',0)+'</div>'+
+  var h='<div class="fx-pr"><b>'+c.n+'번 컷 · '+(b.k==='b'?'대사 '+(b.i+1)+(b.who?' ('+cesc(b.who)+')':''):b.k==='n'?'나레이션':'글자·효과음')+'</b><span class="fx-sp"></span>'+ch('close',1,'닫기',0)+'</div>'+
     (tlTranslate.current()?'<p class="small">글은 위 「대사 번역·다시 식자」에서 편집해요.</p>':'<textarea data-fp="t" rows="2" aria-label="글 (줄바꿈 가능)">'+cesc(b.text)+'</textarea>');
   if(!T) h+='<div class="fx-pr">'+BUB_SH.map(function(s){ return ch('sh', s[0], s[1], b.sh===s[0]); }).join('')+'</div>';
   h+='<div class="fx-pr">'+rg('fs','글자 크기',.6,T?6:2.4,.1,b.fs||1)+(T?rg('rot','회전',-45,45,1,b.rot||0):rg('w','폭 (0=자동)',0,98,1,b.w||0))+'</div>';
@@ -20366,7 +20371,7 @@ function fxPanel(){ var P=document.getElementById('fx-pan'); if(!P) return; var 
 document.addEventListener('input', function(e){ var t=e.target, k=t.dataset&&t.dataset.fp; if(!k || !FXS || !B || (k==='t'&&tlTranslate.current())) return; var c=B.cuts[FXS.n-1], it=fxSelItem(); if(!c||!it) return; var s=fxSt(c, it.b);
   if(!fxInp){ fxPush([c]); fxInp=1; }   // 한 번 고치는 동안은 되돌리기 한 칸
   if(k==='t') s.t=t.value; else if(k==='fs') s.fs=+t.value; else if(k==='w'){ if(+t.value) s.w=+t.value; else delete s.w; } else if(k==='rot') s.rot=+t.value; else if(k==='colx') s.col=t.value; else if(k==='ff'){ if(t.value) s.ff=t.value; else delete s.ff; bubFontsReady([c]).then(function(x){ if(x) fxPaint(c.n); }); } else return;
-  fxPaint(FXS.n); clearTimeout(fxSv); fxSv=setTimeout(save, 400); });
+  fxPaint(FXS.n); clearTimeout(fxSv); fxSv=setTimeout(function(){ fxSv=0; save(); }, 400); });
 document.addEventListener('change', function(e){ if(e.target.dataset && e.target.dataset.fp) fxInp=0; });
 document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('[data-fp],[data-fxadd]'); if(!t || !B) return; fxInp=0;
   if(t.dataset.fxadd){ var c0=B.cuts[+t.dataset.fxadd-1], p0=FXS&&FXS.n; if(!c0) return; fxPush([c0]); var sx0=fxSfxNext(c0); c0.fxt=(c0.fxt||[]).concat([{t:sx0||'쾅!', x:38, y:30, fs:2.4, rot:-8, col:'#111111', ol:1}]); if(sx0){ var fb=document.querySelector('#ct-fx [data-fxadd="'+c0.n+'"]'), nx=fxSfxNext(c0); if(fb){ if(nx) fb.textContent='＋효과음 「'+nx+'」'; else { fb.textContent='＋글자'; fb.removeAttribute('title'); } } } FXS={n:c0.n, k:'t', j:c0.fxt.length-1}; save(); if(p0 && p0!==c0.n) fxPaint(p0); fxPaint(c0.n); fxPanel(); return; }
@@ -20389,13 +20394,13 @@ document.addEventListener('input', function(e){ var t=e.target; if(t.dataset && 
 document.addEventListener('input', function(e){ var t=e.target; if(!(t.dataset && t.dataset.fx==='gk' && B)) return; B.gk=+t.value; var o=document.getElementById('fx-gkv'); if(o) o.textContent=B.gk+'%';
   var st=document.querySelector('#ct-fx .fx-strip'), W=(st&&st.clientWidth)||360, cuts=B.cuts.filter(function(c){ return c.scr||c.art; });   // 다시 그리지 않고 컷 사이 여백만 바꾼다
   cuts.forEach(function(c, i){ var d=document.querySelector('#ct-fx .fx-cut[data-n="'+c.n+'"]'); if(d) d.style.marginTop=(fxGap(c, cuts[i-1])*W/800)+'px'; });
-  clearTimeout(fxSv); fxSv=setTimeout(function(){ save(); spPaint(); }, 300); });
+  clearTimeout(fxSv); fxSv=setTimeout(function(){ fxSv=0; save(); spPaint(); }, 300); });
 document.addEventListener('click', function(e){ var t=e.target; if(!t.dataset||!B) return;
   if(t.dataset.fx==='undo'){ fxUndo(); return; }
   if(t.dataset.fx==='reset'){ fxPush(B.cuts); B.cuts.forEach(function(c){ delete c.bp; delete c.np; }); save(); fxRender(); }
   if(t.dataset.fx==='stylereset'){ fxPush(B.cuts); B.cuts.forEach(function(c){ delete c.bs; delete c.ns; }); save(); fxRender(); }
   if(t.dataset.fx==='sizereset'){ B.cuts.forEach(function(c){ delete c.fr; delete c.gpx; }); save(); fxRender(); }
-  if(t.id==='ct-fxopen'){ FX.on=!FX.on; var box=document.getElementById('ct-fx'); box.hidden=!FX.on; t.textContent=FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)'; if(FX.on) fxRender(); } });
+  if(t.id==='ct-fxopen'){ FX.on=!FX.on; var box=document.getElementById('ct-fx'); box.hidden=!FX.on; t.textContent=FX.on?'최종 편집 닫기':'✏ 최종 편집 열기 (말풍선 위치·컷 크기)'; if(FX.on) fxRender(); else undoPaint(); } });
 // 최종 편집 기준으로 완성 콘티 그리기 — 편집 화면과 같은 bubDraw
 function drawTransitionCaption(g,c,W,H,y0,fz,bubbles,lang=tlTranslate.current()){
   var caption=trGapCaption(c);
@@ -21928,27 +21933,27 @@ var ctable=(function(){
   window.__ctable={toCsv,parse,diff,apply,undo};
 
   var bar=document.getElementById('ct-table'), file=bar.querySelector('input'), info=bar.querySelector('[role=status]');
-  var preview=bar.querySelector('.ct-preview'), revert=bar.querySelector('.ct-undo'), last, pending, shown;
+  var preview=bar.querySelector('.ct-preview'), last, pending, shown;
   function changed(board){
     if(!board||last?.board!==board) return [];
-    var set=new Set(last.changes.map(x=>x.c));
-    return board.cuts.filter(c=>set.has(c));
+    return board.cuts.filter(c=>last.changes.some(x=>c[x.k]===x.next&&
+      (x.c.batchId?c.batchId===x.c.batchId:c===x.c)));
   }
   function cancel(){ pending=null; preview.hidden=true; preview.firstElementChild.textContent=''; }
   function refresh(){
     bar.hidden=!B?.cuts?.length;
     if(shown!==B){ shown=B; cancel(); last=null; info.textContent=''; }
-    revert.hidden=!last;
   }
-  function commit(plan,back){
+  function commit(plan){
     if(!plan||plan.board!==B||window.__stale||batchBusy){ info.textContent='현재 판과 작업 상태를 확인해 주세요.'; return; }
-    try{ (back?undo:apply)(plan); }catch(e){ info.textContent=e.message; cancel(); return; }
-    last=back?null:plan;
+    try{ apply(plan); }catch(e){ info.textContent=e.message; cancel(); return; }
+    last=plan;
+    setUndo('table','콘티 표 적용');
     cancel();
     save();
     document.getElementById('ct-batch-text').value='';
     refresh();
-    info.textContent=back?'표 적용을 되돌렸어요.':'바뀐 컷: '+changed(B).map(c=>c.n).join('·')+'번';
+    info.textContent='바뀐 컷: '+changed(B).map(c=>c.n).join('·')+'번';
     renderAll(); renderSteps();
   }
   bar.querySelector('.ct-export').onclick=function(){
@@ -21978,9 +21983,8 @@ var ctable=(function(){
       preview.hidden=false;
     }catch(e){ info.textContent='표를 읽지 못했어요. '+e.message; }
   };
-  bar.querySelector('.ct-apply').onclick=()=>commit(pending,false);
+  bar.querySelector('.ct-apply').onclick=()=>commit(pending);
   bar.querySelector('.ct-cancel').onclick=function(){ cancel(); info.textContent='취소했어요.'; };
-  revert.onclick=()=>commit(last,true);
   function requests(board,groups,list,addRow,current){
     var edits=changed(board);
     if(!edits.length) return;
@@ -22009,7 +22013,7 @@ function renderSteps(){ stepNav();
   if(ctImageMode&&CSTEP===2.5){renderChars();renderProps();}
  var R=ctImageMode&&CSTEP<=4&&CSTEP!==2.5?[imageComposeRender]:({2:[renderProps], 2.5:[renderSerial], 3:[renderDlg], 4:[renderS4], 5:[renderBg], 6:[renderAdd, renderShChk, renderGptQ], 7:[renderBatch,renderKey], 8:[renderS8], 9:[renderGrokClip]}[CSTEP]||[]);   // 지금 보이는 단계만 그린다
   if(CSTEP===2 && window.__ppArt) setTimeout(chAutoSlice, 600);
-  R.forEach(function(f){ try{ f(); }catch(e){ try{ console.warn('renderSteps', f.name, e); }catch(er){} } }); }
+  R.forEach(function(f){ try{ f(); }catch(e){ try{ console.warn('renderSteps', f.name, e); }catch(er){} } }); undoPaint(); }
 
 // ---- 1. 원고 준비
 function ctManuscriptPrompt(format, source, count){
@@ -24705,7 +24709,7 @@ stage6File.addEventListener('change',async function(){
     else{cut.art=id;delete board.exported;}
     board.at=next.at;id=null;
     if(!scene) alAdd('upload','','컷 그림 올리기',[cut],board,6);
-    stTouch();
+    udHistory.record(); stTouch();
   }catch(err){
     if(id) await art.remove(id);
     if(B===board) stage6UploadStatus(err.message||'사진을 저장하지 못했어요. 다시 시도해 주세요.',trigger);
@@ -25246,6 +25250,7 @@ function shiftAfter(n,d){
 }
 function insertCut(n,reuseLayout){
   var src=B.cuts[n-1];
+  setUndo('add','컷 추가 · '+(n+1)+'번 컷');
   var next={k:'ms', ang:'', scr:'', line:'', cl:src&&src.cl&&clOf(n)&&clOf(n).b>n?src.cl:undefined};
   if(reuseLayout&&src){
     next=JSON.parse(JSON.stringify(src));
@@ -25258,6 +25263,7 @@ function insertCut(n,reuseLayout){
 }
 function removeCut(n){
   if(B.cuts.length<=1) return;
+  setUndo('delete','컷 삭제 · '+n+'번 컷');
   B.cuts.splice(n-1,1); shiftAfter(n,-1);
   B.band=B.band.filter(function(b){ return b.b>=b.a; });
   B.cl.forEach(function(c){ if(c.b<c.a) c.b=c.a; });
@@ -25299,7 +25305,7 @@ function insertCuts(specs, opts){
     if(x.nar) narSet(c, {nar:oneLn(x.nar).slice(0,80), pos:x.narPos||'top'});
     if(x.s3){ c.s3=String(x.s3); c.use3d=1; if(x.s3m) c.s3m=1; if(x.cam) c.cam=x.cam; }
     if(x.gap!=null && isFinite(+x.gap)) c.gap=clamp(Math.round(+x.gap),0,3); if(x.size) c.size=x.size; if(x.use) c.use=x.use; return c; };
-  var written=B.cuts.filter(function(c){ return c.scr; }).length, a, added=[], trBefore=null, trOriginal=null;
+  var written=B.cuts.filter(function(c){ return c.scr; }).length, a, added=[], trBefore=null;
   if(!written&&!opts.trScene){
     specs.forEach(function(x,i){ var c=mk(x); if(i<B.cuts.length){ var n0=B.cuts[i].n; Object.keys(B.cuts[i]).forEach(function(k){ if(k!=='cl') delete B.cuts[i][k]; }); Object.assign(B.cuts[i],c); B.cuts[i].n=n0; added.push(B.cuts[i]); }
       else { B.cuts.push(c); added.push(c); } });
@@ -25313,7 +25319,6 @@ function insertCuts(specs, opts){
       ['band','cl','scenes','skScenes','flow','sceneBg','scenePr','sceneArt','stg'].forEach(function(k){
         if(Object.prototype.hasOwnProperty.call(B,k)) trBefore[k]=B[k];
       });
-      trOriginal=JSON.parse(JSON.stringify(trBefore));
       // shiftAfter도 뼈대 장면을 옮기므로 원래 범위는 따로 보관한다.
       if(trBefore.scenes) trBefore.scenes=trBefore.scenes.map(function(x,i){
         var current=opts.trScenes.find(function(y){ return y.src==='plan' && y._i===i; });
@@ -25334,19 +25339,10 @@ function insertCuts(specs, opts){
     }
     renumber(); added=cs; a=at+1;
   }
+  setUndo('ins',(trBefore?'전환 컷':'컷')+' 넣기 · '+a+'번 컷부터');
   save(); renderAll(); var ts=document.getElementById('ct-total'); if(ts) ts.value=String(B.total);
   var b=a+added.length-1;
   stat((opts.label?'「'+opts.label+'」 ':'')+a+(b>a?'–'+b:'')+'번 컷에 넣었다.');
-  var trBoard=B, trKeys=trOriginal?Object.keys(trOriginal):[], trAfter=trKeys.map(function(k){ return JSON.stringify(B[k]); });
-  if(written) setUndo('ins',trOriginal?'전환 컷 넣기 되돌리기':'넣기 되돌리기',function(){
-    if(trOriginal && (B!==trBoard || trKeys.some(function(k,i){ return JSON.stringify(B[k])!==trAfter[i]; }))){
-      stat('그 뒤로 장면 구성이 바뀌어 전환 컷 넣기를 되돌릴 수 없다.'); return;
-    }
-    var ok=added.every(function(c){ return B.cuts.indexOf(c)>-1; }); if(!ok){ stat('그 뒤로 컷이 바뀌어 넣기를 되돌릴 수 없다.'); return; }
-    added.slice().reverse().forEach(function(c){ var n=B.cuts.indexOf(c)+1; B.cuts.splice(n-1,1); shiftAfter(n,-1); });
-    if(trOriginal) trKeys.forEach(function(k){ B[k]=trOriginal[k]; });
-    if(opts.trUndoBoundary) opts.trUndoBoundary();
-    B.band=B.band.filter(function(x){ return x.b>=x.a; }); renumber(); save(); renderAll(); if(ts) ts.value=String(B.total); stat('넣은 컷을 뺐다.'); });
   setTimeout(function(){ focusCut(a, true); }, 60);
   return {a:a, b:b};
 }
@@ -25778,13 +25774,14 @@ function stDefName(){ var s=String((B&&B.story)||'').replace(/\s+/g,' ').trim();
 // 저장: 이어진 콘티가 있으면 그것을, 없거나 asNew면 새로
 function stSave(name, asNew, quiet){
   if(!B || (!B.cuts?.length && !String(B.story||'').trim() && !B.chars?.length && !B.sid && !Object.values(B.projectRefs||{}).some(Boolean))){ if(!quiet) stat('저장할 판이 없다.'); return null; }
-  var it=(!asNew && B.sid)?stItem(B.sid):null, now=Date.now();
+  var sourceSid=B.sid, it=(!asNew && B.sid)?stItem(B.sid):null, now=Date.now();
   if(!it){ it={name:String(name||'').trim().slice(0,40)||stDefName(), folder:'기본', created:now}; B.sid=null; }
   else if(name){ it.name=String(name).trim().slice(0,40)||it.name; it.named=1; delete it.auto; }
   if(name && !it.named){ it.named=1; delete it.auto; }
   if(!it.id){ it.id=(typeof recId==='function')?recId():String(now); }
+  var duplicate=asNew&&sourceSid&&sourceSid!==it.id;
   B.sid=it.id; if(!quiet) delete B.stOff; stKeep(); var m=stMeta(B); Object.keys(m).forEach(function(k){ it[k]=m[k]; });
-  it.board=JSON.stringify(B); recPut('contiSaved', it); stLinkPaint(); if(!quiet) stat('콘티 저장소에 「'+it.name+'」로 저장했다.');
+  it.board=JSON.stringify(B); recPut('contiSaved', it); if(duplicate) udHistory.clear(); stLinkPaint(); if(!quiet) stat('콘티 저장소에 「'+it.name+'」로 저장했다.');
   return it;
 }
 var stT=0;
@@ -25799,8 +25796,8 @@ function stLoad(id){
   var it=stItem(id); if(!it){ stat('저장소에서 그 콘티를 찾지 못했다.'); return false; }
   if(running){ stat('쓰는 중에는 불러올 수 없다.'); return false; }
   var nb=null; try{ nb=JSON.parse(it.board); }catch(e){} if(!nb || !nb.cuts){ stat('저장한 콘티를 읽지 못했다.'); return false; }
-  if(B && B.sid!==id && boardHasWork() && !root.classList.contains('ct-choosing')) snapUndo('「'+it.name+'」 열기 전 판으로 되돌리기', '열기 전 판으로 되돌렸다.');
-  nb.sid=id; if(!nb.projectStep) nb.projectStep=1; if(!nb.projectRefs) nb.projectRefs={}; B=nb; save(); document.getElementById('ct-story').value=B.story||''; totalSet(B.total,B.comicImport||B.autoComic); if(window.__ctModeSync) window.__ctModeSync(); syncCast(); renderAll();
+  var prevSnap=(B && B.sid!==id && boardHasWork() && !root.classList.contains('ct-choosing'))?JSON.stringify(B):null;
+  nb.sid=id; if(!nb.projectStep) nb.projectStep=1; if(!nb.projectRefs) nb.projectRefs={}; B=nb; udHistory.clear(); udHistory.keep('「'+it.name+'」 열기 전 판', prevSnap); save(); document.getElementById('ct-story').value=B.story||''; totalSet(B.total,B.comicImport||B.autoComic); if(window.__ctModeSync) window.__ctModeSync(); syncCast(); renderAll();
   stLinkPaint(); stat('저장소의 「'+it.name+'」을 열었다. 고치는 대로 저장소에도 반영된다.'); return true;
 }
 function stLinkPaint(){ try{ s4Bar(); }catch(e){}
@@ -25862,30 +25859,278 @@ document.getElementById('ct-png').addEventListener('click', function(){ needRoug
 
 /* ---------- 컷 옮기기 · 구간 다시 쓰기 ---------- */
 // 구간(band)·장면(scenes)·클리셰 칸(cl)은 컷 번호로 정한 자리라 그대로 두고, 컷 내용만 자리를 바꾼다.
-var UNDO=null;   // 마지막 옮기기 또는 다시 쓰기 하나 {kind, label, run}
+// [[MOD:undo]]
+const udHistory = (() => {
+  const past=[], future=[], requests=new WeakMap(), maxBytes=20*1024*1024;
+  const ignored=new Set(['aiLog','at','sid','stOff','projectStep','exported','flowPrev','prePolish','postPolish']);
+  const cache=new Set(['artChk','txtChk','faceChk','_pl']);
+  const fieldSelector='textarea,input:not([type=button]):not([type=file]),[contenteditable]:not([contenteditable=false])';
+  let last=null, pending='', job=null, field=null, burst=0, applying=false;
+
+  function cutKey(c,i,seen){
+    const id=c.batchId&&'id:'+c.batchId;
+    if(!id||seen.has(id)) return 'index:'+i;
+    seen.add(id);
+    return id;
+  }
+  function snapshot(){
+    const top=new Map(), cuts=new Map(), seen=new Set();
+    for(const key of Object.keys(B||{})){
+      if(key==='cuts'||ignored.has(key)) continue;
+      const value=JSON.stringify(B[key],withoutTime);
+      if(value!==undefined) top.set(key,value);
+    }
+    (B?.cuts||[]).forEach((c,i)=>{
+      cuts.set(cutKey(c,i,seen),JSON.stringify(c,(key,value)=>cache.has(key)?undefined:withoutTime(key,value)));
+    });
+    return {top,cuts,order:Array.isArray(B?.cuts)?[...cuts.keys()]:null};
+  }
+  function withoutTime(key,value){ return key==='at'||key==='_sl'?undefined:value; }
+  function changes(before,after){
+    const result=[];
+    for(const key of new Set([...before.keys(),...after.keys()])){
+      const a=before.get(key), b=after.get(key);
+      if(a!==b) result.push([key,a??null,b??null]);
+    }
+    return result;
+  }
+  function diff(before,after){
+    return {
+      top:changes(before.top,after.top), cuts:changes(before.cuts,after.cuts).map(row=>{
+        const [key,a,b]=row;
+        if(!a||!b) return row;
+        const prev=JSON.parse(a), next=JSON.parse(b), number=prev.n;
+        if(typeof number!=='number'||typeof next.n!=='number'||number===next.n) return row;
+        prev.n=next.n;
+        return JSON.stringify(prev)===b?[key,number,next.n]:row;
+      }),
+      order:JSON.stringify(before.order)===JSON.stringify(after.order)?null:[before.order,after.order]
+    };
+  }
+  function patchMap(map,rows,side){
+    for(const [key,before,after] of rows){
+      const value=side===0?before:after;
+      if(value===null) map.delete(key);
+      else if(typeof value==='number') map.set(key,JSON.stringify({...JSON.parse(map.get(key)),n:value}));
+      else map.set(key,value);
+    }
+  }
+  function describe(patch){
+    const edits=patch.cuts.filter(([,before,after])=>typeof before==='string'&&typeof after==='string')
+      .map(([,before,after])=>[JSON.parse(before),JSON.parse(after)]);
+    const cutLabel=(label,cuts)=>cuts.length===1?label+' · '+cuts[0][1].n+'번 컷':label+' · '+cuts.length+'컷';
+    if(patch.order){
+      const [a,b]=patch.order.map(order=>order?.length||0);
+      if(a!==b) return b>a?'컷 '+(b-a)+'개 추가':'컷 '+(a-b)+'개 삭제';
+      if(patch.cuts.every(([,before,after])=>before&&after)) return '컷 순서 바꿈';
+    }
+    for(const [keys,label] of [
+      [['art','comicArt','imagePoseArt','batchLayers','artUp','artErase'],'컷 그림 적용'],
+      [['bp','np'],'말풍선·나레이션 옮김'],
+      [['bs','ns','fxt'],'말풍선·효과음 편집'],
+      [['tl'],'번역 편집'],
+      [['scr','line','nar','who','gptVisualDirection'],'컷 글 고침'],
+      [['k','ang','size','fr','gpx','s3','cam'],'컷 구도·크기 변경']
+    ]){
+      const matched=edits.filter(([a,b])=>keys.some(key=>JSON.stringify(a[key])!==JSON.stringify(b[key])));
+      if(matched.length) return cutLabel(label,matched);
+    }
+    if(edits.length) return cutLabel('컷 편집',edits);
+    const key=patch.top[0]?.[0];
+    return ({story:'이야기 고침',chars:'등장인물 편집',scenes:'장면 구성 변경',dlg:'원고·대사 편집',
+      projectRefs:'참고 자료 변경',tlView:'번역 표시 변경',tlGloss:'번역 용어 편집',
+      fz:'말풍선 글자 크기 변경',bf:'말풍선 글꼴 변경',gk:'컷 간격 변경'})[key]||'콘티 편집';
+  }
+  function putLabel(label){ pending=label.replace(/(?: 전으로)? 되돌리기$/,''); }
+  function record(){
+    const next=snapshot(), label=job?.label||pending;
+    pending='';
+    if(!last||applying){ last=next; return; }
+    let patch=diff(last,next);
+    if(!patch.order&&!patch.top.length&&!patch.cuts.length) return;
+    const prev=past.at(-1), title=label||(field&&prev?.field===burst?prev.label:describe(patch)), now=Date.now();
+    const merge=!future.length&&prev&&!prev.special&&((job&&prev.job===job)||
+      (field&&!job&&prev.field===burst&&(!label||prev.label===title))||
+      (prev.label===title&&prev.burst===burst&&now-prev.time<1000));
+    future.length=0;
+    if(merge){
+      const before={top:new Map(last.top),cuts:new Map(last.cuts),order:prev.patch.order?prev.patch.order[0]:last.order};
+      patchMap(before.top,prev.patch.top,0);
+      patchMap(before.cuts,prev.patch.cuts,0);
+      patch=diff(before,next);
+      past.pop();
+    }
+    last=next;
+    if(patch.order||patch.top.length||patch.cuts.length){
+      past.push({patch,label:title,time:now,field:field?burst:null,burst,job,
+        bytes:JSON.stringify(patch).length*2});
+      let bytes=past.reduce((sum,entry)=>sum+entry.bytes,0);
+      while(past.length>100||bytes>maxBytes) bytes-=past.shift().bytes;
+    }
+    paint();
+  }
+  function ai(board,request){
+    if(!board) return request;
+    requests.set(board,(requests.get(board)||0)+1);
+    return Promise.resolve(request).finally(()=>requests.set(board,requests.get(board)-1));
+  }
+  function busy(){
+    return window.__stale||requests.get(B)||CT_JOB||running||redoBusy||planBusy||flowBusy||FLOW_FIXING||batchBusy||
+      sheetCutBusy||grokBusy||comicBusy||imageComposeBusy||window.__c3Busy||SP.run||
+      NP.busy||tlTranslate.busy()||trRecommendationBusy||x2Job||tfJob||fbJob||erJob||Object.keys(a7Busy||{}).length;
+  }
+  function paint(){
+    const bar=undoBar();
+    if(!bar) return;
+    const a=past.at(-1), b=future.at(-1);
+    for(const box of [bar,document.getElementById('ct-fx-undo')].filter(Boolean)){
+      box.innerHTML=[['undo','↶ 되돌리기',a,past.length],['redo','↷ 다시 하기',b,future.length]]
+        .map(([action,title,entry,count])=>'<button class="chip" type="button" data-ud="'+action+'"'+
+          (entry?'':' disabled')+'>'+title+' ('+count+')'+(entry?' · '+cesc(entry.label):'')+'</button>').join('')+
+        (box===bar?'':'<span class="small" role="status"></span>');
+    }
+    bar.hidden=CSTEP===8&&FX.on&&!!root.querySelector('#ct-fx-undo')&&!root.querySelector('#ct-fx').hidden;
+  }
+  function clear(){
+    clearTimeout(fxSv); fxSv=0;
+    past.length=0; future.length=0; pending=''; job=null; field=null; burst++;
+    last=B?snapshot():null;
+    paint();
+  }
+  function apply(patch,side){
+    const cuts=new Map(), seen=new Set();
+    for(const [key,before,after] of patch.top){
+      const raw=side===0?before:after;
+      if(raw!==null) Object.defineProperty(B,key,{value:JSON.parse(raw),writable:true,enumerable:true,configurable:true});
+      else delete B[key];
+    }
+    (B.cuts||[]).forEach((c,i)=>cuts.set(cutKey(c,i,seen),c));
+    for(const [key,before,after] of patch.cuts){
+      const raw=side===0?before:after;
+      if(raw===null){ cuts.delete(key); continue; }
+      const current=cuts.get(key);
+      if(typeof raw==='number'){ current.n=raw; continue; }
+      const restored=JSON.parse(raw);
+      if(current){
+        for(const k of cache) if(current[k]!==undefined&&k!=='_pl'&&
+          current.art===restored.art&&current.scr===restored.scr&&current.line===restored.line&&current.nar===restored.nar) restored[k]=current[k];
+      }
+      cuts.set(key,restored);
+    }
+    const order=patch.order?patch.order[side]:last.order;
+    if(order) B.cuts=order.map(key=>cuts.get(key));
+    else delete B.cuts;
+  }
+  function artIds(board){
+    const ids=new Set();
+    const add=id=>{ if(typeof id==='string'&&id&&!id.startsWith('data:')) ids.add(id); };
+    for(const c of board.cuts||[]){
+      [c.art,c.comicArt,c.imagePoseArt,c.batchArt,c.artUp?.from,c.artUp?.to,
+        c.artErase?.from,c.artErase?.to,...Object.values(c.batchLayers||{})].forEach(add);
+    }
+    Object.values(board.sceneArt||{}).forEach(add);
+    Object.values(board.sheetArts||{}).forEach(add);
+    Object.values(board.sceneBg||{}).forEach(bg=>add(bg?.art));
+    for(const ch of board.chars||[]){ add(ch.sheetArt); (ch.bodies||[]).forEach(add); }
+    return ids;
+  }
+  function protects(id){
+    const needle=JSON.stringify(id);
+    return [...past,...future].some(({patch,special})=>special?special.includes(needle):[...patch.top,...patch.cuts].some(([,a,b])=>[a,b].some(raw=>typeof raw==='string'&&raw.includes(needle))));
+  }
+  function status(message){
+    stat(message);
+    const extra=root.querySelector('#ct-fx-undo [role=status]');
+    if(extra) extra.textContent=message;
+  }
+  function step(side){
+    if(!B||root.classList.contains('ct-choosing')) return false;
+    if(busy()){ status('작업 중이에요. 끝난 뒤 되돌리거나 다시 해 주세요.'); return false; }
+    if(fxSv){ clearTimeout(fxSv); fxSv=0; save(); }
+    const from=side?future:past, to=side?past:future, entry=from.at(-1);
+    if(!entry) return false;
+    if(entry.special){   // 다른 판을 열거나 파일에서 받기 전의 판 통째(예전 snapUndo와 같음). 되돌리면 기록은 새로 시작
+      if(side) return false;
+      applying=true;
+      try{ B=JSON.parse(entry.special); save(); }finally{ applying=false; }
+      clear();
+      const total=document.getElementById('ct-total'); if(total) total.value=String(B.total??'');
+      document.getElementById('ct-story').value=B.story||'';
+      window.__ctModeSync?.(); ceClose(); renderRefs(); renderAll(); renderSteps();
+      if(CSTEP===8){ fxPaintAll(); fxPanel(); spPaint(); tlTranslate.paint(); }
+      try{ stLinkPaint(); }catch(e){} alRefresh();
+      status('되돌렸어요 · '+entry.label); return true;
+    }
+    const prior=artIds(B);
+    applying=true;
+    try{
+      apply(entry.patch,side);
+      save();
+      if(save.warned){
+        apply(entry.patch,1-side); last=snapshot();
+        return false;
+      }
+    }finally{ applying=false; }
+    from.pop(); to.push(entry); pending=''; field=null; burst++;
+    const total=document.getElementById('ct-total');
+    if(total) total.value=String(B.total??'');
+    document.getElementById('ct-story').value=B.story||'';
+    window.__ctModeSync?.();
+    ceClose(); renderRefs(); renderAll(); renderSteps();
+    if(CSTEP===8){ fxPaintAll(); fxPanel(); spPaint(); tlTranslate.paint(); }
+    alRefresh(); paint();
+    const message=(side?'다시 했어요 · ':'되돌렸어요 · ')+entry.label;
+    const images=[...artIds(B)].filter(id=>!prior.has(id)), board=B;
+    const report=()=>{ if(B===board&&document.getElementById('ct-stat').textContent===message&&images.some(artMissing))
+      status(message+' · 일부 그림은 이 기기에 없어요.'); };
+    status(message);
+    if(images.length){ report(); window.__ppArt?.ready?.().then(report); }
+    return true;
+  }
+  root.addEventListener('focusout',e=>{ if(e.target===field){ if(fxSv){ clearTimeout(fxSv); fxSv=0; save(); } field=null; burst++; } });
+  for(const type of ['input','click','change','pointerdown']){
+    root.addEventListener(type,e=>{
+      const target=e.target.closest?.(fieldSelector);
+      if(type==='input'&&target){ if(field!==target){ field=target; burst++; } }
+      else if(!target||target!==field){ field=null; burst++; }
+    },true);
+  }
+  root.addEventListener('click',e=>{
+    const button=e.target.closest?.('[data-ud]');
+    if(button) button.dataset.ud==='redo'?step(1):fxUndo();
+  });
+  document.addEventListener('keydown',e=>{
+    if(location.hash!=='#conti'||!root.classList.contains('page-on')||root.classList.contains('ct-choosing')||e.defaultPrevented||
+      e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey)||
+      e.target.closest?.('input,textarea,[contenteditable]:not([contenteditable=false])')||
+      document.activeElement?.closest('input,textarea,[contenteditable]:not([contenteditable=false])')) return;
+    const key=e.key.toLowerCase();
+    if(key!=='z'&&key!=='y') return;
+    e.preventDefault();
+    step(key==='y'||e.shiftKey?1:0);
+  });
+  const api={undo:()=>step(0),redo:()=>step(1),clear,list:()=>({
+    undo:past.map(e=>e.label),redo:future.slice().reverse().map(e=>e.label),
+    bytes:[...past,...future].reduce((sum,e)=>sum+e.bytes,0)
+  })};
+  window.__undo=api;
+  window.__udProtectsArt=protects;
+  function keep(label,snap){ if(!snap) return; past.push({special:snap,label,time:Date.now(),field:null,burst:-1,job:null,bytes:snap.length*2}); paint(); }
+  return {record,clear,paint,ai,keep,label:putLabel,applying:()=>applying,
+    begin(label){ job={label}; burst++; }, end(){ job=null; burst++; }, undo:api.undo};
+})();
 function undoBar(){
-  var u=document.getElementById('ct-undo');
-  if(!u){ var st=document.getElementById('ct-stat'); if(!st) return null;
-    u=document.createElement('div'); u.id='ct-undo'; u.className='ct-undo'; u.hidden=true; st.parentNode.insertBefore(u, st.nextSibling);
-    u.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b||!UNDOS.length) return;
-      if(running || redoBusy){ stat('쓰는 중에는 되돌릴 수 없다. 끝난 뒤 누른다.'); return; }
-      var x=UNDOS.pop(); UNDO=UNDOS[UNDOS.length-1]||null; undoPaint(); x.run(); }); }
-  return u;
+  let bar=document.getElementById('ct-undo');
+  if(!bar){
+    bar=document.createElement('div'); bar.id='ct-undo'; bar.className='ct-undo ud-bar';
+    document.getElementById('ct-stat').after(bar);
+  }
+  return bar;
 }
-// 되돌리기는 쌓인다(최근 것부터, 20개까지). 앞의 것이 나중 변경과 안 맞으면 그 항목이 알려 주고 그대로 둔다
-var UNDOS=[];
-function undoPaint(){ var u=undoBar(); if(!u) return; var x=UNDOS[UNDOS.length-1];
-  if(!x){ u.hidden=true; u.innerHTML=''; return; }
-  u.innerHTML='<button class="chip" type="button" data-undo="'+x.kind+'">'+cesc(x.label)+'</button>'+(UNDOS.length>1?'<span class="small"> 그 전에 '+(UNDOS.length-1)+'개 더</span>':''); u.hidden=false; }
-function setUndo(kind,label,run){
-  if(run){ UNDOS.push({kind:kind,label:label,run:run}); if(UNDOS.length>20) UNDOS.shift(); } else UNDOS=[];
-  UNDO=UNDOS[UNDOS.length-1]||null; undoPaint();
-}
-// 판 통째 되돌리기: 지금 판을 그대로 남겨 두고 되돌리면 그 판으로
-function snapUndo(label, msg){
-  if(!B) return; var snap=JSON.stringify(B);
-  setUndo('snap', label, function(){ B=JSON.parse(snap); save(); var ts=document.getElementById('ct-total'); if(ts) ts.value=String(B.total); if(window.__ctModeSync) window.__ctModeSync(); renderAll(); stat(msg||'되돌렸다.'); });
-}
+function undoPaint(){ udHistory.paint(); }
+function setUndo(kind,label){ udHistory.label(label); }
+function snapUndo(label){ setUndo('snap',label); }
+// [[/MOD:undo]]
 function boardHasWork(){ return !!(B && B.cuts && B.cuts.some(function(c){ return c.scr || c.line || c.nar; })); }
 function focusCut(n, flash){
   var f=root.querySelector('.ct-cut[data-n="'+n+'"]'); if(!f) return null;
@@ -25899,14 +26144,10 @@ function moveCut(from, to, how){
   if(!B || !B.cuts || running) return false;
   var N=B.cuts.length; from=+from; to=Math.max(1,Math.min(N,+to));
   if(!(from>=1 && from<=N) || from===to) return false;
-  var before=B.cuts.slice(), item=B.cuts.splice(from-1,1)[0];
+  var item=B.cuts.splice(from-1,1)[0];
+  setUndo('move','컷 옮김 · '+from+'번 컷');
   B.cuts.splice(to-1,0,item); renumber(); save(); renderBoard();
   stat(from+'번 컷을 '+to+'번 자리로 옮겼다.');
-  setUndo('move','옮기기 되돌리기',function(){
-    var same=before.length===B.cuts.length && before.every(function(c){ return B.cuts.indexOf(c)>-1; });
-    if(!same){ stat('그 뒤로 컷이 늘거나 줄어서 옮기기를 되돌릴 수 없다.'); return; }
-    B.cuts=before; renumber(); save(); renderBoard(); stat(to+'번 자리로 옮긴 컷을 '+from+'번으로 되돌렸다.'); focusCut(from,true);
-  });
   var f=focusCut(to,true);
   if(how==='edit' && f){ openEdit(f); var b=f.querySelector(to<from?'.ct-mvl':'.ct-mvr'); if(b && !b.disabled) b.focus(); else { b=f.querySelector('.ct-mvl:not(:disabled),.ct-mvr:not(:disabled)'); if(b) b.focus(); } }
   return true;
@@ -25926,7 +26167,7 @@ function redoScene(n, req, btn, rng){
   if(!B || redoBusy || running) return;
   if(!aiReady()){ stat('AI 연결에서 키를 넣어야 쓸 수 있다.'); return; }
   var ch=rng?{a:Math.max(1,rng.a), b:Math.min(B.cuts.length, rng.b, rng.a+23), name:rng.name||''}:redoRange(n); req=String(req||'').trim();
-  var keep=B.cuts.slice(ch.a-1, ch.b), bak=keep.map(function(c){ return JSON.stringify(c); });
+  var keep=B.cuts.slice(ch.a-1, ch.b);
   redoBusy=true; if(btn){ btn.disabled=true; btn.textContent='다시 쓰는 중…'; }
   stat(ch.a+'–'+ch.b+'번 컷'+(dispNm(ch.name)?'('+dispNm(ch.name)+')':'')+'을 다시 쓰는 중…'+(req?' 요청: '+req.slice(0,40):''));
   var nars=keep.filter(function(c){ return c.nar; }).map(function(c){ return c.n+'|'+narField(c); });
@@ -25941,15 +26182,9 @@ function redoScene(n, req, btn, rng){
     var got=applyLines(aiClean?aiClean(t):t, {a:ch.a, b:ch.b, name:ch.name}, null, alApplied);
     if(!got){ stat('답을 콘티 형식으로 읽지 못했다. 컷은 그대로다.'); return; }
     if(alModel&&alApplied.length) alAdd('text',alModel,'콘티 초안 반영',alApplied,alWriteBoard,alWriteStep,false);
+    setUndo('redo','AI로 컷 다시 쓰기 · '+ch.a+'–'+ch.b+'번 컷');
     save(); for(var k=ch.a;k<=ch.b;k++) refreshCut(k);
     stat(ch.a+'–'+ch.b+'번 컷을 다시 썼다('+got+'컷).'+(req?' 요청을 반영했다.':''));
-    setUndo('redo','다시 쓰기 되돌리기',function(){
-      var ok=keep.every(function(c){ return B.cuts.indexOf(c)>-1; });
-      if(!ok){ stat('그 뒤로 컷이 지워져서 다시 쓰기를 되돌릴 수 없다.'); return; }
-      keep.forEach(function(c,i){ var o=JSON.parse(bak[i]), n0=c.n; Object.keys(c).forEach(function(k){ delete c[k]; }); Object.assign(c,o); c.n=n0; });
-      save(); keep.forEach(function(c){ refreshCut(c.n); });
-      stat(ch.a+'–'+ch.b+'번 컷을 다시 쓰기 전으로 되돌렸다.');
-    });
   }, function(e){ done(); stat('다시 쓰지 못했다. 컷은 그대로다. '+String(e&&e.message||e).slice(0,80)); });
 }
 // 끌어 놓을 자리: 카드의 왼쪽 반이면 앞(a), 오른쪽 반이면 뒤(b). 한 줄에 한 장이면 위·아래 반
@@ -26376,7 +26611,7 @@ function writeAll(fromN){
   var story0=document.getElementById('ct-story').value.trim();
   var source=ctAutoSources(B), nRef=refText().length;
   if(!story0 && !nRef && !source){ ctWriteStatus('대강 이야기를 적거나 글 보관함에서 참고 글을 고른다.'); return; }
-  if(!fromN && boardHasWork()) snapUndo('AI로 다시 쓰기 전으로 되돌리기', 'AI로 다시 쓰기 전 판으로 되돌렸다.');
+  udHistory.begin(fromN?'AI로 콘티 이어 쓰기':'AI로 콘티 쓰기');
   if(!fromN) ctPrepareWritingBoard();
   delete B.writeResume;
   B.story=document.getElementById('ct-story').value; var na=syncCast(); if(na) renderChars(); save();
@@ -26408,7 +26643,7 @@ function writeAll(fromN){
     if(i>=list.length){
       var blank=B.cuts.find(function(c){ return !c.scr && !c.comicArt; });
       if(!list.length || blank){ fail({a:blank?.n||0},blank?'화면 설명이 빈 컷이 남았어요.':'배치할 컷 범위를 찾지 못했어요.'); return; }
-      running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } delete B.flowPrev; renderS4(); stepNav(); ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷을 배치했어요. 「AI로 3D 구도 넣기」로 이어가세요.'+(function(){ var u=ctUnknownWho(); return u?' ⚠ '+u:''; })()); save(); return; }
+      running=false; setBusy(false); var sv=stAuto()?stSave('', false, true):null; if(sv&&!sv.named){ sv.auto=1; try{ recPut('contiSaved', sv); }catch(er){} } delete B.flowPrev; renderS4(); stepNav(); ctWriteStatus((sv?'콘티 저장소 「'+sv.name+'」에 저장했다. ':'')+'다 썼다. '+B.cuts.filter(function(c){return c.scr;}).length+'/'+B.cuts.length+'컷을 배치했어요. 「AI로 3D 구도 넣기」로 이어가세요.'+(function(){ var u=ctUnknownWho(); return u?' ⚠ '+u:''; })()); save(); udHistory.end(); return; }
     var ch=list[i];
     ctWriteStatus((i+1)+'/'+list.length+' · '+ch.a+'–'+ch.b+'번 컷'+(dispNm(ch.name)?' 「'+dispNm(ch.name)+'」':'')+' 쓰는 중…');
     var alWriteBoard=B, alWriteStep=CSTEP, alModel='', alApplied=[];
@@ -26444,7 +26679,7 @@ function writeAll(fromN){
   }
   function fail(ch, why){
     B.writeResume=ch.a;
-    running=false; setBusy(false); save();
+    running=false; setBusy(false); save(); udHistory.end();
     ctWriteStatus((ch.a?ch.a+'번 컷'+(dispNm(ch.name)?'('+dispNm(ch.name)+')':'')+'에서':'검토 단계에서')+' 멈췄다. '+autoComicAiError(why).slice(0,240));
     renderS4(); stepNav();
   }
@@ -26554,13 +26789,10 @@ function trReplaceBundle(scene,style,detail,approved){
   }
   if(!count&&gapOnly){snapUndo('전환 간격 되돌리기','전환 간격을 되돌렸어요.');applyBoundary();save();renderAll();return true;}
   if(!count){
-    var priorApplied=next.transitionApplied;
-    var inserted=insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList(),trUndoBoundary:function(){
-      if(priorApplied) next.transitionApplied=priorApplied;
-      else delete next.transitionApplied;
-    }});
-    if(!inserted) return false;
-    applyBoundary();save();renderAll();return true;
+    udHistory.begin('전환 연출 적용');
+    var inserted=insertCuts(cuts,{at:n-1,label:'전환 연출',trScene:scene,trScenes:sceneList()});
+    if(!inserted){ udHistory.end(); return false; }
+    applyBoundary();save();udHistory.end();renderAll();return true;
   }
   if(!window.confirm('현재 전환 컷 '+count+'개를 '+(cuts.length?cuts.length+'개의 새 컷으로 바꿀까요?':'빼고 전환 간격을 적용할까요?')+' 기존 편집과 그림은 되돌리기로 복구할 수 있어요.')) return;
   snapUndo('전환 묶음 교체 되돌리기','전환 묶음을 교체하기 전으로 되돌렸어요.');
@@ -26582,14 +26814,11 @@ function trApplySuggestion(it){
   if(!s || s.suggest.fx!==it.suggest.fx){ flowDecorate(); return; }
   var q=s.suggest, ref=CONTI_FX.find(function(e){ return e.id===q.fx; });
   if(q.specs.length){ var group=recId(); q.specs.forEach(function(cut){cut.trGroup=group;}); insertCuts(q.specs,{at:it.n-1,label:ref.name,trScene:x,trScenes:scenes}); return; }
-  var patch=q.update, old={};
-  Object.keys(patch).forEach(function(k){ old[k]=c[k]; if(k==='flash' && !patch[k]) delete c[k]; else c[k]=patch[k]; });
+  var patch=q.update;
+  Object.keys(patch).forEach(function(k){ if(k==='flash' && !patch[k]) delete c[k]; else c[k]=patch[k]; });
+  setUndo('tr','장면 전환 적용');
   save(); renderAll(); stat(patch.nar?'사이 자막을 넣었다.':'회상 표시를 적용했다.');
-  setUndo('tr','장면 전환 되돌리기',function(){
-    if(B.cuts.indexOf(c)<0) return;
-    Object.keys(old).forEach(function(k){ if(old[k]===undefined) delete c[k]; else c[k]=old[k]; });
-    save(); renderAll(); stat('장면 전환을 되돌렸다.');
-  });
+
 }
 // 규칙 점검 — 컷 내용만 보고 바로 판단한다
 function flowRules(){
@@ -27030,13 +27259,12 @@ function sceneLayForm(d, x, mode){
 }
 function sceneLaySet(x, id){
   var o=sceneStore(x); if(!o) return;
-  var S=sceneSnap(x); S.lay={o:o, v:o.lay?JSON.parse(JSON.stringify(o.lay)):null};
+  setUndo('scene','컷 배치 변경');
   layClear(x.a, x.b);
-  if(!id){ delete o.lay; sceneRelay(x); save(); renderBoard(); stat('장면 '+x.a+'–'+x.b+'번의 컷 배치를 없앴다. 글이 없는 컷은 장면 종류대로 다시 깔았다.'); sceneUndo(S, '컷 배치 되돌리기', '컷 배치를 바꾸기 전으로 되돌렸다.'); return; }
+  if(!id){ delete o.lay; sceneRelay(x); save(); renderBoard(); stat('장면 '+x.a+'–'+x.b+'번의 컷 배치를 없앴다. 글이 없는 컷은 장면 종류대로 다시 깔았다.'); return; }
   o.lay={id:id}; var tmp={a:x.a, b:x.b, lay:o.lay}, wrote=B.cuts.slice(x.a-1, x.b).some(function(c){ return c.scr || c.line; });
   var n=layApply(tmp, {force:true}); save(); renderBoard();
   stat(n?'장면 '+x.a+'–'+x.b+'번 중 '+o.lay.a+'–'+o.lay.b+'번에 「'+CT_LAY.by[id].name+'」을 깔았다.'+(wrote?' 글이 있는 컷은 구도·크기만 바꿨다 — 장면 메뉴의 「AI로 다시 쓰기」로 글을 틀에 맞춘다.':' 「원고 분석해 컷 배치」가 이 틀대로 쓴다.'):'이 장면은 그 배치를 깔기에 짧다.');
-  sceneUndo(S, '컷 배치 되돌리기', '컷 배치를 바꾸기 전으로 되돌렸다.');
 }
 /* [[MOD:panelsug]] 칸 크기·겹침 추천 (2026-12-06)
    장면 카드의 「칸 추천」(또는 「⋯ → 컷 배치」 화면 안 「칸 크기·겹침 추천」)을 누르면 그 장면의 컷 역할(c3Role: 공간·화자·반응·손·소품·여운·이동)·샷·글·장면 종류를 보고
@@ -27045,7 +27273,7 @@ function sceneLaySet(x, id){
    칸 면적 통계는 없다(판독 자료가 칸 경계를 못 쟀다) — 크기·겹침 비율은 일반 만화 연출 원칙이고 숫자는 여기 한 곳에서 고친다. 한 장면에 큰 칸·겹침·사선은 4컷 미만 1개 · 4~8컷 2개 · 9컷 이상 3개까지, 판 전체로는 컷의 40%까지.
    건드리지 않는 컷: 📌 고정(c.s3lock) · 그림이 있는 컷(c.art·c.comicArt) · 컷 배치 틀이 깐 컷(c.lay) · 작가가 칸 크기·모양을 이미 정한 컷(c.size·shape·over·pop).
    7단계에 넘기는 메모: 적용한 컷의 c.layNote(40자 안)와 확인용 c.lnSig(그때의 칸 값). 칸 값이 바뀌면 save()가 둘 다 지운다(pgSweep) — 직접 고치든, AI가 다시 쓰든, 되돌리기(sceneUndo가 컷을 통째로 복원)든 같다.
-   되돌리기: sceneSnap/sceneUndo(컷 통째로 복원). 요청문(batchPrompt·stage3dPrompt)은 이 모듈이 고치지 않는다. 시험 창구: window.__ctPanelSug */
+   되돌리기: 통합 기록에 변경을 저장한다. 요청문(batchPrompt·stage3dPrompt)은 이 모듈이 고치지 않는다. 시험 창구: window.__ctPanelSug */
 var PG_BIG=/고백|사랑해|좋아해|이별|충격|경악|비명|절규|정체|배신|진실|폭발|결심|선언|무너|쓰러|눈물|죽었|죽는다/;
 var PG_SUDDEN=/갑자기|뛰어들|튀어나|나타난|나타나|등장|외친|소리친|외침|덤벼|돌진|내지르|부딪|휘두|발차|내려친|날아|터진|벌컥/;
 var PG_QUIET=/말이 없|말없이|침묵|여운|고요|아무 말|텅 빈/;
@@ -27180,7 +27408,7 @@ function pgShow(fm, x){
 }
 function pgApply(x, fm){
   var P=fm.__pg; if(!P || !P.recs.length){ stat('적용할 추천이 없다.'); return; }
-  var S=sceneSnap(x), n=0, skip=0;
+  var n=0, skip=0;
   P.recs.forEach(function(q){ var c=q.c, r=q.rec; if(B.cuts.indexOf(c)<0 || pgBlock(c)){ skip++; return; }   // 보여 준 뒤에 잠그거나 칸 모양을 정한 컷은 건드리지 않는다
     if(r.size){ c.size=r.size; if(r.use) c.use=r.use; else delete c.use; }
     if(r.shape) c.shape={skT:r.shape.skT, skB:r.shape.skB};
@@ -27188,9 +27416,9 @@ function pgApply(x, fm){
     if(r.pop) c.pop=r.pop;
     c.layNote=String(q.note).slice(0,40); c.lnSig=pgSig(c); n++; });
   if(!n){ fm.remove(); stat('그 사이 컷이 바뀌어 적용할 곳이 없었다. 다시 눌러 추천을 새로 본다.'); return; }
+  setUndo('scene','칸 크기·겹침 추천 적용');
   save(); renderBoard();
   stat('장면 '+x.a+'–'+x.b+'번에 칸 크기·겹침 추천 '+n+'곳을 적용했다.'+(skip?' '+skip+'곳은 그 사이 바뀌어 건너뛰었다.':'')+' 되돌리기로 적용 전으로 돌릴 수 있다.');
-  sceneUndo(S, '칸 크기·겹침 추천 되돌리기', '칸 크기·겹침 추천을 적용하기 전으로 되돌렸다.');
 }
 // 칸 값이 바뀌면(직접 고침·AI 다시 쓰기·배치 틀) 추천 메모를 지운다. 저장 때마다 한 번 훑는다
 function pgSweep(){ if(!B||!B.cuts) return; B.cuts.forEach(function(c){ if(c && (c.layNote||c.lnSig) && (!c.layNote || c.lnSig!==pgSig(c))){ delete c.layNote; delete c.lnSig; } }); }
@@ -27213,28 +27441,17 @@ function sceneSave(x, v){
   }
   o.ed=1; save(); return true;
 }
-function sceneSnap(x){ var keep=B.cuts.slice(x.a-1, x.b); return {keep:keep, bak:keep.map(function(c){ return JSON.stringify(c); })}; }
-function sceneUndo(S, label, msg){
-  setUndo('scene', label, function(){
-    if(!S.keep.every(function(c){ return B.cuts.indexOf(c)>-1; })){ stat('그 뒤로 컷이 지워져서 되돌릴 수 없다.'); return; }
-    S.keep.forEach(function(c,i){ var o=JSON.parse(S.bak[i]), n0=c.n; Object.keys(c).forEach(function(k){ delete c[k]; }); Object.assign(c,o); c.n=n0; });
-    if(S.sk && B.skScenes && B.skScenes[S.sk.i]) Object.assign(B.skScenes[S.sk.i], S.sk.o);
-    if(S.lay){ if(S.lay.v) S.lay.o.lay=S.lay.v; else delete S.lay.o.lay; }
-    save(); renderBoard(); stat(msg);
-  });
-}
 function sceneClear(x){
-  var S=sceneSnap(x);
-  S.keep.forEach(function(c){ if(c.s3lock) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; delete c.who; delete c.wp; });
+  setUndo('scene','장면 컷 글 지우기');
+  B.cuts.slice(x.a-1,x.b).forEach(function(c){ if(c.s3lock) return; c.scr=''; c.line=''; delete c.nar; delete c.narPos; delete c.who; delete c.wp; });
   if(x.src==='flow' && B.flow && B.flow.scenes && B.flow.scenes[x._i]) B.flow.scenes[x._i].sig='';
   save(); renderBoard(); stat('장면 '+x.a+'–'+x.b+'번 컷의 글을 비웠다. 구도는 그대로다.');
-  sceneUndo(S, '글 지우기 되돌리기', x.a+'–'+x.b+'번 컷의 글을 되돌렸다.');
 }
 function sceneReset(x){
-  var S=sceneSnap(x), cur=x.src==='sk'?x.type:'';
-  if(x.src==='sk' && B.skScenes && B.skScenes[x._i]) S.sk={i:x._i, o:{type:B.skScenes[x._i].type, name:B.skScenes[x._i].name, desc:B.skScenes[x._i].desc}};
+  var cur=x.src==='sk'?x.type:'';
+  setUndo('scene','장면 뼈대 다시 깔기');
   var r=(cur==='cl') ? null : skRegen(x.a, x.b, null, cur);
-  S.keep.forEach(function(c,i){
+  B.cuts.slice(x.a-1,x.b).forEach(function(c,i){
     if(c.s3lock) return;
     var n0=c.n, cl=c.cl, nw;
     if(r) nw=r.cuts[i];
@@ -27246,7 +27463,6 @@ function sceneReset(x){
   var so=sceneStore(x); if(so && so.lay){ var lt={a:x.a, b:x.b, lay:so.lay}; layApply(lt, {force:true}); }
   save(); renderBoard();
   stat('장면 '+x.a+'–'+x.b+'번을 새 뼈대로 깔았다'+(r?' — '+SK_TYPES[r.type].name:'')+'. 한 번 더 누르면 또 다르게 깐다.');
-  sceneUndo(S, '뼈대 다시 되돌리기', x.a+'–'+x.b+'번 컷을 뼈대 다시 전으로 되돌렸다.');
 }
 function sceneEdit(d, x){
   var old=d.querySelector('.ct-sced'); if(old){ old.remove(); return; }
@@ -27488,7 +27704,7 @@ var _gtPP=ctPagePrompt; ctPagePrompt=function(x, idx, tot){
 window.__ctScene={list:sceneList, skeleton:function(t,bd,cl,seed){ return skeleton(t,bd,cl||[],seed); }, last:function(){ return SK_LAST; }, band:bandFor,
   parseScenes:function(t){ return flowParseScenes(t); }, balloons:function(t){ return balloonsParse(t); }, size:cutSize, comp:parseComp, prompt:function(a,b){ return cutPrompt({a:a,b:b,name:''}); }, board:function(){ return B; }, mode:function(m){ SK_MODE=m; },
   scale:scaleScenes, lay:layScenes, parsePlan:function(t){ return parseScenes(t); }, rules:function(a,b){ return contiRules({a:a,b:b,name:''}, false); }, sys:function(){ return csys(); },
-  pages:function(){ pageMap(); return {turn:PG_TURN, start:PG_START, n:PG_N}; }, png:function(){ return boardPng(); }, undos:function(){ return UNDOS.length; }, typeOf:skTypeOf,
+  pages:function(){ pageMap(); return {turn:PG_TURN, start:PG_START, n:PG_N}; }, png:function(){ return boardPng(); }, undos:function(){ return udHistory.list().undo.length; }, typeOf:skTypeOf,
   poses:autoPoses, poseText:poseFromText, bandsFrom:function(l){ return bandsFromScenes(l); }, tile:function(l){ return tileScenes(l); }, review:function(){ return reviewPrompt(); }, whoParse:whoParse, lone:function(){ return loneMap(); }, even:function(m){ return evenFix(m); }, runs:function(){ var br=rowBreaks(), R=[], run=[]; B.cuts.forEach(function(c){ if(br[c.n]){ if(run.length) R.push(run.length); run=[]; } if(cutSize(c)==='wide'){ if(run.length) R.push(run.length); run=[]; return; } run.push(c); }); if(run.length) R.push(run.length); return R; }};
 function flowOpen(f, i){
   var it=FLOW_CUR[i]; if(!f || !it) return;
@@ -28030,8 +28246,7 @@ function enterProject(step){
   document.getElementById('ct-batch-text').value='';
   document.getElementById('ct-batch-prompt').open=false;
   FLOW_MSG='';
-  UNDOS.length=0;
-  UNDO=null; undoPaint();
+  udHistory.clear();
   storyOffer();
   renderRefs();
   goStep(step===7.5?6:step,true);
@@ -31902,7 +32117,7 @@ async function saveBatchArt(board,targets,images,kind,manual=false){
     await Promise.all(ids.map(function(id){return art.remove(id);}));
     throw err;
   }
-  snapUndo('GPT 작화 적용 되돌리기','그림을 적용하기 전으로 복원했습니다.');
+  snapUndo('컷 그림 적용 · '+(targets.length===1?targets[0].n+'번 컷':targets.length+'컷'));
   updates.forEach(function(fields,cut){Object.assign(cut,fields);});
   board.at=next.at;
   delete board.exported;
@@ -32449,10 +32664,11 @@ window.__illustrationConti={
     return gsDialog(prompt,files,'요청문에 표시된 번호와 사진 이름을 맞춰 첨부하세요.','gpt');
   }
 };
-// 파일에서 받은 판을 화면에 반영(되돌리기 가능). 화면이 열려 있으면 다시 그린다
+// 파일·동기화에서 받은 판은 새 기록으로 시작한다. 받기 전 판은 「되돌리기」 하나로 남긴다(예전 snapUndo와 같음)
 window.__ctReloadBoard=function(msg){
-  snapUndo('파일에서 불러오기 전으로 되돌리기','파일에서 불러오기 전 판으로 되돌렸다.');
+  var prevSnap=(B&&boardHasWork())?JSON.stringify(B):null;
   load();
+  if(prevSnap&&B&&JSON.stringify(B)!==prevSnap) udHistory.keep('파일에서 불러오기 전 판', prevSnap);
   if(shown&&B){
     document.getElementById('ct-story').value=B.story||''; if(ctKeepImportedPlan(B)) totalSet(B.target||B.total,true); else tsel.value=String(B.total);
     if(window.__ctModeSync) window.__ctModeSync();
@@ -36177,7 +36393,7 @@ root.addEventListener('pointerdown', function(e){ var b=e.target.closest('.pp-bb
 root.addEventListener('pointermove', function(e){ if(!DR) return; var x=Math.max(5,Math.min(95,(e.clientX-DR.fr.left)/DR.fr.width*100)), y=Math.max(2,Math.min(92,(e.clientY-DR.fr.top)/DR.fr.height*100)); DR.b.style.left=x+'%'; DR.b.style.top=y+'%'; DR.x=x; DR.y=y; });
 root.addEventListener('pointerup', function(){ if(!DR) return; if(DR.x!=null){ var n=+DR.b.dataset.n, cs=cutSet(n), pos=Object.assign({},cs.pos||{}); pos[DR.b.dataset.i]={x:Math.round(DR.x),y:Math.round(DR.y)}; cutSave(n,{pos:pos}); } DR=null; });
 
-window.__ppArt={ids:function(){ return Object.keys(ART); }, ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict,signal){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict,signal).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file,strict,check,signal){ return loadCanvas(file).then(function(c){ if(check) check(); var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36)+(strict?Math.random().toString(36).slice(2,9):''), u=o.toDataURL('image/jpeg',.86); return window.__ppArt.put(id,u,strict,signal).then(function(){ return id; },function(){ throw Error('그림을 저장하지 못했다'); }); }); }};
+window.__ppArt={ids:function(){ return Object.keys(ART); }, ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict,signal){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict,signal).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ if(window.__udProtectsArt?.(id)) return Promise.resolve(); delete ART[id]; return del('art',id); }, fromFile:function(file,strict,check,signal){ return loadCanvas(file).then(function(c){ if(check) check(); var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36)+(strict?Math.random().toString(36).slice(2,9):''), u=o.toDataURL('image/jpeg',.86); return window.__ppArt.put(id,u,strict,signal).then(function(){ return id; },function(){ throw Error('그림을 저장하지 못했다'); }); }); }};
 window.__ppDeco=function(){ try{ deco(); }catch(e){ console.error(e); } };
 window.__ppArt.sprites=function(){ return artReady.then(function(){ var o={}; Object.keys(SPR).forEach(function(k){ o[k]=SPR[k]; }); return o; }); };   // 백업용(2026-12-14)
 window.__ppArt.putSprite=function(name,m,head){ return put('spr',{id:name,m:m},true).then(function(){ SPR[name]=m; if(head!=null) sprHeadSet(name,!!head); try{ rerender(); }catch(e){} }); };
