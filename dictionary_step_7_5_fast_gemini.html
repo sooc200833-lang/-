@@ -1914,6 +1914,7 @@ html.up-lock{overflow:hidden}
 .up-vb{position:absolute; right:.4rem; top:.4rem; display:flex; flex-direction:column; gap:3px}
 .up-ctl{padding:.5rem .7rem 1rem; display:grid; gap:.45rem}
 .up-row{display:flex; gap:.4rem; flex-wrap:wrap; align-items:center}
+.up-pp{display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-start;margin:.2rem 0}.up-pp>canvas{width:120px;height:auto;border:1px solid var(--rule);border-radius:4px;flex:none}.up-pp>div{flex:1;min-width:140px}.up-pp p{margin:.15rem 0}/* [[CSS:photopose]] */
 .up-row label{display:flex; gap:.35rem; align-items:center; font-size:.85rem}
 .up-row select,.up-nm input{font:inherit; font-size:.88rem; padding:.25rem .4rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard); min-width:0}
 .up-nm{flex:1 1 12rem} .up-nm input{flex:1}
@@ -17328,7 +17329,7 @@ function upOpen(opt){
   ov.innerHTML='<div class="up-win"><div class="up-hd"><b>'+(orig?'자세 고치기':'새 자세 만들기')+'</b><button type="button" class="chip" data-up="close">닫기</button></div>'+
     '<div class="up-body"><div class="up-view"><canvas class="up-cv" role="img" aria-label="3D 인형. 끌면 돌려 본다"></canvas><div class="up-vb"><button type="button" class="chip" data-up="v0">정면</button><button type="button" class="chip" data-up="v1">옆</button><button type="button" class="chip" data-up="v2">뒤</button><button type="button" class="chip" data-up="v3">위</button></div></div>'+
     '<div class="up-ctl"><p class="small">그림을 끌면 돌아간다. 왼·오른은 인물 기준(화면에서는 반대쪽).</p>'+
-    '<div class="up-row"><label>시작점 <select class="up-start">'+starts+'</select></label><button type="button" class="chip" data-up="load">불러와서 시작</button></div>'+
+    '<div class="up-row"><label>시작점 <select class="up-start">'+starts+'</select></label><button type="button" class="chip" data-up="load">불러와서 시작</button><button type="button" class="chip" data-up="photo" title="사진 속 사람의 관절을 브라우저 안 AI로 찾아 이 인형에 입힌다 — AI 요금 없음, 사진은 기기 밖으로 나가지 않음, 처음 한 번 약 24MB">📷 사진에서 자세 따기</button><input type="file" accept="image/*" class="up-photo" hidden aria-label="자세를 딸 사진"></div><div class="up-pp" hidden></div>'+
     '<div class="up-row"><label class="up-nm">이름 <input type="text" class="up-name" maxlength="20" placeholder="예: 컵 들고 한숨" value="'+c3Esc(orig)+'"></label></div>'+
     '<label class="up-chk"><input type="checkbox" class="up-hold"> 이어지는 자세 (앉음·기댐·누움 등 — AI가 새 자세를 제안해도 이 자세를 서 있는 자세로 덮지 않는다)</label>'+
     '<div class="up-row up-tools"><button type="button" class="chip up-undo" data-up="undo">되돌리기</button><button type="button" class="chip" data-up="l2r">왼쪽 → 오른쪽 복사</button><button type="button" class="chip" data-up="r2l">오른쪽 → 왼쪽 복사</button><button type="button" class="chip" data-up="swap">좌우 바꾸기</button></div>'+sl+'</div></div>'+
@@ -17386,6 +17387,84 @@ upLoad();
   document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('.ct-newpose'); if(!t) return; upOpen({onSave:function(nm){ upSyncSelects(nm); }}); }, true); })();   // 컷 편집 칸이 클릭을 막으므로 캡처 단계에서 받는다
 window.__userPoses={open:upOpen, reload:upLoad, names:function(){ return Object.keys(UP_NAMES); }, pose:function(n){ return POSE3[n]; }, hold:function(n){ return !!UP_HOLD[n]; }, keep:c3KeepPose, state:function(){ return UPU.S; }};
 // [[/MOD:userposes]]
+// [[MOD:photopose]] 4단계 「사진에서 자세 따기」(2026-12-15) — 「새 자세 만들기」 창의 「📷 사진에서 자세 따기」: 사진 속 사람의 관절을 기기 안 브라우저 AI로 찾아 3D 인형 자세(P)로 바꾼다. AI 요금 없음, 사진은 기기 밖으로 나가지 않는다.
+// 엔진: MediaPipe Tasks Vision(Apache-2.0) @mediapipe/tasks-vision 1.4.0(jsdelivr, 모듈 156KB + wasm 14.7MB, 브라우저 캐시) + pose_landmarker_full float16/1 9.4MB(storage.googleapis.com, Cache Storage ct-models-v1) — 처음 누를 때만 받는다. CPU, 사진 모드, 한 장에 4명까지.
+// 바꾸는 식: assets/3d/mocap/mocap_convert.js(CMU 모캡 변환기)의 poseOf를 옮겼다. 세계 좌표(미터, 엉덩이 가운데 원점, x 사진 오른쪽·y 아래·z 사진 안쪽) → 인형 좌표(x 인물 왼쪽·y 위·z 앞) = (x, -y, -z), 엉덩이 방향으로 정면을 보게 돌린 뒤
+// 골반 틀(엉덩이 좌우 + 엉덩이→어깨)·가슴 틀(어깨 좌우 + 같은 위)·머리 틀(귀 좌우 + 입→눈)로 rt·sp·hd, 팔·다리는 위팔·아래팔(넓적다리·정강이) 방향을 인형 회전식으로 맞추는 수치 풀이. 척추 점이 없어 몸통 숙임은 몸 전체 기울기(rt)로 들어간다.
+// 안 보이는 다리(무릎·발목 보임 .5 미만)·팔(팔꿈치·손목 .3 미만)은 지금 자세 그대로 둔다. 앉은 모양(엉덩이가 내려가고 두 허벅지가 앞)이면 의자 + 이어지는 자세.
+var PP_CDN='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/', PP_MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task', ppLM=null, ppLMp=null, ppBusy=0, PPS=null;
+var PP_D=Math.PI/180, PP_BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[0,11],[0,12]];
+function ppMul(A,B){ var C=[0,0,0,0,0,0,0,0,0]; for(var i=0;i<3;i++) for(var j=0;j<3;j++) for(var k=0;k<3;k++) C[i*3+j]+=A[i*3+k]*B[k*3+j]; return C; }
+function ppMv(A,v){ return [A[0]*v[0]+A[1]*v[1]+A[2]*v[2], A[3]*v[0]+A[4]*v[1]+A[5]*v[2], A[6]*v[0]+A[7]*v[1]+A[8]*v[2]]; }
+function ppT(A){ return [A[0],A[3],A[6],A[1],A[4],A[7],A[2],A[5],A[8]]; }
+function ppRx(a){ var c=Math.cos(a), s=Math.sin(a); return [1,0,0,0,c,-s,0,s,c]; }
+function ppRy(a){ var c=Math.cos(a), s=Math.sin(a); return [c,0,s,0,1,0,-s,0,c]; }
+function ppRz(a){ var c=Math.cos(a), s=Math.sin(a); return [c,-s,0,s,c,0,0,0,1]; }
+function ppSub(a,b){ return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+function ppDot(a,b){ return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+function ppCross(a,b){ return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+function ppN(a){ var l=Math.hypot(a[0],a[1],a[2])||1; return [a[0]/l, a[1]/l, a[2]/l]; }
+function ppFrame(X,Yt){ X=ppN(X); var Z=ppN(ppCross(X,Yt)), Y=ppCross(Z,X); return [X[0],Y[0],Z[0],X[1],Y[1],Z[1],X[2],Y[2],Z[2]]; }   // 열이 X Y Z
+function ppEuler(m){ var y=Math.asin(Math.max(-1,Math.min(1,m[2]))), x, z; if(Math.abs(m[2])<.9999){ x=Math.atan2(-m[5],m[8]); z=Math.atan2(-m[1],m[0]); } else { x=Math.atan2(m[7],m[4]); z=0; } return [x/PP_D, y/PP_D, z/PP_D]; }
+function ppE(x,y,z){ return ppMul(ppMul(ppRx(x*PP_D), ppRy(y*PP_D)), ppRz(z*PP_D)); }
+function ppErrArm(p,s,u,f){ var R=ppE(p[0],-s*p[3],s*p[1]), a=ppMv(R,[0,-1,0]), b=ppMv(ppMul(R,ppRx(p[2]*PP_D)),[0,-1,0]); return 1-ppDot(a,u)+1.2*(1-ppDot(b,f)); }
+function ppErrLeg(p,s,u,f){ var R=ppE(p[0],0,s*p[1]*.5), a=ppMv(R,[0,-1,0]), b=ppMv(ppMul(R,ppRx(p[2]*PP_D)),[0,-1,0]); return 1-ppDot(a,u)+1.2*(1-ppDot(b,f)); }
+function ppSolve(err, starts, lo, hi){ var best=null, be=1e9;
+  starts.forEach(function(s0){ var p=s0.slice(), e=err(p), step=24; while(step>.4){ var imp=false; for(var k=0;k<p.length;k++) [step,-step].forEach(function(d){ var q=p.slice(); q[k]=Math.max(lo[k],Math.min(hi[k],q[k]+d)); var eq=err(q); if(eq<e-1e-9){ p=q; e=eq; imp=true; } }); if(!imp) step/=2; } if(e<be){ be=e; best=p; } });
+  return {p:best.map(function(v){ return Math.round(v); }), e:be}; }
+var PP_ARM0=[[0,10,-10,0],[-90,10,-20,0],[-150,30,-30,0],[0,80,-10,0],[40,10,-60,0],[-60,40,-100,30],[-40,10,-120,0],[-90,0,-90,-40],[-120,60,-60,40]], PP_LEG0=[[0,0,5],[-60,0,60],[-90,0,90],[30,0,20],[-30,20,30],[-100,10,110]];
+// 세계 좌표 33점 → {P:인형 자세, e:맞춤 오차 합, keepArm:{la,ra}, keepLeg, seat}
+function ppFromWorld(W){ var V=function(i){ var q=W[i]; return [q.x, -q.y, -q.z]; }, vis=function(i){ var v=W[i].visibility; return v==null?1:v; }, mid=function(a,b){ return [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2]; };
+  var lh=V(23), rh=V(24), hip=mid(lh,rh), sh=mid(V(11),V(12)), lat=ppSub(lh,rh); lat[1]=0; var fwd=ppN(ppCross(lat,[0,1,0])), Ry_=ppRy(-Math.atan2(fwd[0],fwd[2]));   // 정면(+z)을 보게 돌린다
+  var L=function(i){ return ppMv(Ry_, ppSub(V(i),hip)); }, up=ppN(ppMv(Ry_,ppSub(sh,hip)));
+  var Mp=ppFrame(ppSub(L(23),L(24)), up), Mc=ppFrame(ppSub(L(11),L(12)), up), hx=ppN(ppSub(L(7),L(8))), hy=ppN(ppSub(mid(L(2),L(5)), mid(L(9),L(10)))), Mh=ppFrame(hx, hy);
+  var r=function(v){ return v.map(function(x){ return Math.round(x); }); }, cl=function(v,m){ return v.map(function(x){ return Math.max(-m,Math.min(m,x)); }); };
+  var o={rt:r(ppEuler(Mp)), sp:r(cl(ppEuler(ppMul(ppT(Mp),Mc)),70)), hd:r(cl(ppEuler(ppMul(ppT(Mc),Mh)),50))}, e=0, keepArm={}, keepLeg=false;
+  [['la',11,13,15,1],['ra',12,14,16,-1]].forEach(function(a){ if(Math.min(vis(a[2]),vis(a[3]))<.3){ keepArm[a[0]]=1; return; }
+    var u=ppN(ppMv(ppT(Mc),ppSub(L(a[2]),L(a[1])))), f=ppN(ppMv(ppT(Mc),ppSub(L(a[3]),L(a[2])))), z=ppSolve(function(p){ return ppErrArm(p,a[4],u,f); }, PP_ARM0, [-200,-40,-160,-90], [120,190,0,90]); o[a[0]]=z.p; e+=z.e; });
+  if(Math.min(vis(25),vis(26),vis(27),vis(28))<.5) keepLeg=true;
+  else [['ll',23,25,27,1],['rl',24,26,28,-1]].forEach(function(a){ var u=ppN(ppMv(ppT(Mp),ppSub(L(a[2]),L(a[1])))), f=ppN(ppMv(ppT(Mp),ppSub(L(a[3]),L(a[2])))), z=ppSolve(function(p){ return ppErrLeg(p,a[4],u,f); }, PP_LEG0, [-140,-60,0], [80,120,160]); o[a[0]]=z.p; e+=z.e; });
+  if(!keepLeg){ var len=function(a,b){ var d=ppSub(V(a),V(b)); return Math.hypot(d[0],d[1],d[2]); }, legL=(len(23,25)+len(25,27)+len(24,26)+len(26,28))/2, foot=Math.min.apply(null,[27,28,29,30,31,32].map(function(i){ return V(i)[1]; })), ank=Math.max(0,(V(27)[1]+V(28)[1])/2-foot);
+    o.dy=Math.round(((hip[1]-foot)-(legL+ank))*(.87/Math.max(.3,legL))*100)/100; }   // 변환기와 같은 다리 길이 비율(넓적다리+정강이 .87)
+  var seat=!keepLeg && o.dy<-.15 && o.ll[0]<-55 && o.rl[0]<-55 && Math.abs(o.rt[0])<30;
+  return {P:o, e:Math.round(e*100)/100, keepArm:keepArm, keepLeg:keepLeg, seat:seat}; }
+function ppModel(){ var get=function(){ return fetch(PP_MODEL).then(function(r){ if(!r.ok) throw Error('모델을 받지 못했다 ('+r.status+')'); return r; }); };
+  var go=window.caches?caches.open('ct-models-v1').then(function(c){ return c.match(PP_MODEL).then(function(h){ return h||get().then(function(r){ return c.put(PP_MODEL, r.clone()).catch(function(){}).then(function(){ return r; }); }); }); }, function(){ return get(); }):get();
+  return go.then(function(r){ return r.arrayBuffer(); }).then(function(b){ return new Uint8Array(b); }); }
+function ppLoad(){ if(ppLM) return Promise.resolve(ppLM); if(ppLMp) return ppLMp;
+  ppLMp=Promise.all([import(PP_CDN+'vision_bundle.mjs'), ppModel()]).then(function(a){ var V=a[0];
+    return V.FilesetResolver.forVisionTasks(PP_CDN+'wasm').then(function(fs){ return V.PoseLandmarker.createFromOptions(fs, {baseOptions:{modelAssetBuffer:a[1], delegate:'CPU'}, runningMode:'IMAGE', numPoses:4, minPoseDetectionConfidence:.4, minPosePresenceConfidence:.4}); }); })
+    .then(function(lm){ ppLM=lm; return lm; }, function(er){ ppLMp=null; throw er; });
+  return ppLMp; }
+function ppBox(lm){ var x0=1, y0=1, x1=0, y1=0; lm.forEach(function(q){ if((q.visibility==null?1:q.visibility)<.3) return; x0=Math.min(x0,q.x); y0=Math.min(y0,q.y); x1=Math.max(x1,q.x); y1=Math.max(y1,q.y); }); return x1>x0?(x1-x0)*(y1-y0):0; }
+function ppThumb(){ var ov=UPU.ov, box=ov&&ov.querySelector('.up-pp'); if(!box || !PPS) return; var im=PPS.cv, n=PPS.res.landmarks.length, W=240, H=Math.round(W*im.height/im.width);
+  box.hidden=false; box.innerHTML='<canvas width="'+W+'" height="'+H+'" role="img" aria-label="자세를 딴 사진"></canvas><div>'+(n>1?'<p class="small">사람 '+n+'명 — 자세를 딸 사람:</p><div class="filterbar">'+PPS.res.landmarks.map(function(x,i){ return '<button type="button" class="chip'+(i===PPS.sel?' on':'')+'" data-pp="'+i+'"'+(i===PPS.sel?' aria-pressed="true"':'')+'>'+(i+1)+'번 사람</button>'; }).join('')+'</div>':'')+'<p class="small">맞춤 오차 '+PPS.e+(PPS.e>.9?' — 몸이 가려지거나 잘린 사진이면 어긋날 수 있다':'')+'</p></div>';
+  var g=box.querySelector('canvas').getContext('2d'); g.drawImage(im,0,0,W,H); g.lineWidth=2; g.font='bold 13px sans-serif';
+  PPS.res.landmarks.forEach(function(lm,i){ g.strokeStyle=i===PPS.sel?'#d93025':'rgba(80,80,80,.8)'; g.beginPath(); PP_BONES.forEach(function(b){ g.moveTo(lm[b[0]].x*W, lm[b[0]].y*H); g.lineTo(lm[b[1]].x*W, lm[b[1]].y*H); }); g.stroke();
+    if(n>1){ g.fillStyle=g.strokeStyle; g.fillText(String(i+1), lm[0].x*W+4, lm[0].y*H-6); } }); }
+function ppApply(i){ var S=UPU.S, ov=UPU.ov; if(!S || !ov || !PPS || !PPS.res.worldLandmarks[i]) return; var R=ppFromWorld(PPS.res.worldLandmarks[i]), P=R.P, cur=S.P;
+  ['la','ra'].forEach(function(k){ if(R.keepArm[k]) P[k]=cur[k].slice(); }); if(R.keepLeg){ P.ll=cur.ll.slice(); P.rl=cur.rl.slice(); P.dy=cur.dy; }
+  if(Math.abs(P.rt[0])+Math.abs(P.rt[1])+Math.abs(P.rt[2])<=8) P.rt=[0,0,0]; P.prop=R.seat?'seat':(cur.prop==='seat'?'':cur.prop);
+  S.hist.push(upClone(S)); if(S.hist.length>60) S.hist.shift(); S.P=upNorm(P); if(R.seat){ if(!S.hold) S.ppHeld=1; S.hold=true; } else if(S.ppHeld){ S.hold=false; S.ppHeld=0; } PPS.sel=i;   // 사진이 켠 「이어지는 자세」만 다시 끈다 PPS.e=R.e;
+  upSyncUI(); upDraw(); ppThumb(); var nm=ov.querySelector('.up-name'); if(nm && !nm.value.trim()) nm.value='사진 자세';
+  var keep=[]; if(R.keepArm.la) keep.push('왼팔'); if(R.keepArm.ra) keep.push('오른팔'); if(R.keepLeg) keep.push('다리');
+  var m=ov.querySelector('.up-msg'); if(m) m.textContent='사진에서 자세를 땄다'+(keep.length?' — '+keep.join('·')+(keep[keep.length-1]==='다리'?'는':'은')+' 사진에서 안 보여 그대로 뒀다':'')+(R.seat?' · 앉은 자세라 의자를 넣었다':'')+'. 슬라이더로 다듬고 이름을 붙여 저장한다.'; }
+async function ppRun(f){ var ov=UPU.ov; if(!ov || !f || ppBusy) return; var btn=ov.querySelector('[data-up="photo"]'), say=function(t){ var m=ov.querySelector('.up-msg'); if(m) m.textContent=t; };
+  ppBusy=1; if(btn) btn.disabled=true;
+  try{ say(ppLM?'사진에서 사람을 찾는 중…':'처음 한 번 브라우저 AI(약 24MB)를 받는 중… 사진은 기기 밖으로 나가지 않는다');
+    var u=URL.createObjectURL(f), im=new Image(); im.src=u; try{ await im.decode(); } finally { URL.revokeObjectURL(u); }
+    var s=Math.min(1, 1280/Math.max(im.naturalWidth, im.naturalHeight)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(im.naturalWidth*s)); cv.height=Math.max(1,Math.round(im.naturalHeight*s)); cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    var lm=await ppLoad(); if(UPU.ov!==ov) return; var res=lm.detect(cv);
+    if(!res || !res.worldLandmarks || !res.worldLandmarks.length){ PPS=null; var bx=ov.querySelector('.up-pp'); if(bx){ bx.hidden=true; bx.innerHTML=''; } say('사진에서 사람을 찾지 못했다 — 사람이 크게, 몸 전체가 보이는 사진이 잘 된다.'); return; }
+    var big=0; res.landmarks.forEach(function(x,i){ if(ppBox(x)>ppBox(res.landmarks[big])) big=i; });
+    PPS={cv:cv, res:res, sel:big, e:0}; ppApply(big); }
+  catch(er){ say('사진에서 자세를 따지 못했다: '+String(er&&er.message||er).slice(0,80)); }
+  finally{ ppBusy=0; if(btn && btn.isConnected) btn.disabled=false; } }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('.up-ov [data-up="photo"], .up-ov [data-pp]'); if(!t || !UPU.ov) return;
+  if(t.dataset.pp!=null) return ppApply(+t.dataset.pp); var inp=UPU.ov.querySelector('.up-photo'); if(inp) inp.click(); });
+document.addEventListener('change', function(e){ var t=e.target; if(!(t.classList && t.classList.contains('up-photo'))) return; var f=t.files&&t.files[0]; t.value=''; if(f) ppRun(f); });
+window.__photoPose={fromWorld:ppFromWorld, load:ppLoad, run:ppRun, state:function(){ return PPS; }};
+// [[/MOD:photopose]]
 // [[MOD:userc3]] 그림에 맞춰 내 3D 구도 만들기 (2026-12-05) — 참고 그림을 반투명으로 깔고 인형·카메라를 맞춘 뒤 C3_SRC와 같은 한 줄 문자열로 localStorage.userC3에 저장한다
 // 저장 형식: 기록 묶음 {items:{이름:{id,name,cat,line,at}}, gone:{}} (recPut/recDel — 동기화는 REC_KEYS). line = 「이름|카메라|인물|의도|사물」(C3_SRC 한 줄과 같다). cat = 개발자가 C3_SRC에 붙일 때의 갈래 키(예: talk). 그림은 저장하지 않는다
 // 시작할 때 ocLoad()가 C3_LIST·C3_BY에 「내 구도」 갈래(OC_CAT='mine')로 합친다 → 도감·콘티 컷 편집 「3D 구도」·AI 3D 구도 후보에 그대로 나온다. e.cat2 = 고른 갈래(c3AutoPick·c3Suggest가 같이 본다)
