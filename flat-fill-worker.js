@@ -3,7 +3,7 @@
 // "trapped-ball segmentation" for cartoon line art: a ball of radius r cannot pass through a line gap narrower
 // than 2r, so the fill is first grown with the ball (pixels farther than r from any line), then widened back by r
 // inside the plainly connected area. No FlatMagic code is used (its backend is GPL).
-// Messages: init {w,h,lum,th} → ready · fill {id,x,y,r} → {id,mask,n} · auto {id,r,min,filled} → {id,labels,count}
+// Messages: init {id,w,h,lum,th} → {id,t: ready} · fill {id,x,y,r} → {id,mask,n} · auto {id,r,min,filled} → {id,labels,count}
 let W = 0, H = 0, N = 0, line = null, dist = null;
 
 // 3-4 chamfer distance (in px * 3) from each pixel to the nearest line pixel
@@ -37,7 +37,8 @@ function distance() {
   return d;
 }
 
-const queue = () => new Int32Array(N);
+let pixels;
+const queue = () => pixels || (pixels = new Int32Array(N));
 
 // 4-connected flood from seeds over pixels where ok(i) is true; marks out[i]=val, returns count
 function flood(seeds, ok, out, val) {
@@ -55,16 +56,18 @@ function flood(seeds, ok, out, val) {
 }
 
 // Grow region `m` (value v) by up to `steps` 4-connected steps into pixels where ok(i)
-function grow(m, v, steps, ok) {
-  let front = [];
-  for (let i = 0; i < N; i++) if (m[i] === v) front.push(i);
-  for (let s = 0; s < steps && front.length; s++) {
-    const next = [];
-    for (const i of front) {
-      const x = i % W, nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < N - W ? i + W : -1];
-      for (const j of nb) if (j >= 0 && m[j] !== v && ok(j)) { m[j] = v; next.push(j); }
+function grow(m, v, steps, ok, q = queue(), tail = 0) {
+  if (!tail) for (let i = 0; i < N; i++) if (m[i] === v) q[tail++] = i;
+  let head = 0;
+  for (let step = 0; step < steps && head < tail; step++) {
+    const end = tail;
+    while (head < end) {
+      const i = q[head++], x = i % W;
+      if (x > 0 && m[i - 1] !== v && ok(i - 1)) { m[i - 1] = v; q[tail++] = i - 1; }
+      if (x < W - 1 && m[i + 1] !== v && ok(i + 1)) { m[i + 1] = v; q[tail++] = i + 1; }
+      if (i >= W && m[i - W] !== v && ok(i - W)) { m[i - W] = v; q[tail++] = i - W; }
+      if (i < N - W && m[i + W] !== v && ok(i + W)) { m[i + W] = v; q[tail++] = i + W; }
     }
-    front = next;
   }
 }
 
@@ -135,15 +138,7 @@ function auto(r, min, filled) {
     count++;
     for (let k = 0; k < tail; k++) labels[q[k]] = count;
     // Widen the core back by r+1 steps through open pixels (stays inside the plainly connected area)
-    let front = Array.from(q.subarray(0, tail));
-    for (let step = 0; step <= r && front.length; step++) {
-      const next = [];
-      for (const i of front) {
-        const x = i % W, nb = [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < N - W ? i + W : -1];
-        for (const j of nb) if (j >= 0 && open(j)) { labels[j] = count; next.push(j); }
-      }
-      front = next;
-    }
+    grow(labels, count, r + 1, open, q, tail);
   }
   // Every other unfilled pixel (slivers, thin parts, the lines themselves) joins the nearest region
   let head = 0, tail = 0;
@@ -160,11 +155,12 @@ self.onmessage = ({data}) => {
   try {
     if (data.t === 'init') {
       W = data.w; H = data.h; N = W * H;
+      if (pixels && pixels.length !== N) pixels = null;
       line = new Uint8Array(N);
       const th = data.th || 200;
       for (let i = 0; i < N; i++) line[i] = data.lum[i] < th ? 1 : 0;
       dist = distance();
-      self.postMessage({t: 'ready'});
+      self.postMessage({t: 'ready', id: data.id});
     } else if (data.t === 'fill') {
       const {mask, n} = fillAt(data.x, data.y, data.r, null);
       self.postMessage({id: data.id, mask, n}, [mask.buffer]);

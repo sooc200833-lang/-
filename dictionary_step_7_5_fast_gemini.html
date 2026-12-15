@@ -19480,7 +19480,9 @@ function sendGpt0(text, list, note){
   }).catch(function(){ stat('사진을 준비하지 못했다. 요청문만 보낸다'); gsDialog(text, [], '사진을 준비하지 못했어요. 요청문만 보낼 수 있어요.'); }); }
 // ===== 8단계: 완성 콘티(대사 있는 판·없는 판) + 애니메이션 15초 클립 프롬프트 =====
 function cutRatio(c){ var z=''; try{ z=cutSize(c); }catch(e){} return z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75; }
-function cutImg(c, W){ var H=Math.round(W*(c.comicArt===c.art&&c.art?fxRatio(c):cutRatio(c))), A=window.__ppArt;
+function cutPrintedComic(c){ return !!(c.art && c.comicArt && (c.comicArt===c.art || (c.artUp?.to===c.art && c.artUp.from===c.comicArt))); }
+function cutComicRatio(c){ return cutPrintedComic(c) || !!(c.art && ((c.artErase?.to===c.art && (c.artErase.comicRatio || c.artErase.from===c.comicArt)) || (c.artUp?.to===c.art && c.artUp.comicRatio))); }
+function cutImg(c, W){ var H=Math.round(W*(cutComicRatio(c)?fxRatio(c):cutRatio(c))), A=window.__ppArt;
   if(c.art && A && A.get(c.art)) return loadImg(A.get(c.art)).then(function(im){ var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); if(im){ var k=Math.max(W/im.width,H/im.height), w=im.width*k, h=im.height*k; g.drawImage(im,(W-w)/2,(H-h)/2,w,h); } return cv; });
   var bc=null, cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H);
   try{ if(window.rough){ var tc=document.createElement('canvas'); cutData(tc,c); tc.dataset.style='3d'; tc.dataset.nob='1'; tc.dataset.nolabel='1'; delete tc.dataset.bempty; tc.style.cssText='position:fixed;left:-99999px;top:0;width:'+W/2+'px;height:'+H/2+'px'; document.body.appendChild(tc); drawCv(tc); bc=tc; setTimeout(function(){ tc.remove(); },0); } }catch(e){ bc=null; }   // 말풍선·이름표 없는 깨끗한 그림
@@ -19534,7 +19536,7 @@ function fxGap(c, prev){
 // 그리기는 bubLayout·bubDraw 하나 — 편집 화면(컷마다 위아래로 넉넉한 덮개 캔버스, 가상 폭 800)과 완성 콘티(drawFx)가 같은 그림을 쓴다.
 function fxSfxNext(c){ var used=(c&&c.fxt||[]).map(function(t){ return t&&t.t; }); return ((c&&c.sfx)||[]).filter(function(s){ return used.indexOf(s)<0; })[0]||''; }   // [[MOD:cutjson]] 4단계에서 받은 효과음 중 아직 안 넣은 것
 function fxBubbles(c){ var out=[];
-  if(!(c.comicArt&&c.comicArt===c.art&&c.comicText)){ var cp=compOf(c), L=String(c.line||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean).slice(0,4);
+  if(!(cutPrintedComic(c)&&c.comicText)){ var cp=compOf(c), L=String(c.line||'').split('\n').map(function(l){ return l.trim(); }).filter(Boolean).slice(0,4);
     L.forEach(function(l,i){ var p=lnParse(l), ix=-1; cp.ppl.forEach(function(q,j){ if(q.nm===p.who) ix=j; }); var cx=ix>-1?cp.ppl[ix].x:[22,70,40,60][i], bp=(c.bp||[])[i], s=(c.bs||[])[i]||{}, th=p.kind==='think'||/^\(/.test(p.say);
       out.push({k:'b', i:i, who:p.who||'', text:s.t!=null?s.t:p.say.replace(/^\((.*)\)$/,'$1'), sh:s.sh||(th?'think':fxKindSh(c, p.say)||'oval'), fs:s.fs||1, w:s.w||0, tail:s.tail||'auto', b:s.b==null?1:s.b, v:!!s.v, al:s.al||'c', hide:!!s.hide, sk:s.sk, sd:!!s.sd, ff:s.ff||'', af:s.fs==null, sx:cx,
         x:bp?bp.x:Math.max(2,Math.min(55,cx-20)), y:bp?bp.y:4+i*16, ap:!bp, ln:s.ln}); });
@@ -19877,7 +19879,7 @@ async function spRender(p, onCut){ var L=spLayout(p), W=L.W, fz=L.fz, hs=L.hs, g
 // [[MOD:psd-export]] 단편 만화 완성 콘티 → 클립스튜디오용 레이어 PSD (2026-12-06)
 // 층(위가 앞): 나레이션·장면 전환 자막 / 말풍선(+효과음, 이미지) / [컷 테두리] / 인물 선 / 인물 색 / 배경 선 / 배경 색 / 컷 흰바탕 / 페이지 바탕 / 숨김 원본 3층(배경·인물·완성컷).
 // 모든 층은 파트 전체 크기 한 장에 컷을 모은다(컷별 층 아님). spLayout 위치로 spRender와 똑같이 놓는다. 압축은 PackBits RLE.
-function cutLayerFit(img,c,W){ var H=Math.round(W*(c.comicArt===c.art&&c.art?fxRatio(c):cutRatio(c))), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+function cutLayerFit(img,c,W){ var H=Math.round(W*(cutComicRatio(c)?fxRatio(c):cutRatio(c))), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   if(img){ var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height, k=Math.max(W/iw,H/ih), w=iw*k, h=ih*k, g=cv.getContext('2d'); g.imageSmoothingQuality='high'; g.drawImage(img,(W-w)/2,(H-h)/2,w,h); }
   return cv; }
 // 그림 한 장(cv, 흰 바탕 없음)을 칸 r 자리에 칸 모양대로 잘라 꽉 채워 놓는다. 겹친 칸(r.ov)은 이 층에서 앞 칸 그림을 흰 테두리 폭까지 먼저 지운다. cv가 null이면 지우기만
@@ -20570,7 +20572,7 @@ window.__gptflow={cuts:function(){ return (B&&B.cuts)||[]; }, sides:gfSides, lin
 // [[/MOD:gptflow]]
 // [[MOD:gptbub]] GPT 요청문 「말풍선이 들어갈 자리」(2026-12-06) — 사전이 실제로 그릴 말풍선(fxBubbles+bubDrawAll 자동 배치, 사용자가 옮긴 c.bp 포함)의 개수·자리를 구해 한 줄로
 function gptBubInfo(c){ try{
-  if(c.comicArt && c.comicArt===c.art && c.comicText) return null;
+  if(cutPrintedComic(c) && c.comicText) return null;
   var items=fxBubbles(c).filter(function(b){ return b.k!=='t' && !b.hide; }); if(!items.length) return null;
   var W=800, Hc=Math.round(W*fxRatio(c)), cv=document.createElement('canvas'); cv.width=W; cv.height=Hc*3; var g=cv.getContext('2d'), fz=(B.fz||100)/100;
   bubDrawAll(g, items, W, Hc, 0, fz, {});   // 이어진 풍선 자동 간격이 b.x·b.y에 반영된다
@@ -23002,8 +23004,8 @@ document.addEventListener('click',function(event){
 });
 function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
   if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
-  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+erBar(L)+upBar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
-    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+erBtn(c)+upBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
+  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+erBar(L)+x2Bar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
+    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+erBtn(c)+x2Btn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
   var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
   window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board) return; c.art=id; delete B.exported; save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
@@ -23119,7 +23121,7 @@ function fbOf(c){ var F=c && c.faceChk; return F && F.a===c.art && Array.isArray
 function fbCover(iw, ih, W, H){ var k=Math.max(W/iw, H/ih); return {k:k, ox:(W-iw*k)/2, oy:(H-ih*k)/2}; }
 // 그림 0~1 → 8단계 칸 0~1: cutImg는 그림을 cutRatio 칸(완성 그림이면 fxRatio)에 꽉 채워 그리고, 편집 칸(fxRatio)은 그것을 다시 꽉 채운다(object-fit cover)
 function fbCut(c){ if(!B || B.fbOff) return null; var F=fbOf(c); if(!F || !F.f.length) return null;
-  var r=F.r||1, R2=fxRatio(c), R1=(c.comicArt && c.comicArt===c.art)?R2:cutRatio(c), a=fbCover(r, 1, 1, R1), b=fbCover(1, R1, 1, R2), out=[];
+  var r=F.r||1, R2=fxRatio(c), R1=cutComicRatio(c)?R2:cutRatio(c), a=fbCover(r, 1, 1, R1), b=fbCover(1, R1, 1, R2), out=[];
   F.f.forEach(function(f){ var X=function(u){ return b.ox+(a.ox+u*r*a.k)*b.k; }, Y=function(v){ return (b.oy+(a.oy+v*a.k)*b.k)/R2; };
     var q=[X(f[0]), Y(f[1]), X(f[2]), Y(f[3])].map(function(v){ return Math.max(0, Math.min(1, v)); }); if(q[2]-q[0]>.01 && q[3]-q[1]>.01) out.push(q); });
   return out.length?out:null; }
@@ -23180,42 +23182,49 @@ window.__faceBub={detect:fbDetect, cut:fbCut, avoid:fbAvoid, scan:fbScan, moved:
 // [[/MOD:facebub]]
 // [[MOD:upscale]] 4단계 「작은 컷 그림 2배 확대」(2026-12-15) — 7단계 「컷 그림 올리기·편집」에서 컷 그림을 waifu2x(MIT, nagadomi/nunif의 unlimited:waifu2x)로 기기 안에서 2배 키운다. AI 요금 없음.
 // 모델: swin_unet/art noise0_scale2x 16.7MB(deepghs/waifu2x_onnx 거울, 판 고정) — waifu2x-worker.js(onnxruntime-web 1.23.2, WebGPU가 있으면 WebGPU·없으면 wasm, 256 조각 + 이음매 섞기), 처음만 받고 Cache Storage ct-models-v1
-// 「작은 그림 2배 확대」는 폭 800px(완성 콘티 폭) 미만인 그림만, 컷 하나의 「🔍 2배 확대」는 폭 1100px 미만이면. 결과는 __ppArt.fromFile(폭 1100 상한, JPEG .86)로 새 그림 id.
+// 「작은 그림 2배 확대」는 폭 800px(완성 콘티 폭) 미만인 그림만, 컷 하나의 「🔍 2배 확대」는 폭 1100px 미만이면. 결과는 __ppArt.fromFile(IndexedDB 저장 확인, 폭 1100 상한, JPEG .86)로 새 그림 id.
 // 원래 그림은 지우지 않고 c.artUp={from:처음 그림 id, to:키운 그림 id, w:[처음 폭,높이], at}에 둬 「↩ 확대 전으로」. 같은 그림을 키운 것이라 0~1 좌표인 txtChk·faceChk·artChk는 새 id로 넘긴다(되돌릴 때도). batchSignature에서 artUp을 뺐다
-var UP_MIN=800, UP_MAX=1100, upW=null, upWait={}, upSeq=0, upReady=false, upJob=null, upMsg='';
-function upStatus(s){ upMsg=s; var el=document.getElementById('a7-up-st'); if(el) el.textContent=s; }
-function upArm(id, ms){ var p=upWait[id]; if(!p) return; clearTimeout(p.t); p.t=setTimeout(function(){ if(upWait[id]) upKill('시간이 너무 오래 걸린다'); }, ms); }
-function upWorker(){ if(upW) return upW; upW=new Worker('./waifu2x-worker.js');
-  upW.onmessage=function(e){ var d=e.data||{}; if(d.stage){ if(d.stage==='download') upStatus('확대 모델 약 17MB 받는 중 (처음 한 번)…'); else if(d.stage==='load') upStatus('확대 모델 여는 중…'); else if(d.stage==='run') upReady=true; else if(d.stage==='tile'){ upArm(d.id, 120000); if(upJob) upStatus(upJob.lab+' · '+d.done+'/'+d.total+'조각'); } return; }
-    var p=upWait[d.id]; if(!p) return; delete upWait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d); };
-  upW.onerror=function(){ upKill('브라우저 AI를 열지 못했다'); }; return upW; }
-function upKill(msg){ Object.keys(upWait).forEach(function(k){ clearTimeout(upWait[k].t); upWait[k].rj(Error(msg)); }); upWait={}; if(upW){ try{ upW.terminate(); }catch(e){} } upW=null; upReady=false; }
-function upRun(im){ if(!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return Promise.reject(Error('이 브라우저는 기기 안 AI를 못 쓴다'));
-  return createImageBitmap(im).then(function(bm){ return new Promise(function(rs, rj){ var id=++upSeq, wk=upWorker(); upWait[id]={rs:rs, rj:rj, t:0}; upArm(id, upReady?120000:420000);
-    try{ wk.postMessage({id:id, bitmap:bm}, [bm]); }catch(er){ clearTimeout(upWait[id].t); delete upWait[id]; rj(er); } }); }); }
-function upCarry(c, from, to){ ['txtChk','faceChk','artChk'].forEach(function(k){ if(c[k] && c[k].a===from) c[k].a=to; }); }
-async function upOne(c, board, max, go){ var A=window.__ppArt, id=c.art, u=id && A && A.get(id); if(!u) return 0; var im=await loadImg(u); if(!im) throw Error('그림을 열지 못했다');
+var X2_MIN=800, X2_MAX=1100, x2W=null, x2Wait={}, x2Seq=0, x2Ready=false, x2Job=null, x2Msg='';
+function x2Status(s){ x2Msg=s; var el=document.getElementById('a7-up-st'); if(el) el.textContent=s; }
+function x2Arm(id, ms){ var p=x2Wait[id]; if(!p) return; clearTimeout(p.t); p.t=setTimeout(function(){ if(x2Wait[id]) x2Kill('시간이 너무 오래 걸린다'); }, ms); }
+function x2Worker(){ if(x2W) return x2W; x2W=new Worker('./waifu2x-worker.js');
+  x2W.onmessage=function(e){ var d=e.data||{}; if(d.stage){ if(d.stage==='download') x2Status('확대 모델 약 17MB 받는 중 (처음 한 번)…'); else if(d.stage==='load') x2Status('확대 모델 여는 중…'); else if(d.stage==='run') x2Ready=true; else if(d.stage==='tile'){ x2Arm(d.id, 120000); if(x2Job) x2Status(x2Job.lab+' · '+d.done+'/'+d.total+'조각'); } return; }
+    var p=x2Wait[d.id]; if(!p) return; delete x2Wait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d); };
+  x2W.onerror=function(){ x2Kill('브라우저 AI를 열지 못했다'); }; return x2W; }
+function x2Kill(msg){ Object.keys(x2Wait).forEach(function(k){ clearTimeout(x2Wait[k].t); x2Wait[k].rj(Error(msg)); }); x2Wait={}; if(x2W){ try{ x2W.terminate(); }catch(e){} } x2W=null; x2Ready=false; }
+async function x2Run(im, job){ if(!window.Worker || !window.OffscreenCanvas || !window.createImageBitmap) return Promise.reject(Error('이 브라우저는 기기 안 AI를 못 쓴다'));
+  if(job && job.stop) throw Error('멈췄다');
+  var bm=await createImageBitmap(im);
+  if(job && job.stop){ bm.close(); throw Error('멈췄다'); }
+  return new Promise(function(rs, rj){ var id=++x2Seq;
+    try{ var wk=x2Worker(); x2Wait[id]={rs:rs, rj:rj, t:0}; x2Arm(id, x2Ready?120000:420000); wk.postMessage({id:id, bitmap:bm}, [bm]); }
+    catch(er){ bm.close(); if(x2Wait[id]){ clearTimeout(x2Wait[id].t); delete x2Wait[id]; } rj(er); } }); }
+function x2Carry(c, from, to){ ['txtChk','faceChk','artChk'].forEach(function(k){ if(c[k] && c[k].a===from) c[k].a=to; }); }
+async function x2One(c, board, max, go, job, id=c.art){ var A=window.__ppArt, u=id && A && A.get(id);
+  function check(){ if(job && job.stop) throw Error('멈췄다'); if(B!==board || !board.cuts.includes(c) || c.art!==id) throw Error('컷 그림이 바뀌었다'); }
+  check(); if(!u) return 0; var im=await loadImg(u); check(); if(!im) throw Error('그림을 열지 못했다');
   var w=im.naturalWidth||im.width, h=im.naturalHeight||im.height; if(w>=max) return 0; if(go) go();
-  var R=await upRun(im); if(B!==board || c.art!==id) return 0;
-  var nid=await A.fromFile(new File([R.blob], 'cut-'+c.n+'-x2.png', {type:'image/png'})); if(B!==board || c.art!==id) return 0;
-  var U=c.artUp && c.artUp.to===id ? c.artUp : null; c.art=nid; c.artUp={from:U?U.from:id, to:nid, w:U?U.w:[w, h], at:Date.now()}; upCarry(c, id, nid); delete board.exported; save(); return 1; }
-function upBar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art && A && A.get(c.art); }), m=P.filter(function(c){ return c.artUp && c.artUp.to===c.art; }).length, all=upJob && !upJob.one;
-  return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7x2="all"'+(P.length && !(upJob && upJob.one)?'':' disabled')+' title="폭 800px보다 작은 컷 그림을 브라우저 안 AI(waifu2x)로 2배 키운다 — AI 요금 없음, 처음 한 번 모델 약 17MB, 한 컷 10~40초">'+(all?'⏹ 확대 멈추기':'🔍 작은 그림 2배 확대')+'</button><span class="small" id="a7-up-st" role="status">'+cesc(upJob?upMsg:(m?m+'컷 확대함 · ':'')+'폭 800px 미만만 · AI 요금 없음 · 처음 한 번 모델 약 17MB')+'</span></div>'; }
-function upBtn(c){ var on=c.artUp && c.artUp.to===c.art, busy=upJob && upJob.one===c.n;
-  return '<button type="button" class="chip" data-a7x2="'+c.n+'"'+(upJob?' disabled':'')+' title="이 컷 그림을 브라우저 안 AI(waifu2x)로 2배 키운다(폭 1100px 상한) — AI 요금 없음">'+(busy?'🔍 확대 중…':'🔍 2배 확대')+'</button>'+(on?'<button type="button" class="chip" data-a7x2back="'+c.n+'"'+(upJob?' disabled':'')+' title="확대하기 전 그림으로 되돌린다">↩ 확대 전으로</button>':''); }
-async function upScan(){ if(upJob){ if(!upJob.one){ upJob.stop=1; upStatus('멈추는 중…'); upKill('멈췄다'); } return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art); }); if(!P.length) return;
-  var job=upJob={stop:0, lab:''}, n=0, big=0, err=''; upMsg='그림 크기 재는 중…'; renderArt7();
+  check(); var R=await x2Run(im, job); check();
+  var nid=await A.fromFile(new File([R.blob], 'cut-'+c.n+'-x2.png', {type:'image/png'}), true, check, job?.controller?.signal); check();
+  var U=c.artUp && c.artUp.to===id ? c.artUp : null, comicRatio=cutComicRatio(c); if(cutPrintedComic(c)) c.comicArt=nid;
+  c.art=nid; c.artUp={from:U?U.from:id, to:nid, w:U?U.w:[w, h], comicRatio:comicRatio, at:Date.now()}; x2Carry(c, id, nid); delete board.exported; save(); return 1; }
+function x2Bar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art && A && A.get(c.art); }), m=P.filter(function(c){ return c.artUp && c.artUp.to===c.art; }).length, all=x2Job && !x2Job.one;
+  return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7x2="all"'+(P.length && !(x2Job && x2Job.one)?'':' disabled')+' title="폭 800px보다 작은 컷 그림을 브라우저 안 AI(waifu2x)로 2배 키운다 — AI 요금 없음, 처음 한 번 모델 약 17MB, 한 컷 10~40초">'+(all?'⏹ 확대 멈추기':'🔍 작은 그림 2배 확대')+'</button><span class="small" id="a7-up-st" role="status">'+cesc(x2Job?x2Msg:(m?m+'컷 확대함 · ':'')+'폭 800px 미만만 · AI 요금 없음 · 처음 한 번 모델 약 17MB')+'</span></div>'; }
+function x2Btn(c){ var on=c.artUp && c.artUp.to===c.art, busy=x2Job && x2Job.one===c.n;
+  return '<button type="button" class="chip" data-a7x2="'+c.n+'"'+(x2Job?' disabled':'')+' title="이 컷 그림을 브라우저 안 AI(waifu2x)로 2배 키운다(폭 1100px 상한) — AI 요금 없음">'+(busy?'🔍 확대 중…':'🔍 2배 확대')+'</button>'+(on?'<button type="button" class="chip" data-a7x2back="'+c.n+'"'+(x2Job?' disabled':'')+' title="확대하기 전 그림으로 되돌린다">↩ 확대 전으로</button>':''); }
+async function x2Scan(){ if(x2Job){ if(!x2Job.one){ x2Job.stop=1; x2Job.controller.abort(); x2Status('멈추는 중…'); x2Kill('멈췄다'); } return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art); }); if(!P.length) return;
+  var job=x2Job={stop:0, lab:'', controller:new AbortController()}, ids=P.map(function(c){ return c.art; }), n=0, big=0, err=''; x2Msg='그림 크기 재는 중…'; renderArt7();
   for(var i=0;i<P.length;i++){ var c=P[i], r=0; if(job.stop || B!==board) break;
-    try{ r=await upOne(c, board, UP_MIN, function(){ job.lab=(upReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+c.n+'번 확대 중 ('+(i+1)+'/'+P.length+')'; upStatus(job.lab); }); if(r){ n++; if(B===board) renderKey(); } else big++; }
+    try{ r=await x2One(c, board, X2_MIN, function(){ job.lab=(x2Ready?'':'처음엔 모델을 받느라 오래 걸린다 · ')+c.n+'번 확대 중 ('+(i+1)+'/'+P.length+')'; x2Status(job.lab); }, job, ids[i]); if(r){ n++; if(B===board) renderKey(); } else big++; }
     catch(er){ if(!job.stop) err=String(er&&er.message||er).slice(0, 60); break; } }
-  upJob=null; if(B===board){ renderKey(); stat(!err && !job.stop && !n && big?'작은 그림이 없다 — 컷 그림 '+big+'장 모두 폭 800px 이상':err?'그림 확대를 멈췄다: '+err:(job.stop?'그림 확대를 멈췄다 — ':'작은 그림 확대: ')+n+'컷을 2배로'+(big?' · 폭 800px 이상 '+big+'컷은 그대로':'')+(n?' — 컷마다 「↩ 확대 전으로」로 되돌릴 수 있다':'')); } }
-async function upCut(n){ if(upJob || !B) return; var board=B, c=B.cuts[n-1]; if(!c) return; var job=upJob={stop:0, one:n, lab:n+'번 확대 중'}, r=0, err=''; upMsg=job.lab; renderArt7();
-  try{ r=await upOne(c, board, UP_MAX, function(){ upStatus((upReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+job.lab); }); }catch(er){ err=String(er&&er.message||er).slice(0, 60); }
-  upJob=null; if(B===board){ renderKey(); stat(err?n+'번 그림을 확대하지 못했다: '+err:r?n+'번 컷 그림을 2배로 키웠다 — 마음에 안 들면 「↩ 확대 전으로」':n+'번 그림은 이미 크다(폭 1100px 이상)'); } }
-function upBack(n){ var c=B && B.cuts[n-1], U=c && c.artUp, A=window.__ppArt; if(!U || U.to!==c.art) return; if(!A || !A.get(U.from)){ stat('확대 전 그림이 이 기기에 없다'); return; }
-  upCarry(c, U.to, U.from); c.art=U.from; delete c.artUp; delete B.exported; save(); renderKey(); stat(n+'번 컷 그림을 확대 전으로 되돌렸다'); }
-document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7x2],[data-a7x2back]'); if(!t || !B || t.disabled) return; if(t.dataset.a7x2back!=null){ upBack(+t.dataset.a7x2back); return; } if(t.dataset.a7x2==='all') upScan(); else upCut(+t.dataset.a7x2); });
-window.__upscale={run:upRun, one:upOne, scan:upScan, cut:upCut, back:upBack, job:function(){ return upJob; }};
+  x2Job=null; if(B===board){ renderKey(); stat(!err && !job.stop && !n && big?'작은 그림이 없다 — 컷 그림 '+big+'장 모두 폭 800px 이상':err?'그림 확대를 멈췄다: '+err:(job.stop?'그림 확대를 멈췄다 — ':'작은 그림 확대: ')+n+'컷을 2배로'+(big?' · 폭 800px 이상 '+big+'컷은 그대로':'')+(n?' — 컷마다 「↩ 확대 전으로」로 되돌릴 수 있다':'')); } }
+async function x2Cut(n){ if(x2Job || !B) return; var board=B, c=B.cuts[n-1]; if(!c) return; var job=x2Job={stop:0, one:n, lab:n+'번 확대 중'}, r=0, err=''; x2Msg=job.lab; renderArt7();
+  try{ r=await x2One(c, board, X2_MAX, function(){ x2Status((x2Ready?'':'처음엔 모델을 받느라 오래 걸린다 · ')+job.lab); }, job); }catch(er){ err=String(er&&er.message||er).slice(0, 60); }
+  x2Job=null; if(B===board){ renderKey(); stat(err?n+'번 그림을 확대하지 못했다: '+err:r?n+'번 컷 그림을 2배로 키웠다 — 마음에 안 들면 「↩ 확대 전으로」':n+'번 그림은 이미 크다(폭 1100px 이상)'); } }
+function x2Back(n){ var c=B && B.cuts[n-1], U=c && c.artUp, A=window.__ppArt; if(!U || U.to!==c.art) return; if(!A || !A.get(U.from)){ stat('확대 전 그림이 이 기기에 없다'); return; }
+  x2Carry(c, U.to, U.from); if(c.comicArt===U.to) c.comicArt=U.from; c.art=U.from; delete c.artUp; delete B.exported; save(); renderKey(); stat(n+'번 컷 그림을 확대 전으로 되돌렸다'); }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7x2],[data-a7x2back]'); if(!t || !B || t.disabled) return; if(t.dataset.a7x2back!=null){ x2Back(+t.dataset.a7x2back); return; } if(t.dataset.a7x2==='all') x2Scan(); else x2Cut(+t.dataset.a7x2); });
+window.__upscale={run:x2Run, one:x2One, scan:x2Scan, cut:x2Cut, back:x2Back, job:function(){ return x2Job; }};
 // [[/MOD:upscale]]
 // [[MOD:flatfill]] 4단계 「밑색 칠하기」(2026-12-15) — 선화에 색을 고르고 누르면 선 밖으로 넘치지 않게 채운다(네이버 웹툰 AI 페인터의 흐름을 본뜸). 모델 없음, AI 요금 없음.
 // 채우기는 flat-fill-worker.js: trapped-ball(선 틈보다 큰 공만 지나가게 채운 뒤 공 크기만큼 넓히고 선 밑으로 2px) — FlatMagic의 생각만 빌리고 코드는 안 씀(백엔드 GPL). 「틈 막기」가 공 반지름(기본 2px = 4px보다 좁은 틈은 막힘)
@@ -23231,85 +23240,121 @@ function ffAutoTh(lum){ var hist=new Uint32Array(256), n=0, k, acc=0, m; for(k=0
   for(m=0;m<256;m++){ acc+=hist[m]; if(acc>=n/2) break; } return Math.round(Math.max(200, Math.min(245, m+(250-m)*.5))); }
 function ffCastSw(){ var out=[]; try{ ((B&&B.chars)||[]).forEach(function(ch){ var c=bibOf(ch).colors||{}, sw=BIB_PARTS.filter(function(p){ return /^#[0-9a-f]{6}$/i.test(c[p[0]]||''); }).map(function(p){ return [c[p[0]], (ch.name||'')+' '+p[1]]; }); if(sw.length) out.push({name:ch.name||'', sw:sw}); }); }catch(e){} return out; }
 async function ffOpen(src, opt){ opt=opt||{}; if(ffOpenNow) return; if(!window.Worker) throw Error('이 브라우저는 밑색 칠하기를 못 쓴다');
-  var im=await loadImg(src); if(!im) throw Error('선화를 열지 못했다'); var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, N=W*H; if(N>8000000) throw Error('800만 픽셀 이하 그림만 칠할 수 있다');
-  var dlg=document.createElement('dialog'); ffOpenNow=dlg; dlg.className='se-box ct-layer-editor ff-box';
-  var cast=ffCastSw(), sw=function(h,t){ return '<button type="button" class="ff-sw" data-ffc="'+h+'" style="background:'+h+'" title="'+cesc(t+' '+h)+'" aria-label="'+cesc(t)+'"></button>'; };
-  dlg.innerHTML='<div class="se-head"><b id="ff-title">🎨 밑색 칠하기'+(opt.name?' · '+cesc(opt.name):'')+'</b><button type="button" class="se-x" data-ff="close" aria-label="닫기">✕</button></div>'+
-    '<p class="small">색을 고르고 선화 안을 누르면 선 밖으로 넘치지 않게 칠한다. 선이 조금 끊겨도 「틈 막기」보다 좁은 틈은 막는다. 모델 없음 · AI 요금 없음</p>'+
-    '<div class="filterbar"><button type="button" class="chip on" data-ff="fill" aria-pressed="true">채우기</button><button type="button" class="chip" data-ff="erase" aria-pressed="false">지우기</button><button type="button" class="chip" data-ff="pick" aria-pressed="false">💧 색 따기</button>'+
-    '<label>선 인식 <select name="th"><option value="auto">자동</option><option value="200">진한 선만</option><option value="235">연한 선까지</option><option value="248">아주 연한 선까지</option></select></label><label>틈 막기 <select name="gap"><option value="0">없음</option><option value="1">1px</option><option value="2" selected>2px</option><option value="3">3px</option><option value="5">5px</option></select></label><button type="button" class="chip" data-ff="undo" disabled>되돌리기</button></div>'+
-    '<div class="ff-pal"><label class="ff-now">지금 색 <input type="color" name="color" value="#f6dcc8"></label>'+(cast.length?cast.map(function(g){ return '<span class="ff-grp"><span class="small">'+cesc(g.name)+'</span>'+g.sw.map(function(s){ return sw(s[0], s[1]); }).join('')+'</span>'; }).join(''):'')+
-    '<span class="ff-grp"><span class="small">기본</span>'+FF_BASE.map(function(s){ return sw(s[0], s[1]); }).join('')+'</span></div>'+
-    '<div class="filterbar"><button type="button" class="chip" data-ff="auto" title="아직 안 칠한 곳을 구역마다 다른 옅은 색으로 나눈다 — 그다음 구역을 눌러 색만 바꾼다">빈 곳 모두 나누기</button><label><input type="checkbox" name="lines" checked> 선화 보기</label><label>보기 <select name="zoom"><option value="1">화면에 맞춤</option><option value="2">실제 크기</option></select></label></div>'+
-    '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="선화와 밑색"></canvas></div></div>'+
-    '<div class="filterbar">'+(opt.onSave?'<button type="button" class="chip ct-go" data-ff="save">✓ 저장</button>':'')+'<button type="button" class="chip" data-ff="psd">PSD 받기 (선화·밑색)</button><button type="button" class="chip" data-ff="png">밑색 PNG</button><button type="button" class="chip" data-ff="merged">합친 PNG</button></div><p class="small" role="status"></p>';
-  document.body.appendChild(dlg); dlg.showModal();
-  var cv=dlg.querySelector('canvas'), g=cv.getContext('2d'), st=dlg.querySelector('[role=status]'), colorIn=dlg.querySelector('[name=color]'), gapIn=dlg.querySelector('[name=gap]'), linesIn=dlg.querySelector('[name=lines]');
-  cv.width=W; cv.height=H;
-  var flat=layerCanvas(W,H), fg=flat.getContext('2d', {willReadFrequently:true}), lineC=layerCanvas(W,H), lg=lineC.getContext('2d', {willReadFrequently:true});
-  lg.fillStyle='#fff'; lg.fillRect(0,0,W,H); lg.drawImage(im,0,0); var sd=lg.getImageData(0,0,W,H), lum=new Uint8Array(N), ld=lg.createImageData(W,H);
-  for(var i=0;i<N;i++){ var R=sd.data[i*4], G=sd.data[i*4+1], Bl=sd.data[i*4+2], al=255-Math.min(R,G,Bl); lum[i]=Math.round(R*.299+G*.587+Bl*.114);   // 선화 층: 흰 종이만 투명으로 빼고 선 색은 남긴다(흰색→투명)
-    if(al>0){ ld.data[i*4]=Math.round(255-(255-R)*255/al); ld.data[i*4+1]=Math.round(255-(255-G)*255/al); ld.data[i*4+2]=Math.round(255-(255-Bl)*255/al); ld.data[i*4+3]=al; } }
-  lg.clearRect(0,0,W,H); lg.putImageData(ld,0,0);
-  var autoTh=ffAutoTh(lum), TH=autoTh, isLine=function(i){ return lum[i]<TH; };
-  dlg.querySelector('[name=th] option[value=auto]').textContent='자동 ('+(autoTh>=240?'연한 선':autoTh>215?'보통 선':'진한 선')+')';
-  if(opt.flat){ var fi=await loadImg(opt.flat); if(fi) fg.drawImage(fi,0,0,W,H); }
-  var tool='fill', busy=false, dirty=false, undo=[], seq=0, wait={}, armClose=false;
-  var wk=new Worker('./flat-fill-worker.js'), ready;
-  function init(){ ready=new Promise(function(rs,rj){ wait[0]={rs:rs, rj:rj}; }); wk.postMessage({t:'init', w:W, h:H, lum:lum, th:TH}); }
-  wk.onmessage=function(e){ var d=e.data||{}; if(d.t==='ready'){ wait[0].rs(); delete wait[0]; return; } var p=wait[d.id]; if(!p) return; delete wait[d.id]; if(d.error) p.rj(Error(d.error)); else p.rs(d); };
-  wk.onerror=function(){ Object.keys(wait).forEach(function(k){ wait[k].rj(Error('칠하기 도구를 열지 못했다')); }); wait={}; };
-  init();
-  function ask(msg){ return ready.then(function(){ return new Promise(function(rs,rj){ var id=++seq; wait[id]={rs:rs, rj:rj}; msg.id=id; wk.postMessage(msg); }); }); }
-  function draw(){ g.clearRect(0,0,W,H); g.drawImage(flat,0,0); if(linesIn.checked) g.drawImage(lineC,0,0); }
-  function say(t){ st.textContent=t; }
-  function setTool(t){ tool=t; ['fill','erase','pick'].forEach(function(k){ var b=dlg.querySelector('[data-ff="'+k+'"]'); b.classList.toggle('on', k===t); b.setAttribute('aria-pressed', String(k===t)); }); }
-  function snap(){ undo.push(fg.getImageData(0,0,W,H)); if(undo.length>10) undo.shift(); dlg.querySelector('[data-ff="undo"]').disabled=false; dirty=true; armClose=false; }
-  function at(e){ var r=cv.getBoundingClientRect(); return [Math.max(0,Math.min(W-1,Math.floor((e.clientX-r.left)*W/r.width))), Math.max(0,Math.min(H-1,Math.floor((e.clientY-r.top)*H/r.height)))]; }
-  async function tap(x,y){ var fd=fg.getImageData(0,0,W,H), D=fd.data, s=(y*W+x)*4;
-    if(tool==='pick'){ if(D[s+3]>0){ colorIn.value=ffHex(D[s],D[s+1],D[s+2]); setTool('fill'); say('이 색을 골랐다 '+colorIn.value); } else say('아직 안 칠한 곳이다'); return; }
-    busy=true; say('칠하는 중…');
-    try{ var r=await ask({t:'fill', x:x, y:y, r:+gapIn.value}); if(!r.n){ say('선 위를 눌렀다 — 선 사이 빈 곳을 누른다'); return; }
-      var m=r.mask, o=-1, k;   // 다시 칠할 때: 누른 곳의 예전 색과 같은 색인 선 밑 픽셀도 같이 바꾼다(「빈 곳 모두 나누기」 뒤 색 바꾸기)
-      for(k=0;k<N;k++) if(m[k] && !isLine(k)){ o=k; break; }
-      if(o>=0 && D[o*4+3]>0){ var or=D[o*4], og=D[o*4+1], ob=D[o*4+2], q=[], h=0; for(k=0;k<N;k++) if(m[k]) q.push(k);
-        while(h<q.length){ var j=q[h++], xx=j%W; [xx>0?j-1:-1, xx<W-1?j+1:-1, j-W, j+W].forEach(function(n){ if(n<0||n>=N||m[n]||!isLine(n)) return; var p=n*4; if(D[p+3]>0 && D[p]===or && D[p+1]===og && D[p+2]===ob){ m[n]=1; q.push(n); } }); } }
-      snap(); var c=ffRgb(colorIn.value);
-      for(k=0;k<N;k++) if(m[k]){ var p=k*4; if(tool==='erase') D[p+3]=0; else { D[p]=c[0]; D[p+1]=c[1]; D[p+2]=c[2]; D[p+3]=255; } }
-      fg.putImageData(fd,0,0); draw(); say((tool==='erase'?'지웠다':'칠했다')+' · '+r.n.toLocaleString()+'픽셀');
-    }catch(er){ say('칠하지 못했다: '+(er&&er.message||er)); } finally{ busy=false; } }
-  async function autoAll(){ var fd=fg.getImageData(0,0,W,H), D=fd.data, filled=new Uint8Array(N), k; for(k=0;k<N;k++) filled[k]=D[k*4+3]>0?1:0;
-    busy=true; say('빈 곳을 구역으로 나누는 중…');
-    try{ var r=await ask({t:'auto', r:Math.max(1,+gapIn.value), min:Math.max(24, Math.round(N/20000)), filled:filled}); if(!r.count){ say('나눌 빈 곳이 없다'); return; }
-      snap(); var L=r.labels, pal={}; for(k=0;k<N;k++){ var v=L[k]; if(!v) continue; var c=pal[v]||(pal[v]=ffPastel(v)), p=k*4; D[p]=c[0]; D[p+1]=c[1]; D[p+2]=c[2]; D[p+3]=255; }
-      fg.putImageData(fd,0,0); draw(); say(r.count+'구역으로 나눴다 — 색을 고르고 구역을 눌러 바꾼다');
-    }catch(er){ say('나누지 못했다: '+(er&&er.message||er)); } finally{ busy=false; } }
-  function outName(t){ return String(opt.name||'선화').replace(/[\\/:*?"<>|]+/g,'_').slice(0,60)+'_'+t; }
-  function merged(){ var m=layerCanvas(W,H), x=m.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.drawImage(flat,0,0); x.drawImage(lineC,0,0); return m; }
-  function close(force){ if(!force && dirty && opt.onSave && !armClose){ armClose=true; say('저장 안 한 밑색이 있다 — 닫으려면 한 번 더 누른다'); return; } try{ wk.terminate(); }catch(e){} ffOpenNow=null; dlg.close(); dlg.remove(); }
+  var dlg=document.createElement('dialog'), closed=false, dirty=false, armClose=false, wk, st, seq=0, wait={}, initId, ready;
+  ffOpenNow=dlg;
+  function say(t){ if(st) st.textContent=t; }
+  function settle(id,error,value){ var p=wait[id]; if(!p) return; delete wait[id]; clearTimeout(p.t); if(error) p.reject(error); else p.resolve(value); }
+  function close(force){
+    if(closed) return;
+    if(!force && dirty && opt.onSave && !armClose){ armClose=true; say('저장 안 한 밑색이 있다 — 닫으려면 한 번 더 누른다'); return; }
+    closed=true; if(wk) wk.terminate(); Object.keys(wait).forEach(function(id){ settle(id,Error('밑색 창을 닫았다')); });
+    if(ffOpenNow===dlg) ffOpenNow=null; if(dlg.open) dlg.close(); dlg.remove();
+  }
   dlg.addEventListener('cancel', function(e){ e.preventDefault(); close(false); });
-  cv.addEventListener('pointerdown', function(e){ if(busy) return; e.preventDefault(); var p=at(e); tap(p[0], p[1]); });
-  linesIn.addEventListener('change', draw);
-  dlg.querySelector('[name=th]').addEventListener('change', function(e){ TH=e.target.value==='auto'?autoTh:+e.target.value; init(); say('선 인식을 바꿨다 — 이제부터 칠하는 곳에 쓴다'); });
-  dlg.querySelector('[name=zoom]').addEventListener('change', function(e){ dlg.querySelector('.ct-layer-canvas-scroll').dataset.zoom=e.target.value; });
-  dlg.addEventListener('click', function(e){ var c=e.target.closest('[data-ffc]'); if(c){ colorIn.value=c.dataset.ffc; if(tool!=='fill') setTool('fill'); say('색: '+(c.getAttribute('aria-label')||'')+' '+c.dataset.ffc); return; }
-    var b=e.target.closest('[data-ff]'); if(!b || busy) return; var a=b.dataset.ff;
-    if(a==='close') return close(false); if(a==='fill'||a==='erase'||a==='pick') return setTool(a);
-    if(a==='undo'){ if(undo.length){ fg.putImageData(undo.pop(),0,0); draw(); b.disabled=!undo.length; dirty=true; } return; }
-    if(a==='auto') return autoAll();
-    if(a==='png') return layerPng(flat).then(function(bl){ dlFile(new File([bl], outName('밑색.png'), {type:'image/png'})); say('밑색 층(투명 PNG)을 내려받았다'); });
-    if(a==='merged') return layerPng(merged()).then(function(bl){ dlFile(new File([bl], outName('합친그림.png'), {type:'image/png'})); say('합친 그림을 내려받았다'); });
-    if(a==='psd'){ var psd=layerPsd([{name:'01-밑색', psdName:'Flat colors', canvas:flat}, {name:'02-선화', psdName:'Line art', canvas:lineC}]); dlFile(new File([psd], outName('밑색.psd'), {type:psd.type})); say('PSD(밑색 층 위에 선화 층)를 내려받았다'); return; }
-    if(a==='save'){ busy=true; say('저장하는 중…'); Promise.resolve(opt.onSave(flat.toDataURL('image/png'))).then(function(){ dirty=false; say('저장했다'); }, function(er){ say('저장하지 못했다: '+(er&&er.message||er)); }).then(function(){ busy=false; }); return; } });
-  draw(); say(opt.flat?'저장해 둔 밑색을 불러왔다':'');
-  return {close:function(){ close(true); }, tap:tap, auto:autoAll, flat:flat, lines:lineC, ready:ready}; }
+  dlg.addEventListener('close', function(){ close(true); });
+  dlg.addEventListener('click', function(e){ if(e.target.closest('[data-ff="close"]')) close(false); });
+  try{
+    var im=await loadImg(src); if(!im) throw Error('선화를 열지 못했다'); var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, N=W*H; if(N>8000000) throw Error('800만 픽셀 이하 그림만 칠할 수 있다');
+    dlg.className='se-box ct-layer-editor ff-box';
+    var cast=ffCastSw(), sw=function(h,t){ return '<button type="button" class="ff-sw" data-ffc="'+h+'" style="background:'+h+'" title="'+cesc(t+' '+h)+'" aria-label="'+cesc(t)+'"></button>'; };
+    dlg.innerHTML='<div class="se-head"><b id="ff-title">🎨 밑색 칠하기'+(opt.name?' · '+cesc(opt.name):'')+'</b><button type="button" class="se-x" data-ff="close" aria-label="닫기">✕</button></div>'+
+      '<p class="small">색을 고르고 선화 안을 누르면 선 밖으로 넘치지 않게 칠한다. 선이 조금 끊겨도 「틈 막기」보다 좁은 틈은 막는다. 모델 없음 · AI 요금 없음</p>'+
+      '<div class="filterbar"><button type="button" class="chip on" data-ff="fill" aria-pressed="true">채우기</button><button type="button" class="chip" data-ff="erase" aria-pressed="false">지우기</button><button type="button" class="chip" data-ff="pick" aria-pressed="false">💧 색 따기</button>'+
+      '<label>선 인식 <select name="th"><option value="auto">자동</option><option value="200">진한 선만</option><option value="235">연한 선까지</option><option value="248">아주 연한 선까지</option></select></label><label>틈 막기 <select name="gap"><option value="0">없음</option><option value="1">1px</option><option value="2" selected>2px</option><option value="3">3px</option><option value="5">5px</option></select></label><button type="button" class="chip" data-ff="undo" disabled>되돌리기</button></div>'+
+      '<div class="ff-pal"><label class="ff-now">지금 색 <input type="color" name="color" value="#f6dcc8"></label>'+(cast.length?cast.map(function(g){ return '<span class="ff-grp"><span class="small">'+cesc(g.name)+'</span>'+g.sw.map(function(s){ return sw(s[0], s[1]); }).join('')+'</span>'; }).join(''):'')+
+      '<span class="ff-grp"><span class="small">기본</span>'+FF_BASE.map(function(s){ return sw(s[0], s[1]); }).join('')+'</span></div>'+
+      '<div class="filterbar"><button type="button" class="chip" data-ff="auto" title="아직 안 칠한 곳을 구역마다 다른 옅은 색으로 나눈다 — 그다음 구역을 눌러 색만 바꾼다">빈 곳 모두 나누기</button><label><input type="checkbox" name="lines" checked> 선화 보기</label><label>보기 <select name="zoom"><option value="1">화면에 맞춤</option><option value="2">실제 크기</option></select></label></div>'+
+      '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="선화와 밑색"></canvas></div></div>'+
+      '<div class="filterbar">'+(opt.onSave?'<button type="button" class="chip ct-go" data-ff="save">✓ 저장</button>':'')+'<button type="button" class="chip" data-ff="psd">PSD 받기 (선화·밑색)</button><button type="button" class="chip" data-ff="png">밑색 PNG</button><button type="button" class="chip" data-ff="merged">합친 PNG</button></div><p class="small" role="status"></p>';
+    document.body.appendChild(dlg); dlg.showModal();
+    st=dlg.querySelector('[role=status]');
+    var cv=dlg.querySelector('canvas'), g=cv.getContext('2d'), colorIn=dlg.querySelector('[name=color]'), gapIn=dlg.querySelector('[name=gap]'), linesIn=dlg.querySelector('[name=lines]');
+    cv.width=W; cv.height=H;
+    var flat=layerCanvas(W,H), fg=flat.getContext('2d', {willReadFrequently:true}), lineC=layerCanvas(W,H), lg=lineC.getContext('2d', {willReadFrequently:true});
+    lg.fillStyle='#fff'; lg.fillRect(0,0,W,H); lg.drawImage(im,0,0); var sd=lg.getImageData(0,0,W,H), lum=new Uint8Array(N), ld=lg.createImageData(W,H);
+    for(var i=0;i<N;i++){ var R=sd.data[i*4], G=sd.data[i*4+1], Bl=sd.data[i*4+2], al=255-Math.min(R,G,Bl); lum[i]=Math.round(R*.299+G*.587+Bl*.114);   // 선화 층: 흰 종이만 투명으로 빼고 선 색은 남긴다(흰색→투명)
+      if(al>0){ ld.data[i*4]=Math.round(255-(255-R)*255/al); ld.data[i*4+1]=Math.round(255-(255-G)*255/al); ld.data[i*4+2]=Math.round(255-(255-Bl)*255/al); ld.data[i*4+3]=al; } }
+    lg.clearRect(0,0,W,H); lg.putImageData(ld,0,0);
+    var autoTh=ffAutoTh(lum), TH=autoTh, isLine=function(i){ return lum[i]<TH; };
+    dlg.querySelector('[name=th] option[value=auto]').textContent='자동 ('+(autoTh>=240?'연한 선':autoTh>215?'보통 선':'진한 선')+')';
+    if(opt.flat){ var fi=await loadImg(opt.flat); if(closed) return; if(!fi) throw Error('저장한 밑색을 열지 못했다'); fg.drawImage(fi,0,0,W,H); }
+    var tool='fill', busy=false, undo=[], undoBytes=0;
+    wk=new Worker('./flat-fill-worker.js');
+    function request(msg,id){ return new Promise(function(resolve,reject){
+      if(closed) return reject(Error('밑색 창을 닫았다'));
+      wait[id]={resolve:resolve,reject:reject,t:setTimeout(function(){ settle(id,Error('칠하기 응답이 너무 늦다')); },60000)};
+      try{ wk.postMessage(Object.assign({id:id},msg)); }catch(er){ settle(id,er); }
+    }); }
+    function init(){
+      settle(initId,Error('선 인식 설정이 바뀌었다'));
+      initId=++seq; ready=request({t:'init',w:W,h:H,lum:lum,th:TH},initId); return ready;
+    }
+    wk.onmessage=function(e){ var d=e.data||{}; settle(d.id,d.error?Error(d.error):null,d); };
+    wk.onerror=function(){ var error=Error('칠하기 도구를 열지 못했다'); Object.keys(wait).forEach(function(id){ settle(id,error); }); if(!closed){ close(true); stat(error.message); } };
+    draw(); await init(); if(closed) return;
+    async function ask(msg){ var pending=ready; await pending; if(pending!==ready) throw Error('선 인식 설정이 바뀌었다'); var result=await request(msg,++seq); if(pending!==ready) throw Error('선 인식 설정이 바뀌었다'); return result; }
+    function draw(){ g.clearRect(0,0,W,H); g.drawImage(flat,0,0); if(linesIn.checked) g.drawImage(lineC,0,0); }
+    function setTool(t){ tool=t; ['fill','erase','pick'].forEach(function(k){ var b=dlg.querySelector('[data-ff="'+k+'"]'); b.classList.toggle('on', k===t); b.setAttribute('aria-pressed', String(k===t)); }); }
+    function snap(x0,y0,x1,y1){
+      var patch=fg.getImageData(x0,y0,x1-x0+1,y1-y0+1); undo.push({x:x0,y:y0,patch:patch}); undoBytes+=patch.data.byteLength;
+      while(undoBytes>64*1024*1024 && undo.length>1) undoBytes-=undo.shift().patch.data.byteLength;
+      dlg.querySelector('[data-ff="undo"]').disabled=false; dirty=true; armClose=false;
+    }
+    function apply(fd,regions,color){
+      var D=fd.data, x0=W, y0=H, x1=-1, y1=-1;
+      for(var k=0;k<N;k++){
+        if(!regions[k]) continue;
+        var c=color(regions[k]), p=k*4;
+        if(c ? D[p]===c[0] && D[p+1]===c[1] && D[p+2]===c[2] && D[p+3]===255 : !D[p+3]) continue;
+        if(c){ D[p]=c[0]; D[p+1]=c[1]; D[p+2]=c[2]; D[p+3]=255; } else D[p+3]=0;
+        var x=k%W, y=(k/W)|0; x0=Math.min(x0,x); y0=Math.min(y0,y); x1=Math.max(x1,x); y1=Math.max(y1,y);
+      }
+      if(x1<0) return;
+      snap(x0,y0,x1,y1); fg.putImageData(fd,0,0,x0,y0,x1-x0+1,y1-y0+1); draw();
+    }
+    function at(e){ var r=cv.getBoundingClientRect(); return [Math.max(0,Math.min(W-1,Math.floor((e.clientX-r.left)*W/r.width))), Math.max(0,Math.min(H-1,Math.floor((e.clientY-r.top)*H/r.height)))]; }
+    async function tap(x,y){ var fd=fg.getImageData(0,0,W,H), D=fd.data, s=(y*W+x)*4;
+      if(tool==='pick'){ if(D[s+3]>0){ colorIn.value=ffHex(D[s],D[s+1],D[s+2]); setTool('fill'); say('이 색을 골랐다 '+colorIn.value); } else say('아직 안 칠한 곳이다'); return; }
+      busy=true; say('칠하는 중…');
+      try{ var r=await ask({t:'fill', x:x, y:y, r:+gapIn.value}); if(closed) return; if(!r.n){ say('선 위를 눌렀다 — 선 사이 빈 곳을 누른다'); return; }
+        var m=r.mask, o=-1, k;   // 다시 칠할 때: 누른 곳의 예전 색과 같은 색인 선 밑 픽셀도 같이 바꾼다(「빈 곳 모두 나누기」 뒤 색 바꾸기)
+        for(k=0;k<N;k++) if(m[k] && !isLine(k)){ o=k; break; }
+        if(o>=0 && D[o*4+3]>0){ var or=D[o*4], og=D[o*4+1], ob=D[o*4+2], q=new Int32Array(N), h=0, end=0; for(k=0;k<N;k++) if(m[k]) q[end++]=k;
+          while(h<end){ var j=q[h++], xx=j%W; [xx>0?j-1:-1, xx<W-1?j+1:-1, j-W, j+W].forEach(function(n){ if(n<0||n>=N||m[n]||!isLine(n)) return; var p=n*4; if(D[p+3]>0 && D[p]===or && D[p+1]===og && D[p+2]===ob){ m[n]=1; q[end++]=n; } }); } }
+        var c=tool==='erase'?null:ffRgb(colorIn.value); apply(fd,m,function(){ return c; }); say((tool==='erase'?'지웠다':'칠했다')+' · '+r.n.toLocaleString()+'픽셀');
+      }catch(er){ say('칠하지 못했다: '+(er&&er.message||er)); } finally{ busy=false; } }
+    async function autoAll(){ var fd=fg.getImageData(0,0,W,H), D=fd.data, filled=new Uint8Array(N), k; for(k=0;k<N;k++) filled[k]=D[k*4+3]>0?1:0;
+      busy=true; say('빈 곳을 구역으로 나누는 중…');
+      try{ var r=await ask({t:'auto', r:Math.max(1,+gapIn.value), min:Math.max(24, Math.round(N/20000)), filled:filled}); if(closed) return; if(!r.count){ say('나눌 빈 곳이 없다'); return; }
+        var pal={}; apply(fd,r.labels,function(v){ return pal[v]||(pal[v]=ffPastel(v)); }); say(r.count+'구역으로 나눴다 — 색을 고르고 구역을 눌러 바꾼다');
+      }catch(er){ say('나누지 못했다: '+(er&&er.message||er)); } finally{ busy=false; } }
+    function outName(t){ return String(opt.name||'선화').replace(/[\\/:*?"<>|]+/g,'_').slice(0,60)+'_'+t; }
+    function merged(){ var m=layerCanvas(W,H), x=m.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H); x.drawImage(flat,0,0); x.drawImage(lineC,0,0); return m; }
+    cv.addEventListener('pointerdown', function(e){ if(busy) return; e.preventDefault(); var p=at(e); tap(p[0], p[1]); });
+    linesIn.addEventListener('change', draw);
+    dlg.querySelector('[name=th]').addEventListener('change', function(e){ TH=e.target.value==='auto'?autoTh:+e.target.value; var pending=init(); say('선 인식을 바꿨다 — 이제부터 칠하는 곳에 쓴다');
+      pending.catch(function(er){ if(!closed && ready===pending){ close(true); stat(er.message); } }); });
+    dlg.querySelector('[name=zoom]').addEventListener('change', function(e){ dlg.querySelector('.ct-layer-canvas-scroll').dataset.zoom=e.target.value; });
+    dlg.addEventListener('click', function(e){ var c=e.target.closest('[data-ffc]'); if(c){ colorIn.value=c.dataset.ffc; if(tool!=='fill') setTool('fill'); say('색: '+(c.getAttribute('aria-label')||'')+' '+c.dataset.ffc); return; }
+      var b=e.target.closest('[data-ff]'); if(!b || busy) return; var a=b.dataset.ff;
+      if(a==='fill'||a==='erase'||a==='pick') return setTool(a);
+      if(a==='undo'){ if(undo.length){ var u=undo.pop(); undoBytes-=u.patch.data.byteLength; fg.putImageData(u.patch,u.x,u.y); draw(); b.disabled=!undo.length; dirty=true; armClose=false; } return; }
+      if(a==='auto') return autoAll();
+      if(a==='png') return layerPng(flat).then(function(bl){ dlFile(new File([bl], outName('밑색.png'), {type:'image/png'})); say('밑색 층(투명 PNG)을 내려받았다'); });
+      if(a==='merged') return layerPng(merged()).then(function(bl){ dlFile(new File([bl], outName('합친그림.png'), {type:'image/png'})); say('합친 그림을 내려받았다'); });
+      if(a==='psd'){ var psd=layerPsd([{name:'01-밑색', psdName:'Flat colors', canvas:flat}, {name:'02-선화', psdName:'Line art', canvas:lineC}]); dlFile(new File([psd], outName('밑색.psd'), {type:psd.type})); say('PSD(밑색 층 위에 선화 층)를 내려받았다'); return; }
+      if(a==='save'){ busy=true; say('저장하는 중…'); Promise.resolve().then(function(){ return opt.onSave(flat.toDataURL('image/png')); }).then(function(){ dirty=false; say('저장했다'); }, function(er){ say('저장하지 못했다: '+(er&&er.message||er)); }).then(function(){ busy=false; }); return; } });
+    draw(); say(opt.flat?'저장해 둔 밑색을 불러왔다':'');
+    return {close:function(){ close(true); }, tap:tap, auto:autoAll, flat:flat, lines:lineC, get ready(){ return ready; }};
+  }catch(er){ if(closed) return; close(true); throw er; }
+}
 window.__flatFill={open:function(src, opt){ return ffOpen(src, opt); }, busy:function(){ return !!ffOpenNow; }};
 // [[/MOD:flatfill]]
 // [[MOD:erase]] 4단계 「그림 속 글자 지우기」(2026-12-15) — 7단계 「컷 그림 올리기·편집」에서 GPT가 그린 글자·말풍선을 기기 안 AI(LaMa)로 지우고 주변 그림으로 메운다. AI 요금 없음.
 // 속도(이 PC): 512 조각 하나 WebGPU 17초·wasm 27초, 모델 열기 10~14초 — 푸리에 층을 행렬곱으로 바꾼 내보내기라 무겁다. 모델: Carve/LaMa-ONNX lama_fp32.onnx(Apache-2.0) 208MB, 판 고정 — lama-worker.js(onnxruntime-web 1.23.2, WebGPU가 있으면 WebGPU·실패하면 wasm), 처음만 받고 Cache Storage ct-models-v1. 받기 전에 한 번 더 누르게 한다(크다)
 // 지울 곳(마스크) → 덩어리마다 둘레를 넉넉히 둔 정사각 조각(512px, 더 크면 줄여서)으로 잘라 512×512로 메운 뒤 마스크 자리(가장자리 1.5px 흐림)만 원래 크기로 덮는다. 조각은 차례로 — 앞 조각 결과 위에서
 // 컷 하나 「🧽 글자 지우기」: 창에서 찾은 글자·말풍선 자리([[MOD:textfind]] txtChk)를 미리 빨갛게 칠해 두고 붓·지우개로 고친 뒤 「지우기」(여러 번 가능, 되돌리기) → 「✓ 이 그림으로 바꾸기」
-// 「🧽 찾은 글자·말풍선 모두 지우기」: 찾은 자리가 있는 컷을 창 없이 차례로. 결과는 __ppArt.fromFile(폭 1100 상한)로 새 그림 id, 원래 그림은 c.artErase={from, to, chk:지우기 전 txtChk, at} → 「↩ 지우기 전으로」
+// 「🧽 찾은 글자·말풍선 모두 지우기」: 찾은 자리가 있는 컷을 창 없이 차례로. 결과는 __ppArt.fromFile(폭 1100 상한)로 새 그림 id, 원래 그림은 c.artErase={from, to, chk:지우기 전 txtChk, artChk, comicRatio, at} → 「↩ 지우기 전으로」
 // 바꾼 뒤 새 그림을 기기 안에서 다시 찾아(txtChk) 남은 글자를 보여 준다. faceChk는 새 id로 넘기고 artChk는 글자·말풍선 항목만 빼고 넘긴다. batchSignature에서 artErase를 뺐다
 var ER_URL='https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx', ER_S=512;
 var erW=null, erWait={}, erSeq=0, erReady=false, erOk=false, erJob=null, erMsg='', erTell=null, erArmAll=false;
@@ -23328,7 +23373,10 @@ function erPatch(rgba, mask){ return new Promise(function(rs, rj){ if(!window.Wo
 function erCanvas(w, h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
 // 찾은 자리 → 마스크(흰색 불투명). 말풍선은 테두리·꼬리까지, 글자는 획 둘레까지 넉넉히
 function erBoxes(mc, T){ var g=mc.getContext('2d'), W=mc.width, H=mc.height; g.fillStyle='#fff';
-  (T && T.w || []).forEach(function(x){ var b=x.b, w=(b[2]-b[0])*W, h=(b[3]-b[1])*H, p=(x.k==='말풍선'?.07:.12)*Math.max(w, h)+4; g.fillRect(Math.max(0, b[0]*W-p), Math.max(0, b[1]*H-p), Math.min(W, w+2*p), Math.min(H, h+2*p)); }); }
+  function clamp(v,max){ return Math.max(0,Math.min(max,v)); }
+  (T && T.w || []).forEach(function(x){ var b=x.b, w=(b[2]-b[0])*W, h=(b[3]-b[1])*H, p=(x.k==='말풍선'?.07:.12)*Math.max(w, h)+4;
+    var l=clamp(b[0]*W-p,W), r=clamp(b[2]*W+p,W), t=clamp(b[1]*H-p,H), d=clamp(b[3]*H+p,H);
+    if(r>l && d>t) g.fillRect(l,t,r-l,d-t); }); }
 // 마스크 덩어리를 512 조각으로 묶는다: [{x,y,w,h}] 그림 좌표
 function erPlan(mc){ var W=mc.width, H=mc.height, s=Math.max(1, Math.ceil(Math.max(W, H)/400)), w=Math.ceil(W/s), h=Math.ceil(H/s), sm=erCanvas(w, h), g=sm.getContext('2d', {willReadFrequently:true});
   g.drawImage(mc, 0, 0, w, h); var d=g.getImageData(0, 0, w, h).data, on=new Uint8Array(w*h), seen=new Uint8Array(w*h), R=[], i;
@@ -23352,29 +23400,38 @@ async function erInpaint(img, mc, tell){ var P=erPlan(mc), g=img.getContext('2d'
     g.drawImage(t, p.x, p.y); }
   return P.length; }
 function erCarry(c, from, to){ if(c.faceChk && c.faceChk.a===from) c.faceChk.a=to; if(c.artChk && c.artChk.a===from){ c.artChk.a=to; c.artChk.w=(c.artChk.w||[]).filter(function(x){ return x.k!=='글자' && x.k!=='말풍선'; }); } }
-async function erSave(c, board, img){ var A=window.__ppArt, id=c.art; var bl=await new Promise(function(rs){ img.toBlob(rs, 'image/png'); }); if(!bl) throw Error('그림을 만들지 못했다');
-  var nid=await A.fromFile(new File([bl], 'cut-'+c.n+'-erase.png', {type:'image/png'})); if(B!==board || c.art!==id) return 0;
-  var E=c.artErase && c.artErase.to===id ? c.artErase : null, chk=c.txtChk; c.art=nid; c.artErase={from:E?E.from:id, to:nid, chk:E?E.chk:(chk && chk.a===id?chk:null), at:Date.now()}; erCarry(c, id, nid); delete c.txtChk; delete board.exported; save();
+function erCheck(c, board, id, job){ if(job?.stop) throw Error('멈췄다'); if(B!==board || !board.cuts.includes(c) || c.art!==id) throw Error('컷 그림이 바뀌어 저장하지 않았다'); }
+async function erSave(c, board, img, id, job){ var A=window.__ppArt, check=function(){ erCheck(c,board,id,job); }; check();
+  var bl=await new Promise(function(rs){ img.toBlob(rs, 'image/png'); }); check(); if(!bl) throw Error('그림을 만들지 못했다');
+  var nid=await A.fromFile(new File([bl], 'cut-'+c.n+'-erase.png', {type:'image/png'}), true, check, job?.controller?.signal); check();
+  var E=c.artErase && c.artErase.to===id ? c.artErase : null, chk=c.txtChk, artChk=c.artChk, comicRatio=cutComicRatio(c);
+  c.art=nid; c.artErase={from:E?E.from:id, to:nid, chk:E?E.chk:(chk && chk.a===id?chk:null), comicRatio:comicRatio, at:Date.now()};
+  if(E ? 'artChk' in E : true) c.artErase.artChk=E?E.artChk:(artChk?JSON.parse(JSON.stringify(artChk)):null); erCarry(c, id, nid); delete c.txtChk; delete board.exported; save();
   try{ var R=await window.__textFind.detect(A.get(nid)); if(B===board && c.art===nid){ c.txtChk=Object.assign({a:nid, at:Date.now()}, R); save(); } }catch(e){}   // 지운 그림을 다시 찾아 남은 글자를 보여 준다
   return 1; }
 function erBack(n){ var c=B && B.cuts[n-1], E=c && c.artErase, A=window.__ppArt; if(!E || E.to!==c.art) return; if(!A || !A.get(E.from)){ stat('지우기 전 그림이 이 기기에 없다'); return; }
-  erCarry(c, E.to, E.from); c.art=E.from; if(E.chk && E.chk.a===E.from) c.txtChk=E.chk; else delete c.txtChk; delete c.artErase; delete B.exported; save(); renderKey(); stat(n+'번 컷 그림을 지우기 전으로 되돌렸다'); }
+  erCarry(c, E.to, E.from); c.art=E.from; if(E.chk && E.chk.a===E.from) c.txtChk=E.chk; else delete c.txtChk; if('artChk' in E){ if(E.artChk) c.artChk=E.artChk; else delete c.artChk; } delete c.artErase; delete B.exported; save(); renderKey(); stat(n+'번 컷 그림을 지우기 전으로 되돌렸다'); }
 function erBar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art && A && A.get(c.art) && tfOf(c) && tfOf(c).w.length; }); if(!P.length && !erJob) return '';
   var all=erJob && !erJob.one; return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7er="all"'+(erJob && erJob.one?' disabled':'')+' title="찾은 글자·말풍선 자리를 브라우저 안 AI(LaMa)가 주변 그림으로 메운다 — AI 요금 없음, 처음 한 번 모델 208MB, 한 곳에 20~30초, 원래 그림은 남는다">'+(all?'⏹ 지우기 멈추기':'🧽 찾은 글자·말풍선 모두 지우기 ('+P.length+'컷)')+'</button><span class="small" id="a7-er-st" role="status">'+cesc(erJob?erMsg:'AI 요금 없음 · 처음 한 번 모델 208MB(PC·와이파이 권장) · 한 곳에 20~30초 · 원래 그림은 남는다')+'</span></div>'; }
 function erBtn(c){ var on=c.artErase && c.artErase.to===c.art;
   return '<button type="button" class="chip" data-a7er="'+c.n+'"'+(erJob?' disabled':'')+' title="지울 곳을 칠하면 브라우저 안 AI(LaMa)가 주변 그림으로 메운다 — 찾은 글자·말풍선 자리는 미리 칠해 둔다, AI 요금 없음">🧽 글자 지우기</button>'+(on?'<button type="button" class="chip" data-a7erback="'+c.n+'"'+(erJob?' disabled':'')+' title="글자를 지우기 전 그림으로 되돌린다">↩ 지우기 전으로</button>':''); }
 async function erGate(say){ if(erOk || await erCached()) return true; if(erArmAll){ erArmAll=false; return true; } erArmAll=true; setTimeout(function(){ erArmAll=false; }, 30000);
   say('처음 한 번 지우기 모델 208MB를 받는다(와이파이·PC 권장, 받은 뒤엔 이 기기에 남는다) — 시작하려면 한 번 더 누른다'); return false; }
-async function erAll(){ if(erJob){ if(!erJob.one){ erJob.stop=1; erStatus('멈추는 중…'); erKill('멈췄다'); } return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art) && tfOf(c) && tfOf(c).w.length; }); if(!P.length) return;
-  if(!await erGate(function(s){ erStatus(s); stat(s); })) return;
-  var job=erJob={stop:0}, n=0, err=''; erMsg='준비 중…'; renderArt7();
-  for(var i=0;i<P.length;i++){ var c=P[i], id=c.art; if(job.stop || B!==board) break; var lab=c.n+'번 지우는 중 ('+(i+1)+'/'+P.length+')';
-    try{ var im=await loadImg(A.get(id)); if(!im) throw Error('그림을 열지 못했다'); var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, img=erCanvas(W, H), mc=erCanvas(W, H); img.getContext('2d').drawImage(im, 0, 0); erBoxes(mc, tfOf(c));
+async function erAll(){ if(erJob){ if(!erJob.one){ erJob.stop=1; erJob.controller.abort(); erStatus('멈추는 중…'); erKill('멈췄다'); } return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art) && tfOf(c) && tfOf(c).w.length; }); if(!P.length) return;
+  var job=erJob={stop:0, controller:new AbortController()}, ids=P.map(function(c){ return c.art; }), n=0, err='';
+  try{
+    if(!await erGate(function(s){ erStatus(s); stat(s); }) || job.stop || B!==board) return;
+    erMsg='준비 중…'; renderArt7();
+    for(var i=0;i<P.length;i++){ var c=P[i], id=ids[i]; if(job.stop || B!==board) break; var lab=c.n+'번 지우는 중 ('+(i+1)+'/'+P.length+')';
+      erCheck(c,board,id,job); var im=await loadImg(A.get(id)); erCheck(c,board,id,job); if(!im) throw Error('그림을 열지 못했다'); var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, img=erCanvas(W, H), mc=erCanvas(W, H); img.getContext('2d').drawImage(im, 0, 0); erBoxes(mc, tfOf(c));
       erStatus((erReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+lab); await erInpaint(img, mc, function(k, m){ if(m>1 && erReady) erStatus(lab+' · 조각 '+(k+1)+'/'+m); });
-      if(job.stop || B!==board || c.art!==id) break; if(await erSave(c, board, img)) n++; renderKey(); }
-    catch(er){ if(!job.stop) err=String(er&&er.message||er).slice(0, 60); break; } }
-  erJob=null; if(B===board){ renderKey(); stat(err?'글자 지우기를 멈췄다: '+err:(job.stop?'글자 지우기를 멈췄다 — ':'글자 지우기: ')+n+'컷 지움'+(n?' — 컷마다 「↩ 지우기 전으로」로 되돌릴 수 있다':'')); } }
+      if(await erSave(c, board, img, id, job)) n++; if(B===board) renderKey(); }
+  }catch(er){ if(!job.stop) err=String(er&&er.message||er).slice(0, 60); }
+  finally{ erJob=null; }
+  if(B===board){ renderKey(); stat(err?'글자 지우기를 멈췄다: '+err:(job.stop?'글자 지우기를 멈췄다 — ':'글자 지우기: ')+n+'컷 지움'+(n?' — 컷마다 「↩ 지우기 전으로」로 되돌릴 수 있다':'')); } }
 async function erOpen(n){ if(erJob || !B || document.querySelector('dialog.er-box')) return; var board=B, c=B.cuts[n-1], A=window.__ppArt, id=c && c.art, u=id && A && A.get(id); if(!u) return; var im=await loadImg(u); if(!im){ stat('그림을 열지 못했다'); return; }
+  if(B!==board || !board.cuts.includes(c) || c.art!==id){ stat('컷 그림이 바뀌었다'); return; }
+  if(erJob || document.querySelector('dialog.er-box')) return;
   var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, T=tfOf(c), dlg=document.createElement('dialog'); dlg.className='se-box ct-layer-editor er-box';
   dlg.innerHTML='<div class="se-head"><b>🧽 글자 지우기 · '+n+'번 컷</b><button type="button" class="se-x" data-er="close" aria-label="닫기">✕</button></div>'+
     '<p class="small">빨갛게 칠한 곳을 기기 안 AI(LaMa)가 주변 그림으로 메운다. '+(T && T.w.length?'찾은 글자·말풍선 자리는 미리 칠해 뒀다. ':'')+'AI 요금 없음 · 한 곳에 20~30초 · 처음 한 번 모델 208MB(PC·와이파이 권장)</p>'+
@@ -23382,29 +23439,32 @@ async function erOpen(n){ if(erJob || !B || document.querySelector('dialog.er-bo
     '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="지울 곳 칠하기"></canvas></div></div>'+
     '<div class="filterbar"><button type="button" class="chip ct-go" data-er="go">🧽 칠한 곳 지우기</button><button type="button" class="chip" data-er="undo" disabled>되돌리기</button><button type="button" class="chip" data-er="save" disabled>✓ 이 그림으로 바꾸기</button></div><p class="small" role="status"></p>';
   document.body.appendChild(dlg); dlg.showModal();
-  var cv=dlg.querySelector('canvas'), g=cv.getContext('2d'), st=dlg.querySelector('[role=status]'), img=erCanvas(W, H), mc=erCanvas(W, H), tint=erCanvas(W, H), tg=tint.getContext('2d'), mg=mc.getContext('2d'), undo=[], tool='paint', busy=false, down=null, changed=false;
+  var cv=dlg.querySelector('canvas'), g=cv.getContext('2d'), st=dlg.querySelector('[role=status]'), img=erCanvas(W, H), mc=erCanvas(W, H), tint=erCanvas(W, H), tg=tint.getContext('2d'), mg=mc.getContext('2d'), undo=[], tool='paint', busy=false, down=null, changed=false, run=null;
   cv.width=W; cv.height=H; img.getContext('2d').drawImage(im, 0, 0); erBoxes(mc, T);
   function say(s){ st.textContent=s; } erTell=say;
   function draw(){ tg.globalCompositeOperation='source-over'; tg.clearRect(0, 0, W, H); tg.drawImage(mc, 0, 0); tg.globalCompositeOperation='source-in'; tg.fillStyle='rgba(235,40,40,.5)'; tg.fillRect(0, 0, W, H); g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0); g.drawImage(tint, 0, 0); }
   function setTool(t){ tool=t; ['paint','rub'].forEach(function(k){ var b=dlg.querySelector('[data-er="'+k+'"]'); b.classList.toggle('on', k===t); b.setAttribute('aria-pressed', String(k===t)); }); }
   function at(e){ var r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*W/r.width, (e.clientY-r.top)*H/r.height, W/r.width]; }
   function stroke(p, q){ mg.save(); mg.globalCompositeOperation=tool==='rub'?'destination-out':'source-over'; mg.strokeStyle='#fff'; mg.lineCap='round'; mg.lineJoin='round'; mg.lineWidth=(+dlg.querySelector('[name=size]').value)*p[2]; mg.beginPath(); mg.moveTo(q[0], q[1]); mg.lineTo(p[0]+.01, p[1]); mg.stroke(); mg.restore(); draw(); }
-  function close(){ if(busy) erKill('닫았다'); if(erTell===say) erTell=null; dlg.close(); dlg.remove(); }
+  function close(){ if(erTell===say) erTell=null; dlg.close(); dlg.remove(); }
   cv.addEventListener('pointerdown', function(e){ if(busy) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(er){} down=at(e); stroke(down, down); });
-  cv.addEventListener('pointermove', function(e){ if(!down) return; var p=at(e); stroke(p, down); down=p; });
+  cv.addEventListener('pointermove', function(e){ if(busy || !down) return; var p=at(e); stroke(p, down); down=p; });
   ['pointerup','pointercancel'].forEach(function(k){ cv.addEventListener(k, function(){ down=null; }); });
   dlg.querySelector('[name=zoom]').addEventListener('change', function(e){ dlg.querySelector('.ct-layer-canvas-scroll').dataset.zoom=e.target.value; });
   dlg.addEventListener('cancel', function(e){ e.preventDefault(); if(!busy) close(); });
   dlg.addEventListener('click', async function(e){ var b=e.target.closest('[data-er]'); if(!b) return; var a=b.dataset.er;
-    if(a==='close'){ if(busy){ erKill('멈췄다'); return; } close(); return; } if(busy) return;
+    if(a==='close'){ if(busy){ if(run){ run.stop=1; erKill('멈췄다'); } return; } close(); return; } if(busy) return;
     if(a==='paint' || a==='rub') return setTool(a); if(a==='clear'){ mg.clearRect(0, 0, W, H); draw(); return; } if(a==='found'){ erBoxes(mc, T); draw(); return; }
     if(a==='undo'){ if(undo.length){ var u0=undo.pop(); img.getContext('2d').clearRect(0, 0, W, H); img.getContext('2d').drawImage(u0, 0, 0); draw(); b.disabled=!undo.length; dlg.querySelector('[data-er="save"]').disabled=!undo.length; changed=undo.length>0; } return; }
     if(a==='go'){ var md=mg.getImageData(0, 0, W, H).data, any=false; for(var k=3;k<md.length;k+=4) if(md[k]>8){ any=true; break; } if(!any){ say('지울 곳을 먼저 빨갛게 칠한다'); return; }
-      if(!await erGate(say)) return; busy=true; var snap=erCanvas(W, H); snap.getContext('2d').drawImage(img, 0, 0); var t0=Date.now();
-      try{ var m=await erInpaint(img, mc, function(k, total){ if(erReady) say('지우는 중… '+(total>1?'조각 '+(k+1)+'/'+total:'')); }); undo.push(snap); if(undo.length>5) undo.shift(); mg.clearRect(0, 0, W, H); draw(); changed=true;
+      if(erJob){ say('다른 지우기 작업이 진행 중이다'); return; }
+      busy=true; down=null; run=erJob={one:n,stop:0}; var snap;
+      try{ if(!await erGate(say)) return; if(run.stop) throw Error('멈췄다');
+        snap=erCanvas(W, H); snap.getContext('2d').drawImage(img, 0, 0); var t0=Date.now();
+        var m=await erInpaint(img, mc, function(k, total){ if(erReady) say('지우는 중… '+(total>1?'조각 '+(k+1)+'/'+total:'')); }); undo.push(snap); if(undo.length>5) undo.shift(); mg.clearRect(0, 0, W, H); draw(); changed=true;
         dlg.querySelector('[data-er="undo"]').disabled=false; dlg.querySelector('[data-er="save"]').disabled=false; say('지웠다 ('+m+'조각, '+Math.round((Date.now()-t0)/1000)+'초) — 남은 곳을 더 칠해 지우거나 「✓ 이 그림으로 바꾸기」'); }
-      catch(er){ img.getContext('2d').drawImage(snap, 0, 0); draw(); say('지우지 못했다: '+String(er&&er.message||er).slice(0, 80)); } finally{ busy=false; } return; }
-    if(a==='save'){ if(!changed) return; busy=true; say('바꾸는 중…'); try{ var ok=await erSave(c, board, img); busy=false; close(); if(B===board){ renderKey(); stat(ok?n+'번 컷 글자를 지웠다 — 마음에 안 들면 「↩ 지우기 전으로」':n+'번 컷 그림이 그새 바뀌어 저장하지 않았다'); } }
+      catch(er){ if(snap){ img.getContext('2d').drawImage(snap, 0, 0); draw(); } say('지우지 못했다: '+String(er&&er.message||er).slice(0, 80)); } finally{ erJob=null; run=null; busy=false; } return; }
+    if(a==='save'){ if(!changed) return; busy=true; say('바꾸는 중…'); try{ await erSave(c, board, img, id); busy=false; close(); if(B===board){ renderKey(); stat(n+'번 컷 글자를 지웠다 — 마음에 안 들면 「↩ 지우기 전으로」'); } }
       catch(er){ busy=false; say('바꾸지 못했다: '+String(er&&er.message||er).slice(0, 80)); } } });
   draw(); say(T && T.w.length?'찾은 '+T.w.length+'곳을 칠해 뒀다 — 더 칠하거나 지우개로 고친 뒤 「🧽 칠한 곳 지우기」':'지울 글자 위를 붓으로 칠한 뒤 「🧽 칠한 곳 지우기」'); }
 document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7er],[data-a7erback]'); if(!t || !B || t.disabled) return; if(t.dataset.a7erback!=null){ erBack(+t.dataset.a7erback); return; } if(t.dataset.a7er==='all') erAll(); else erOpen(+t.dataset.a7er); });
@@ -34689,10 +34749,15 @@ var MOB='엑스트라';
 var DB=null, SPR={}, ART={};
 function idb(){ try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){} return new Promise(function(res){ try{ var r=indexedDB.open('pp',1); r.onupgradeneeded=function(){ r.result.createObjectStore('spr',{keyPath:'id'}); r.result.createObjectStore('art',{keyPath:'id'}); }; r.onsuccess=function(){ DB=r.result; res(); }; r.onerror=function(){ res(); }; }catch(e){ res(); } }); }
 function all(st){ return new Promise(function(res){ if(!DB) return res([]); try{ var q=DB.transaction(st).objectStore(st).getAll(); q.onsuccess=function(){ res(q.result||[]); }; q.onerror=function(){ res([]); }; }catch(e){ res([]); } }); }
-function put(st,o,strict){ return new Promise(function(res,rej){
+function put(st,o,strict,signal){ return new Promise(function(res,rej){
   function fail(e){ if(strict) rej(e||Error('이미지 저장에 실패했습니다.')); else { artWarn(); res(); } }
-  if(!DB) return fail();
-  try{ var t=DB.transaction(st,'readwrite'); t.objectStore(st).put(o); t.oncomplete=res; t.onerror=t.onabort=function(){fail(t.error);}; }catch(e){ fail(e); }
+  if(!DB || signal?.aborted) return fail();
+  try{ var t=DB.transaction(st,'readwrite'); t.objectStore(st).put(o);
+    function abort(){ try{ t.abort(); }catch(e){} }
+    function cleanup(){ if(signal) signal.removeEventListener('abort',abort); }
+    t.oncomplete=function(e){ cleanup(); res(e); }; t.onerror=t.onabort=function(){ cleanup(); fail(t.error); };
+    if(signal) signal.addEventListener('abort',abort,{once:true});
+  }catch(e){ fail(e); }
 }); }
 function artWarn(){   // 그림을 기기에 못 쓴 것을 한 번은 알린다(2026-12-14). 새로고침하면 사라질 수 있다
   if(artWarn.done) return; artWarn.done=1;
@@ -34988,7 +35053,7 @@ root.addEventListener('pointerdown', function(e){ var b=e.target.closest('.pp-bb
 root.addEventListener('pointermove', function(e){ if(!DR) return; var x=Math.max(5,Math.min(95,(e.clientX-DR.fr.left)/DR.fr.width*100)), y=Math.max(2,Math.min(92,(e.clientY-DR.fr.top)/DR.fr.height*100)); DR.b.style.left=x+'%'; DR.b.style.top=y+'%'; DR.x=x; DR.y=y; });
 root.addEventListener('pointerup', function(){ if(!DR) return; if(DR.x!=null){ var n=+DR.b.dataset.n, cs=cutSet(n), pos=Object.assign({},cs.pos||{}); pos[DR.b.dataset.i]={x:Math.round(DR.x),y:Math.round(DR.y)}; cutSave(n,{pos:pos}); } DR=null; });
 
-window.__ppArt={ids:function(){ return Object.keys(ART); }, ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file){ return loadCanvas(file).then(function(c){ var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36), u=o.toDataURL('image/jpeg',.86); ART[id]=u; return put('art',{id:id,u:u}).then(function(){ return id; }); }); }};
+window.__ppArt={ids:function(){ return Object.keys(ART); }, ready:function(){return artReady;},ok:function(){ return !!DB; }, has:function(id){ return !!ART[id]; }, get:function(id){ return ART[id]; }, put:function(id,u,strict,signal){ if(!strict) ART[id]=u; return put('art',{id:id,u:u},strict,signal).then(function(){if(strict) ART[id]=u;}); }, remove:function(id){ delete ART[id]; return del('art',id); }, fromFile:function(file,strict,check,signal){ return loadCanvas(file).then(function(c){ if(check) check(); var k=Math.min(1,1100/c.width), o=document.createElement('canvas'); o.width=Math.round(c.width*k); o.height=Math.round(c.height*k); o.getContext('2d').drawImage(c,0,0,o.width,o.height); var id='x'+Date.now().toString(36)+(strict?Math.random().toString(36).slice(2,9):''), u=o.toDataURL('image/jpeg',.86); return window.__ppArt.put(id,u,strict,signal).then(function(){ return id; },function(){ throw Error('그림을 저장하지 못했다'); }); }); }};
 window.__ppDeco=function(){ try{ deco(); }catch(e){ console.error(e); } };
 window.__ppArt.sprites=function(){ return artReady.then(function(){ var o={}; Object.keys(SPR).forEach(function(k){ o[k]=SPR[k]; }); return o; }); };   // 백업용(2026-12-14)
 window.__ppArt.putSprite=function(name,m,head){ return put('spr',{id:name,m:m},true).then(function(){ SPR[name]=m; if(head!=null) sprHeadSet(name,!!head); try{ rerender(); }catch(e){} }); };
@@ -35162,7 +35227,7 @@ function cv(w,h){ var c=document.createElement('canvas'); c.width=w; c.height=h;
 function fromFile(f, max){ return new Promise(function(res){ var r=new FileReader(); r.onload=function(){ img(r.result).then(function(im){ if(!im) return res(null); var k=Math.min(1,(max||1800)/Math.max(im.width,im.height)), c=cv(Math.round(im.width*k),Math.round(im.height*k)); c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   res(f.type==='image/png'||f.type==='image/webp'||f.type==='image/gif'?c.toDataURL('image/png'):c.toDataURL('image/jpeg',.9)); }); }; r.onerror=function(){ res(null); }; r.readAsDataURL(f); }); }
 function flatOpen(x){ if(!window.__flatFill) return msg('밑색 칠하기를 못 연다'); var src=url(x.line)||url(x.orig); if(!src) return msg('그 그림이 이 브라우저에 없다');   // [[MOD:flatfill]] 저장은 x.flat
-  window.__flatFill.open(src, {name:x.name, flat:url(x.flat), onSave:function(d){ var id=x.flat||(x.id+'f'); return A().put(id, d).then(function(){ x.flat=id; save(); render(); msg('「'+x.name+'」 밑색을 저장했다'); }); }}).catch(function(er){ msg(String(er&&er.message||er)); }); }
+  window.__flatFill.open(src, {name:x.name, flat:url(x.flat), onSave:function(d){ var id=x.flat||(x.id+'f'); return A().put(id, d, true).then(function(){ x.flat=id; save(); render(); msg('「'+x.name+'」 밑색을 저장했다'); },function(){ throw Error('밑색을 기기에 저장하지 못했다'); }); }}).catch(function(er){ msg(String(er&&er.message||er)); }); }
 function addAsset(name, kind, dataUrl, extra){ var x=Object.assign({id:uid(), name:name||'이름 없음', kind:kind||'기타', at:Date.now()}, extra||{}); x.orig=x.orig||(x.id+'o'); var P=extra&&extra.orig?Promise.resolve():A().put(x.orig, dataUrl); return P.then(function(){ LIB.items.unshift(x); save(); return x; }); }
 // ---- 선화
 function box(g,W,H,r){ if(r<1) return g; var t=new Float32Array(g.length), o=new Float32Array(g.length), x,y,i,s,n,k=r*2+1;

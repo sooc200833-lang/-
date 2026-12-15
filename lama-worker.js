@@ -8,7 +8,7 @@ const runtimeUrl = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/dist/';
 const cacheName = 'ct-models-v1';
 const size = 512, plane = size * size;
 let gpu = !!(self.navigator && navigator.gpu);   // WebGPU when the browser has it (much faster), otherwise wasm
-let session = null, onGpu = false;
+let session = null, opening = null, onGpu = false;
 
 async function download() {
   self.postMessage({stage: 'download', loaded: 0, total: 0});
@@ -67,6 +67,11 @@ async function open(useGpu) {
   return session;
 }
 
+function getSession(useGpu) {
+  if (!opening) opening = open(useGpu).finally(() => { opening = null; });
+  return opening;
+}
+
 async function infer(net, image, mask) {
   let outputs;
   try {
@@ -90,7 +95,8 @@ self.onmessage = async ({data: {id, rgba, mask, noGpu}}) => {
   let image, hole;
   try {
     if (noGpu && !self.ort) gpu = false;
-    const net = session || await open(gpu);
+    const net = session || await getSession(gpu);
+    const usingGpu = onGpu;
     self.postMessage({stage: 'run', id, gpu: onGpu});
     const rgb = new Float32Array(3 * plane), m = new Float32Array(plane);
     for (let i = 0; i < plane; i++) {
@@ -106,11 +112,16 @@ self.onmessage = async ({data: {id, rgba, mask, noGpu}}) => {
     try {
       out = await infer(net, image, hole);
     } catch (error) {
-      if (!onGpu) throw error;
-      console.debug('LaMa WebGPU run failed, using wasm', error);   // some GPUs fail or give NaN; the wasm result is the reference
-      try { await session.release(); } catch (e) { /* ignore */ }
-      session = null;
-      out = await infer(await open(false), image, hole);
+      if (!usingGpu) throw error;
+      if (session === net && !opening) {
+        console.debug('LaMa WebGPU run failed, using wasm', error);
+        session = null;
+        opening = (async () => {
+          try { await net.release(); } catch (e) { /* ignore */ }
+          return open(false);
+        })().finally(() => { opening = null; });
+      }
+      out = await infer(session || await getSession(false), image, hole);
     }
     self.postMessage({id, rgba: out, ms: Date.now() - started, gpu: onGpu}, [out.buffer]);
   } catch (error) {
