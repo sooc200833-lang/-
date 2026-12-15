@@ -7362,8 +7362,15 @@ var GM_PRICE_AT='2026-11-30', GM_PRICE=[
   ['gemini-2.5-flash',1,0.30,2.50],   // 옛 이름: 구글이 3.5 Flash-Lite로 돌린다(2026-12-14 확인) — 그 요금
   ['gemini-2.5-pro',1,0.75,3.75,'2027-01-01',1.50,7.50]   // 옛 이름: 3.8 Flash로 돌린다 — 그 요금
 ];
-// OpenAI 표준 텍스트 API, 100만 토큰당 USD [입력, 캐시 입력, 출력].
+// OpenAI Standard 텍스트 요금 (2026-12-16), 100만 토큰당 USD [입력, 캐시 입력, 출력].
 var OA_PRICE={
+  'gpt-6-luna':[0.10,0.01,0.50],
+  'gpt-6.1-terra':[1,0.05,5],
+  'gpt-6.2-sol':[2,0.10,10],
+  'gpt-6.3-astra':[8,0.40,40],
+  'gpt-6-astra':[10,1,50],
+  'gpt-5.6-luna':[0.20,0.02,1.20],
+  'gpt-5.4-mini':[0.75,0.075,4.50],
   'gpt-5':[1.25,0.125,10],
   'gpt-5-mini':[0.25,0.025,2],
   'gpt-5-nano':[0.05,0.005,0.40],
@@ -7397,7 +7404,10 @@ function gmUse(model, d){
     var all=gmUseAll(), day=gmDay(), x=(all[day]=all[day]||{}), r=(x[model]=x[model]||{n:0,i:0,o:0,w:0,c:0,u:0}), p=gmPriceOf(model);
     var cached=/^oa:/.test(model)?Math.max(0, Math.min(i,+m.cachedPromptTokenCount||0)):0;
     if(/^oa:/.test(model)) r.k=(r.k||0)+cached;
-    if(p && p.cache!==undefined) r.c+=((i-cached)*p.i+cached*p.cache+o*p.o)/1e6;
+    if(p && p.cache!==undefined){
+      var cacheWrite=Math.max(0, Math.min(i-cached,+m.cacheWritePromptTokenCount||0));
+      r.c+=((i-cached-cacheWrite)*p.i+cacheWrite*p.i*1.25+cached*p.cache+o*p.o)/1e6;
+    }
     else if(p){ var hi=(p.id==='gemini-3.1-pro-preview' && i>200000); r.c+=(i*(hi?4:p.i)+o*(hi?18:p.o))/1e6; } else r.u++;
     r.n++; r.i+=i; r.o+=o; r.w+=w;
     Object.keys(all).sort().slice(0,-62).forEach(function(k){ delete all[k]; });
@@ -7715,13 +7725,14 @@ function extLoad(p){
     if(!r.ok) throw new Error(r.status===401?'키가 올바르지 않다.':'오류 '+r.status);
     return r.json(); }).then(function(j){
     var list=(j.data||[]).map(function(m){ return {id:String(m.id||''), name:m.display_name||m.id, out:+m.max_tokens||0}; }).filter(function(m){
-      return p==='cl' ? /^claude-/.test(m.id) : (/^(gpt-|o\d|chatgpt-)/.test(m.id) && !/audio|realtime|image|tts|transcribe|embed|search|instruct|codex|moderation|deep-research|-pro\b/.test(m.id)); });
+      return p==='cl' ? /^claude-/.test(m.id) : (/^(gpt-|o\d|chatgpt-)/.test(m.id) && !/audio|realtime|(?:^|-)live(?:-|$)|image|tts|transcribe|embed|search|instruct|codex|moderation|deep-research|-pro\b/.test(m.id)); });
     list.sort(function(a,b){ return a.id<b.id?-1:1; });
     var o=extLists(); o[p]=list; try{ localStorage.setItem('extModels', JSON.stringify(o)); }catch(e){}
     extStat(p, '모델 '+list.length+'개를 받았다. 아래 「모델」 목록에서 직접 고른다.');
     ormFill('');
   }).catch(function(e){ extStat(p, '모델 목록을 받지 못했다. '+(/fetch|Network|Load failed/i.test(e.message)?'네트워크에서 막혔다.':e.message)); });
 }
+var oaNoReasoning=new Set(); // reasoning_effort를 받지 않는 모델, 현재 페이지에서만 기억
 function extCall(model, system, user, onText, maxTok, opts){
   var p=extProv(model), id=model.slice(3), name=EXT[p].name;
   if(!extKey(p)){ onText('AI 연결 페이지에서 키를 먼저 넣어 주세요.'); return; }
@@ -7737,9 +7748,17 @@ function extCall(model, system, user, onText, maxTok, opts){
   var sys=String(system||'');
   if(opts.json||opts.schema) sys+='\n\n답은 JSON 객체 하나만 쓴다. 코드 울타리나 설명을 붙이지 않는다.'+(opts.schema?'\nJSON 형식(JSON Schema): '+JSON.stringify(opts.schema):'');
   var info=(extLists()[p]||[]).filter(function(m){ return m.id===id; })[0];
-  var cap=opts._small?4096:Math.min(opts._cap||((maxTok||900)+8000), 16000, (info&&info.out)||16000);   // 생각 토큰 자리를 넉넉히
+  var cap=Math.min(opts._cap||((maxTok||900)+8000), 16000, (info&&info.out)||16000);   // 생각 토큰 자리를 넉넉히
   var body=p==='cl'?{model:id, max_tokens:cap, system:sys, messages:msgs}:{model:id, max_completion_tokens:cap, messages:[{role:'system', content:sys}].concat(msgs)};
-  if(p==='oa' && (opts.json||opts.schema) && !opts._noFormat) body.response_format={type:'json_object'};
+  if(p==='oa'){
+    if(!oaNoReasoning.has(id) && (((opts.json||opts.schema)&&!opts.thinkText)||(maxTok||900)<=700)) body.reasoning_effort='low';
+    if((opts.json||opts.schema) && !opts._noFormat){
+      // Chat Completions의 json_schema는 최상위 객체를 요구한다.
+      body.response_format=opts.schema?.type==='object' && !opts._jsonObject
+        ? {type:'json_schema', json_schema:{name:'answer', schema:opts.schema, strict:false}}
+        : {type:'json_object'};
+    }
+  }
   var again=function(more, wait){ var o2=Object.assign({}, opts, more, {_fix:1}); setTimeout(function(){ extCall(model, system, user, onText, maxTok, o2); }, wait||0); };
   fetch(p==='cl'?'https://api.anthropic.com/v1/messages':'https://api.openai.com/v1/chat/completions', {method:'POST', headers:extHead(p), body:JSON.stringify(body)}).then(function(r){
     return r.text().then(function(tx){
@@ -7748,22 +7767,37 @@ function extCall(model, system, user, onText, maxTok, opts){
         gmRaw(name+' '+r.status+' '+tx);
         var m=String((d.error&&d.error.message)||tx||'');
         if(r.status===401){ onText('키가 올바르지 않습니다. AI 연결에서 '+name+' API 키를 다시 넣는다.'); return; }
-        if(r.status===400 && !opts._noFormat && /response_format/i.test(m)){ again({_noFormat:true}); return; }
-        if(r.status===400 && !opts._small && !opts.keepModel && /max_tokens|max_completion_tokens/i.test(m)){ again({_small:true}); return; }
+        if(p==='oa'){
+          var code=String(d.error?.code||''), param=String(d.error?.param||'');
+          if(r.status===404 || /^model_(?:not_found|(?:does_)?not_exist|deprecated)$/i.test(code) ||
+            ((/\bmodel\b/i.test(m) || /model/i.test(param) || m.includes(id)) && /does not exist|not found|deprecated/i.test(m))){
+            onText('모델을 쓸 수 없다. 「AI 연결」에서 「모델 목록 새로 받기」를 누르고 모델을 다시 골라 주세요.'); return;
+          }
+          if(r.status===400 && body.reasoning_effort &&
+            (/reasoning_effort/i.test(m+' '+param) || (!param && (code==='unsupported_parameter' || /unsupported parameter/i.test(m)) && !/response_format|json_schema|schema|max_(?:completion_)?tokens/i.test(m)))){
+            oaNoReasoning.add(id); again({}); return;
+          }
+          if(r.status===400 && body.response_format?.type==='json_schema' && /response_format|json_schema|schema/i.test(m+' '+param+' '+code)){
+            again({_jsonObject:true}); return;
+          }
+        }
+        if(r.status===400 && body.response_format && !opts._jsonObject && /response_format/i.test(m)){ again({_noFormat:true}); return; }
+        if(r.status===400 && !opts._small && cap>4096 && /max_tokens|max_completion_tokens/i.test(m)){ again({_small:true,_cap:4096}); return; }
         if(/insufficient_quota|credit balance|billing/i.test(tx)){ onText('오류: '+name+' API 잔액(크레딧)이 없다. 챗 구독과는 별도로 API 결제 화면에서 충전해야 한다.'); return; }
-        if((r.status===429||r.status>=500) && !opts._again && !opts.keepModel){ again({_again:true}, 5000); return; }
+        if((r.status===429||r.status>=500) && !opts._again){ again({_again:true}, 5000); return; }
         onText('오류 '+r.status+' — '+name+': '+m.slice(0,160)); return;
       }
       var u=d.usage||{}, t='', stop='';
       if(p==='cl'){ t=(d.content||[]).filter(function(b){ return b&&b.type==='text'; }).map(function(b){ return b.text; }).join(''); stop=d.stop_reason||'';
         gmUse(model, {usageMetadata:{promptTokenCount:(+u.input_tokens||0)+(+u.cache_creation_input_tokens||0)+(+u.cache_read_input_tokens||0), candidatesTokenCount:u.output_tokens}}); }
       else { var c=(d.choices||[])[0]||{}; t=String((c.message&&c.message.content)||''); stop=(c.message&&c.message.refusal)?'refusal':(c.finish_reason||'');
-        gmUse(model, {usageMetadata:{promptTokenCount:u.prompt_tokens, cachedPromptTokenCount:(u.prompt_tokens_details||{}).cached_tokens, candidatesTokenCount:u.completion_tokens}}); }
+        gmUse(model, {usageMetadata:{promptTokenCount:u.prompt_tokens, cachedPromptTokenCount:u.prompt_tokens_details?.cached_tokens, cacheWritePromptTokenCount:u.prompt_tokens_details?.cache_write_tokens, candidatesTokenCount:u.completion_tokens}}); }
       t=aiClean(t);
       if(stop==='refusal'||stop==='content_filter'){ onText('오류: '+name+'가 이 요청을 거절했다. 표현을 바꿔 다시 한다.'); return; }
       var cut=(stop==='max_tokens'||stop==='length');
       if(!t && cut){ onText('답이 길이 한도에 걸려 잘렸다. 다시 누르거나 AI 연결에서 다른 모델을 고른다.'); return; }
       if(t && cut) t+='\n\n(답이 길이 한도에서 끊겼다)';
+      if(t&&!aiIsErr(t)&&opts.alOnModel) opts.alOnModel(model);
       onText(t||'응답이 비어 있습니다.');
     });
   }).catch(function(e){
@@ -7849,7 +7883,7 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
      else if(!t && (fr==='SAFETY'||fr==='PROHIBITED_CONTENT'||fr==='BLOCKLIST')){ gmRaw(JSON.stringify(c).slice(0,800)); t='구글이 이 요청을 막았다 ('+fr+'). 표현을 바꿔 다시 한다.'; }
      else if(!t && fr==='MAX_TOKENS') t='답이 길이 한도에 걸려 잘렸다. 다시 누르거나 AI 연결에서 다른 모델을 고른다.';
      else if(t && fr==='MAX_TOKENS') t+='\n\n(답이 길이 한도에서 끊겼다)';
-     if(t&&!aiIsErr(t)&&opts.alOnGemini) opts.alOnGemini(model);
+     if(t&&!aiIsErr(t)&&opts.alOnModel) opts.alOnModel(model);
      onText(t||'응답이 비어 있습니다.');
    })
    .catch(function(e){
@@ -7862,7 +7896,7 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
        // 다시 부르기는 아껴 쓴다. 예전엔 503 한 번에 같은 모델 3번 + 다른 모델 3번까지 불러 무료 한도를 스스로 소진했다.
        // 붐빔은 한 번 재시도 후 대체 모델을 고려한다. 요청 한도는 안내 시간 이후 같은 모델로 한 번 재시도한다.
        var cap=1;
-       if(m==='RETRY' && (e.kind==='busy'||e.kind==='quota') && n<cap && !opts._alt && !opts.keepModel){
+       if(m==='RETRY' && (e.kind==='busy'||e.kind==='quota') && n<cap && !opts._alt){
          var wait=e.kind==='quota' ? (e.wait?Math.ceil(e.wait)+1000:60000) : 2000;
          if(wait<=65000){
            opts._n=n+1; onText('생각하는 중…');
@@ -7887,7 +7921,7 @@ function aiCall(system, user, onText, maxTok, _retry, opts){
        return;
      }
      if(m==='MODEL_GONE'){
-       if(opts._routed){ aiCall(system,user,function(t){ onText((t==='생각하는 중…'||aiIsErr(t))?t:t+'\n\n(「이야기 모델」을 쓸 수 없어 기본 모델로 불렀다)'); },maxTok,_retry,Object.assign({},opts,{model:undefined, job:null, _routed:false})); return; }
+       if(opts._routed && !opts.keepModel){ aiCall(system,user,function(t){ onText((t==='생각하는 중…'||aiIsErr(t))?t:t+'\n\n(「이야기 모델」을 쓸 수 없어 기본 모델로 불렀다)'); },maxTok,_retry,Object.assign({},opts,{model:undefined, job:null, _routed:false})); return; }
        if(!_retry && !opts.keepModel){
          var old=AIMODEL, nu=ormFallback(old);
          if(nu && nu!==old){ AIMODEL=nu; aiSave(); if(typeof ormFill==='function') ormFill('');
@@ -14084,7 +14118,7 @@ function alAdd(k,tool,what,cuts=[],board=B,step=CSTEP,persist=true){
 }
 function alAsk(system,user,maxTok,opts){
   var board=B, step=CSTEP;
-  return udHistory.ai(board, aiAsk(system,user,maxTok,alActive(board)?{...opts,alOnGemini:function(model){
+  return udHistory.ai(board, aiAsk(system,user,maxTok,alActive(board)?{...opts,alOnModel:function(model){
     if(opts?.alModel) opts.alModel(model);
     alAdd('text',model,opts?.alLabel||'글 요청',opts?.alCuts||[],board,step);
   }}:opts));
