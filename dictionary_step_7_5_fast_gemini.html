@@ -23002,8 +23002,8 @@ document.addEventListener('click',function(event){
 });
 function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
   if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
-  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+upBar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
-    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+upBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
+  box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+erBar(L)+upBar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
+    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+erBtn(c)+upBtn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
   var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
   window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board) return; c.art=id; delete B.exported; save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
@@ -23305,6 +23305,111 @@ async function ffOpen(src, opt){ opt=opt||{}; if(ffOpenNow) return; if(!window.W
   return {close:function(){ close(true); }, tap:tap, auto:autoAll, flat:flat, lines:lineC, ready:ready}; }
 window.__flatFill={open:function(src, opt){ return ffOpen(src, opt); }, busy:function(){ return !!ffOpenNow; }};
 // [[/MOD:flatfill]]
+// [[MOD:erase]] 4단계 「그림 속 글자 지우기」(2026-12-15) — 7단계 「컷 그림 올리기·편집」에서 GPT가 그린 글자·말풍선을 기기 안 AI(LaMa)로 지우고 주변 그림으로 메운다. AI 요금 없음.
+// 속도(이 PC): 512 조각 하나 WebGPU 17초·wasm 27초, 모델 열기 10~14초 — 푸리에 층을 행렬곱으로 바꾼 내보내기라 무겁다. 모델: Carve/LaMa-ONNX lama_fp32.onnx(Apache-2.0) 208MB, 판 고정 — lama-worker.js(onnxruntime-web 1.23.2, WebGPU가 있으면 WebGPU·실패하면 wasm), 처음만 받고 Cache Storage ct-models-v1. 받기 전에 한 번 더 누르게 한다(크다)
+// 지울 곳(마스크) → 덩어리마다 둘레를 넉넉히 둔 정사각 조각(512px, 더 크면 줄여서)으로 잘라 512×512로 메운 뒤 마스크 자리(가장자리 1.5px 흐림)만 원래 크기로 덮는다. 조각은 차례로 — 앞 조각 결과 위에서
+// 컷 하나 「🧽 글자 지우기」: 창에서 찾은 글자·말풍선 자리([[MOD:textfind]] txtChk)를 미리 빨갛게 칠해 두고 붓·지우개로 고친 뒤 「지우기」(여러 번 가능, 되돌리기) → 「✓ 이 그림으로 바꾸기」
+// 「🧽 찾은 글자·말풍선 모두 지우기」: 찾은 자리가 있는 컷을 창 없이 차례로. 결과는 __ppArt.fromFile(폭 1100 상한)로 새 그림 id, 원래 그림은 c.artErase={from, to, chk:지우기 전 txtChk, at} → 「↩ 지우기 전으로」
+// 바꾼 뒤 새 그림을 기기 안에서 다시 찾아(txtChk) 남은 글자를 보여 준다. faceChk는 새 id로 넘기고 artChk는 글자·말풍선 항목만 빼고 넘긴다. batchSignature에서 artErase를 뺐다
+var ER_URL='https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx', ER_S=512;
+var erW=null, erWait={}, erSeq=0, erReady=false, erOk=false, erJob=null, erMsg='', erTell=null, erArmAll=false;
+function erStatus(s){ erMsg=s; var el=document.getElementById('a7-er-st'); if(el) el.textContent=s; if(erTell) erTell(s); }
+function erArm(id, ms){ var p=erWait[id]; if(!p) return; clearTimeout(p.t); p.t=setTimeout(function(){ if(erWait[id]) erKill('시간이 너무 오래 걸린다'); }, ms); }
+function erWorker(){ if(erW) return erW; erW=new Worker('./lama-worker.js');
+  erW.onmessage=function(e){ var d=e.data||{}; if(d.stage){ Object.keys(erWait).forEach(function(k){ erArm(k, d.stage==='run'?300000:600000); });
+      if(d.stage==='download') erStatus('지우기 모델 208MB 받는 중 (처음 한 번)… '+(d.total?Math.floor(d.loaded*100/d.total)+'%':Math.round(d.loaded/1e6)+'MB'));
+      else if(d.stage==='load') erStatus('지우기 모델 여는 중… (10~30초)'); else if(d.stage==='run'){ erReady=true; erOk=true; } return; }
+    var p=erWait[d.id]; if(!p) return; delete erWait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d); };
+  erW.onerror=function(){ erKill('브라우저 AI를 열지 못했다'); }; return erW; }
+function erKill(msg){ Object.keys(erWait).forEach(function(k){ clearTimeout(erWait[k].t); erWait[k].rj(Error(msg)); }); erWait={}; if(erW){ try{ erW.terminate(); }catch(e){} } erW=null; erReady=false; }
+function erCached(){ if(erOk || !window.caches) return Promise.resolve(erOk); return caches.open('ct-models-v1').then(function(c){ return c.match(ER_URL); }).then(function(r){ if(r) erOk=true; return !!r; }, function(){ return false; }); }
+function erPatch(rgba, mask){ return new Promise(function(rs, rj){ if(!window.Worker){ rj(Error('이 브라우저는 기기 안 AI를 못 쓴다')); return; } var id=++erSeq, wk=erWorker(); erWait[id]={rs:rs, rj:rj, t:0}; erArm(id, erReady?300000:600000);
+  try{ wk.postMessage({id:id, rgba:rgba, mask:mask}, [rgba.buffer, mask.buffer]); }catch(er){ clearTimeout(erWait[id].t); delete erWait[id]; rj(er); } }); }
+function erCanvas(w, h){ var c=document.createElement('canvas'); c.width=w; c.height=h; return c; }
+// 찾은 자리 → 마스크(흰색 불투명). 말풍선은 테두리·꼬리까지, 글자는 획 둘레까지 넉넉히
+function erBoxes(mc, T){ var g=mc.getContext('2d'), W=mc.width, H=mc.height; g.fillStyle='#fff';
+  (T && T.w || []).forEach(function(x){ var b=x.b, w=(b[2]-b[0])*W, h=(b[3]-b[1])*H, p=(x.k==='말풍선'?.07:.12)*Math.max(w, h)+4; g.fillRect(Math.max(0, b[0]*W-p), Math.max(0, b[1]*H-p), Math.min(W, w+2*p), Math.min(H, h+2*p)); }); }
+// 마스크 덩어리를 512 조각으로 묶는다: [{x,y,w,h}] 그림 좌표
+function erPlan(mc){ var W=mc.width, H=mc.height, s=Math.max(1, Math.ceil(Math.max(W, H)/400)), w=Math.ceil(W/s), h=Math.ceil(H/s), sm=erCanvas(w, h), g=sm.getContext('2d', {willReadFrequently:true});
+  g.drawImage(mc, 0, 0, w, h); var d=g.getImageData(0, 0, w, h).data, on=new Uint8Array(w*h), seen=new Uint8Array(w*h), R=[], i;
+  for(i=0;i<w*h;i++) on[i]=d[i*4+3]>8?1:0;
+  for(i=0;i<w*h;i++){ if(!on[i] || seen[i]) continue; var q=[i], x0=w, y0=h, x1=0, y1=0; seen[i]=1;
+    while(q.length){ var j=q.pop(), x=j%w, y=(j/w)|0; if(x<x0) x0=x; if(x>x1) x1=x; if(y<y0) y0=y; if(y>y1) y1=y; [x>0?j-1:-1, x<w-1?j+1:-1, y>0?j-w:-1, y<h-1?j+w:-1].forEach(function(k){ if(k>=0 && on[k] && !seen[k]){ seen[k]=1; q.push(k); } }); }
+    R.push([x0*s, y0*s, (x1+1)*s, (y1+1)*s]); }
+  var merged=true; while(merged){ merged=false; for(var a=0;a<R.length && !merged;a++) for(var b=a+1;b<R.length;b++){ var u=[Math.min(R[a][0], R[b][0]), Math.min(R[a][1], R[b][1]), Math.max(R[a][2], R[b][2]), Math.max(R[a][3], R[b][3])];
+    if(Math.max(u[2]-u[0], u[3]-u[1])<=ER_S*.75){ R[a]=u; R.splice(b, 1); merged=true; break; } } }   // 한 조각에 넉넉히 들어가면 묶는다
+  return R.map(function(r){ var bw=r[2]-r[0], bh=r[3]-r[1], side=Math.max(ER_S, Math.ceil(Math.max(bw, bh)*1.6)), cw=Math.min(side, W), ch=Math.min(side, H);
+    return {x:Math.round(Math.max(0, Math.min(W-cw, (r[0]+r[2]-cw)/2))), y:Math.round(Math.max(0, Math.min(H-ch, (r[1]+r[3]-ch)/2))), w:cw, h:ch}; }); }
+// img(그림판)를 마스크 자리만 메운다. tell(i, n) 진행
+async function erInpaint(img, mc, tell){ var P=erPlan(mc), g=img.getContext('2d');
+  for(var i=0;i<P.length;i++){ var p=P[i]; if(tell) tell(i, P.length);
+    var a=erCanvas(ER_S, ER_S), ag=a.getContext('2d', {willReadFrequently:true}); ag.imageSmoothingQuality='high'; ag.drawImage(img, p.x, p.y, p.w, p.h, 0, 0, ER_S, ER_S); var rgba=ag.getImageData(0, 0, ER_S, ER_S).data;
+    var m=erCanvas(ER_S, ER_S), mg=m.getContext('2d', {willReadFrequently:true}); mg.drawImage(mc, p.x, p.y, p.w, p.h, 0, 0, ER_S, ER_S); var md=mg.getImageData(0, 0, ER_S, ER_S).data, hole=new Uint8Array(ER_S*ER_S), k;
+    for(k=0;k<hole.length;k++) if(md[k*4+3]>8) hole[k]=1;
+    for(var r=0;r<2;r++){ var nx=hole.slice(); for(k=0;k<hole.length;k++) if(!hole[k]){ var x=k%ER_S; if((x>0 && hole[k-1]) || (x<ER_S-1 && hole[k+1]) || (k>=ER_S && hole[k-ER_S]) || (k<hole.length-ER_S && hole[k+ER_S])) nx[k]=1; } hole=nx; }   // 2px 넓혀 테두리 찌꺼기까지
+    var R=await erPatch(new Uint8ClampedArray(rgba), hole), o=erCanvas(ER_S, ER_S); o.getContext('2d').putImageData(new ImageData(R.rgba, ER_S, ER_S), 0, 0);
+    var t=erCanvas(p.w, p.h), tg=t.getContext('2d'); tg.imageSmoothingQuality='high'; tg.drawImage(o, 0, 0, p.w, p.h); tg.globalCompositeOperation='destination-in'; tg.filter='blur(1.5px)'; tg.drawImage(mc, p.x, p.y, p.w, p.h, 0, 0, p.w, p.h);
+    g.drawImage(t, p.x, p.y); }
+  return P.length; }
+function erCarry(c, from, to){ if(c.faceChk && c.faceChk.a===from) c.faceChk.a=to; if(c.artChk && c.artChk.a===from){ c.artChk.a=to; c.artChk.w=(c.artChk.w||[]).filter(function(x){ return x.k!=='글자' && x.k!=='말풍선'; }); } }
+async function erSave(c, board, img){ var A=window.__ppArt, id=c.art; var bl=await new Promise(function(rs){ img.toBlob(rs, 'image/png'); }); if(!bl) throw Error('그림을 만들지 못했다');
+  var nid=await A.fromFile(new File([bl], 'cut-'+c.n+'-erase.png', {type:'image/png'})); if(B!==board || c.art!==id) return 0;
+  var E=c.artErase && c.artErase.to===id ? c.artErase : null, chk=c.txtChk; c.art=nid; c.artErase={from:E?E.from:id, to:nid, chk:E?E.chk:(chk && chk.a===id?chk:null), at:Date.now()}; erCarry(c, id, nid); delete c.txtChk; delete board.exported; save();
+  try{ var R=await window.__textFind.detect(A.get(nid)); if(B===board && c.art===nid){ c.txtChk=Object.assign({a:nid, at:Date.now()}, R); save(); } }catch(e){}   // 지운 그림을 다시 찾아 남은 글자를 보여 준다
+  return 1; }
+function erBack(n){ var c=B && B.cuts[n-1], E=c && c.artErase, A=window.__ppArt; if(!E || E.to!==c.art) return; if(!A || !A.get(E.from)){ stat('지우기 전 그림이 이 기기에 없다'); return; }
+  erCarry(c, E.to, E.from); c.art=E.from; if(E.chk && E.chk.a===E.from) c.txtChk=E.chk; else delete c.txtChk; delete c.artErase; delete B.exported; save(); renderKey(); stat(n+'번 컷 그림을 지우기 전으로 되돌렸다'); }
+function erBar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art && A && A.get(c.art) && tfOf(c) && tfOf(c).w.length; }); if(!P.length && !erJob) return '';
+  var all=erJob && !erJob.one; return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7er="all"'+(erJob && erJob.one?' disabled':'')+' title="찾은 글자·말풍선 자리를 브라우저 안 AI(LaMa)가 주변 그림으로 메운다 — AI 요금 없음, 처음 한 번 모델 208MB, 한 곳에 20~30초, 원래 그림은 남는다">'+(all?'⏹ 지우기 멈추기':'🧽 찾은 글자·말풍선 모두 지우기 ('+P.length+'컷)')+'</button><span class="small" id="a7-er-st" role="status">'+cesc(erJob?erMsg:'AI 요금 없음 · 처음 한 번 모델 208MB(PC·와이파이 권장) · 한 곳에 20~30초 · 원래 그림은 남는다')+'</span></div>'; }
+function erBtn(c){ var on=c.artErase && c.artErase.to===c.art;
+  return '<button type="button" class="chip" data-a7er="'+c.n+'"'+(erJob?' disabled':'')+' title="지울 곳을 칠하면 브라우저 안 AI(LaMa)가 주변 그림으로 메운다 — 찾은 글자·말풍선 자리는 미리 칠해 둔다, AI 요금 없음">🧽 글자 지우기</button>'+(on?'<button type="button" class="chip" data-a7erback="'+c.n+'"'+(erJob?' disabled':'')+' title="글자를 지우기 전 그림으로 되돌린다">↩ 지우기 전으로</button>':''); }
+async function erGate(say){ if(erOk || await erCached()) return true; if(erArmAll){ erArmAll=false; return true; } erArmAll=true; setTimeout(function(){ erArmAll=false; }, 30000);
+  say('처음 한 번 지우기 모델 208MB를 받는다(와이파이·PC 권장, 받은 뒤엔 이 기기에 남는다) — 시작하려면 한 번 더 누른다'); return false; }
+async function erAll(){ if(erJob){ if(!erJob.one){ erJob.stop=1; erStatus('멈추는 중…'); erKill('멈췄다'); } return; } if(!B) return; var board=B, A=window.__ppArt, P=B.cuts.filter(function(c){ return c.art && A && A.get(c.art) && tfOf(c) && tfOf(c).w.length; }); if(!P.length) return;
+  if(!await erGate(function(s){ erStatus(s); stat(s); })) return;
+  var job=erJob={stop:0}, n=0, err=''; erMsg='준비 중…'; renderArt7();
+  for(var i=0;i<P.length;i++){ var c=P[i], id=c.art; if(job.stop || B!==board) break; var lab=c.n+'번 지우는 중 ('+(i+1)+'/'+P.length+')';
+    try{ var im=await loadImg(A.get(id)); if(!im) throw Error('그림을 열지 못했다'); var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, img=erCanvas(W, H), mc=erCanvas(W, H); img.getContext('2d').drawImage(im, 0, 0); erBoxes(mc, tfOf(c));
+      erStatus((erReady?'':'처음엔 모델을 받느라 오래 걸린다 · ')+lab); await erInpaint(img, mc, function(k, m){ if(m>1 && erReady) erStatus(lab+' · 조각 '+(k+1)+'/'+m); });
+      if(job.stop || B!==board || c.art!==id) break; if(await erSave(c, board, img)) n++; renderKey(); }
+    catch(er){ if(!job.stop) err=String(er&&er.message||er).slice(0, 60); break; } }
+  erJob=null; if(B===board){ renderKey(); stat(err?'글자 지우기를 멈췄다: '+err:(job.stop?'글자 지우기를 멈췄다 — ':'글자 지우기: ')+n+'컷 지움'+(n?' — 컷마다 「↩ 지우기 전으로」로 되돌릴 수 있다':'')); } }
+async function erOpen(n){ if(erJob || !B || document.querySelector('dialog.er-box')) return; var board=B, c=B.cuts[n-1], A=window.__ppArt, id=c && c.art, u=id && A && A.get(id); if(!u) return; var im=await loadImg(u); if(!im){ stat('그림을 열지 못했다'); return; }
+  var W=im.naturalWidth||im.width, H=im.naturalHeight||im.height, T=tfOf(c), dlg=document.createElement('dialog'); dlg.className='se-box ct-layer-editor er-box';
+  dlg.innerHTML='<div class="se-head"><b>🧽 글자 지우기 · '+n+'번 컷</b><button type="button" class="se-x" data-er="close" aria-label="닫기">✕</button></div>'+
+    '<p class="small">빨갛게 칠한 곳을 기기 안 AI(LaMa)가 주변 그림으로 메운다. '+(T && T.w.length?'찾은 글자·말풍선 자리는 미리 칠해 뒀다. ':'')+'AI 요금 없음 · 한 곳에 20~30초 · 처음 한 번 모델 208MB(PC·와이파이 권장)</p>'+
+    '<div class="filterbar"><button type="button" class="chip on" data-er="paint" aria-pressed="true">붓</button><button type="button" class="chip" data-er="rub" aria-pressed="false">지우개</button><label>굵기 <input type="range" name="size" min="6" max="90" value="28"></label><button type="button" class="chip" data-er="clear">칠한 곳 비우기</button>'+(T && T.w.length?'<button type="button" class="chip" data-er="found">찾은 자리 다시 칠하기</button>':'')+'<label>보기 <select name="zoom"><option value="1">화면에 맞춤</option><option value="2">실제 크기</option></select></label></div>'+
+    '<div class="ct-layer-canvas-scroll"><div class="batch-image-surface"><canvas aria-label="지울 곳 칠하기"></canvas></div></div>'+
+    '<div class="filterbar"><button type="button" class="chip ct-go" data-er="go">🧽 칠한 곳 지우기</button><button type="button" class="chip" data-er="undo" disabled>되돌리기</button><button type="button" class="chip" data-er="save" disabled>✓ 이 그림으로 바꾸기</button></div><p class="small" role="status"></p>';
+  document.body.appendChild(dlg); dlg.showModal();
+  var cv=dlg.querySelector('canvas'), g=cv.getContext('2d'), st=dlg.querySelector('[role=status]'), img=erCanvas(W, H), mc=erCanvas(W, H), tint=erCanvas(W, H), tg=tint.getContext('2d'), mg=mc.getContext('2d'), undo=[], tool='paint', busy=false, down=null, changed=false;
+  cv.width=W; cv.height=H; img.getContext('2d').drawImage(im, 0, 0); erBoxes(mc, T);
+  function say(s){ st.textContent=s; } erTell=say;
+  function draw(){ tg.globalCompositeOperation='source-over'; tg.clearRect(0, 0, W, H); tg.drawImage(mc, 0, 0); tg.globalCompositeOperation='source-in'; tg.fillStyle='rgba(235,40,40,.5)'; tg.fillRect(0, 0, W, H); g.clearRect(0, 0, W, H); g.drawImage(img, 0, 0); g.drawImage(tint, 0, 0); }
+  function setTool(t){ tool=t; ['paint','rub'].forEach(function(k){ var b=dlg.querySelector('[data-er="'+k+'"]'); b.classList.toggle('on', k===t); b.setAttribute('aria-pressed', String(k===t)); }); }
+  function at(e){ var r=cv.getBoundingClientRect(); return [(e.clientX-r.left)*W/r.width, (e.clientY-r.top)*H/r.height, W/r.width]; }
+  function stroke(p, q){ mg.save(); mg.globalCompositeOperation=tool==='rub'?'destination-out':'source-over'; mg.strokeStyle='#fff'; mg.lineCap='round'; mg.lineJoin='round'; mg.lineWidth=(+dlg.querySelector('[name=size]').value)*p[2]; mg.beginPath(); mg.moveTo(q[0], q[1]); mg.lineTo(p[0]+.01, p[1]); mg.stroke(); mg.restore(); draw(); }
+  function close(){ if(busy) erKill('닫았다'); if(erTell===say) erTell=null; dlg.close(); dlg.remove(); }
+  cv.addEventListener('pointerdown', function(e){ if(busy) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(er){} down=at(e); stroke(down, down); });
+  cv.addEventListener('pointermove', function(e){ if(!down) return; var p=at(e); stroke(p, down); down=p; });
+  ['pointerup','pointercancel'].forEach(function(k){ cv.addEventListener(k, function(){ down=null; }); });
+  dlg.querySelector('[name=zoom]').addEventListener('change', function(e){ dlg.querySelector('.ct-layer-canvas-scroll').dataset.zoom=e.target.value; });
+  dlg.addEventListener('cancel', function(e){ e.preventDefault(); if(!busy) close(); });
+  dlg.addEventListener('click', async function(e){ var b=e.target.closest('[data-er]'); if(!b) return; var a=b.dataset.er;
+    if(a==='close'){ if(busy){ erKill('멈췄다'); return; } close(); return; } if(busy) return;
+    if(a==='paint' || a==='rub') return setTool(a); if(a==='clear'){ mg.clearRect(0, 0, W, H); draw(); return; } if(a==='found'){ erBoxes(mc, T); draw(); return; }
+    if(a==='undo'){ if(undo.length){ var u0=undo.pop(); img.getContext('2d').clearRect(0, 0, W, H); img.getContext('2d').drawImage(u0, 0, 0); draw(); b.disabled=!undo.length; dlg.querySelector('[data-er="save"]').disabled=!undo.length; changed=undo.length>0; } return; }
+    if(a==='go'){ var md=mg.getImageData(0, 0, W, H).data, any=false; for(var k=3;k<md.length;k+=4) if(md[k]>8){ any=true; break; } if(!any){ say('지울 곳을 먼저 빨갛게 칠한다'); return; }
+      if(!await erGate(say)) return; busy=true; var snap=erCanvas(W, H); snap.getContext('2d').drawImage(img, 0, 0); var t0=Date.now();
+      try{ var m=await erInpaint(img, mc, function(k, total){ if(erReady) say('지우는 중… '+(total>1?'조각 '+(k+1)+'/'+total:'')); }); undo.push(snap); if(undo.length>5) undo.shift(); mg.clearRect(0, 0, W, H); draw(); changed=true;
+        dlg.querySelector('[data-er="undo"]').disabled=false; dlg.querySelector('[data-er="save"]').disabled=false; say('지웠다 ('+m+'조각, '+Math.round((Date.now()-t0)/1000)+'초) — 남은 곳을 더 칠해 지우거나 「✓ 이 그림으로 바꾸기」'); }
+      catch(er){ img.getContext('2d').drawImage(snap, 0, 0); draw(); say('지우지 못했다: '+String(er&&er.message||er).slice(0, 80)); } finally{ busy=false; } return; }
+    if(a==='save'){ if(!changed) return; busy=true; say('바꾸는 중…'); try{ var ok=await erSave(c, board, img); busy=false; close(); if(B===board){ renderKey(); stat(ok?n+'번 컷 글자를 지웠다 — 마음에 안 들면 「↩ 지우기 전으로」':n+'번 컷 그림이 그새 바뀌어 저장하지 않았다'); } }
+      catch(er){ busy=false; say('바꾸지 못했다: '+String(er&&er.message||er).slice(0, 80)); } } });
+  draw(); say(T && T.w.length?'찾은 '+T.w.length+'곳을 칠해 뒀다 — 더 칠하거나 지우개로 고친 뒤 「🧽 칠한 곳 지우기」':'지울 글자 위를 붓으로 칠한 뒤 「🧽 칠한 곳 지우기」'); }
+document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7er],[data-a7erback]'); if(!t || !B || t.disabled) return; if(t.dataset.a7erback!=null){ erBack(+t.dataset.a7erback); return; } if(t.dataset.a7er==='all') erAll(); else erOpen(+t.dataset.a7er); });
+window.__erase={inpaint:erInpaint, plan:erPlan, boxes:erBoxes, all:erAll, open:erOpen, back:erBack, kill:erKill, job:function(){ return erJob; }};
+// [[/MOD:erase]]
 function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -29120,7 +29225,7 @@ function batchAsk(button,action){
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
-    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'||key==='artUp'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
+    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'||key==='artUp'||key==='artErase'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
 function batchGroupKey(cuts){

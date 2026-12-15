@@ -1231,3 +1231,12 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 다른 곳에서 쓰는 창구: `window.__flatFill.open(src, {name, flat, onSave(dataUrl)→Promise})` → `{close, tap(x,y), auto(), flat, lines, ready}`. 일러스트 작업실(illustration_workspace.js)에는 아직 안 붙였다
 - **PSD 층 순서**: 파일의 첫 층 기록이 맨 아래다(GIMP psd-load가 기록을 차례로 맨 위에 꽂음, Rust psd 크레이트 「index 0 is the bottom layer」, 8단계 `psdWrite`도 이렇게 씀). 7단계 `layerPsd`는 반대로(위→아래) 써서 포토샵에서 배경 색 층이 맨 위로 올라갈 수 있었다 → 아래→위로 고침(호출하는 곳은 모두 layers[0]이 맨 아래라 그대로)
 - 시험(8790): 그린 시험 선화(8px 끊긴 허리선) — 얼굴·몸·머리 한 번씩 눌러 넘침 없음, 끊긴 틈 막힘, 6구역 나누기·다시 칠하기·지우기·저장·다시 열기 됨. 실제 연한 스케치 선화 1086×1448: 처음 기준 200에서는 선이 안 잡혀 3구역 → 자동 기준을 넣어 59구역, 「아주 연한 선까지」+5px면 배경·인물이 갈리고 184구역(0.35초), 배경 한 번 누르기로 인물 둘레만 남기고 칠함(0.36초). 375px 넘침 없음. 받은 PSD의 첫 기록이 밑색인 것 확인. 포토샵·클립 스튜디오에서 직접 열어 보지는 않았다
+
+## 2026-12-15 — 4단계 일곱째 묶음: 그림 속 글자 지우기 (4단계 끝)
+- 7단계 「컷 그림 올리기·편집」: 컷마다 「🧽 글자 지우기」(창), 찾은 글자·말풍선이 있으면 위쪽 「🧽 찾은 글자·말풍선 모두 지우기 (N컷)」. 기기 안 AI(LaMa)가 지울 곳을 주변 그림으로 메운다. AI 요금 없음
+- 모델: Carve/LaMa-ONNX `lama_fp32.onnx`(Apache-2.0) 208MB, 판 c3c0c9e로 고정. lama-manga(MIT)는 safetensors뿐이라(ONNX 없음) 못 씀. 입력 image[1,3,512,512] 0~1 · mask[1,1,512,512] 1=메울 곳, 출력 0~255(Carve 데모 app.py 그대로). `lama-worker.js`: WebGPU가 있으면 WebGPU(실패·NaN이면 wasm으로), 받기 진행률 표시, Cache Storage `ct-models-v1`. 처음엔(캐시에 없으면) 「한 번 더 누르면 시작」으로 한 번 막는다(208MB)
+- 속도(이 PC): 512 조각 하나 WebGPU 17초·wasm 27초, 모델 열기 10~14초, 처음 받기 포함 첫 그림 106초. 푸리에 층을 행렬곱으로 바꾼 내보내기라 무겁다(opset18 진짜 FFT판 lama.onnx는 더 느리다고 카드에 적힘)
+- `[[MOD:erase]]`(flatfill 뒤): erBoxes(txtChk 자리를 말풍선 7%·글자 12%+4px 넓혀 마스크) → erPlan(마스크 덩어리, 한 조각 384px 안이면 묶음, 둘레 1.6배·최소 512 정사각 조각, 그림 밖이면 그림 크기까지) → erInpaint(조각마다 512로 줄여 메우고 마스크 2px 넓힘, 원래 크기로 되돌려 마스크 자리만 1.5px 흐림으로 덮음, 차례로). 창: 붓·지우개·굵기·칠한 곳 비우기·찾은 자리 다시 칠하기·되돌리기 5번, 여러 번 지울 수 있음
+- 저장: `__ppArt.fromFile`로 새 id, `c.artErase={from:처음 그림, to, chk:지우기 전 txtChk, at}` → 「↩ 지우기 전으로」(txtChk까지 되돌림). faceChk는 새 id로, artChk는 글자·말풍선 항목만 빼고 넘김. 저장 뒤 새 그림을 기기 안에서 다시 찾아 txtChk(남은 글자 확인). batchSignature에서 artErase를 뺐다. 확대(artUp)와 겹쳐도 되돌리기는 차례로(지우기 전으로 → 확대 전으로). 창구 `window.__erase={inpaint, plan, boxes, all, open, back, kill, job}`
+- 시험(8790, 저장소 예시 bubble-bridge·bubble-guide를 12·15번 컷에 잠시): 말풍선이 깨끗이 지워지고 하늘·구름·철망·복도가 이어짐. 붓으로 칠한 건물도 메움. 되돌리기·다시 지우기·저장(다시 찾기 「없음」)·「모두 지우기」(15번 말풍선 2개)·지우기 전으로·375px 모두 됨. 말풍선이 칸 테두리에 붙어 있으면 그 테두리 선도 같이 지워진다(컷 그림엔 보통 테두리가 없다). 큰 인물 위 말풍선 자리는 옷 결이 조금 흐리게 이어짐. 실제 ChatGPT 컷 그림으로는 아직 안 해 봤다
+- 기획 보고서 「레이어 편집기」에 넣자던 것은 7단계 컷 줄로 옮겼다(찾기 결과·확대와 한곳에서). 이것으로 4단계(무료 브라우저 AI) 일곱 묶음 끝
