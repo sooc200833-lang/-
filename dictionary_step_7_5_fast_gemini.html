@@ -3339,10 +3339,16 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
       <input type="file" accept="image/*" multiple hidden data-comic="files" aria-label="만화·콘티 페이지 이미지 선택">
       <label>읽는 순서 <select data-comic="order" aria-label="만화 읽는 순서"><option value="ltr">왼쪽 → 오른쪽</option><option value="rtl">오른쪽 → 왼쪽</option></select></label>
       <button type="button" class="chip ct-go" data-comic="scan">AI로 컷·대사 분석</button>
+      <!-- [[MOD:localread]] -->
+      <button type="button" class="chip ct-go" data-comic="local-scan" disabled>AI 없이 불러오기</button>
+      <!-- [[/MOD:localread]] -->
       <button type="button" class="chip" data-comic="pause" hidden>일시정지</button>
       <button type="button" class="chip" data-comic="skip" hidden>이 구간 건너뛰고 이어서</button>
       <button type="button" class="chip" data-comic="add-cut" hidden>빠진 컷 추가</button>
     </div>
+    <!-- [[MOD:localread]] -->
+    <p class="small">「AI 없이 불러오기」: 요금 없음 · 컷과 글자만 읽고 화자·인물은 직접 적기 · 처음 한 번 모델 약 25MB 받기</p>
+    <!-- [[/MOD:localread]] -->
     <p class="small" data-comic="status" role="status">사진을 한 번에 여러 장 고르거나 한 장씩 추가할 수 있어요.</p>
     <ol class="small" data-comic="queue" aria-label="분석할 페이지 순서" hidden></ol>
     <div data-comic="review" hidden>
@@ -24516,7 +24522,8 @@ function tfOf(c){ var T=c && c.txtChk; return T && T.a===c.art && Array.isArray(
 function tfLoc(b){ var cx=(b[0]+b[2])/2, cy=(b[1]+b[3])/2, col=cx<.34?'왼쪽':cx>.66?'오른쪽':'', row=cy<.34?'위':cy>.66?'아래':''; return col&&row?col+' '+row:(col||row||'가운데'); }
 function tfIn(p, q){ var cx=(p[0]+p[2])/2, cy=(p[1]+p[3])/2; return cx>=q[0] && cx<=q[2] && cy>=q[1] && cy<=q[3]; }
 function tfIoU(p, q){ var w=Math.max(0, Math.min(p[2], q[2])-Math.max(p[0], q[0])), h=Math.max(0, Math.min(p[3], q[3])-Math.max(p[1], q[1])), o=w*h, A=function(b){ return (b[2]-b[0])*(b[3]-b[1]); }; return o/Math.max(1e-6, A(p)+A(q)-o); }
-function tfRead(found, r){ var K=(found||[]).filter(function(f){ return f && f.b && f.s>=(TF_MIN[f.l]==null?1:TF_MIN[f.l]); }), bub=[], txt=[];
+function tfRead(found, r, lrLabels){ var K=(found||[]).filter(function(f){ return f && f.b && f.s>=(TF_MIN[f.l]==null?1:TF_MIN[f.l]); }), bub=[], txt=[];
+  /* [[MOD:localread]] */ if(lrLabels) return K; /* [[/MOD:localread]] */
   K.forEach(function(f){ if(f.l===0 && !bub.some(function(q){ return tfIoU(q, f.b)>.5; }) && bub.length<8) bub.push(f.b); });
   K.forEach(function(f){ if(f.l===0) return; if(f.l===1 && bub.some(function(q){ return tfIn(f.b, q); })) return; if(!txt.some(function(q){ return tfIoU(q, f.b)>.5 || tfIn(f.b, q) || tfIn(q, f.b); }) && txt.length<8) txt.push(f.b); });   // 찾은 말풍선 안의 글자는 그 말풍선에 묶는다
   var R=function(b){ return b.map(function(v){ return Math.round(v*1000)/1000; }); };
@@ -24531,7 +24538,13 @@ function tfBar(L){ var A=window.__ppArt, P=L.filter(function(c){ return c.art &&
   var lab=tfJob?'⏹ 찾기 멈추기':(done.length && done.length===P.length?'🔤 글자·말풍선 다시 찾기':'🔤 그림 속 글자·말풍선 찾기');
   return '<div class="filterbar a7-tfbar"><button type="button" class="chip" data-a7tf="all"'+(P.length?'':' disabled')+' title="브라우저 안에서 도는 AI로 컷 그림의 말풍선·글자를 찾는다 — AI 요금 없음, 처음 한 번 모델 약 11MB">'+lab+'</button><span class="small" id="a7-tf-st" role="status">'+cesc(tfJob?tfMsg:(done.length?done.length+'/'+P.length+'컷 찾음'+(hit.length?' · 글자·말풍선 있는 컷: '+hit.map(function(c){ return c.n; }).join('·')+'번':' · 모두 깨끗'):'AI 요금 없음 · 처음 한 번 모델 약 11MB'))+'</span></div>'; }
 function tfStatus(s){ tfMsg=s; var el=document.getElementById('a7-tf-st'); if(el) el.textContent=s; }
-function tfWorker(){ if(tfW) return tfW; tfW=new Worker('./comic-text-worker.js');
+function tfWorker(lrSeparate){
+  // [[MOD:localread]] 원고 가져오기는 그림 검사와 별도로 워커를 닫을 수 있다.
+  if(tfW&&!lrSeparate) return tfW;
+  var worker=new Worker('./comic-text-worker.js');
+  if(lrSeparate) return worker;
+  tfW=worker;
+  // [[/MOD:localread]]
   tfW.onmessage=function(e){ var d=e.data||{}; if(d.stage){ if(d.stage==='download') tfStatus('모델 약 11MB 받는 중 (처음 한 번)…'); else if(d.stage==='load') tfStatus('모델 여는 중…'); else if(d.stage==='detect') tfReady=true; return; }
     var p=tfWait[d.id]; if(!p) return; delete tfWait[d.id]; clearTimeout(p.t); if(d.error) p.rj(Error(d.error)); else p.rs(d.found||[]); };
   tfW.onerror=function(){ tfKill('브라우저 AI를 열지 못했다'); }; return tfW; }
@@ -28823,6 +28836,8 @@ function comicSwitchWorkspace(){
 }
 function comicSummary(message){
   var panels=comicResult?.panels||[], uncertain=panels.filter(function(p){return p.boundary;}).length;
+  /* [[MOD:localread]] */ if(comicProgress?.local) return panels.length+'컷. '+message+
+    (uncertain?' 확인할 메모 '+uncertain+'컷.':'')+(comicProgress.skipped?' 건너뛴 페이지 '+comicProgress.skipped+'장.':''); /* [[/MOD:localread]] */
   var people=ctImageMode?'인물 이미지 '+panels.reduce(function(count,p){return count+(p.people?.length||0);},0)+'장':'캐릭터 초안 '+(comicResult?.characters.size||0)+'명';
   return panels.length+'컷 · '+people+'. '+message+
     (uncertain?' 경계 확인 '+uncertain+'컷.':'')+(comicProgress?.skipped?' 건너뛴 구간 '+comicProgress.skipped+'개.':'');
@@ -28896,6 +28911,10 @@ function comicUpdate(){
   comicNode('order').disabled=disabled;
   comicNode('scan').disabled=disabled||!comicFiles.length;
   comicNode('scan').textContent=comicProgress?.complete?'처음부터 다시 분석':comicProgress?'이어서 분석':ctImageMode?'AI로 컷·글 분석':'AI로 컷·대사 분석';
+  // [[MOD:localread]]
+  comicNode('local-scan').disabled=disabled||!comicFiles.length||!!(comicProgress&&!comicProgress.complete&&(comicProgress.local||comicResult?.panels.length));
+  if(comicProgress?.local&&comicProgress.complete) comicNode('scan').textContent=ctImageMode?'AI로 컷·글 분석':'AI로 컷·대사 분석';
+  // [[/MOD:localread]]
   comicNode('copy').textContent=ctImageMode?'원본 글 전체 복사':'대사 전체 복사';
   comicNode('pause').hidden=!comicScanning;
   comicNode('pause').disabled=comicPause;
@@ -29026,6 +29045,7 @@ function comicAttachText(panel,text,prepend,image,page){
   function combine(a,b,separator){
     return Array.from(new Set((prepend?[b,a]:[a,b]).flatMap(function(value){return value?value.split(separator):[];}))).join(separator);
   }
+  /* [[MOD:localread]] */ if(text.lrLocal&&text.boundary) panel.boundary=[panel.boundary,text.boundary].filter(Boolean).join(' '); /* [[/MOD:localread]] */
   var blocks=prepend?[text,panel]:[panel,text];
   panel.line=ctImageMode?blocks.map(comicImageText).filter(Boolean).join('\n'):combine(panel.line,text.line,'\n');
   panel.nar=ctImageMode?'':combine(panel.nar,text.nar,'\n');
@@ -29048,18 +29068,21 @@ function comicReadSegment(image,band,page,data,preview,result){
   for(var raw of data.panels.concat(Array.isArray(data.textOnly)?data.textOnly.map(function(item){return {...item,kind:'text'};}):[])){
     if(!raw) continue;
     var line=ctImageMode?comicImageReadText(raw):comicLines(raw), nar=ctImageMode?'':comicText(raw.narration,1400), scene=comicText(raw.scene,600);
-    var box=comicFullBox(image,band,comicBox(raw.box??raw.box_2d)), boundary='';
+    var box=comicFullBox(image,band,data.local?raw.box:comicBox(raw.box??raw.box_2d)), boundary='';
     if(box&&band.ownTop!=null){
       var middle=image.height*(box[0]+box[2])/2000;
       if(middle<band.ownTop||middle>=band.ownBottom) continue;
     }
     var textOnly=raw.kind==='text'||raw.kind==='balloon';
-    if(textOnly&&!line&&!nar) continue;
-    if(!textOnly&&!box&&(raw.box===null||data.panels.length>1)) boundary='컷 좌표를 찾지 못해 이 구간 전체를 표시했어요.';
-    else if(!textOnly&&raw.boundary==='approximate') boundary='AI가 추정한 경계예요. 원본과 비교해 주세요.';
+    // [[MOD:localread]]
+    if(data.local) boundary=raw.lrBoundary||(box?'':'컷 좌표를 찾지 못해 페이지 전체를 표시했어요.');
+    if(textOnly&&!line&&!nar&&!(data.local&&boundary)) continue;
+    // [[/MOD:localread]]
+    if(!data.local&&!textOnly&&!box&&(raw.box===null||data.panels.length>1)) boundary='컷 좌표를 찾지 못해 이 구간 전체를 표시했어요.';
+    else if(!data.local&&!textOnly&&raw.boundary==='approximate') boundary='AI가 추정한 경계예요. 원본과 비교해 주세요.';
     var names=Array.isArray(raw.characters)?raw.characters.map(comicName).filter(Boolean):[];
-    line.split('\n').map(lnParse).forEach(function(l){if(l.who) names.push(l.who);});
-    var textBoxes=Array.isArray(raw.textBoxes)?raw.textBoxes.map(comicBox).filter(Boolean).map(function(b){return comicFullBox(image,band,b);}):[];
+    /* [[MOD:localread]] */ if(!data.local) /* [[/MOD:localread]] */ line.split('\n').map(lnParse).forEach(function(l){if(l.who) names.push(l.who);});
+    var textBoxes=Array.isArray(raw.textBoxes)?raw.textBoxes.map(data.local?function(b){return b;}:comicBox).filter(Boolean).map(function(b){return comicFullBox(image,band,b);}):[];
     var people=ctImageMode&&Array.isArray(raw.people)?raw.people.slice(0,8).map(function(person){
       var rect=comicBox(person?.box);
       if(!rect) return null;
@@ -29068,10 +29091,12 @@ function comicReadSegment(image,band,page,data,preview,result){
       return {paletteName:comicPaletteMatch(person.observedColor,comicExternalPalette)?.name||'',look:comicText(person.look,150),action:comicText(person.action,150),x:typeof person.x==="number"?clamp(person.x,0,1):null,image:comicCrop(image,band,rect,480).url};
     }).filter(Boolean):[];
     slots.push({box:box,textBoxes:textBoxes,textOnly:textOnly,page:page,line:line,nar:nar,printed:!!(line||nar),
+      /* [[MOD:localread]] */ ...(data.local?{lrLocal:true,lrIndex:raw.lrIndex}:{}), /* [[/MOD:localread]] */
       people:people,angle:/^(high|low|dutch)$/.test(raw.angle)?raw.angle:'',reading:ctImageMode?comicText(raw.reading,600):'',
       scene:scene,shot:/^(els|ls|fs|ms|bs|cu|ecu)$/.test(raw.shot)?raw.shot:'ms',
       names:Array.from(new Set(names)).slice(0,5),include:true,boundary:boundary});
   }
+  /* [[MOD:localread]] */ if(data.local) slots.sort(function(a,b){return a.lrIndex-b.lrIndex;}); /* [[/MOD:localread]] */
   var art=slots.filter(function(slot){return !slot.textOnly;}), boxes=art.map(function(slot){return slot.box;}).filter(Boolean);
   slots.forEach(function(slot){
     slot.cropBox=slot.textBoxes.reduce(function(crop,box){return comicUnionBox(crop,comicLooseBox(image,box,boxes));},
@@ -29128,13 +29153,341 @@ function comicReadCharacters(result,image,band,list){
     result.characters.set(name,person);
   });
 }
-async function comicScan(skip,restart){
+// [[MOD:localread]] 기기 안 컷 분할과 한국어 글자 읽기
+function lrPanels(width,height,rowPixels,order,columnPixels){
+  var gutter=Math.max(3,Math.round(width*.012)), minimum=Math.max(8,Math.round(width*.055));
+  var panels=[], split=false;
+  function similar(a,b,tolerance,axis){
+    var pixels=axis===1&&columnPixels||rowPixels;
+    a*=3;b*=3;
+    return Math.max(Math.abs(pixels[a]-pixels[b]),Math.abs(pixels[a+1]-pixels[b+1]),
+      Math.abs(pixels[a+2]-pixels[b+2]))<=tolerance;
+  }
+  // 진짜 여백은 양 끝에서 컷 바깥 여백과 이어진다. 컷 테두리가 가로막거나 색이 다르면 그림 속 빈 띠(창틀·단색 배경)다.
+  function connected(box,axis,position,trim){
+    return [[box[1-axis],1],[box[3-axis],-1]].every(function(end){
+      var edge=end[0], step=end[1], limit=axis===0?width:height;
+      if(edge<=0||edge>=limit) return true;
+      var at=function(inside){ var along=step>0?edge+inside:edge-1-inside; return axis===0?position*width+along:along*width+position; };
+      var reference=at(trim), misses=0;
+      for(var i=-Math.min(2,step>0?edge:limit-edge);i<trim;i++) if(!similar(at(i),reference,40,axis)&&++misses>1) return false;
+      return true;
+    });
+  }
+  function empty(box,axis,position){
+    var from=box[1-axis], to=box[3-axis], trim=Math.min(Math.floor((to-from)*.065),Math.ceil(width*.025));
+    if(!connected(box,axis,position,trim)) return false;
+    from+=trim;to-=trim;
+    var length=to-from, stride=axis===0?1:width, start=axis===0?position*width+from:from*width+position;
+    var step=Math.max(1,Math.floor(length/140)), allowed=Math.floor(Math.ceil(length/step)*.035);
+    // A column may follow a smooth vertical gradient. Sudden changes still count as ink.
+    var distance=axis===0?0:Math.min(length-1,Math.max(step,Math.round(width*.08)));
+    var reference=start+Math.floor(length/2)*stride, misses=0;
+    for(var offset=0;offset<length;offset+=step){
+      var a=start+offset*stride, b=axis===0?reference:start+Math.min(length-1,offset+distance)*stride;
+      if(!similar(a,b,axis===0?19:24,axis)&&++misses>allowed) return false;
+    }
+    return true;
+  }
+  function cut(box,depth){
+    if(depth>=18){panels.push(box);return;}
+    for(var axis=0;axis<2;axis++){
+      var start=box[axis], end=box[axis+2], runs=[], at=start;
+      while(at<end){
+        if(!empty(box,axis,at)){at++;continue;}
+        var first=at++;
+        while(at<end&&empty(box,axis,at)) at++;
+        if(at-first>=gutter) runs.push([first,at]);
+      }
+      var lo=runs[0]?.[0]===start?runs.shift()[1]:start;
+      var hi=runs.at(-1)?.[1]===end?runs.pop()[0]:end;
+      if(hi-lo<minimum) continue;
+      var spans=[], cursor=lo;
+      for(var gap of runs){
+        if(gap[0]-cursor<minimum||hi-gap[1]<minimum) continue;
+        spans.push([cursor,gap[0]]);
+        cursor=gap[1];
+      }
+      if(spans.length){
+        split=true;
+        spans.push([cursor,hi]);
+        if(axis===1&&order==='rtl') spans.reverse();
+        for(var span of spans){
+          var next=box.slice();
+          next[axis]=span[0];next[axis+2]=span[1];
+          cut(next,depth+1);
+        }
+        return;
+      }
+      box=box.slice();
+      box[axis]=lo;box[axis+2]=hi;
+    }
+    panels.push(box);
+  }
+  cut([0,0,height,width],0);
+  return {panels:split?panels:[[0,0,height,width]],split:split};
+}
+
+function lrCanvas(image,box,limit){
+  var [top,left,bottom,right]=box, w=right-left,h=bottom-top;
+  var scale=Math.min(1,limit/Math.max(w,h)), cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.round(w*scale));cv.height=Math.max(1,Math.round(h*scale));
+  var ctx=cv.getContext('2d',{willReadFrequently:true});
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+  comicDrawPage(ctx,image,left,top,w,h,cv.width,cv.height);
+  return {cv:cv,ctx:ctx};
+}
+
+function lrPagePixels(image){
+  var width=Math.min(400,image.width), height=Math.max(1,Math.round(image.height*width/image.width));
+  var pixels=new Uint8Array(width*height*3);
+  for(var y=0;y<height;y+=256){
+    var end=Math.min(height,y+256), length=end-y;
+    var cv=document.createElement('canvas');cv.width=width;cv.height=length;
+    var ctx=cv.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,width,length);
+    comicDrawPage(ctx,image,0,y*image.height/height,image.width,length*image.height/height,width,length);
+    var rgba=ctx.getImageData(0,0,width,length).data;
+    for(var i=0,out=y*width*3;i<rgba.length;i+=4){
+      pixels[out++]=rgba[i];pixels[out++]=rgba[i+1];pixels[out++]=rgba[i+2];
+    }
+  }
+  return {width:width,height:height,pixels:pixels};
+}
+
+// 찾은 말풍선·글자 자리를 바깥 색으로 잇는다(세로 여백용은 위아래 색, 가로 여백용은 좌우 색).
+// 여백에 떠 있거나 여백을 가로지르는 풍선이 컷 나누기를 방해하지 않는다.
+function lrErase(page,found,vertical){
+  var width=page.width, height=page.height, pixels=page.pixels.slice(), pad=Math.max(2,Math.round(width*.012)), rects=[];
+  found.forEach(function(f){
+    if(f.l===2&&f.s<.55) return;
+    var r=[Math.max(0,Math.floor(f.b[0]*width)-pad),Math.max(0,Math.floor(f.b[1]*height)-pad),
+      Math.min(width,Math.ceil(f.b[2]*width)+pad),Math.min(height,Math.ceil(f.b[3]*height)+pad)];
+    for(var i=rects.length-1;i>=0;i--){
+      var q=rects[i];
+      if(q[0]>r[2]||q[2]<r[0]||q[1]>r[3]||q[3]<r[1]) continue;
+      r=[Math.min(q[0],r[0]),Math.min(q[1],r[1]),Math.max(q[2],r[2]),Math.max(q[3],r[3])];
+      rects.splice(i,1);i=rects.length;
+    }
+    rects.push(r);
+  });
+  rects.forEach(function(r){
+    var first=r[vertical?1:0]-1, last=r[vertical?3:2], limit=vertical?height:width;
+    if(first<0&&last>=limit) return;
+    var from=first<0?last:first, to=last>=limit?first:last;
+    for(var y=r[1];y<r[3];y++) for(var x=r[0];x<r[2];x++) for(var c=0;c<3;c++){
+      var a=pixels[(vertical?from*width+x:y*width+from)*3+c], b=pixels[(vertical?to*width+x:y*width+to)*3+c];
+      pixels[(y*width+x)*3+c]=a+(b-a)*((vertical?y:x)-first)/(last-first);
+    }
+  });
+  return pixels;
+}
+
+function lrTextStrip(page,box,found){
+  var text=found.filter(function(f){return f.l===1||f.l===2&&f.s>=.55;});
+  if(!text.length) return false;
+  var {width,height,pixels}=page;
+  var covers=text.concat(found.filter(function(f){
+    return f.l===0&&text.some(function(q){return q.l===1&&tfIn(q.b,f.b);});
+  })).map(function(f){
+    return f.b.map(function(v,i){return v*(i%2?height:width);});
+  });
+  var [top,left,bottom,right]=box, samples=0, ink=0;
+  var step=Math.max(1,Math.floor(width/160)), pad=Math.max(2,Math.round(width*.012));
+  for(var y=top;y<bottom;y+=step){
+    var leftRef=Math.max(0,left-pad), rightRef=Math.min(width-1,right+pad-1);
+    var a=(y*width+leftRef)*3,b=(y*width+rightRef)*3;
+    if(Math.max(...[0,1,2].map(function(c){return Math.abs(pixels[a+c]-pixels[b+c]);}))>28) return false;
+    for(var x=left;x<right;x+=step){
+      if(covers.some(function(r){return x>=r[0]-pad&&x<=r[2]+pad&&y>=r[1]-pad&&y<=r[3]+pad;})) continue;
+      var i=(y*width+x)*3;
+      samples++;
+      if(Math.max(Math.abs(pixels[i]-pixels[a]),Math.abs(pixels[i+1]-pixels[a+1]),Math.abs(pixels[i+2]-pixels[a+2]))>26) ink++;
+    }
+  }
+  // Require visible, mostly empty background around the boxes.
+  return samples*step*step>=(bottom-top)*(right-left)*.12 && ink<=samples*.035;
+}
+
+var lrWorkers=null, lrSequence=0;
+function lrStop(){
+  if(!lrWorkers) return;
+  Object.values(lrWorkers).forEach(function(entry){
+    entry.worker.terminate();
+    entry.pending?.reject(Error('기기에서 읽기를 멈췄어요.'));
+  });
+  lrWorkers=null;
+}
+
+function lrRequest(type,payload,transfer,status){
+  return new Promise(function(resolve,reject){
+    if(comicPause){reject(Error('기기에서 읽기를 멈췄어요.'));return;}
+    var label=type==='detector'?'글자 위치 모델':'한국어 글자 모델';
+    var failure=label+'을 열거나 받지 못했어요. 인터넷 연결과 브라우저 지원을 확인해 주세요.';
+    lrWorkers ||= {};
+    var entry=lrWorkers[type];
+    if(!entry){
+      var worker;
+      try{
+        worker=type==='detector'?tfWorker(true):new Worker('./korean-ocr-worker.js');
+      }catch(error){reject(Error(failure));return;}
+      entry=lrWorkers[type]={worker:worker,pending:null,status:status};
+      worker.onmessage=function(event){
+        var data=event.data;
+        if(data.stage){
+          if(data.stage==='download') comicStatus(entry.status+' · '+label+' 받는 중 ('+
+            (type==='detector'?'약 11MB':'약 13MB')+(data.percent==null?'':' · '+data.percent+'%')+')');
+          if(data.stage==='load') comicStatus(entry.status+' · '+label+' 여는 중');
+          if(data.stage==='detect'||data.stage==='read') comicStatus(entry.status);
+          return;
+        }
+        var pending=entry.pending;
+        if(!pending||data.id!==pending.id) return;
+        if(data.error) pending.reject(Error(type==='ocr'&&/^한국어 글자/.test(data.error)?data.error:failure));
+        else pending.resolve(data);
+      };
+      worker.onerror=function(){entry.pending?.reject(Error(failure));};
+    }
+    entry.status=status;
+    var id=++lrSequence, timer=setTimeout(function(){
+      entry.pending?.reject(Error(label+'을 기다리는 시간이 너무 길어요. 인터넷 연결을 확인해 주세요.'));
+    },180000);
+    function settle(callback,value){
+      clearTimeout(timer);entry.pending=null;callback(value);
+    }
+    entry.pending={id:id,resolve:settle.bind(null,resolve),reject:settle.bind(null,reject)};
+    try{entry.worker.postMessage({id:id,...payload},transfer);}
+    catch(error){entry.pending.reject(Error(failure));}
+  });
+}
+
+async function lrFindText(image,box,status){
+  var [top,left,bottom,right]=box, tall=bottom-top>=right-left;
+  var start=tall?top:left, end=tall?bottom:right, short=tall?right-left:bottom-top;
+  var size=Math.min(end-start,Math.max(1,Math.round(short*1.45)));
+  var count=Math.max(1,1+Math.ceil((end-start-size)/Math.max(1,Math.round(size*.72))));
+  var candidates=[];
+  for(var n=0;n<count;n++){
+    if(comicPause) throw Error('기기에서 읽기를 멈췄어요.');
+    var at=start+Math.round(n*(end-start-size)/Math.max(1,count-1));
+    var tile=tall?[at,left,at+size,right]:[top,at,bottom,at+size];
+    var cv=lrCanvas(image,tile,960).cv, bitmap=await createImageBitmap(cv);
+    try{
+      var response=await lrRequest('detector',{bitmap:bitmap,w:cv.width,h:cv.height},[bitmap],status);
+      for(var f of tfRead(response.found,cv.width/cv.height,true)){
+        var b=f.b, axis=tall?1:0;
+        var clipped=(n>0&&b[axis]<.025)||(n<count-1&&b[axis+2]>.975);
+        candidates.push({...f,rank:f.s-(clipped ? .4 : 0),b:[
+          (tile[1]+b[0]*(tile[3]-tile[1]))/image.width,(tile[0]+b[1]*(tile[2]-tile[0]))/image.height,
+          (tile[1]+b[2]*(tile[3]-tile[1]))/image.width,(tile[0]+b[3]*(tile[2]-tile[0]))/image.height
+        ]});
+      }
+    }finally{bitmap.close();}
+  }
+  var kept=[];
+  candidates.sort(function(a,b){return b.rank-a.rank;}).forEach(function(f){
+    if(!kept.some(function(q){return (q.l===0)===(f.l===0)&&(tfIoU(q.b,f.b)>.42||
+      (tfIn(q.b,f.b)||tfIn(f.b,q.b))&&tfIoU(q.b,f.b)>.2);})) kept.push(f);
+  });
+  return kept;
+}
+
+function lrTextOrder(found,order){
+  var rows=[];
+  found.sort(function(a,b){return a.b[1]-b.b[1];}).forEach(function(f){
+    var row=rows.at(-1), rect=f.b, first=row?.[0].b;
+    if(first&&Math.min(first[3],rect[3])-rect[1]>=.5*Math.min(first[3]-first[1],rect[3]-rect[1])) row.push(f);
+    else rows.push([f]);
+  });
+  return rows.flatMap(function(row){
+    return row.sort(function(a,b){return order==='rtl'?b.b[0]-a.b[0]:a.b[0]-b.b[0];});
+  });
+}
+
+function lrNote(missed,vertical){
+  return [missed?'읽지 못한 글자 '+missed+'곳 — 그림을 보고 적어 주세요.':'',
+    vertical?'세로 글자 '+vertical+'곳 — 그림을 보고 적어 주세요.':''].filter(Boolean).join(' ');
+}
+
+async function lrReadPage(image,order,status,sketch){
+  if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap)
+    throw Error('이 브라우저에서는 기기 안 글자 읽기를 실행할 수 없어요. 최신 브라우저에서 다시 시도해 주세요.');
+  var page=lrPagePixels(image);
+  var data={panels:[],textOnly:[],local:true};
+  // 컷마다 좁게 자르면 줄이 조각난다. 페이지를 겹치는 창으로 훑고, 글자 가운데가 들어가는(없으면 가장 가까운) 컷에 준다.
+  var all=await lrFindText(image,[0,0,image.height,image.width],status);
+  var layout=sketch?{panels:[[0,0,page.height,page.width]],split:false}:lrPanels(page.width,page.height,lrErase(page,all),order,lrErase(page,all,true));
+  var groups=layout.panels.map(function(){return [];});
+  all.forEach(function(f){
+    var x=(f.b[0]+f.b[2])/2*page.width, y=(f.b[1]+f.b[3])/2*page.height, best=0, least=Infinity;
+    layout.panels.forEach(function(a,i){
+      var away=Math.hypot(Math.max(a[1]-x,0,x-a[3]),Math.max(a[0]-y,0,y-a[2]));
+      if(away<least){least=away;best=i;}
+    });
+    groups[best].push(f);
+  });
+  for(var [areaIndex,area] of layout.panels.entries()){
+    var box=area.map(function(value,i){return value*1000/(i%2?page.width:page.height);});
+    var found=groups[areaIndex];
+    found=found.concat(all.filter(function(q){
+      return q.l===0&&!found.includes(q)&&found.some(function(t){return t.l===1&&tfIn(t.b,q.b);});
+    }));
+    // Check the nearby background too when column trimming hugs a floating balloon.
+    var margin=Math.min(Math.round(page.width*.045),Math.round((area[3]-area[1])*.18));
+    var strip=[area[0],Math.max(0,area[1]-margin),area[2],Math.min(page.width,area[3]+margin)];
+    var textOnly=layout.split&&lrTextStrip(page,strip,found);
+    var panel={box:box,dialogue:[],textBoxes:[],texts:[],narration:'',lrIndex:data.panels.length+data.textOnly.length};
+    var missed=0, vertical=0;
+    var text=lrTextOrder(found.filter(function(f){return f.l===1||f.l===2;}),order);
+    for(var f of text){
+      if(f.l===2&&f.s<.55) continue;
+      var [x0,y0,x1,y1]=f.b, px=(x1-x0)*.035,py=(y1-y0)*.035;
+      var bounds=[Math.max(0,Math.floor((y0-py)*image.height)),Math.max(0,Math.floor((x0-px)*image.width)),
+        Math.min(image.height,Math.ceil((y1+py)*image.height)),Math.min(image.width,Math.ceil((x1+px)*image.width))];
+      var balloon=f.l===1&&found.find(function(q){return q.l===0&&tfIn(f.b,q.b);});
+      var rect=balloon?balloon.b:f.b;
+      panel.textBoxes.push([rect[1]*1000,rect[0]*1000,rect[3]*1000,rect[2]*1000]);
+      var w=bounds[3]-bounds[1], h=bounds[2]-bounds[0];
+      if(w<2||h<2||w*h>4194304){missed++;continue;}
+      var {cv,ctx}=lrCanvas(image,bounds,Infinity);
+      var pixels=ctx.getImageData(0,0,cv.width,cv.height).data;
+      var read=await lrRequest('ocr',{pixels:pixels,width:cv.width,height:cv.height},[pixels.buffer],status);
+      if(read.vertical){vertical++;continue;}
+      if(!read.lines?.length||read.lines.some(function(line){return line.confidence<.6||!line.text;})){
+        missed++;continue;
+      }
+      var words=read.lines.map(function(line){return line.text;}).join(' ');
+      if(!/[\p{L}\p{N}]/u.test(words)){missed++;continue;}
+      if(f.l===2){
+        var letters=words.match(/[\p{L}\p{N}]/gu).length;
+        var sentenceEnd=/[.!?。！？…]["'”’)]*$/.test(words);
+        if(letters<4||(!sentenceEnd&&!(letters>=5&&/\s/.test(words)))) continue;
+      }
+      if(balloon) panel.dialogue.push({speaker:'',text:words,kind:'speech'});
+      else panel.narration+=(panel.narration?'\n':'')+words;
+      panel.texts.push(words);
+    }
+    panel.lrBoundary=[!layout.split&&!sketch?'빈 여백이 없어 한 컷으로 두었어요. 필요하면 컷 자르기에서 나눠 주세요.':'',
+      lrNote(missed,vertical)].filter(Boolean).join(' ');
+    if(textOnly) data.textOnly.push({...panel,kind:'text'});
+    else data.panels.push(panel);
+  }
+  if(!data.panels.length){
+    var first=data.textOnly.shift();
+    data.panels.push({...first,kind:'panel'});
+  }
+  return data;
+}
+// [[/MOD:localread]]
+async function comicScan(skip,restart,lrStart){
   if(!comicFiles.length||comicBusy||comicRestoring||comicProgress?.complete&&!restart) return;
-  if(!aiReady()){comicStatus('상단 AI 연결에서 Gemini 키를 설정해 주세요.');return;}
+  /* [[MOD:localread]] */ var lrLocal=(!restart&&comicProgress)?!!comicProgress.local:!!lrStart; /* [[/MOD:localread]] */
+  if(!lrLocal&&!aiReady()){comicStatus('상단 AI 연결에서 Gemini 키를 설정해 주세요.');return;}
   var board=B, files=comicFiles, order=comicNode('order').value;
   if(!comicProgress||restart){
     if(!comicResult||restart) comicResult=comicNewResult();
     comicProgress={page:0,band:0,skipped:0,complete:false,blocked:null};
+    /* [[MOD:localread]] */ if(lrLocal) comicProgress.local=true; /* [[/MOD:localread]] */
   }
   var progress=comicProgress, result=comicResult;
   if(skip&&progress.blocked){
@@ -29151,33 +29504,43 @@ async function comicScan(skip,restart){
       failureScope='page';
       var image=await comicLoadPage(files[progress.page]);
       var sketch=ctImageMode&&files[progress.page].sketch;
-      var bands=sketch?[{top:0,height:image.height}]:comicBands(image);
+      var bands=(sketch||lrLocal)?[{top:0,height:image.height}]:comicBands(image);
       while(progress.band<bands.length&&!comicPause&&result.panels.length<150){
         if(B!==board||window.__stale) throw Error('프로젝트가 바뀌었어요.');
         failureScope='band';
-        comicStatus('AI 분석 중 · '+(progress.page+1)+'/'+files.length+'페이지'+(bands.length>1?' · '+(progress.band+1)+'/'+bands.length+'구간':'')+' · '+result.panels.length+'컷 확보');
-        var band=bands[progress.band], page=comicCrop(image,band,[0,0,1000,1000],2600);
-        var known=Array.from(result.characters.values(),function(person){return person.name+' '+person.sheet.look;}).slice(0,24);
-        var prior=ctImageMode?result.panels.slice(-4).map(function(panel){
-          return [panel.scene,panel.line,panel.nar].filter(Boolean).join(' · ').slice(0,240);
-        }):[];
-        var system=ctImageMode?COMIC_IMAGE_SYS:COMIC_SYS;
-        if(ctImageMode) system+='\n각 컷에 angle(high,low,dutch 또는 빈 문자열), people 각 인물에 action(관찰된 자세와 행동), x(컷 안 좌우 중심 0~1)를 추가한다. scene에도 자세를 적는다.';
-        if(ctImageMode&&comicExternalPalette.length) system+='\n인물 식별용 팔레트 '+JSON.stringify(comicExternalPalette)+'. people에 각 인물의 구별용 선 색을 관찰한 실제 #RRGGBB 값으로 observedColor에 넣는다. 배경·옷·조명 색이나 애매한 색은 비운다.';
-        if(sketch) system+='\n손으로 그린 단일 컷이다. 분할하지 말고 여백을 포함해 정확히 한 컷으로 분석한다.';
-        var response=await alAsk(system,
-          '페이지의 컷을 읽는 순서대로 반환한다. 위에서 아래로 진행하고 같은 줄은 '+(order==='rtl'?'오른쪽에서 왼쪽':'왼쪽에서 오른쪽')+'으로 읽는다. '+(image.seams.length?'이어 붙인 사진이다. 연결 지점에 걸친 그림은 이어지는 한 컷으로 보고, 연결선 자체로 컷을 나누지 않는다. ':'')+
-          (ctImageMode?'앞 구간에서 확인한 흐름(참고만 하고 이번 결과에 다시 넣지 않는다) '+JSON.stringify(prior):'이전 구간 등장인물 '+JSON.stringify(known)),5200,
-          {images:[{mime:'image/jpeg',data:page.url.split(',')[1]}],json:true,temperature:.2});
-        if(B!==board||window.__stale) throw Error('프로젝트가 바뀌었어요.');
-        if(aiIsErr(response)) throw Error(response);
-        var json=String(response).match(/\{[\s\S]*\}/);
-        var data=JSON.parse(json?json[0]:response);
-        if(!Array.isArray(data?.panels)) throw Error('AI 응답에서 컷 목록을 읽지 못했어요.');
-        if(sketch){
-          var raw=data.panels.find(function(p){return p&&p.kind!=='text'&&p.kind!=='balloon';})||{};
-          data={panels:[{...raw,box:[0,0,1000,1000],boundary:'exact'}]};
-        }
+        // [[MOD:localread]]
+        var lrStatus='기기 안에서 읽는 중 · '+(progress.page+1)+'/'+files.length+'페이지 · '+result.panels.length+'컷 확보';
+        comicStatus(lrLocal?lrStatus:'AI 분석 중 · '+(progress.page+1)+'/'+files.length+'페이지'+(bands.length>1?' · '+(progress.band+1)+'/'+bands.length+'구간':'')+' · '+result.panels.length+'컷 확보');
+        var band=bands[progress.band], page=lrLocal?null:comicCrop(image,band,[0,0,1000,1000],2600);
+        var data;
+        if(lrLocal){
+          data=await lrReadPage(image,order,lrStatus,sketch);
+          if(comicPause) break;
+          if(B!==board||window.__stale) throw Error('프로젝트가 바뀌었어요.');
+        }else{
+          // [[/MOD:localread]]
+          var known=Array.from(result.characters.values(),function(person){return person.name+' '+person.sheet.look;}).slice(0,24);
+          var prior=ctImageMode?result.panels.slice(-4).map(function(panel){
+            return [panel.scene,panel.line,panel.nar].filter(Boolean).join(' · ').slice(0,240);
+          }):[];
+          var system=ctImageMode?COMIC_IMAGE_SYS:COMIC_SYS;
+          if(ctImageMode) system+='\n각 컷에 angle(high,low,dutch 또는 빈 문자열), people 각 인물에 action(관찰된 자세와 행동), x(컷 안 좌우 중심 0~1)를 추가한다. scene에도 자세를 적는다.';
+          if(ctImageMode&&comicExternalPalette.length) system+='\n인물 식별용 팔레트 '+JSON.stringify(comicExternalPalette)+'. people에 각 인물의 구별용 선 색을 관찰한 실제 #RRGGBB 값으로 observedColor에 넣는다. 배경·옷·조명 색이나 애매한 색은 비운다.';
+          if(sketch) system+='\n손으로 그린 단일 컷이다. 분할하지 말고 여백을 포함해 정확히 한 컷으로 분석한다.';
+          var response=await alAsk(system,
+            '페이지의 컷을 읽는 순서대로 반환한다. 위에서 아래로 진행하고 같은 줄은 '+(order==='rtl'?'오른쪽에서 왼쪽':'왼쪽에서 오른쪽')+'으로 읽는다. '+(image.seams.length?'이어 붙인 사진이다. 연결 지점에 걸친 그림은 이어지는 한 컷으로 보고, 연결선 자체로 컷을 나누지 않는다. ':'')+
+            (ctImageMode?'앞 구간에서 확인한 흐름(참고만 하고 이번 결과에 다시 넣지 않는다) '+JSON.stringify(prior):'이전 구간 등장인물 '+JSON.stringify(known)),5200,
+            {images:[{mime:'image/jpeg',data:page.url.split(',')[1]}],json:true,temperature:.2});
+          if(B!==board||window.__stale) throw Error('프로젝트가 바뀌었어요.');
+          if(aiIsErr(response)) throw Error(response);
+          var json=String(response).match(/\{[\s\S]*\}/);
+          data=JSON.parse(json?json[0]:response);
+          if(!Array.isArray(data?.panels)) throw Error('AI 응답에서 컷 목록을 읽지 못했어요.');
+          if(sketch){
+            var raw=data.panels.find(function(p){return p&&p.kind!=='text'&&p.kind!=='balloon';})||{};
+            data={panels:[{...raw,box:[0,0,1000,1000],boundary:'exact'}]};
+          }
+        /* [[MOD:localread]] */ } /* [[/MOD:localread]] */
         var segment=comicReadSegment(image,band,progress.page+1,data,page,result);
         if(!ctImageMode) comicReadCharacters(result,image,band,data.characters);
         var available=150-result.panels.length;
@@ -29195,15 +29558,21 @@ async function comicScan(skip,restart){
       result.pendingText.forEach(function(text){comicAttachText(last,text,false);});
       result.pendingText=[];
     }
-    if(!progress.complete) message='일시정지했어요. 이어서 분석을 누르면 다음 구간부터 시작해요.';
+    if(!progress.complete) message=lrLocal?'일시정지했어요. 이어서 분석을 누르면 다음으로 읽을 페이지부터 시작해요.':'일시정지했어요. 이어서 분석을 누르면 다음 구간부터 시작해요.';
     else if(!result.panels.length) message='읽을 수 있는 컷이 없어요. 더 선명한 사진을 추가해 주세요.';
     else if(progress.limited||progress.page<files.length) message='한 프로젝트의 150컷 한도에 도달했어요. 분석한 컷을 먼저 저장해 주세요.';
     else message='잘린 그림과 대사를 확인한 뒤 저장하세요.';
   }catch(err){
-    progress.blocked=failureScope;
-    message=(progress.page+1)+'페이지'+(failureScope==='band'?' '+(progress.band+1)+'구간':'')+'에서 멈췄어요. '+
-      (err instanceof SyntaxError?'AI 응답이 잘렸어요.':err.message)+' 이어서 분석하거나 이 구간을 건너뛸 수 있어요.';
+    // [[MOD:localread]]
+    if(lrLocal&&comicPause) message='일시정지했어요. 이어서 분석을 누르면 이 페이지부터 읽어요.';
+    else{
+      progress.blocked=failureScope;
+      message=(progress.page+1)+'페이지'+(!lrLocal&&failureScope==='band'?' '+(progress.band+1)+'구간':'')+'에서 멈췄어요. '+
+        (lrLocal?(err instanceof SyntaxError?'글자 읽기 결과를 열지 못했어요.':err.message):err instanceof SyntaxError?'AI 응답이 잘렸어요.':err.message)+' 이어서 분석하거나 이 구간을 건너뛸 수 있어요.';
+    }
+    // [[/MOD:localread]]
   }finally{
+    /* [[MOD:localread]] */ if(lrLocal) lrStop(); /* [[/MOD:localread]] */
     persisted=await comicSaveDraft();
     comicBusy=false;comicScanning=false;comicPause=false;
     comicReview();comicUpdate();
@@ -29218,9 +29587,12 @@ function comicReview(){
     article.innerHTML='<div class="filterbar"><label><input type="checkbox" checked> '+(i+1)+'번 컷 · '+panel.page+'페이지</label><button type="button" class="chip" data-comic-edit="'+i+'" aria-label="'+(i+1)+'번 컷 자르기 범위 수정">자르기 범위 수정</button><a class="chip" data-comic-download>그림 저장</a>'+
       (ctImageMode?'<button type="button" class="chip" data-comic-person="'+i+'">인물 사진 따기</button>':'')+'</div>'+
       '<img loading="lazy" alt="'+(i+1)+'번 분할 이미지"><p class="small" data-comic-scene></p>'+
-      (ctImageMode?'<label>화면에서 보이는 내용<textarea rows="2" aria-label="'+(i+1)+'번 컷 관찰"></textarea></label><label>흐름 메모 · AI 해석<textarea rows="2" aria-label="'+(i+1)+'번 컷 흐름 메모"></textarea></label>':'')+
+      (ctImageMode?'<label>화면에서 보이는 내용<textarea rows="2" aria-label="'+(i+1)+'번 컷 관찰"></textarea></label><label>흐름 메모'+(panel.lrLocal?'':' · AI 해석')+'<textarea rows="2" aria-label="'+(i+1)+'번 컷 흐름 메모"></textarea></label>':'')+
       (ctImageMode?'<label>원본 글<textarea rows="3" aria-label="'+(i+1)+'번 컷 원본 글"></textarea></label>':
         '<label>대사<textarea rows="3" aria-label="'+(i+1)+'번 컷 대사"></textarea></label><label>내레이션<textarea rows="2" aria-label="'+(i+1)+'번 컷 내레이션"></textarea></label>');
+    // [[MOD:localread]]
+    if(panel.lrLocal&&!ctImageMode) article.querySelector('textarea').placeholder='화자: 대사';
+    // [[/MOD:localread]]
     article.querySelector('img').src=panel.artwork.url;
     var download=article.querySelector('[data-comic-download]');
     download.href=panel.artwork.url;download.download='컷-'+String(i+1).padStart(3,'0')+'.jpg';
@@ -29462,6 +29834,10 @@ async function comicApply(){
     else comicImport.open=false;
     await comicDraftWrites;
     renderAll();enterProject(next.projectStep);stLinkPaint();
+    // [[MOD:localread]]
+    var lrCuts=cuts.filter(function(c,i){return panels[i].lrLocal;});
+    if(lrCuts.length) alAdd('device','PaddleOCR · comic-text','만화에서 컷·글자 읽기',lrCuts,next,1);
+    // [[/MOD:localread]]
     stat('새 콘티로 저장했어요 · '+cuts.length+'컷 · 대사 '+dialogue.length+'줄 · '+(ctImageMode?'인물 이미지 '+faces.length+'장':'인물 '+characters.length+'명'));
   }catch(err){
     if(projectId&&stItem(projectId)) recDel('contiSaved',projectId);
@@ -29880,8 +30256,13 @@ comicImport.addEventListener('click',async function(e){
     (rows[Math.min(index,rows.length-1)]?.querySelector('button')||comicNode('pick')).focus();
   }
   if(action==='scan') comicScan(false,!!comicProgress?.complete);
+  /* [[MOD:localread]] */ if(action==='local-scan') comicScan(false,!!comicProgress,true); /* [[/MOD:localread]] */
   if(action==='skip') comicScan(true);
-  if(action==='pause'&&comicScanning){comicPause=true;comicUpdate();comicStatus('현재 구간이 끝나면 진행 상태를 저장하고 멈춰요.');}
+  if(action==='pause'&&comicScanning){
+    comicPause=true;comicUpdate();
+    /* [[MOD:localread]] */ if(comicProgress?.local) lrStop(); /* [[/MOD:localread]] */
+    comicStatus(comicProgress?.local?'진행 상태를 저장하고 멈추는 중…':'현재 구간이 끝나면 진행 상태를 저장하고 멈춰요.');
+  }
   if(action==='apply') comicApply();
   if(action==='copy'&&comicResult){
     var transcript=comicTranscript(comicResult.panels);
