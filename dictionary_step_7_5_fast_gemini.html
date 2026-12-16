@@ -1438,6 +1438,14 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-shimg{display:block;width:100%;max-width:360px;margin:.3rem 0;border-radius:8px;border:1px solid var(--line,#ddd);cursor:zoom-in}
 .ct-shbtn{display:block;position:relative;border:none;background:none;padding:0;cursor:pointer;width:100%;max-width:360px}.ct-shbtn span{position:absolute;right:.4rem;bottom:.6rem;background:rgba(0,0,0,.7);color:#fff;font-size:.72rem;padding:.1rem .45rem;border-radius:999px}
 .se-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9998;display:grid;place-items:center;padding:.6rem}
+/* [[CSS:depth]] */
+dialog.dz-box{width:min(740px,94vw);max-width:94vw;overflow-wrap:anywhere}
+.dz-box canvas{display:block;margin:auto;max-width:100%;max-height:46vh;width:auto;height:auto;cursor:crosshair}
+.dz-box fieldset{border:0;padding:0;margin:0;min-width:0}
+.dz-box fieldset label{display:block;font-size:.9rem;margin:.4rem 0}
+dialog.dz-box input[type=range]{display:block;max-width:100%;width:100%;margin:0}
+.dz-box .filterbar{flex-wrap:wrap}
+/* [[/CSS:depth]] */
 .se-box{background:var(--paper,#fff);border-radius:14px;padding:.8rem;width:min(760px,100%);max-height:96vh;overflow:auto}
 .se-head{display:flex;justify-content:space-between;align-items:center}.se-x{border:none;background:none;font-size:1.1rem;cursor:pointer}
 .se-slots{margin:.3rem 0;line-height:2}.se-slots .chip{font-size:.78rem}.se-slots .chip.on{background:#e53935;color:#fff;border-color:#e53935}
@@ -14223,8 +14231,7 @@ function alRequest(tool,what,cuts,board=B){
 }
 function alPicture(board,c){
   if(!c.art) return {k:'none',label:'없음'};
-  var ids=new Set([c.art]);
-  for(var i=0;i<2;i++) [c.artUp,c.artErase].forEach(function(edit){ if(edit&&ids.has(edit.to)) ids.add(edit.from); });
+  var ids=dzArtIds(c); // [[MOD:depth]]
   var p=alCutState(board,c)?.picture;
   if(p&&ids.has(p.id)){
     if(p.k==='comic') return {k:'comic',label:'가져온 만화'};
@@ -14239,8 +14246,10 @@ function alTable(board){
   return (board?.cuts||[]).map(function(c){
     var s=alCutState(board,c), picture=alPicture(board,c);
     var human=Object.keys(s?.human||{}), device=new Set(Object.keys(s?.device||{}));
-    if(c.artUp&&(c.artUp.to===c.art||c.artErase?.to===c.art&&c.artErase?.from===c.artUp.to)) device.add('2배 확대');
-    if(c.artErase&&(c.artErase.to===c.art||c.artUp?.to===c.art&&c.artUp?.from===c.artErase.to)) device.add('글자 지우기');
+    var ids=dzArtIds(c); // [[MOD:depth]]
+    if(c.artUp&&ids.has(c.artUp.to)) device.add('2배 확대');
+    if(c.artErase&&ids.has(c.artErase.to)) device.add('글자 지우기');
+    if(c.artBlur&&ids.has(c.artBlur.to)) device.add('초점 흐림');
     var text='없음';
     if(s?.text==='사람이 고침') text=s.text;
     else if(c.scr||c.line||c.nar){
@@ -20122,8 +20131,8 @@ function sendGpt0(text, list, note){
   }).catch(function(){ stat('사진을 준비하지 못했다. 요청문만 보낸다'); gsDialog(text, [], '사진을 준비하지 못했어요. 요청문만 보낼 수 있어요.'); }); }
 // ===== 8단계: 완성 콘티(대사 있는 판·없는 판) + 애니메이션 15초 클립 프롬프트 =====
 function cutRatio(c){ var z=''; try{ z=cutSize(c); }catch(e){} return z==='wide'?.5:z==='tall'?16/9:z==='half'?4/3:.75; }
-function cutPrintedComic(c){ return !!(c.art && c.comicArt && (c.comicArt===c.art || (c.artUp?.to===c.art && c.artUp.from===c.comicArt))); }
-function cutComicRatio(c){ return cutPrintedComic(c) || !!(c.art && ((c.artErase?.to===c.art && (c.artErase.comicRatio || c.artErase.from===c.comicArt)) || (c.artUp?.to===c.art && c.artUp.comicRatio))); }
+function cutPrintedComic(c){ return !!(c.art && c.comicArt && (c.comicArt===c.art || (c.artUp?.to===c.art && c.artUp.from===c.comicArt) || (c.artBlur?.to===c.art && c.artBlur.from===c.comicArt))); }
+function cutComicRatio(c){ return cutPrintedComic(c) || !!(c.art && ((c.artErase?.to===c.art && (c.artErase.comicRatio || c.artErase.from===c.comicArt)) || (c.artUp?.to===c.art && c.artUp.comicRatio) || (c.artBlur?.to===c.art && c.artBlur.comicRatio))); }
 function cutImg(c, W, localOnly){ var H=Math.round(W*(cutComicRatio(c)?fxRatio(c):cutRatio(c))), A=window.__ppArt, art=c.art && A && A.get(c.art);
   if(art && (!localOnly || /^(data:|blob:)/i.test(art))) return loadImg(art).then(function(im){ var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H); if(im){ var k=Math.max(W/im.width,H/im.height), w=im.width*k, h=im.height*k; g.drawImage(im,(W-w)/2,(H-h)/2,w,h); } return cv; });
   var bc=null, cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,W,H);
@@ -24484,7 +24493,7 @@ document.addEventListener('click',function(event){
 function renderArt7(){ var box=document.getElementById('ct-s7art'); if(!box) return; var L=(B&&B.cuts||[]).filter(function(c){ return c.scr||c.art; }), A=window.__ppArt;
   if(!L.length){ box.innerHTML=''; return; } var open=box.dataset.open!=='0', has=L.filter(function(c){ return c.art&&A&&A.get(c.art); }).length;
   box.innerHTML='<details class="sv-all"'+(open?' open':'')+'><summary><b>🖼 컷 그림 올리기·편집</b> <span class="small">'+has+'/'+L.length+'컷에 그림 있음</span></summary>'+tfBar(L)+erBar(L)+x2Bar(L)+'<ul class="a7-l">'+L.map(function(c){ var u=c.art&&A&&A.get(c.art);   // [[MOD:textfind]] tfBar·tfThumb
-    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+erBtn(c)+x2Btn(c):'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
+    return '<li>'+(u?tfThumb(c, u, c.n+'번 컷 그림'):'<span class="a7-no">그림 없음</span>')+'<div><b>'+c.n+'번</b> <span class="small">'+cesc(String(c.scr||'').slice(0,60))+'</span><div class="filterbar"><label class="chip sv-up">📥 '+(u?'바꾸기':'올리기')+'<input type="file" accept="image/*" hidden data-a7up="'+c.n+'"></label>'+(u?'<button type="button" class="chip" data-a7ed="'+c.n+'">✂ 자르기·편집</button><button type="button" class="chip" data-a7layers="'+c.n+'">레이어 분리(실험)</button><button type="button" class="chip" data-a7rm="'+c.n+'">그림 빼기</button>':'')+(u?a7ChkBtn(c)+erBtn(c)+x2Btn(c)+dzBtn(c)/* [[MOD:depth]] */:'')+'</div>'+(u?a7ChkHTML(c, u):'')+'</div></li>'; }).join('')+'</ul></details>';   // [[MOD:artcheck]] 그림 확인
   var d=box.querySelector('details'); d.addEventListener('toggle', function(){ box.dataset.open=d.open?'1':'0'; }); }
 document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || t.dataset.a7up==null || !B || !window.__ppArt || !t.files[0]) return; var board=B, c=B.cuts[+t.dataset.a7up-1]; if(!c) return;
   window.__ppArt.fromFile(t.files[0]).then(function(id){ if(B!==board||!board.cuts.includes(c)) return; c.art=id; delete B.exported; alAdd('upload','','컷 그림 올리기',[c],board,7,false); save(); renderKey(); stepNav(); stat(c.n+'번 컷에 그림을 올렸다'); }).catch(function(){ stat('그림을 읽지 못했다. 다른 파일로 다시 올린다.'); }); });
@@ -24956,6 +24965,149 @@ async function erOpen(n){ if(erJob || !B || document.querySelector('dialog.er-bo
 document.addEventListener('click', function(e){ var t=e.target.closest && e.target.closest('[data-a7er],[data-a7erback]'); if(!t || !B || t.disabled) return; if(t.dataset.a7erback!=null){ erBack(+t.dataset.a7erback); return; } if(t.dataset.a7er==='all') erAll(); else erOpen(+t.dataset.a7er); });
 window.__erase={inpaint:erInpaint, plan:erPlan, boxes:erBoxes, all:erAll, open:erOpen, back:erBack, kill:erKill, job:function(){ return erJob; }};
 // [[/MOD:erase]]
+// [[MOD:depth]]
+function dzArtIds(c){
+  var ids=new Set([c.art]);
+  for(var i=0;i<3;i++) [c.artUp,c.artErase,c.artBlur].forEach(function(edit){ if(edit&&ids.has(edit.to)) ids.add(edit.from); });
+  return ids;
+}
+var dzMaps=new Map();
+function dzBtn(c){
+  return '<button type="button" class="chip" data-dzopen="'+c.n+'">🌫 초점 흐림</button>'+
+    (c.artBlur?.to===c.art?'<button type="button" class="chip" data-dzback="'+c.n+'">↩ 흐림 전으로</button>':'');
+}
+document.addEventListener('click',function(e){
+  var t=e.target.closest?.('[data-dzopen],[data-dzback]');
+  if(t) t.dataset.dzopen?dzOpen(+t.dataset.dzopen):dzBack(+t.dataset.dzback);
+});
+function dzBack(n){
+  var c=B?.cuts[n-1], edit=c?.artBlur;
+  if(!edit||edit.to!==c.art) return;
+  if(!window.__ppArt?.get(edit.from)){ stat('흐림 전 그림이 이 기기에 없다'); return; }
+  udHistory.label('흐림 전으로 · '+n+'번 컷');
+  x2Carry(c,edit.to,edit.from);
+  if(c.comicArt===edit.to) c.comicArt=edit.from;
+  c.art=edit.from; delete c.artBlur; delete B.exported;
+  save(); renderKey(); stat(n+'번 컷 그림을 흐림 전으로 되돌렸다');
+}
+function dzDistance(depth,x,y){
+  var {w,h,map}=depth, mid=x==null, a=[];
+  var X=mid?w/2:Math.floor(x*w), Y=mid?h/2:Math.floor(y*h);
+  var rx=mid?w*.3:2, ry=mid?h*.3:2;
+  for(var j=Math.max(0,Math.floor(Y-ry));j<=Math.min(h-1,Y+ry);j++)
+    for(var i=Math.max(0,Math.floor(X-rx));i<=Math.min(w-1,X+rx);i++) a.push(map[j*w+i]);
+  a.sort((a,b)=>a-b);
+  return 255-a[Math.floor(a.length*(mid?.85:.5))];
+}
+async function dzOpen(n){
+  var board=B,c=B?.cuts[n-1],id=c?.art,A=window.__ppArt;
+  if(!id||!A?.get(id)||document.querySelector('dialog.dz-box')) return;
+  var edit=c.artBlur?.to===id?c.artBlur:null, from=edit&&A.get(edit.from)?edit.from:id;
+  var pick=w=>(w||[]).filter(x=>x?.b?.length>=4).map(x=>({b:x.b,bubble:x.k==='말풍선'})), boxes=pick(tfOf(c)?.w);
+  var set={dist:0,range:24,power:65,text:true,...edit?.set};
+  var dlg=document.createElement('dialog'), opener=document.activeElement;
+  dlg.className='se-box ct-layer-editor dz-box'; dlg.setAttribute('aria-labelledby','dz-title');
+  dlg.innerHTML='<div class="se-head"><b id="dz-title">🌫 초점 흐림 · '+n+'번 컷</b><button type="button" class="se-x" aria-label="닫기" autofocus>✕</button></div>'+
+    '<p class="small">그림에서 또렷하게 둘 곳을 누르세요 · 요금 없음 · 기기 안에서 · 처음 한 번 모델 약 27MB</p>'+
+    '<canvas aria-label="초점 미리보기"></canvas><p role="status" class="small">거리 재는 중… (PC 약 10~15초)</p>'+
+    '<fieldset disabled>'+[['dist','초점 거리 (가까이 ↔ 멀리)',255],['range','또렷한 범위',128],['power','세기',100]].map(([key,title,max])=>
+      '<label>'+title+'<input type="range" name="'+key+'" min="0" max="'+max+'" value="'+set[key]+'"></label>').join('')+
+    '<label><input type="checkbox" name="text"'+(set.text?' checked':'')+'> 말풍선·글자는 또렷하게 <span class="small" data-dz-text></span></label>'+
+    '<div class="filterbar"><button type="button" class="chip" aria-pressed="false">원래 그림 보기</button><button type="button" class="chip ct-go">저장</button></div></fieldset>';
+  var q=s=>dlg.querySelector(s), cv=q('canvas'), ctx=cv.getContext('2d'), st=q('[role=status]'), controls=q('fieldset'), toggle=q('[aria-pressed]');
+  var worker,depth,im,W,H,original,preview,busy=false,dirty=false,saving=false,controller=new AbortController();
+  document.body.appendChild(dlg); dlg.showModal();
+  function stop(){ worker?.terminate(); worker=null; controller.abort(); }
+  function close(){ stop(); dlg.close(); dlg.remove(); opener?.focus(); }
+  q('.se-x').onclick=close;
+  dlg.oncancel=e=>{ e.preventDefault(); close(); };
+  dlg.onclose=()=>{ stop(); dlg.remove(); };
+  function check(){
+    if(!dlg.open||B!==board||!board.cuts.includes(c)||c.art!==id) throw Error('컷 그림이 바뀌었다');
+  }
+  function fail(e){ stop(); controls.disabled=true; st.textContent=e.message||'초점 흐림을 실행하지 못했다'; }
+  function paint(){ ctx.putImageData(toggle.getAttribute('aria-pressed')==='true'?original:preview,0,0); }
+  toggle.onclick=()=>{
+    var on=toggle.getAttribute('aria-pressed')!=='true';
+    toggle.setAttribute('aria-pressed',String(on)); toggle.classList.toggle('on',on); paint();
+  };
+  function request(){
+    try{
+      check();
+      if(busy){ dirty=true; return; }
+      busy=true; dirty=false;
+      var data=original;
+      if(saving){
+        var g=erCanvas(W,H).getContext('2d'); g.drawImage(im,0,0,W,H); data=g.getImageData(0,0,W,H);
+      }
+      worker.postMessage({type:'blur',pixels:data.data,w:data.width,h:data.height,depth,set,boxes});
+    }catch(e){ fail(e); }
+  }
+  controls.oninput=e=>{
+    var t=e.target; set[t.name]=t.type==='checkbox'?t.checked:+t.value; request();
+  };
+  cv.onclick=e=>{
+    if(controls.disabled) return;
+    var r=cv.getBoundingClientRect();
+    q('[name=dist]').value=set.dist=dzDistance(depth,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+    request();
+  };
+  q('.ct-go').onclick=()=>{ controls.disabled=true; saving=true; st.textContent='원래 크기로 저장 중…'; request(); };
+  function ready(d){
+    depth=d; dzMaps.delete(from); dzMaps.set(from,d);
+    if(dzMaps.size>4) dzMaps.delete(dzMaps.keys().next().value);
+    if(!edit) set.dist=dzDistance(d);
+    q('[name=dist]').value=set.dist; controls.disabled=false; st.textContent='거리 측정 완료'; request(); findText(d);
+  }
+  // 「글자 찾기」를 안 돌린 컷도 말풍선이 흐려지지 않게 창 안에서 찾는다(c.txtChk에는 넣지 않는다).
+  async function findText(d){
+    var el=q('[data-dz-text]'), show=()=>{ el.textContent=boxes.length?'('+boxes.length+'곳)':'(찾은 글자 없음)'; };
+    if(boxes.length||d.boxes){ boxes=boxes.length?boxes:d.boxes; show(); if(d.boxes) request(); return; }
+    el.textContent='(찾는 중… 처음 한 번 모델 약 11MB)';
+    try{ var R=await tfDetect(A.get(from)); if(!dlg.open) return; boxes=d.boxes=pick(R.w); show(); if(boxes.length&&!saving) request(); }
+    catch(e){ if(dlg.open) el.textContent='(글자를 찾지 못했다: '+String(e?.message||e).slice(0,40)+')'; }
+  }
+  async function finish(pixels){
+    var out=erCanvas(W,H); out.getContext('2d').putImageData(new ImageData(pixels,W,H),0,0);
+    var blob=await new Promise(resolve=>out.toBlob(resolve,'image/png')); check();
+    if(!blob) throw Error('그림을 만들지 못했다');
+    var nid=await A.fromFile(new File([blob],'cut-'+n+'-blur.png',{type:'image/png'}),true,check,controller.signal); check();
+    udHistory.label('초점 흐림 · '+n+'번 컷');
+    var comicRatio=cutComicRatio(c);
+    if(cutPrintedComic(c)) c.comicArt=nid;
+    c.art=nid; c.artBlur={from,to:nid,set,at:Date.now()};
+    if(comicRatio&&!cutPrintedComic(c)) c.artBlur.comicRatio=true;
+    x2Carry(c,id,nid); delete board.exported;
+    alAdd('device','Depth Anything V2 Small','초점 흐림',[c],board,7,false);
+    save(); close(); renderKey(); stat(n+'번 컷에 초점 흐림을 적용했다');
+  }
+  try{
+    im=await loadImg(A.get(from)); check();
+    if(!im) throw Error('그림을 열지 못했다');
+    W=im.naturalWidth||im.width; H=im.naturalHeight||im.height;
+    var scale=Math.min(1,700/Math.max(W,H));
+    cv.width=Math.max(1,Math.round(W*scale)); cv.height=Math.max(1,Math.round(H*scale));
+    ctx.drawImage(im,0,0,cv.width,cv.height); original=preview=ctx.getImageData(0,0,cv.width,cv.height);
+    if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap) throw Error('이 브라우저는 기기 안 AI를 못 쓴다');
+    worker=new Worker('./depth-worker.js');
+    worker.onerror=fail;
+    worker.onmessage=async({data})=>{
+      try{
+        check();
+        if(data.error) throw Error(data.error);
+        if(data.stage){ st.textContent=data.stage; return; }
+        if(data.map){ ready(data); return; }
+        busy=false;
+        if(dirty){ request(); return; }
+        if(saving) await finish(data.pixels);
+        else{ preview=new ImageData(data.pixels,cv.width,cv.height); paint(); }
+      }catch(e){ fail(e); }
+    };
+    if(dzMaps.has(from)) ready(dzMaps.get(from));
+    else{ var bitmap=await createImageBitmap(im); check(); worker.postMessage(bitmap,[bitmap]); }
+  }catch(e){ fail(e); }
+}
+// [[/MOD:depth]]
 function renderKey(){ try{ renderArt7(); }catch(e){} var box=document.getElementById('ct-s7'); if(!box) return;
   if(!B||!B.cuts||!B.cuts.length){ box.innerHTML='<p class="small">4단계에서 콘티를 먼저 만든다.</p>'; return; }
   var K=keyCuts(), L=sceneList(); if(!L.length) L=[{a:1,b:B.cuts.length,name:'전체'}];
@@ -26318,7 +26470,7 @@ const udHistory = (() => {
       if(patch.cuts.every(([,before,after])=>before&&after)) return '컷 순서 바꿈';
     }
     for(const [keys,label] of [
-      [['art','comicArt','imagePoseArt','batchLayers','artUp','artErase'],'컷 그림 적용'],
+      [['art','comicArt','imagePoseArt','batchLayers','artUp','artErase','artBlur'],'컷 그림 적용'],
       [['bp','np'],'말풍선·나레이션 옮김'],
       [['bs','ns','fxt'],'말풍선·효과음 편집'],
       [['tl'],'번역 편집'],
@@ -26420,7 +26572,7 @@ const udHistory = (() => {
     const add=id=>{ if(typeof id==='string'&&id&&!id.startsWith('data:')) ids.add(id); };
     for(const c of board.cuts||[]){
       [c.art,c.comicArt,c.imagePoseArt,c.batchArt,c.artUp?.from,c.artUp?.to,
-        c.artErase?.from,c.artErase?.to,...Object.values(c.batchLayers||{})].forEach(add);
+        c.artErase?.from,c.artErase?.to,c.artBlur?.from,c.artBlur?.to,...Object.values(c.batchLayers||{})].forEach(add);
     }
     Object.values(board.sceneArt||{}).forEach(add);
     Object.values(board.sheetArts||{}).forEach(add);
@@ -31385,7 +31537,7 @@ function batchAsk(button,action){
 }
 function batchSignature(board){
   return JSON.stringify([board.cuts,ciCharsForSignature(board),board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
-    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'||key==='artUp'||key==='artErase'||key==='aiLog'||key==='tl'||key==='tlView'||key==='tlGloss'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
+    function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'||key==='artUp'||key==='artErase'||key==='artBlur'||key==='aiLog'||key==='tl'||key==='tlView'||key==='tlGloss'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
 function batchGroupKey(cuts){
