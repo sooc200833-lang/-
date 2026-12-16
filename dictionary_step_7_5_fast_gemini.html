@@ -8277,6 +8277,35 @@ function zipArchive(files){ var enc=new TextEncoder(), parts=[], cen=[], off=0;
     cen.push(new Uint8Array(c.buffer), nm); off+=30+nm.length+sz; });
   var cs=0; cen.forEach(function(u){ cs+=u.length; }); var e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true);
   return new Blob(parts.concat(cen,[new Uint8Array(e.buffer)]),{type:'application/zip'}); }
+// Blob 원본은 ZIP에 그대로 넣고 CRC 계산용 조각만 읽는다.
+function zsCrcUpdate(cr, bytes){
+  if(!archiveCrc.T) archiveCrc([]);
+  var T=archiveCrc.T;
+  for(var j=0;j<bytes.length;j++) cr=T[(cr^bytes[j])&255]^(cr>>>8);
+  return cr;
+}
+async function zsArchive(files,onProgress){ var enc=new TextEncoder(), parts=[], cen=[], off=0;
+  for(var i=0;i<files.length;i++){
+    var f=files[i], nm=enc.encode(f.name), data=f.data, cr, sz;
+    if(data instanceof Uint8Array){
+      sz=data.length; cr=archiveCrc(data);
+    }else{
+      sz=data.size; cr=0xFFFFFFFF;
+      var step=4*1024*1024;
+      for(var a=0;a<sz;a+=step){
+        cr=zsCrcUpdate(cr,new Uint8Array(await data.slice(a,a+step).arrayBuffer()));
+        if(a+step<sz) await new Promise(function(resolve){ setTimeout(resolve,0); });
+      }
+      cr=(cr^0xFFFFFFFF)>>>0;
+    }
+    var h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true); h.setUint16(8,0,true); h.setUint16(10,0,true); h.setUint16(12,33,true); h.setUint32(14,cr,true); h.setUint32(18,sz,true); h.setUint32(22,sz,true); h.setUint16(26,nm.length,true); h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data);
+    var c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true); c.setUint16(10,0,true); c.setUint16(12,0,true); c.setUint16(14,33,true); c.setUint32(16,cr,true); c.setUint32(20,sz,true); c.setUint32(24,sz,true); c.setUint16(28,nm.length,true); c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer), nm); off+=30+nm.length+sz;
+    if(onProgress) onProgress(i+1,files.length);
+  }
+  var cs=0; cen.forEach(function(u){ cs+=u.length; }); var e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,cs,true); e.setUint32(16,off,true);
+  return new Blob(parts.concat(cen,[new Uint8Array(e.buffer)]),{type:'application/zip'}); }
 window.zipArchive=zipArchive;   // 에셋 모음의 ZIP 내려받기도 쓴다(다른 묶음에서는 이 함수가 보이지 않아 막혔다)
 function recId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function recPut(key,item){ var o=recLoad(key); if(!item.id) item.id=recId(); item.at=Date.now(); o.items[item.id]=item; delete o.gone[item.id]; recSave(key,o); return item; }
@@ -19739,8 +19768,8 @@ function gsDialog(text, files, note, provider){
     try{ var b=await pngOf(i); dlFile(new File([b], files[i].name.replace(/\.[^.]+$/,'')+'.png', {type:'image/png'})); say(st,'PNG를 받았어요 — 받은 파일을 '+AN+'에 첨부하세요.'); }
     catch(e){ say(st,'PNG를 만들지 못했어요.',true); } }
   async function zipAll(btn){ btn.disabled=true; say('zip','ZIP으로 묶는 중…');
-    try{ var L=[]; for(var i=0;i<files.length;i++) L.push({name:('0'+(i+1)).slice(-2)+'-'+files[i].name, data:new Uint8Array(await files[i].arrayBuffer())});
-      dlFile(new File([zipArchive(L)],'그림요청-사진.zip',{type:'application/zip'})); say('zip','사진 '+files.length+'장을 ZIP으로 받았어요 — 풀어서 '+AN+'에 첨부하세요.'); }
+    try{ var L=[]; for(var i=0;i<files.length;i++) L.push({name:('0'+(i+1)).slice(-2)+'-'+files[i].name, data:files[i]});
+      dlFile(new File([await zsArchive(L)],'그림요청-사진.zip',{type:'application/zip'})); say('zip','사진 '+files.length+'장을 ZIP으로 받았어요 — 풀어서 '+AN+'에 첨부하세요.'); }
     catch(e){ say('zip','ZIP으로 묶지 못했어요. 사진마다 「PNG 받기」를 쓰세요.',true); } btn.disabled=false; }
   function sharePayload(){ var p={text:ta.value}; if(files.length&&navigator.canShare&&navigator.canShare({files:files})) p.files=files; return p; }
   var shareBtn=dlg.querySelector('[data-gs=share]'); shareBtn.hidden=!navigator.share||(!!navigator.canShare&&!navigator.canShare(sharePayload()));
@@ -20557,7 +20586,7 @@ async function psdWrite(W,H,layers){
     var rec=psdBytes(58,function(v){ v.setInt32(0,y0); v.setInt32(4,x0); v.setInt32(8,y1); v.setInt32(12,x1); v.setUint16(16,4);
       for(var c=0;c<4;c++){ v.setInt16(18+c*6,ids[c]); v.setUint32(20+c*6,ch[c].length); }
       v.setUint32(42,0x3842494d); v.setUint32(46,0x6e6f726d); v.setUint8(50,255); if(ly.hidden) v.setUint8(52,2); v.setUint32(54,extra.length); });
-    records.push(rec,extra); total+=rec.length+extra.length; ch.forEach(function(x){ chans.push(x); total+=x.length; });
+    records.push(rec,extra); total+=rec.length+extra.length; var layerBlob=new Blob(ch); chans.push(layerBlob); total+=layerBlob.size; ch=null;
     await new Promise(function(r){ setTimeout(r,0); }); }
   var pad=new Uint8Array(total%2), md=mg.getImageData(0,0,W,H).data, mrg=psdMergedRle(md,W,H); md=null; merged.width=merged.height=0;
   var head=psdBytes(34,function(v){ v.setUint32(0,0x38425053); v.setUint16(4,1); v.setUint16(12,4); v.setUint32(14,H); v.setUint32(18,W); v.setUint16(22,8); v.setUint16(24,3); }),
@@ -20614,8 +20643,8 @@ window.__ctExportPsd=async function(opt,pg){ opt=opt||{}; pg=pg||function(){};
 function spName(i, total, withText, lang){ return '콘티-'+(withText?'대사있음':'대사없음')+(total>1?'-'+String(i+1).padStart(2,'0'):'')+tlTranslate.suffix(lang)+'.png'; }
 function spFiles(parts, which){ var out=[]; parts.forEach(function(p,i){ var r=SP.cache[p.key]; if(!r) return; if(which!=='n') out.push(new File([r.t], spName(i,parts.length,true,p.lang), {type:'image/png'})); if(which!=='t') out.push(new File([r.n], spName(i,parts.length,false,p.lang), {type:'image/png'})); }); return out; }
 async function spZip(parts){ var fs=spFiles(parts), L=[]; if(!fs.length) return stat('아직 만든 파트가 없다'); stat('ZIP으로 묶는 중…');
-  for(var i=0;i<fs.length;i++) L.push({name:(/대사있음/.test(fs[i].name)?'대사있음/':'대사없음/')+fs[i].name, data:new Uint8Array(await fs[i].arrayBuffer())});
-  dlFile(new File([zipArchive(L)], '완성콘티'+tlTranslate.suffix(parts[0]?.lang)+'.zip', {type:'application/zip'})); stat('완성 콘티 '+fs.length+'장을 ZIP 하나로 저장했다'); }
+  for(var i=0;i<fs.length;i++) L.push({name:(/대사있음/.test(fs[i].name)?'대사있음/':'대사없음/')+fs[i].name, data:fs[i]});
+  dlFile(new File([await zsArchive(L,function(done,count){ stat('ZIP으로 묶는 중… '+done+'/'+count); })], '완성콘티'+tlTranslate.suffix(parts[0]?.lang)+'.zip', {type:'application/zip'})); stat('완성 콘티 '+fs.length+'장을 ZIP 하나로 저장했다'); }
 function spDeliver(parts){ var files=spFiles(parts); if(!files.length) return;
   if(parts.length>1) return spZip(parts);
   if(navigator.canShare && navigator.canShare({files:files})) return navigator.share({files:files, title:'완성 콘티'}).then(function(){ stat('완성 콘티 두 장을 보냈다'); }, function(){ files.forEach(dlFile); });
@@ -20725,7 +20754,7 @@ async function upSlice(blobs, s, msg){ var files=[], total=0, maxSize=0, big=0, 
       if(carry && y0<cH) put(carry.cv, 0, y0, Math.min(y1, cH));
       if(y1>cH) put(bmp, cH, Math.max(y0, cH), y1);
       var bl=await upEncode(cv, s); cv.width=cv.height=0;
-      if(bl.size>s.mb*1048576) big++; total+=bl.size; maxSize=Math.max(maxSize, bl.size); files.push(new Uint8Array(await bl.arrayBuffer()));
+      if(bl.size>s.mb*1048576) big++; total+=bl.size; maxSize=Math.max(maxSize, bl.size); files.push(bl);
       msg('자르는 중… '+files.length+'장'); y0=y1; await new Promise(function(res){ setTimeout(res, 0); }); }
     if(!last){ var rem=H-y0, nc=null;
       if(rem>0){ nc=document.createElement('canvas'); nc.width=SW; nc.height=rem; var ng=nc.getContext('2d');
@@ -20741,7 +20770,7 @@ async function upRun(){ if(UP.run) return; var s=upSpec(), btn=document.querySel
     var out=(await window.__ctExportStrips('t', function(m){ msg('완성 콘티 '+m); })).filter(function(o){ return o.text; }).sort(function(a, b){ return a.i-b.i; });
     if(!out.length) throw Error('완성 콘티가 없어요');
     var r=await upSlice(out.map(function(o){ return o.blob; }), s, msg); msg('ZIP으로 묶는 중…');
-    dlFile(new File([zipArchive(r.files.map(function(f, i){ return {name:String(i+1).padStart(3,'0')+tlTranslate.suffix(out[0].lang)+'.'+s.fmt, data:f}; }))], '올리기용-'+({webtoon:'WEBTOON',naver:'도전만화'}[s.pre]||'직접입력')+'-'+s.w+'px'+tlTranslate.suffix(out[0].lang)+'.zip', {type:'application/zip'}));
+    dlFile(new File([await zsArchive(r.files.map(function(f, i){ return {name:String(i+1).padStart(3,'0')+tlTranslate.suffix(out[0].lang)+'.'+s.fmt, data:f}; }))], '올리기용-'+({webtoon:'WEBTOON',naver:'도전만화'}[s.pre]||'직접입력')+'-'+s.w+'px'+tlTranslate.suffix(out[0].lang)+'.zip', {type:'application/zip'}));
     var w=[]; if(s.max && r.files.length>s.max) w.push('장 수가 '+s.max+'장을 넘어요'); if(r.total>s.tot*1048576) w.push('한 화 용량이 '+s.tot+'MB를 넘어요'); if(r.big) w.push(r.big+'장이 장당 '+s.mb+'MB를 넘어요'); if(r.hard) w.push('빈 여백이 없어 그림을 가로질러 자른 곳 '+r.hard+'곳');
     msg(r.files.length+'장 · 합계 '+(r.total/1048576).toFixed(1)+'MB · 가장 큰 장 '+(r.maxSize/1048576).toFixed(2)+'MB'+(w.length?' · ⚠ '+w.join(' / '):' · 규격 안이에요')); }
   catch(e){ msg('자르지 못했어요: '+((e&&e.message)||e)); }
@@ -23349,8 +23378,8 @@ document.addEventListener('click',async function(event){
   button.disabled=true;status.textContent='컷의 편집 레이어를 만드는 중…';
   try{
     var layers=await batchExportLayers(cut),psd=button.dataset.format==='psd';
-    var blob=psd?layerPsd(layers):zipArchive(await Promise.all(layers.map(async function(layer){
-      return {name:layer.name+'.png',data:new Uint8Array(await (await layerPng(layer.canvas)).arrayBuffer())};
+    var blob=psd?layerPsd(layers):await zsArchive(await Promise.all(layers.map(async function(layer){
+      return {name:layer.name+'.png',data:await layerPng(layer.canvas)};
     })));
     if(B!==board||!board.cuts.includes(cut)||cut.art!==source||cut.batchLayers!==parts) throw Error('컷 그림이 변경됐어요. 다시 받아 주세요.');
     dlFile(new File([blob], '컷-'+cut.n+'-인물-배경.'+(psd?'psd':'zip'), {type:psd?'image/vnd.adobe.photoshop':'application/zip'}));
@@ -24021,11 +24050,11 @@ async function openLayerEditor(cut,source,trigger){
     if(!layers) return;
     var snapshots=layers.slice();
     return Promise.all(snapshots.map(async function(layer){
-      return {name:layer.name+'.png',data:new Uint8Array(await (await layerPng(layer.canvas)).arrayBuffer())};
-    })).then(function(entries){
+      return {name:layer.name+'.png',data:await layerPng(layer.canvas)};
+    })).then(zsArchive).then(function(blob){
       if(!active()) return;
       checkSource();
-      dlFile(new File([zipArchive(entries)],'컷-'+cut.n+'-레이어.zip',{type:'application/zip'}));
+      dlFile(new File([blob],'컷-'+cut.n+'-레이어.zip',{type:'application/zip'}));
       status.textContent='같은 크기와 위치의 PNG 네 장을 ZIP에 담았어요.';
     });
   }
@@ -31127,10 +31156,8 @@ async function grokCopyAllPhotos(files,group,status,originals){
     }catch(e){}
   }
   try{
-    var items=await Promise.all(files.map(async function(file){
-      return {name:file.name,data:new Uint8Array(await file.arrayBuffer())};
-    }));
-    dlFile(new File([zipArchive(items)],'clip-'+String(group+1).padStart(2,'0')+(originals?'-originals.zip':'-photos.zip'),{type:'application/zip'}));
+    var items=files.map(function(file){ return {name:file.name,data:file}; });
+    dlFile(new File([await zsArchive(items)],'clip-'+String(group+1).padStart(2,'0')+(originals?'-originals.zip':'-photos.zip'),{type:'application/zip'}));
     status.textContent='이 브라우저에서는 사진을 복사할 수 없어 '+files.length+'장을 ZIP으로 저장했습니다.';
   }catch(err){status.textContent='사진 묶음을 복사하거나 저장하지 못했습니다.';}
 }
@@ -32676,8 +32703,8 @@ window.__illustrationConti={
     if(o.people&&!images[1]||o.background&&!images[2]) throw Error('올린 레이어 그림을 찾을 수 없어요. 다시 올려 주세요.');
     if(!images[1]&&!images[2]) throw Error('나눌 레이어 그림이 없어요.');
     var layers=gptLayerStack(images[0],images[1],images[2]), psd=o.format==='psd';
-    var blob=psd?layerPsd(layers):zipArchive(await Promise.all(layers.map(async function(layer){
-      return {name:layer.name+'.png',data:new Uint8Array(await (await layerPng(layer.canvas)).arrayBuffer())};
+    var blob=psd?layerPsd(layers):await zsArchive(await Promise.all(layers.map(async function(layer){
+      return {name:layer.name+'.png',data:await layerPng(layer.canvas)};
     })));
     var name=String(o.name||'').replace(/\.(png|jpe?g|webp)$/i,'').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_').trim().slice(0,60)||'일러스트';
     dlFile(new File([blob],name+'-레이어.'+(psd?'psd':'zip'),{type:psd?'image/vnd.adobe.photoshop':'application/zip'}));

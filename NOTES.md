@@ -1357,3 +1357,12 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - OpenAI 객체 스키마는 `json_schema`(`strict:false`)로 보내고 스키마 관련 400을 받으면 `json_object`로 한 번 재시도한다. 번역·컷 JSON·그림 점검 스키마는 객체형 JSON Schema다.
 - 인라인 스크립트 문법 검사 출력 없음. CRLF 확인. jsdom 가짜 fetch 10개 시험 묶음 통과(요청 본문, 스키마와 생각 설정 재시도, 모델 오류와 필터, GPT 요금 표시·캐시 쓰기, 같은 모델 재시도, GPT·Claude 사용 기록). 실제 API 키를 쓰지 않아 실서비스 오류 문구·스키마 수락·청구액은 확인하지 않았다.
 - Codex가 고치고 Claude가 검토·시험. 미리보기 시험(8790, 가짜 OpenAI 응답, 가짜 키): 모델 목록에서 gpt-live-1.1·gpt-realtime-2·임베딩이 빠지고 「gpt-6-luna · 유료만 · 100만 토큰당 입력 140원 / 출력 700원」처럼 요금이 보임. gpt-6-luna로 4번 컷 대사 번역 → 요청에 reasoning_effort:low·response_format json_schema, 「1/1개 번역 저장」, AI 사용 기록에 「oa:gpt-6-luna · 대사 번역」. 없는 모델(404 model_not_found) → 「모델을 쓸 수 없다. 「AI 연결」에서 「모델 목록 새로 받기」…」 안내, 다른 모델 호출 없음. 이 안내는 `aiIsErr`가 오류로 알아본다(답으로 쓰이지 않음). 실제 키 호출은 안 함.
+
+## 2026-12-16 — 1단계 남은 일: 완성 콘티 ZIP 순차 처리
+- zsArchive는 Blob/File을 한 파일씩 4 MiB로 나눠 읽고 조각 사이에 이벤트 루프에 제어를 돌려준다. zsCrcUpdate는 archiveCrc의 표를 재사용한다. ZIP 본문에는 원본 Blob을 넣고 Uint8Array도 받는다. 기존 zipArchive와 window.zipArchive는 그대로 둔다.
+- spZip은 파트 File을 넘기고 완료 수/전체 수를 표시한다. upSlice는 upEncode의 Blob을 보관하고 upRun에서 순차 ZIP을 만든다. total·maxSize·big은 그대로 bl.size 기준이다.
+- 이미 File 또는 layerPng의 Blob이 있는 그림요청 사진(zipAll), Grok 사진(grokCopyAllPhotos), 컷 인물·배경, 컷 레이어, 일러스트 레이어 ZIP도 전환했다. 에셋 모음 dlZip·기본 3D 팩 dlPack은 fetch 응답을 바로 바이트 배열로 받으므로 기존 동기 ZIP을 유지했다.
+- psdWrite는 채널 길이를 기록한 뒤 층마다 압축 채널 네 개를 순서대로 Blob 하나에 담고 배열 참조를 해제한다.
+- Node 24 시험에서 빈 ZIP·빈 파일·1바이트·한글 경로·Blob/File/Uint8Array 혼합·난수 5/11/20 MiB를 포함한 5건 모두 기존 ZIP과 바이트 일치. 중앙 디렉터리와 로컬 헤더를 직접 읽어 파일 내용과 CRC-32를 확인하고 진행 콜백도 파일당 1회 확인했다. 고정 픽셀 가짜 캔버스(빈 층·숨김 층 포함) PSD 3건도 변경 전과 바이트 일치. 인라인 문법·rg 이름 중복·HTML CRLF·git diff --check 통과.
+- 실제 브라우저 다운로드와 휴대폰 최대 메모리는 확인하지 않았다. Blob 자체의 저장 공간은 여전히 필요하다.
+- Codex가 고치고 Claude가 검토·시험. 미리보기 시험(8790, 폐급용사 61컷 4파트): 「완성 콘티 만들기」 → 「완성콘티.zip」 22.2MB, 8장(대사있음/·대사없음/ 폴더) 모두 CRC 맞고 PNG, 파트별 단일 받기 8장과 바이트 일치. 「잘라서 ZIP 받기」 → 「올리기용-WEBTOON-800px.zip」 46장 JPG 모두 CRC 맞음, 안내 「46장 · 합계 3.7MB · 가장 큰 장 0.15MB」 그대로. 파트 4 「레이어 PSD ⬇」 → 8BPS 800×6100, 층 11개, 층 기록·채널 길이 합이 맞음. 시험 데이터는 원래대로 돌림
