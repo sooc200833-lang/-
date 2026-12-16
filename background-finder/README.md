@@ -26,3 +26,7 @@
 - https://developers.cloudflare.com/pages/functions/
 - https://www.mapillary.com/developer/api-documentation/
 - https://www.openstreetmap.org/copyright
+
+## v0.5 개발 브랜치
+[실제 검색 검증 및 한계](DEVELOPMENT.md)에서 최신 변경 사항을 확인하세요.
+[국내·일본 거리뷰 API 및 오픈소스 조사](ROADVIEW.md)

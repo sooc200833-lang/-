@@ -1,49 +1,1014 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>나물의 작업실 · 배경 탐색기</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>
-*{box-sizing:border-box}body{margin:0;background:#f2efe7;color:#24231f;font:15px system-ui,sans-serif}main{max-width:1160px;margin:auto;padding:24px}h1{font-size:clamp(30px,5vw,54px);margin:15px 0}h2{font-size:18px}p,small{color:#706b63;line-height:1.55}section{background:#faf8f3;border:1px solid #d8d2c6;padding:18px;border-radius:12px;margin:16px 0}button,input,select,textarea{font:inherit;padding:10px;border:1px solid #bdb6a8;border-radius:7px;background:white;color:inherit}button{cursor:pointer}button.primary{background:#24231f;color:white}button:disabled{opacity:.45;cursor:not-allowed}textarea{width:100%;resize:vertical}label{display:block;margin:10px 0 4px}a{color:#96532f}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row input[type=number]{width:130px}.chips button[aria-pressed=true]{background:#c66a3d;color:white;border-color:#c66a3d}.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px}#map{height:290px;border-radius:9px;background:#ddd}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}.card{display:block;text-align:left;padding:8px;overflow:hidden;background:white}.card img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#ddd;border-radius:4px}.card small{display:block}canvas{display:block;max-width:100%;max-height:65vh;background:#ded8cb;margin:12px auto}.controls input[type=range]{width:100%}.muted{font-size:13px}.status{min-height:22px;white-space:pre-line}.pill{font-size:12px;color:#96532f;letter-spacing:.06em}.note{border-left:3px solid #c66a3d;padding-left:10px}#source{overflow-wrap:anywhere}@media(max-width:720px){main{padding:14px}.layout{grid-template-columns:1fr}}
- #places{grid-template-columns:repeat(auto-fill,minmax(235px,1fr))}.place{background:white;border:1px solid #d8d2c6;border-radius:8px;padding:12px;min-width:0}.place h3{font-size:16px;margin:4px 0}.place small{display:block}.place .badge{color:#96532f;font-weight:700}.place .evidence{margin:8px 0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}.place .row{margin-top:8px}.place a{font-size:12px}.place .coverage{font-size:12px;color:#41634b}.place button{font-size:13px;padding:7px} </style><main><a href="../">← 나물의 작업실</a><p class="pill">BACKGROUND FINDER / v0.4</p><h1>실제 풍경을 찾아<br>만화 배경으로.</h1><p>키 발급 없이 장소와 공개 거리 사진을 탐색합니다. 사진 제공 범위와 원본 이용조건은 공급자마다 다릅니다.</p>
-<section><h2>01. 장면 조건</h2><textarea id="desc" rows="3" placeholder="예: 하천 옆 오래된 다리가 있는 일본 시골 마을"></textarea><div class="row chips" id="chips"></div><p class="muted" id="parsed"></p><div class="row"><label><input type="checkbox" id="strict" checked> 모든 조건 충족 우선</label><select id="spacing" aria-label="풍경 요소 간 거리"><option value="normal">일반 거리</option><option value="tight">가까이 모인 풍경</option><option value="wide">넓게 펼쳐진 풍경</option></select><button id="coverage" disabled>상위 3곳 사진 확인</button></div><label>검색 중심</label><div class="row"><select id="city"><option value="35.967,126.737">군산</option><option value="37.5665,126.978">서울</option><option value="35.0116,135.7681">교토</option><option value="35.6762,139.6503">도쿄</option><option value="48.8566,2.3522">파리</option><option value="35.1796,129.0756">부산</option><option value="37.7519,128.8761">강릉</option><option value="33.4996,126.5312">제주</option><option value="36.3272,127.4272">대전</option><option value="35.8242,127.1480">전주</option><option value="34.6937,135.5023">오사카</option><option value="36.2048,138.2529">일본 내륙</option><option value="35.3606,138.7274">후지산 주변</option></select><input id="lat" type="number" step="any" value="35.967" aria-label="위도"><input id="lon" type="number" step="any" value="126.737" aria-label="경도"><select id="range" aria-label="검색 범위"><option value="2500">2.5 km</option><option value="5000" selected>5 km</option><option value="10000">10 km</option><option value="20000">20 km</option></select><button id="search" class="primary">장소 추천</button><button id="near">현재 중심 사진</button></div><p class="status" id="status" role="status"></p><div id="map"></div><p class="muted">지도를 클릭해 검색 중심을 옮기세요. 실제 지도 지형의 선·위치와 주변 도로를 분석해 촬영 후보를 추천합니다. 점수는 공간 조건 일치도이며 사진 내용이나 가시성을 확인한 값은 아닙니다.</p><div id="places" class="grid"></div></section>
-<section><h2>02. 공개 거리 사진</h2><p class="status" id="photoStatus" role="status">장소를 선택하면 주변 사진을 찾습니다.</p><div id="photos" class="grid"></div></section>
-<section><h2>03. 구도 편집</h2><div class="layout"><div><canvas id="view" width="640" height="360"></canvas><p id="source" class="muted">사진을 선택하거나 로컬 파일을 불러오세요.</p></div><div class="controls"><label>허용된 로컬 이미지</label><input id="local" type="file" accept="image/*"><label>모드</label><select id="mode"><option value="flat">일반 사진</option><option value="pano">2:1 파노라마</option></select><label>비율</label><select id="aspect"><option value="1.7777778">16:9</option><option value="1.3333333">4:3</option><option value="1">1:1</option><option value=".75">3:4</option><option value=".5625">9:16</option></select><label>좌우 방향</label><input id="yaw" type="range" min="-180" max="180" value="0"><label>상하 방향</label><input id="pitch" type="range" min="-80" max="80" value="0"><label>화각 / 확대</label><input id="fov" type="range" min="30" max="110" value="90"><label><input id="rights" type="checkbox"> 원본 가공 및 저장 권한과 출처 표기 조건을 확인했습니다.</label><button id="save" class="primary" disabled>구도 PNG + 출처 JSON 저장</button><p id="editStatus" class="status" role="status"></p></div></div></section>
-<section><h2>04. AI 재편집 요청문</h2><div class="row"><select id="style"><option>깔끔한 한국 웹툰 컬러</option><option>수채화 삽화</option><option>중세 판타지 배경</option><option>애니메이션 셀셰이딩</option></select><select id="time"><option>원본 시간대</option><option>아침</option><option>노을</option><option>밤</option><option>비 오는 날</option></select><button id="make">프롬프트 만들기</button><button id="copy">복사</button></div><textarea id="prompt" rows="5" readonly></textarea><p class="note">유료 이미지 생성 API는 아직 활성화하지 않았습니다. 권한이 확인된 이미지와 요청문을 기존 이미지 AI에 전달할 수 있습니다.</p></section>
-<p class="muted">지도 © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · 사진: Panoramax / KartaView / Mapillary (설정된 경우)</p></main>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="./scene-finder.js"></script><script>
-"use strict";
-const $=id=>document.getElementById(id),txt=(id,v)=>$(id).textContent=v,rad=n=>n*Math.PI/180,clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
-const types=SceneFinder.types;
-let manual=new Set(),map,markers,raw=null,source=null,searchSeq=0,photoSeq=0,loadSeq=0,frame=0,rankedPlaces=[],coverageSeq=0,photoCache=new Map();
-function button(label,action){const b=document.createElement("button");b.textContent=label;b.onclick=action;return b}
-for(const k of Object.keys(types)){const b=button(k,()=>{manual.has(k)?manual.delete(k):manual.add(k);b.setAttribute("aria-pressed",manual.has(k));updateParsed()});b.setAttribute("aria-pressed","false");$("chips").append(b)}
-function center(){const lat=Number($("lat").value),lon=Number($("lon").value);if(!$("lat").value||!$("lon").value||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180)throw Error("올바른 좌표를 입력하세요.");return {lat,lon}}
-function setCenter(lat,lon){$("lat").value=lat.toFixed(6);$("lon").value=lon.toFixed(6);map?.setView([lat,lon],13)}
-if(window.L){map=L.map("map").setView([35.967,126.737],13);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap contributors",maxZoom:19}).addTo(map);markers=L.layerGroup().addTo(map);map.on("click",e=>setCenter(e.latlng.lat,e.latlng.lng))}
-$("city").onchange=()=>setCenter(...$("city").value.split(",").map(Number));
-function dist(a,b){return 12742000*Math.asin(Math.min(1,Math.sqrt(Math.sin(rad(b.lat-a.lat)/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(rad(b.lon-a.lon)/2)**2)))}
-async function json(url,options={}){const res=await fetch(url,{...options,signal:AbortSignal.timeout(35000)});if(!res.ok)throw Error("HTTP "+res.status);return res.json()}
-function updateParsed(){const k=SceneFinder.keysFor($("desc").value,manual);txt("parsed",k.length?"인식된 장소 조건: "+k.join(" · ")+(k.length>8?" (최대 8개까지 검색 가능)":""):"장면을 입력하거나 지도 조건을 고르세요.")}
-$("desc").oninput=updateParsed;updateParsed();
-const compass=n=>["북","북동","동","남동","남","남서","서","북서"][Math.round(n/45)%8];
-function renderPlaces(){const box=$("places");box.replaceChildren();markers?.clearLayers();for(const [i,p] of rankedPlaces.entries()){const el=document.createElement("article");el.className="place";const badge=document.createElement("small");badge.className="badge";badge.textContent=(i+1)+"위 · "+p.hits+"/"+p.total+" 조건 · "+p.score+"점";const title=document.createElement("h3");title.textContent=p.name;const detail=document.createElement("small");detail.textContent=(p.kind==="road"?"지도상 도로·보행로 후보":"지형 위치 · 촬영 지점 미확인")+" · 검색 중심 "+(p.d/1000).toFixed(2)+"km";const evidence=document.createElement("div");evidence.className="evidence";for(const e of p.evidence){const line=document.createElement("div");line.textContent=e.key+" · "+(e.name?e.name+" · ":"")+e.distance+"m"+(e.bearing===null?"":" · "+compass(e.bearing));evidence.append(line)}const missing=document.createElement("small");missing.textContent=p.missing.length?"미충족: "+p.missing.join(", "):"모든 지도 조건 충족";const cov=document.createElement("div");cov.className="coverage";cov.textContent=p.coverage?.label||"로드뷰 미확인";const row=document.createElement("div");row.className="row";row.append(button("사진 찾기",()=>{map?.setView([p.lat,p.lon],16);findPhotos(p)}));const osm=document.createElement("a");osm.href="https://www.openstreetmap.org/?mlat="+p.lat+"&mlon="+p.lon+"#map=17/"+p.lat+"/"+p.lon;osm.target="_blank";osm.rel="noopener noreferrer";osm.textContent="지도 원본 ↗";row.append(osm);el.append(badge,title,detail,evidence,missing,cov,row);box.append(el);if(map){const m=L.marker([p.lat,p.lon],{title:p.name}).addTo(markers);m.bindTooltip(String(i+1)+". "+p.name);m.on("click",()=>findPhotos(p))}}}
-$("search").onclick=async()=>{const seq=++searchSeq;++coverageSeq;$("search").disabled=true;$("coverage").disabled=true;rankedPlaces=[];photoCache.clear();renderPlaces();try{const c=center(),r=+$("range").value,keys=SceneFinder.keysFor($("desc").value,manual);if(!keys.length)throw Error("장면 설명 또는 장소 조건을 선택하세요.");const q=SceneFinder.query(c,r,keys);txt("status","지도에서 실제 지형과 주변 도로를 검색하는 중…");const d=await json("https://overpass-api.de/api/interpreter",{method:"POST",body:new URLSearchParams({data:q})});if(seq!==searchSeq)return;if(d.remark&&!d.elements?.length)throw Error("지도 서버가 검색을 완료하지 못했습니다. 범위를 줄여 보세요.");
-txt("status","지형과 도로 거리 분석 중…");await new Promise(resolve=>setTimeout(resolve,25));if(seq!==searchSeq)return;let result=SceneFinder.recommend(d.elements,c,r,keys,$("strict").checked,$("spacing").value),partial=false;if(!result.places.length&&$("strict").checked){result=SceneFinder.recommend(d.elements,c,r,keys,false,$("spacing").value);partial=result.places.length>0}
-rankedPlaces=result.places.map(p=>({...p,total:keys.length,missing:keys.filter(k=>!p.evidence.some(e=>e.key===k))}));renderPlaces();$("coverage").disabled=!rankedPlaces.length;
-if(map&&rankedPlaces.length)map.fitBounds(L.latLngBounds(rankedPlaces.map(p=>[p.lat,p.lon])),{padding:[25,25],maxZoom:15});
-txt("status",(rankedPlaces.length?rankedPlaces.length+"개 촬영 후보"+(partial?" · 완전 일치가 없어 부분 일치 표시":""):"일치하는 후보가 없습니다. 거리 또는 범위를 넓혀 보세요.")+"\n지도 검색량: "+Object.entries(result.counts).map(([k,v])=>k+" "+v).join(" · ")+" / 도로 "+result.roadCount+(d.remark?" · 지도 서버 응답 일부 제한":"")+(Object.values(result.counts).some(v=>v>=220)||result.roadCount>=650?" · 조회 상한에 도달해 일부 장소가 누락될 수 있음":""));
-}catch(e){if(seq===searchSeq)txt("status","검색 실패: "+e.message)}finally{if(seq===searchSeq)$("search").disabled=false}};
-function photoKey(p){return p.lat.toFixed(5)+","+p.lon.toFixed(5)}
-async function getPhotos(p){const key=photoKey(p);if(photoCache.has(key))return photoCache.get(key);const u=new URL("../api/roadview",location.href);u.search=new URLSearchParams({lat:p.lat,lon:p.lon,radius:600});const d=await json(u);if(!Array.isArray(d.photos))throw Error("서버 함수가 아직 배포되지 않았습니다.");if(!d.errors?.length)photoCache.set(key,d);return d}
-$("coverage").onclick=async()=>{const seq=++coverageSeq;$("coverage").disabled=true;try{for(const p of rankedPlaces.slice(0,3)){if(seq!==coverageSeq)return;p.coverage={label:"로드뷰 확인 중…"};renderPlaces();try{const d=await getPhotos(p);if(seq!==coverageSeq)return;const nearest=d.photos.reduce((n,x)=>Math.min(n,x.distance),Infinity);p.coverage={label:d.photos.length?"공개 사진 "+d.photos.length+"장 · 최근접 "+nearest+"m"+(d.errors?.length?" (일부 공급자 오류)":""):d.errors?.length?"사진 미확인 · 공급자 오류":"600m 내 공개 사진 미발견",count:d.photos.length,nearest}}catch{if(seq!==coverageSeq)return;p.coverage={label:"로드뷰 확인 실패"}}renderPlaces()}}finally{if(seq===coverageSeq)$("coverage").disabled=false}};
-$("near").onclick=()=>{try{findPhotos(center())}catch(e){txt("photoStatus",e.message)}};
-async function findPhotos(p){const seq=++photoSeq;$("photos").replaceChildren();txt("photoStatus","거리 사진 검색 중…");try{const d=await getPhotos(p);if(seq!==photoSeq)return;txt("photoStatus",(d.photos.length?d.photos.length+"장 발견":"이 위치의 공개 사진이 없습니다. 다른 후보를 선택하세요.")+(d.errors?.length?" / "+d.errors.join(", "):""));for(const x of d.photos){const b=button("",()=>load(x));b.className="card";const im=document.createElement("img");im.src=x.thumb||x.image;im.loading="lazy";im.alt=x.provider+" 거리 사진";const s=document.createElement("small");s.textContent=x.provider+" · "+x.distance+"m"+(x.pano?" · 360°":"");b.append(im,s);$("photos").append(b)}}catch(e){if(seq===photoSeq)txt("photoStatus","사진 검색 실패: "+e.message)}}
-async function load(p){const seq=++loadSeq;raw=null;source=null;$("rights").checked=false;$("save").disabled=true;txt("editStatus","이미지를 불러오는 중…");try{const im=new Image();im.crossOrigin="anonymous";im.src=p.image||p.thumb;await im.decode();if(seq!==loadSeq)return;setImage(im,p)}catch(e){if(seq===loadSeq){txt("editStatus","이미지 제공자의 CORS 제한 또는 로딩 실패입니다. 권한이 있는 로컬 파일을 사용하세요.");const a=document.createElement("a");a.href=p.source;a.target="_blank";a.rel="noopener noreferrer";a.textContent=" 원본 서비스 열기";$("editStatus").append(a)}}}
-$("local").onchange=async()=>{const file=$("local").files[0];if(!file)return;const seq=++loadSeq,url=URL.createObjectURL(file);try{const im=new Image();im.src=url;await im.decode();if(seq===loadSeq)setImage(im,{provider:"로컬 파일",id:file.name})}catch{txt("editStatus","파일을 열 수 없습니다.")}finally{URL.revokeObjectURL(url)}};
-function setImage(im,p){const c=document.createElement("canvas"),s=Math.min(1,4096/Math.max(im.naturalWidth,im.naturalHeight));c.width=Math.max(1,Math.round(im.naturalWidth*s));c.height=Math.max(1,Math.round(im.naturalHeight*s));const ctx=c.getContext("2d");ctx.drawImage(im,0,0,c.width,c.height);raw={canvas:c,w:c.width,h:c.height,pixels:ctx.getImageData(0,0,c.width,c.height).data};source=p;$("rights").checked=false;$("save").disabled=true;$("mode").value=p.pano&&Math.abs(c.width/c.height-2)<.12?"pano":"flat";$("yaw").value=0;$("pitch").value=0;$("fov").value=90;txt("source",p.provider+" · "+(p.license||"원본별 이용조건 확인 필요"));if(p.source){const a=document.createElement("a");a.href=p.source;a.textContent=" 원본/출처";a.target="_blank";a.rel="noopener noreferrer";$("source").append(a)}txt("editStatus","구도를 조절하세요.");schedule()}
-function render(c,long=640){if(!raw)return;const a=+$("aspect").value,w=Math.round(a>=1?long:long*a),h=Math.round(a>=1?long/a:long);c.width=w;c.height=h;const ctx=c.getContext("2d"),yaw=+$("yaw").value,pitch=+$("pitch").value,fov=+$("fov").value;if($("mode").value==="flat"){const fit=Math.max(w/raw.w,h/raw.h),z=fit*(110/fov),dw=raw.w*z,dh=raw.h*z;ctx.drawImage(raw.canvas,(w-dw)*(yaw+180)/360,(h-dh)*(80-pitch)/160,dw,dh);return}
-const out=ctx.createImageData(w,h),t=Math.tan(rad(fov)/2),cy=Math.cos(rad(yaw)),sy=Math.sin(rad(yaw)),cp=Math.cos(rad(pitch)),sp=Math.sin(rad(pitch));for(let y=0;y<h;y++)for(let x=0;x<w;x++){let X=(2*(x+.5)/w-1)*t,Y=(1-2*(y+.5)/h)*t/a,Z=1;let yy=Y*cp+Z*sp,zz=Z*cp-Y*sp,xx=X*cy+zz*sy;zz=zz*cy-X*sy;let u=(Math.atan2(xx,zz)/(2*Math.PI)+.5)*raw.w,v=(.5-Math.atan2(yy,Math.hypot(xx,zz))/Math.PI)*raw.h;let i=(clamp(Math.floor(v),0,raw.h-1)*raw.w+((Math.floor(u)%raw.w+raw.w)%raw.w))*4,j=(y*w+x)*4;out.data[j]=raw.pixels[i];out.data[j+1]=raw.pixels[i+1];out.data[j+2]=raw.pixels[i+2];out.data[j+3]=255}ctx.putImageData(out,0,0)}
-function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(()=>render($("view")))}
-for(const id of ["mode","aspect","yaw","pitch","fov"])$(id).oninput=schedule;$("rights").onchange=()=>$("save").disabled=!raw||!$("rights").checked;
-function dl(blob,name){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}
-$("save").onclick=()=>{if(!raw||!$("rights").checked)return;const c=document.createElement("canvas");render(c,1600);c.toBlob(b=>{if(b)dl(b,"namul-background.png")},"image/png");dl(new Blob([JSON.stringify({source,mode:$("mode").value,aspect:$("aspect").value,yaw:$("yaw").value,pitch:$("pitch").value,fov:$("fov").value},null,2)],{type:"application/json"}),"namul-background-source.json")};
-$("make").onclick=()=>$("prompt").value="참조 이미지의 공간 구조와 원근을 유지하고 "+$("style").value+" 스타일의 창작 배경으로 재편집. 시간대: "+$("time").value+". 장면: "+($("desc").value||"참조 이미지")+"。 인물, 차량, 글자와 말풍선을 넣지 말고, 저작권 표시는 제거하지 않는다. 원본 이용조건을 준수한다.";
-$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("prompt").value);$("copy").textContent="복사 완료"}catch{$("prompt").select()}};
-</script></html>
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>나물의 작업실 · 배경 탐색기</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  /><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2efe7;
+      color: #24231f;
+      font:
+        15px system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1160px;
+      margin: auto;
+      padding: 24px;
+    }
+    h1 {
+      font-size: clamp(30px, 5vw, 54px);
+      margin: 15px 0;
+    }
+    h2 {
+      font-size: 18px;
+    }
+    p,
+    small {
+      color: #706b63;
+      line-height: 1.55;
+    }
+    section {
+      background: #faf8f3;
+      border: 1px solid #d8d2c6;
+      padding: 18px;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      padding: 10px;
+      border: 1px solid #bdb6a8;
+      border-radius: 7px;
+      background: white;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button.primary {
+      background: #24231f;
+      color: white;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+    }
+    label {
+      display: block;
+      margin: 10px 0 4px;
+    }
+    a {
+      color: #96532f;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .row input[type="number"] {
+      width: 130px;
+    }
+    .chips button[aria-pressed="true"] {
+      background: #c66a3d;
+      color: white;
+      border-color: #c66a3d;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    #map {
+      height: 290px;
+      border-radius: 9px;
+      background: #ddd;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+      gap: 10px;
+    }
+    .card {
+      display: block;
+      text-align: left;
+      padding: 8px;
+      overflow: hidden;
+      background: white;
+    }
+    .card img {
+      width: 100%;
+      aspect-ratio: 16/10;
+      object-fit: cover;
+      background: #ddd;
+      border-radius: 4px;
+    }
+    .card small {
+      display: block;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 65vh;
+      background: #ded8cb;
+      margin: 12px auto;
+    }
+    .controls input[type="range"] {
+      width: 100%;
+    }
+    .muted {
+      font-size: 13px;
+    }
+    .status {
+      min-height: 22px;
+      white-space: pre-line;
+    }
+    .pill {
+      font-size: 12px;
+      color: #96532f;
+      letter-spacing: 0.06em;
+    }
+    .note {
+      border-left: 3px solid #c66a3d;
+      padding-left: 10px;
+    }
+    #source {
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 720px) {
+      main {
+        padding: 14px;
+      }
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    #places {
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+    }
+    .place {
+      background: white;
+      border: 1px solid #d8d2c6;
+      border-radius: 8px;
+      padding: 12px;
+      min-width: 0;
+    }
+    .place h3 {
+      font-size: 16px;
+      margin: 4px 0;
+    }
+    .place small {
+      display: block;
+    }
+    .place .badge {
+      color: #96532f;
+      font-weight: 700;
+    }
+    .place .evidence {
+      margin: 8px 0;
+      font-size: 12px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    .place .row {
+      margin-top: 8px;
+    }
+    .place a {
+      font-size: 12px;
+    }
+    .place .coverage {
+      font-size: 12px;
+      color: #41634b;
+    }
+    .place button {
+      font-size: 13px;
+      padding: 7px;
+    }
+    .viewinfo {
+      font-size: 13px;
+      white-space: pre-line;
+      color: #265848;
+      line-height: 1.65;
+    }
+    .preview {
+      width: 100%;
+      padding: 0;
+      overflow: hidden;
+    }
+    .preview img {
+      display: block;
+      width: 100%;
+      height: 145px;
+      object-fit: cover;
+    }
+    .place {
+      overflow-wrap: anywhere;
+    }
+    #status {
+      white-space: pre-line;
+    }
+    #places {
+      grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr));
+    }
+    #map {
+      height: clamp(280px, 46vh, 500px);
+    }
+    @media (max-width: 600px) {
+      .place button,
+      button {
+        min-height: 42px;
+      }
+      input,
+      select {
+        min-width: 0;
+        max-width: 100%;
+      }
+    }
+
+    .aim {
+      display: block;
+      font-size: 14px;
+      color: #176850;
+      margin: 5px 0;
+    }
+    .place summary {
+      cursor: pointer;
+      color: #775234;
+      font-size: 13px;
+      padding: 10px 0;
+    }
+    .place .preview {
+      padding: 0;
+      font-size: 11px;
+      margin: 8px 0;
+    }
+    .preview img {
+      height: 170px;
+    }
+    .place h3 {
+      overflow-wrap: anywhere;
+    }
+    .fallback {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      align-items: center;
+      background: #eff3ed;
+      padding: 11px;
+      border-radius: 8px;
+      margin: 10px 0;
+      font-size: 13px;
+    }
+    .fallback span {
+      white-space: pre-line;
+      flex-basis: 100%;
+      line-height: 1.55;
+      color: #224734;
+    }
+    .fallback a {
+      padding: 5px 0;
+    }
+    .fallback button {
+      font-size: 12px;
+    }
+    .world {
+      margin: 12px 0 6px;
+    }
+    .world input {
+      min-width: 0;
+      flex: 1 1 260px;
+    }
+    #cityMatches button {
+      text-align: left;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    #cityState {
+      display: block;
+      margin: 4px 0 8px;
+      color: #265848;
+    }
+  </style>
+  <main>
+    <a href="../">← 나물의 작업실</a>
+    <p class="pill">BACKGROUND FINDER / v0.5</p>
+    <h1>실제 풍경을 찾아<br />만화 배경으로.</h1>
+    <p>
+      키 발급 없이 장소와 공개 거리 사진을 탐색합니다. 사진 제공 범위와 원본
+      이용조건은 공급자마다 다릅니다.
+    </p>
+    <section>
+      <h2>01. 장면 조건</h2>
+      <textarea
+        id="desc"
+        rows="3"
+        placeholder="예: 일본 산으로 둘러싸인 시골 마을 · 가마쿠라 바다와 철길"
+      ></textarea>
+      <div class="row chips" id="chips"></div>
+      <p class="muted" id="parsed"></p>
+      <div class="row">
+        <label
+          ><input type="checkbox" id="strict" checked /> 모든 조건 충족
+          우선</label
+        ><select id="spacing" aria-label="풍경 요소 간 거리">
+          <option value="normal">일반 거리</option>
+          <option value="tight">가까이 모인 풍경</option>
+          <option value="wide">넓게 펼쳐진 풍경</option></select
+        ><button id="coverage" disabled>상위 3곳 사진 확인</button
+        ><button id="verify">사진 내용 비교 · CLIP (최초 약 150MB)</button>
+      </div>
+      <p id="clipStatus" role="status"></p>
+      <label
+        >검색 범위
+        <select id="scope">
+          <option value="">선택한 중심</option>
+          <option value="KR" selected>한국 · 장면별 권역 표본</option>
+          <option value="JP">일본 · 장면별 권역 표본</option>
+          <option value="WORLD">세계 · 장면별 6개 권역 비교</option>
+        </select></label
+      >
+      <div class="row">
+        <select id="city">
+          <option disabled value="">직접 지정한 위치</option>
+          <option value="35.967,126.737">군산</option>
+          <option value="37.5665,126.978">서울</option>
+          <option value="35.0116,135.7681">교토</option>
+          <option value="35.6762,139.6503">도쿄</option>
+          <option value="48.8566,2.3522">파리</option>
+          <option value="35.1796,129.0756">부산</option>
+          <option value="37.7519,128.8761">강릉</option>
+          <option value="33.4996,126.5312">제주</option>
+          <option value="36.3272,127.4272">대전</option>
+          <option value="35.8242,127.1480">전주</option>
+          <option value="34.6937,135.5023">오사카</option>
+          <option value="36.2048,138.2529">일본 내륙</option>
+          <option value="35.3606,138.7274">후지산 주변</option></select
+        ><input
+          id="lat"
+          type="number"
+          step="any"
+          value="35.967"
+          aria-label="위도"
+        /><input
+          id="lon"
+          type="number"
+          step="any"
+          value="126.737"
+          aria-label="경도"
+        /><select id="range" aria-label="검색 범위">
+          <option value="1000" selected>1 km</option>
+          <option value="2500">2.5 km</option>
+          <option value="5000">5 km</option>
+          <option value="10000">10 km</option>
+          <option value="20000">20 km</option></select
+        ><button id="search" class="primary">장소 추천</button
+        ><button id="near">현재 중심 사진</button>
+      </div>
+      <div class="row world">
+        <input
+          id="cityQuery"
+          aria-label="전 세계 도시·마을 이름"
+          placeholder="도시·마을 이름, 국가 (예: 루체른, 스위스)"
+          maxlength="120"
+        /><button id="locate">세계 지명 찾기</button>
+      </div>
+      <small id="cityState" role="status"></small>
+      <div id="cityMatches" class="row"></div>
+      <p class="status" id="status" role="status"></p>
+      <div id="map"></div>
+      <p class="muted">
+        지도를 클릭해 검색 중심을 옮기세요. 실제 지도 지형의 선·위치와 주변
+        도로를 분석해 촬영 후보를 추천합니다. 부채꼴은 추천 수평 화각입니다.
+        세계 비교는 장면별 6개 지역을 표본 검색합니다. 주황색은 한 화면을
+        넘습니다. 점수는 추정치이며 사진 내용은 별도 비교 전까지 미확인입니다.
+        국가 검색은 권역별 최대 2.5km입니다. 외부 거리뷰는 주변 촬영 지점으로
+        이동할 수 있습니다. 인근 주소는 © OpenStreetMap 기여자 자료입니다.
+        <a
+          href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
+          >고도 © Mapzen 및 원자료 제공자</a
+        >
+        · <a href="https://openfreemap.org">OpenFreeMap</a> ©
+        <a href="https://openmaptiles.org">OpenMapTiles</a> ©
+        <a href="https://openstreetmap.org/copyright"
+          >OpenStreetMap contributors</a
+        >
+      </p>
+      <div id="places" class="grid"></div>
+    </section>
+    <section>
+      <h2>02. 공개 거리 사진</h2>
+      <p class="status" id="photoStatus" role="status">
+        장소를 선택하면 주변 사진을 찾습니다.
+      </p>
+      <div id="mapAlt"></div>
+      <div id="photos" class="grid"></div>
+    </section>
+    <section>
+      <h2>03. 구도 편집</h2>
+      <div class="layout">
+        <div>
+          <canvas id="view" width="640" height="360"></canvas>
+          <p id="source" class="muted">
+            사진을 선택하거나 로컬 파일을 불러오세요.
+          </p>
+        </div>
+        <div class="controls">
+          <label>허용된 로컬 이미지</label
+          ><input id="local" type="file" accept="image/*" /><label>모드</label
+          ><select id="mode">
+            <option value="flat">일반 사진</option>
+            <option value="pano">2:1 파노라마</option></select
+          ><label>비율</label
+          ><select id="aspect">
+            <option value="1.7777778">16:9</option>
+            <option value="1.3333333">4:3</option>
+            <option value="1">1:1</option>
+            <option value=".75">3:4</option>
+            <option value=".5625">9:16</option></select
+          ><label>좌우 방향</label
+          ><input id="yaw" type="range" min="-180" max="180" value="0" /><label
+            >상하 방향</label
+          ><input id="pitch" type="range" min="-80" max="80" value="0" /><label
+            >화각 / 확대</label
+          ><input id="fov" type="range" min="30" max="110" value="90" /><label
+            ><input id="rights" type="checkbox" /> 원본 가공 및 저장 권한과 출처
+            표기 조건을 확인했습니다.</label
+          ><button id="save" class="primary" disabled>
+            구도 PNG + 출처 JSON 저장
+          </button>
+          <p id="editStatus" class="status" role="status"></p>
+        </div>
+      </div>
+    </section>
+    <section>
+      <h2>04. AI 재편집 요청문</h2>
+      <div class="row">
+        <select id="style">
+          <option>깔끔한 한국 웹툰 컬러</option>
+          <option>수채화 삽화</option>
+          <option>중세 판타지 배경</option>
+          <option>애니메이션 셀셰이딩</option></select
+        ><select id="time">
+          <option>원본 시간대</option>
+          <option>아침</option>
+          <option>노을</option>
+          <option>밤</option>
+          <option>비 오는 날</option></select
+        ><button id="make">프롬프트 만들기</button
+        ><button id="copy">복사</button>
+      </div>
+      <textarea id="prompt" rows="5" readonly></textarea>
+      <p class="note">
+        유료 이미지 생성 API는 아직 활성화하지 않았습니다. 권한이 확인된
+        이미지와 요청문을 기존 이미지 AI에 전달할 수 있습니다.
+      </p>
+    </section>
+    <p class="muted">
+      지도 ©
+      <a href="https://www.openstreetmap.org/copyright"
+        >OpenStreetMap contributors</a
+      >
+      · 사진: Panoramax / KartaView / Mapillary (설정된 경우)
+    </p>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./scene-finder.js"></script>
+  <script src="./visibility.js"></script>
+  <script src="./search.js"></script>
+  <script>
+    "use strict";
+    const $ = (id) => document.getElementById(id),
+      txt = (id, v) => ($(id).textContent = v),
+      rad = (n) => (n * Math.PI) / 180,
+      clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+    const types = SceneFinder.types;
+    let manual = new Set(),
+      map,
+      markers,
+      raw = null,
+      source = null,
+      searchSeq = 0,
+      photoSeq = 0,
+      loadSeq = 0,
+      frame = 0,
+      rankedPlaces = [],
+      coverageSeq = 0,
+      photoCache = new Map();
+    function button(label, action) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.onclick = action;
+      return b;
+    }
+    for (const k of Object.keys(types)) {
+      const b = button(k, () => {
+        manual.has(k) ? manual.delete(k) : manual.add(k);
+        b.setAttribute("aria-pressed", manual.has(k));
+        updateParsed();
+      });
+      b.setAttribute("aria-pressed", "false");
+      $("chips").append(b);
+    }
+    function center() {
+      const lat = Number($("lat").value),
+        lon = Number($("lon").value);
+      if (
+        !$("lat").value ||
+        !$("lon").value ||
+        !Number.isFinite(lat) ||
+        !Number.isFinite(lon) ||
+        Math.abs(lat) > 85 ||
+        Math.abs(lon) > 180
+      )
+        throw Error("올바른 좌표를 입력하세요.");
+      return { lat, lon };
+    }
+    function setCenter(lat, lon) {
+      resetCity();
+      $("scope").value = "";
+      $("lat").value = lat.toFixed(6);
+      $("lon").value = lon.toFixed(6);
+      map?.setView([lat, lon], 13);
+    }
+    if (window.L) {
+      map = L.map("map").setView([35.967, 126.737], 13);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "© OpenStreetMap contributors",
+        maxZoom: 19,
+      }).addTo(map);
+      markers = L.layerGroup().addTo(map);
+      map.on("click", (e) => setCenter(e.latlng.lat, e.latlng.lng));
+    }
+    for (const field of ["lat", "lon"])
+      $(field).oninput = () => {
+        resetCity();
+        $("scope").value = "";
+      };
+    $("city").onchange = () => {
+      $("scope").value = "";
+      setCenter(...$("city").value.split(",").map(Number));
+    };
+    function dist(a, b) {
+      return (
+        12742000 *
+        Math.asin(
+          Math.min(
+            1,
+            Math.sqrt(
+              Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+                Math.cos(rad(a.lat)) *
+                  Math.cos(rad(b.lat)) *
+                  Math.sin(rad(b.lon - a.lon) / 2) ** 2,
+            ),
+          ),
+        )
+      );
+    }
+    async function json(url, options = {}) {
+      const res = await fetch(url, {
+        ...options,
+        signal: AbortSignal.timeout(70000),
+      });
+      if (!res.ok) throw Error("HTTP " + res.status);
+      return res.json();
+    }
+    function updateParsed() {
+      const k = SceneFinder.keysFor($("desc").value, manual);
+      txt(
+        "parsed",
+        k.length
+          ? "인식된 장소 조건: " +
+              [...k, ...V.relations($("desc").value)].join(" · ") +
+              (k.length > 8 ? " (최대 8개까지 검색 가능)" : "")
+          : "장면을 입력하거나 지도 조건을 고르세요.",
+      );
+    }
+    $("desc").oninput = updateParsed;
+    updateParsed();
+    const compass = (n) =>
+      ["북", "북동", "동", "남동", "남", "남서", "서", "북서"][
+        Math.round(n / 45) % 8
+      ];
+    function renderPlaces() {
+      const box = $("places");
+      box.replaceChildren();
+      markers?.clearLayers();
+      for (const [i, p] of rankedPlaces.entries()) {
+        const el = document.createElement("article");
+        el.className = "place";
+        const badge = document.createElement("small");
+        badge.className = "badge";
+        badge.textContent =
+          i +
+          1 +
+          "위 · " +
+          p.hits +
+          "/" +
+          p.total +
+          " 조건 · " +
+          p.score +
+          "점";
+        const title = document.createElement("h3");
+        title.textContent = p.name;
+        const detail = document.createElement("small");
+        detail.textContent =
+          (p.kind === "road"
+            ? "지도상 도로·보행로 후보"
+            : "지형 위치 · 촬영 지점 미확인") +
+          " · 검색 중심 " +
+          (p.d / 1000).toFixed(2) +
+          "km";
+        const evidence = document.createElement("div");
+        evidence.className = "evidence";
+        for (const e of p.evidence) {
+          const line = document.createElement("div");
+          line.textContent =
+            e.key +
+            " · " +
+            (e.name ? e.name + " · " : "") +
+            e.distance +
+            "m" +
+            (e.bearing === null ? "" : " · " + compass(e.bearing));
+          evidence.append(line);
+        }
+        const missing = document.createElement("small");
+        missing.textContent = p.missing.length
+          ? "미충족: " + p.missing.join(", ")
+          : p.blocked
+            ? "지물 일치 · 차폐 추정"
+            : !p.camera?.fits
+              ? "지물 일치 · 화각 미확인 또는 초과"
+              : p.targets.some((t) => !t.visibility?.includes("미검출"))
+                ? "지물 일치 · 시야 미확인"
+                : Object.values(p.tests).some((t) => !t)
+                  ? "지물 일치 · 공간 관계 미충족 또는 미확인"
+                  : "지도 조건 일치 추정";
+        const cov = document.createElement("div");
+        cov.className = "coverage";
+        cov.textContent = p.coverage?.label || "로드뷰 미확인";
+        const row = document.createElement("div");
+        row.className = "row";
+        row.append(
+          button("사진 찾기", () => {
+            map?.setView([p.lat, p.lon], 16);
+            findPhotos(p);
+          }),
+        );
+        const osm = document.createElement("a");
+        osm.href =
+          "https://www.openstreetmap.org/?mlat=" +
+          p.lat +
+          "&mlon=" +
+          p.lon +
+          "#map=17/" +
+          p.lat +
+          "/" +
+          p.lon;
+        osm.target = "_blank";
+        osm.rel = "noopener noreferrer";
+        osm.textContent = "지도 원본 ↗";
+        row.append(
+          osm,
+          button("주변 더 찾기", () => {
+            setCenter(p.lat, p.lon);
+            $("scope").value = "";
+            $("range").value = "2500";
+            $("search").click();
+          }),
+        );
+        el.append(badge, title, detail, evidence, missing, cov, row);
+        showView(el, p);
+        box.append(el);
+        if (map) {
+          const m = L.marker([p.lat, p.lon], { title: p.name }).addTo(markers);
+          const tip = document.createElement("span");
+          tip.textContent = String(i + 1) + ". " + p.name;
+          m.bindTooltip(tip);
+          m.on("click", () => findPhotos(p));
+        }
+      }
+    }
+    $("locate").onclick = locateCity;
+    $("cityQuery").onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing && !$("locate").disabled)
+        locateCity();
+    };
+    $("scope").onchange = () => {
+      if ($("scope").value) resetCity();
+    };
+    $("verify").onclick = verifyPictures;
+    $("search").onclick = searchScenes;
+    function photoKey(p) {
+      return p.lat.toFixed(5) + "," + p.lon.toFixed(5);
+    }
+    function getPhotos(p) {
+      const key = photoKey(p),
+        cached = photoCache.get(key);
+      if (cached && Date.now() - cached.time < 120000) return cached.promise;
+      const u = new URL("../api/roadview", location.href);
+      u.search = new URLSearchParams({ lat: p.lat, lon: p.lon, radius: 600 });
+      const promise = json(u)
+        .then((d) => {
+          if (!Array.isArray(d.photos)) throw Error("사진 서버 응답 오류");
+          return d;
+        })
+        .catch((e) => {
+          photoCache.delete(key);
+          throw e;
+        });
+      if (photoCache.size > 40)
+        photoCache.delete(photoCache.keys().next().value);
+      photoCache.set(key, { time: Date.now(), promise });
+      return promise;
+    }
+    $("coverage").onclick = checkCoverage;
+    $("near").onclick = () => {
+      try {
+        findPhotos(center());
+      } catch (e) {
+        txt("photoStatus", e.message);
+      }
+    };
+    async function findPhotos(p) {
+      const seq = ++photoSeq;
+      const alt = $("mapAlt");
+      alt.replaceChildren();
+      p.country ||= countryAt(p);
+      const fallback = () => {
+        if (seq === photoSeq && p.country && !alt.childElementCount)
+          mapLinks(alt, p);
+      };
+      $("photos").replaceChildren();
+      txt("photoStatus", "거리 사진 검색 중…");
+      try {
+        const d = await getPhotos(p);
+        if (!d.photos.length || p.pic?.reason) fallback();
+        if (seq !== photoSeq) return;
+        txt(
+          "photoStatus",
+          (d.photos.length
+            ? "촬영 기록 " + d.photos.length + "건 · 사진을 열어 확인하세요"
+            : d.errors?.length
+              ? "공급자 오류로 사진 유무 미확인"
+              : "공개 사진 미발견 (Panoramax 600m · KartaView 500m)") +
+            (d.errors?.length ? " / " + d.errors.join(", ") : ""),
+        );
+        for (const x of V.photos(p, d.photos).sort(
+          (a, b) => Number(b.id === p.pic?.id) - Number(a.id === p.pic?.id),
+        )) {
+          const b = button("", () => load(x.id === p.pic?.id ? p.pic : x));
+          b.className = "card";
+          const im = document.createElement("img");
+          im.src = x.thumb || x.image;
+          im.loading = "lazy";
+          im.onerror = () => {
+            im.replaceWith("미리보기 연결 실패");
+            if (!$("photos").querySelector("img")) fallback();
+            if (seq === photoSeq && d.photos.length === 1)
+              txt("photoStatus", "촬영 기록 1건 · 미리보기 연결 실패");
+          };
+          im.alt = x.provider + " 거리 사진";
+          const s = document.createElement("small");
+          s.textContent =
+            x.provider +
+            " · " +
+            (Number.isFinite(x.heading) ? Math.round(x.heading) + "° · " : "") +
+            x.distance +
+            "m" +
+            (x.pano ? " · 360°" : "") +
+            (x.delta == null
+              ? " · 방향 미확인"
+              : " · 방향차 " + Math.round(x.delta) + "°") +
+            " · " +
+            x.lat.toFixed(5) +
+            ", " +
+            x.lon.toFixed(5) +
+            " · " +
+            (x.license || "이용조건 확인");
+          b.append(im, s);
+          $("photos").append(b);
+        }
+      } catch (e) {
+        if (seq === photoSeq)
+          txt("photoStatus", "사진 검색 실패: " + e.message);
+        fallback();
+      }
+    }
+    async function load(p) {
+      const seq = ++loadSeq;
+      raw = null;
+      source = null;
+      $("rights").checked = false;
+      $("save").disabled = true;
+      txt("editStatus", "이미지를 불러오는 중…");
+      try {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.src = p.image || p.thumb;
+        await im.decode();
+        if (seq !== loadSeq) return;
+        setImage(im, p);
+      } catch (e) {
+        if (seq === loadSeq) {
+          txt(
+            "editStatus",
+            "이미지 제공자의 CORS 제한 또는 로딩 실패입니다. 권한이 있는 로컬 파일을 사용하세요.",
+          );
+          const a = document.createElement("a");
+          a.href = p.source;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = " 원본 서비스 열기";
+          $("editStatus").append(a);
+        }
+      }
+    }
+    $("local").onchange = async () => {
+      const file = $("local").files[0];
+      if (!file) return;
+      const seq = ++loadSeq,
+        url = URL.createObjectURL(file);
+      try {
+        const im = new Image();
+        im.src = url;
+        await im.decode();
+        if (seq === loadSeq)
+          setImage(im, { provider: "로컬 파일", id: file.name });
+      } catch {
+        txt("editStatus", "파일을 열 수 없습니다.");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    function setImage(im, p) {
+      const c = document.createElement("canvas"),
+        s = Math.min(1, 4096 / Math.max(im.naturalWidth, im.naturalHeight));
+      c.width = Math.max(1, Math.round(im.naturalWidth * s));
+      c.height = Math.max(1, Math.round(im.naturalHeight * s));
+      const ctx = c.getContext("2d");
+      ctx.drawImage(im, 0, 0, c.width, c.height);
+      raw = {
+        canvas: c,
+        w: c.width,
+        h: c.height,
+        pixels: ctx.getImageData(0, 0, c.width, c.height).data,
+      };
+      source = p;
+      $("rights").checked = false;
+      $("save").disabled = true;
+      $("mode").value =
+        p.pano && Math.abs(c.width / c.height - 2) < 0.12 ? "pano" : "flat";
+      $("yaw").value =
+        p.pano && p.delta != null
+          ? ((p.aim.heading - p.heading + 540) % 360) - 180
+          : 0;
+      $("pitch").value = p.pano && Number.isFinite(p.pitch) ? p.pitch : 0;
+      $("fov").value = p.pano && p.aim ? p.aim.fov : 90;
+      txt(
+        "source",
+        p.provider + " · " + (p.license || "원본별 이용조건 확인 필요"),
+      );
+      if (p.source) {
+        const a = document.createElement("a");
+        a.href = p.source;
+        a.textContent = " 원본/출처";
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        $("source").append(a);
+      }
+      txt("editStatus", "구도를 조절하세요.");
+      schedule();
+    }
+    function render(c, long = 640) {
+      if (!raw) return;
+      const a = +$("aspect").value,
+        w = Math.round(a >= 1 ? long : long * a),
+        h = Math.round(a >= 1 ? long / a : long);
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext("2d"),
+        yaw = +$("yaw").value,
+        pitch = +$("pitch").value,
+        fov = +$("fov").value;
+      if ($("mode").value === "flat") {
+        const fit = Math.max(w / raw.w, h / raw.h),
+          z = fit * (110 / fov),
+          dw = raw.w * z,
+          dh = raw.h * z;
+        ctx.drawImage(
+          raw.canvas,
+          ((w - dw) * (yaw + 180)) / 360,
+          ((h - dh) * (80 - pitch)) / 160,
+          dw,
+          dh,
+        );
+        return;
+      }
+      const out = ctx.createImageData(w, h),
+        t = Math.tan(rad(fov) / 2),
+        cy = Math.cos(rad(yaw)),
+        sy = Math.sin(rad(yaw)),
+        cp = Math.cos(rad(pitch)),
+        sp = Math.sin(rad(pitch));
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          let X = ((2 * (x + 0.5)) / w - 1) * t,
+            Y = ((1 - (2 * (y + 0.5)) / h) * t) / a,
+            Z = 1;
+          let yy = Y * cp + Z * sp,
+            zz = Z * cp - Y * sp,
+            xx = X * cy + zz * sy;
+          zz = zz * cy - X * sy;
+          let u = (Math.atan2(xx, zz) / (2 * Math.PI) + 0.5) * raw.w,
+            v = (0.5 - Math.atan2(yy, Math.hypot(xx, zz)) / Math.PI) * raw.h;
+          let i =
+              (clamp(Math.floor(v), 0, raw.h - 1) * raw.w +
+                (((Math.floor(u) % raw.w) + raw.w) % raw.w)) *
+              4,
+            j = (y * w + x) * 4;
+          out.data[j] = raw.pixels[i];
+          out.data[j + 1] = raw.pixels[i + 1];
+          out.data[j + 2] = raw.pixels[i + 2];
+          out.data[j + 3] = 255;
+        }
+      ctx.putImageData(out, 0, 0);
+    }
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => render($("view")));
+    }
+    for (const id of ["mode", "aspect", "yaw", "pitch", "fov"])
+      $(id).oninput = schedule;
+    $("rights").onchange = () =>
+      ($("save").disabled = !raw || !$("rights").checked);
+    function dl(blob, name) {
+      const u = URL.createObjectURL(blob),
+        a = document.createElement("a");
+      a.href = u;
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(u), 30000);
+    }
+    $("save").onclick = () => {
+      if (!raw || !$("rights").checked) return;
+      const c = document.createElement("canvas");
+      render(c, 1600);
+      c.toBlob((b) => {
+        if (b) dl(b, "namul-background.png");
+      }, "image/png");
+      dl(
+        new Blob(
+          [
+            JSON.stringify(
+              {
+                source,
+                mode: $("mode").value,
+                aspect: $("aspect").value,
+                yaw: $("yaw").value,
+                pitch: $("pitch").value,
+                fov: $("fov").value,
+              },
+              null,
+              2,
+            ),
+          ],
+          { type: "application/json" },
+        ),
+        "namul-background-source.json",
+      );
+    };
+    $("make").onclick = () =>
+      ($("prompt").value =
+        "참조 이미지의 공간 구조와 원근을 유지하고 " +
+        $("style").value +
+        " 스타일의 창작 배경으로 재편집. 시간대: " +
+        $("time").value +
+        ". 장면: " +
+        ($("desc").value || "참조 이미지") +
+        "。 인물, 차량, 글자와 말풍선을 넣지 말고, 저작권 표시는 제거하지 않는다. 원본 이용조건을 준수한다.");
+    $("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("prompt").value);
+        $("copy").textContent = "복사 완료";
+      } catch {
+        $("prompt").select();
+      }
+    };
+  </script>
+</html>
