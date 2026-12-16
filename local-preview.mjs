@@ -21,16 +21,39 @@ const mime = new Map(Object.entries({'.html':'text/html; charset=utf-8','.css':'
 const errors = {
   login: 'Codex에서 관리자 ChatGPT 계정으로 로그인해 주세요.',
   forbidden: '이 로컬 기능은 지정된 관리자 ChatGPT 계정만 사용할 수 있어요.',
+  missing: '이 PC에서 Codex를 찾지 못했어요. Codex 앱을 설치하고 로그인해 주세요.',
   unavailable: '로컬 Codex에 연결할 수 없어요.',
+  usageLimit: 'ChatGPT 구독 사용 한도에 닿았어요. 한도가 풀린 뒤 다시 해 주세요.',
   timeout: 'Codex 응답이 늦어요. 다시 시도해 주세요.',
   response: 'Codex가 답변을 완료하지 못했어요. 모델 또는 계정 사용 한도를 확인해 주세요.'
 };
 
-async function codexRequest(operation, signal) {
+function findCodex() {
+  if (process.env.MANCLS_CODEX_PATH) return process.env.MANCLS_CODEX_PATH;
+  if (process.platform !== 'win32') return 'codex';
+  if (!process.env.LOCALAPPDATA) return 'codex.exe';
+  const base = path.join(process.env.LOCALAPPDATA, 'OpenAI', 'Codex', 'bin');
+  let versions;
+  try { versions = fsSync.readdirSync(base); } catch { return 'codex.exe'; }
+  let newest = 'codex.exe', newestTime = -Infinity;
+  for (const version of versions) {
+    const exe = path.join(base, version, 'codex.exe');
+    try {
+      const stat = fsSync.statSync(exe);
+      if (stat.isFile() && stat.mtimeMs > newestTime) {
+        newest = exe;
+        newestTime = stat.mtimeMs;
+      }
+    } catch {} // 업데이트 중 사라진 실행 파일은 건너뛴다.
+  }
+  return newest;
+}
+
+async function codexRequest(operation, signal, ms = 120000) {
   const workdir = await fs.mkdtemp(path.join(tmpdir(), 'mancls-text-'));
   try {
     return await new Promise((resolve, reject) => {
-      const child = spawn(process.platform === 'win32' ? 'codex.exe' : 'codex', [
+      const child = spawn(findCodex(), [
         'app-server', '--listen', 'stdio://', '--disable', 'hooks', '--disable', 'shell_tool',
         '--disable', 'plugins', '-c', 'web_search="disabled"', '-c', 'mcp_servers={}'
       ], { cwd: workdir, windowsHide: true });
@@ -53,9 +76,9 @@ async function codexRequest(operation, signal) {
         else resolve(value);
       }
       const cancel = () => finish(new Error(errors.unavailable));
-      const timer = setTimeout(() => finish(new Error(errors.timeout)), 120000);
+      const timer = setTimeout(() => finish(new Error(errors.timeout)), ms);
       signal?.addEventListener('abort', cancel, {once:true});
-      child.on('error', cancel);
+      child.on('error', error => finish(new Error(error.code === 'ENOENT' ? errors.missing : errors.unavailable)));
       child.on('close', cancel);
       child.stdin.on('error', cancel);
       function request(method, params) {
@@ -201,7 +224,8 @@ async function ask(body, signal) {
     });
     const turns = new Map();
     const finals = new Map();
-    let expected;
+    let expected, total, limitReached = false;
+    const isUsageLimit = message => /usage limit/i.test(message || '');
     const response = new Promise(resolve => {
       listeners.add(message => {
         const params = message.params || {};
@@ -210,9 +234,16 @@ async function ask(body, signal) {
             (!params.item.phase || params.item.phase === 'final_answer')) {
           finals.set(params.turnId, params.item.text);
         }
+        if (message.method === 'thread/tokenUsage/updated' && params.tokenUsage?.total) {
+          total = params.tokenUsage.total;
+        }
+        if (message.method === 'error' && isUsageLimit(params.error?.message)) {
+          limitReached = true;
+          if (!params.willRetry) resolve({status:'failed'});
+        }
         if (message.method === 'turn/completed') {
-          turns.set(params.turn.id, params.turn.status);
-          if (expected === params.turn.id) resolve(params.turn.status);
+          turns.set(params.turn.id, params.turn);
+          if (expected === params.turn.id) resolve(params.turn);
         }
       });
       expected = null;
@@ -227,11 +258,20 @@ async function ask(body, signal) {
     ].filter(Boolean).join('\n\n');
     const {turn} = await request('turn/start',{threadId:thread.id,input:[{type:'text',text:prompt}]});
     expected = turn.id;
-    const status = turns.get(turn.id) || await response;
+    const completed = turns.get(turn.id) || await response;
     const text = finals.get(turn.id)?.trim();
-    if (status !== 'completed' || !text) throw new Error(errors.response);
-    return {text};
-  }, signal);
+    if (completed.status !== 'completed' || !text) {
+      throw new Error(limitReached || isUsageLimit(completed.error?.message) ? errors.usageLimit : errors.response);
+    }
+    const result = {text};
+    if (total) result.usage = {
+      input:Number(total.inputTokens) || 0,
+      cached:Number(total.cachedInputTokens) || 0,
+      output:Number(total.outputTokens) || 0,
+      reasoning:Number(total.reasoningOutputTokens) || 0
+    };
+    return result;
+  }, signal, 300000);   // 컷이 많은 콘티는 2분을 넘길 수 있다
 }
 
 function json(res, status, data) {

@@ -7071,7 +7071,10 @@ try{
   }
 }catch(e){}
 function aiApiReady(){ var p=extProv(AIMODEL); return p?!!extKey(p):!!AIKEY; }
-function aiReady(){ return !!(localCodexEnabled&&localCodexModel&&localCodexModels.length)||!!(localClaudeEnabled&&localClaudeModel&&localClaudeModels.length)||aiApiReady(); }
+function aiReady(){
+  if(localCodexEnabled) return !!(localCodexModel&&localCodexModels.length);
+  return !!(localClaudeEnabled&&localClaudeModel&&localClaudeModels.length)||aiApiReady();
+}
 async function localAiFetch(provider,action,body){
   var headers={'X-Mancls-Preview':'1'};
   if(body) headers['Content-Type']='application/json';
@@ -7082,6 +7085,14 @@ async function localAiFetch(provider,action,body){
   return data;
 }
 function localCodexFetch(action,body){ return localAiFetch('codex',action,body); }
+function localTextUsage(provider,model,result){
+  var usage=result.usage;
+  if(provider==='codex' && usage) gmUse('codex:'+model,{usageMetadata:{
+    promptTokenCount:usage.input,cachedPromptTokenCount:usage.cached,
+    // Codex 출력에 생각 토큰이 이미 들어 있다.
+    candidatesTokenCount:usage.output
+  }});
+}
 function localTextCall(provider,model,system,user,onText,maxTokens,opts){
   onText('생각하는 중…');
   var history=(opts.history||[]).filter(function(turn){return turn&&turn.content;}).map(function(turn){
@@ -7089,7 +7100,7 @@ function localTextCall(provider,model,system,user,onText,maxTokens,opts){
   }).join('\n\n');
   localAiFetch(provider,'ask',{model:model,system:String(system||''),user:String(user||''),history:history,
     maxTokens:Number.isSafeInteger(+maxTokens)?+maxTokens:undefined,json:!!opts.json,schema:opts.schema})
-    .then(function(result){onText(result.text);},function(error){onText('오류: '+error.message);});
+    .then(function(result){localTextUsage(provider,model,result);onText(result.text);},function(error){onText('오류: '+error.message);});
 }
 function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex',localCodexModel,system,user,onText,maxTokens,opts); }
 (function(){
@@ -7099,7 +7110,7 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   box.innerHTML='<h3>로컬 Codex · Claude Code · 관리자 테스트용</h3><p class="small">이 PC의 로컬 미리보기에서 테스트하는 기능이에요. API 키 없이 이 PC에 로그인한 구독으로 텍스트 답을 받아요.</p><label><span>텍스트 응답</span><select data-local-mode><option value="codex">ChatGPT 로그인으로 Codex 사용</option><option value="claude">Claude Code 로그인으로 Claude 사용</option><option value="api">기존 API 사용</option></select></label>'+
     '<label><span>모델</span><select data-local-model disabled></select></label>'+
     '<div class="filterbar"><button class="chip" type="button" data-local-refresh>모델 목록 새로 받기</button><button class="chip" type="button" data-local-test disabled>응답 시험</button></div>'+
-    '<p class="small" data-local-status role="status">모델 목록을 읽는 중…</p><p class="small">웹 검색과 이미지 분석은 기존 API 설정을 사용해요. Claude Code는 처음 한 번 PowerShell에서 「claude auth login」으로 로그인해야 해요.</p>';
+    '<p class="small" data-local-status role="status">모델 목록을 읽는 중…</p><p class="small">웹 검색과 이미지 분석은 기존 API 설정을 사용해요. Claude Code는 처음 한 번 PowerShell에서 「claude auth login」으로 로그인해야 해요. <span data-local-price-note hidden>배수는 OpenAI 요금표 기준 어림값이고, 구독으로 쓰면 돈 대신 사용 한도가 줄어요.</span></p>';
   var mode=box.querySelector('[data-local-mode]'), model=box.querySelector('[data-local-model]'), status=box.querySelector('[data-local-status]');
   var refresh=box.querySelector('[data-local-refresh]'), test=box.querySelector('[data-local-test]');
   mode.value=localClaudeEnabled?'claude':(localCodexEnabled?'codex':'api');
@@ -7108,10 +7119,11 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   function updateButtons(){
     var c=cur(); model.disabled=!c.models.length;
     test.disabled=!c.model||!c.models.length;
+    box.querySelector('[data-local-price-note]').hidden=mode.value!=='codex';
   }
   function refreshAiControls(){
     [typeof aiBar==='function'&&aiBar, typeof favAiBar==='function'&&favAiBar,
-      typeof aiSlots==='function'&&aiSlots, typeof ideaWriteBar==='function'&&ideaWriteBar].forEach(function(update){
+      typeof aiSlots==='function'&&aiSlots, typeof ideaWriteBar==='function'&&ideaWriteBar, typeof owPaint==='function'&&owPaint].forEach(function(update){
       if(update) try{update();}catch(e){}
     });
   }
@@ -7127,12 +7139,34 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
     try{
       var list=(await localAiFetch(p,'models')).models;
       var saved=p==='claude'?localClaudeModel:localCodexModel;
-      var chosen=list.find(function(item){return item.id===saved;})||list.find(function(item){return item.default;})||list[0];
-      if(p==='claude'){localClaudeModels=list;localClaudeModel=chosen.id;}else{localCodexModels=list;localCodexModel=chosen.id;}
-      model.replaceChildren(...list.map(function(item){return new Option(item.name,item.id);}));
-      model.value=chosen.id;
+      var chosen=list.find(function(item){return item.id===saved;});
+      var options;
+      if(p==='claude'){
+        chosen=chosen||list.find(function(item){return item.default;})||list[0];
+        localClaudeModels=list;localClaudeModel=chosen.id;
+        options=list.map(function(item){return new Option(item.name,item.id);});
+      }else{
+        var lightest, min=Infinity;
+        var rates=list.map(function(item){
+          var price=gmPriceOf('oa:'+item.id), rate=price?price.i+price.o:null;
+          if(rate!==null && rate<min){ min=rate;lightest=item; }
+          return rate;
+        });
+        chosen=chosen||lightest;
+        localCodexModels=list;localCodexModel=chosen?chosen.id:'';
+        options=list.map(function(item,i){
+          var rate=rates[i], label=rate===null?'요금표에 없음':rate===min?'가장 가벼움':'약 '+Math.round(rate/min)+'배';
+          return new Option(item.name+' · '+label,item.id);
+        });
+        if(!chosen){
+          var placeholder=new Option('모델을 골라 주세요',''); placeholder.disabled=true;
+          options.unshift(placeholder);
+        }
+      }
+      model.replaceChildren(...options);
+      model.value=chosen?chosen.id:'';
       saveLocal();
-      status.textContent=(p==='claude'?'Claude Code 계정 연결됨':'ChatGPT 계정 연결됨')+' · 모델 '+list.length+'개';
+      status.textContent=(p==='claude'?'Claude Code 계정 연결됨':'ChatGPT 계정 연결됨')+' · 모델 '+list.length+'개'+(chosen?'':' · 모델을 골라 주세요');
     }catch(error){
       if(p==='claude') localClaudeModels=[]; else localCodexModels=[];
       model.replaceChildren();
@@ -7141,15 +7175,18 @@ function localCodexCall(system,user,onText,maxTokens,opts){ localTextCall('codex
   }
   mode.onchange=function(){
     localCodexEnabled=mode.value==='codex';localClaudeEnabled=mode.value==='claude';saveLocal();refreshAiControls();
-    if(mode.value==='api') updateButtons(); else load();
+    updateButtons();
+    if(mode.value!=='api') load();
   };
-  model.onchange=function(){if(prov()==='claude') localClaudeModel=model.value; else localCodexModel=model.value; saveLocal();};
+  model.onchange=function(){if(prov()==='claude') localClaudeModel=model.value; else localCodexModel=model.value; saveLocal();updateButtons();refreshAiControls();};
   refresh.onclick=load;
   test.onclick=async function(){
     test.disabled=true;status.textContent='응답 시험 중…';
     try{
-      var result=await localAiFetch(prov(),'ask',{model:cur().model,system:'한국어로 답한다.',user:'연결 완료 라는 문구만 답해 주세요.',maxTokens:20});
-      status.textContent=(prov()==='claude'?'Claude':'Codex')+' 응답 · '+String(result.text).slice(0,160);
+      var provider=prov(), selected=cur().model;
+      var result=await localAiFetch(provider,'ask',{model:selected,system:'한국어로 답한다.',user:'연결 완료 라는 문구만 답해 주세요.',maxTokens:20});
+      localTextUsage(provider,selected,result);
+      status.textContent=(provider==='claude'?'Claude':'Codex')+' 응답 · '+String(result.text).slice(0,160);
     }catch(error){status.textContent=error.message;}
     finally{updateButtons();}
   };
@@ -7559,14 +7596,15 @@ function gmUse(model, d){
   try{ var m=d&&d.usageMetadata; if(!m) return;
     var i=(+m.promptTokenCount||0)+(+m.toolUsePromptTokenCount||0), o=(+m.candidatesTokenCount||0)+(+m.thoughtsTokenCount||0); if(!i && !o) return;
     var g=((d.candidates||[])[0]||{}).groundingMetadata||{}, w=(g.webSearchQueries||[]).length;
-    var all=gmUseAll(), day=gmDay(), x=(all[day]=all[day]||{}), r=(x[model]=x[model]||{n:0,i:0,o:0,w:0,c:0,u:0}), p=gmPriceOf(model);
-    var cached=/^oa:/.test(model)?Math.max(0, Math.min(i,+m.cachedPromptTokenCount||0)):0;
-    if(/^oa:/.test(model)) r.k=(r.k||0)+cached;
+    var all=gmUseAll(), day=gmDay(), x=(all[day]=all[day]||{}), r=(x[model]=x[model]||{n:0,i:0,o:0,w:0,c:0,u:0});
+    var subscription=model.startsWith('codex:'), hasCache=subscription||model.startsWith('oa:'), p=subscription?null:gmPriceOf(model);
+    var cached=hasCache?Math.max(0, Math.min(i,+m.cachedPromptTokenCount||0)):0;
+    if(hasCache) r.k=(r.k||0)+cached;
     if(p && p.cache!==undefined){
       var cacheWrite=Math.max(0, Math.min(i-cached,+m.cacheWritePromptTokenCount||0));
       r.c+=((i-cached-cacheWrite)*p.i+cacheWrite*p.i*1.25+cached*p.cache+o*p.o)/1e6;
     }
-    else if(p){ var hi=(p.id==='gemini-3.1-pro-preview' && i>200000); r.c+=(i*(hi?4:p.i)+o*(hi?18:p.o))/1e6; } else r.u++;
+    else if(p){ var hi=(p.id==='gemini-3.1-pro-preview' && i>200000); r.c+=(i*(hi?4:p.i)+o*(hi?18:p.o))/1e6; } else if(!subscription) r.u++;
     r.n++; r.i+=i; r.o+=o; r.w+=w;
     Object.keys(all).sort().slice(0,-62).forEach(function(k){ delete all[k]; });
     localStorage.setItem('gmUsage', JSON.stringify(all)); gmUsePaint();
@@ -7576,13 +7614,22 @@ function gmSum(prefix){ var all=gmUseAll(), S={n:0,i:0,o:0,w:0,c:0,u:0,x:0,xn:0,
   Object.keys(all).forEach(function(day){ if(day.indexOf(prefix)!==0) return; Object.keys(all[day]).forEach(function(id){ var r=all[day][id], b=(S.by[id]=S.by[id]||{n:0,i:0,o:0,w:0,c:0,u:0,x:0,xn:0});
     ['n','i','o','w','c','u'].forEach(function(k){ var v=+r[k]||0; S[k]+=v; b[k]+=v; });
     if(r.k!==undefined){ S.k=(S.k||0)+r.k; b.k=(b.k||0)+r.k; }
+    if(id.startsWith('codex:')){ S.sub=(S.sub||0)+(+r.n||0); b.sub=b.n; }
     if(extProv(id)){ [S,b].forEach(function(t){ t.x+=+r.c||0; t.xn+=+r.n||0; }); } }); });
   return S; }
 function gmTok(n){ return n<10000 ? n.toLocaleString('ko-KR') : (n/10000).toFixed(n<1000000?1:0)+'만'; }
-function gmCost(S){ var t=(typeof tierGet==='function'&&tierGet()||{}).t, w=gmWon(S.c), more=S.u?' + 요금 모름 '+S.u+'번':'';
+function gmCost(S){
+  if(S.n && S.sub===S.n) return '0원 (구독)';
+  var t=(typeof tierGet==='function'&&tierGet()||{}).t, w=gmWon(S.c), more=S.u?' + 요금 모름 '+S.u+'번':'';
   if(t==='free' && !S.xn) return '0원 (무료 키)';   // 무료 키는 구글 몫만 0원
   var usd=t==='free'?S.x:S.c; if(!usd && S.u) return '요금 모름 '+S.u+'번';
-  return (t==='paid'||t==='free'||S.xn===S.n?'약 ':'유료라면 약 ')+(t==='free'?gmWon(S.x):w)+more; }
+  return (t==='paid'||t==='free'||S.xn===(S.n-(S.sub||0))?'약 ':'유료라면 약 ')+(t==='free'?gmWon(S.x):w)+more; }
+function gmUsageName(id){
+  if(!id.startsWith('codex:')) return id.replace(/[<>&"]/g,'');
+  var model=id.slice(6), price=gmPriceOf('oa:'+model);
+  var name=price?model.replace(/^gpt-/,'GPT-').replace(/-([a-z])/g,function(_,ch){return '-'+ch.toUpperCase();}):model;
+  return cescT(name)+' (구독)';
+}
 function gmUsePaint(){
   var day=gmSum(gmDay()), a=document.getElementById('ai-use');
   if(a){ a.hidden=!(day.n || (typeof AIKEY!=='undefined'&&aiReady()));
@@ -7591,7 +7638,7 @@ function gmUsePaint(){
   var box=document.getElementById('ai-usage'); if(!box) return;
   var mon=gmSum(gmDay().slice(0,7)), row=function(name,S){ return '<tr><td>'+name+'</td><td>'+gmCost(S)+'</td><td>'+S.n+'번</td><td>'+S.i.toLocaleString('ko-KR')+'</td><td>'+(S.k===undefined?'—':S.k.toLocaleString('ko-KR'))+'</td><td>'+S.o.toLocaleString('ko-KR')+'</td></tr>'; };
   box.innerHTML='<table><thead><tr><th></th><th>예상 요금</th><th>호출</th><th>입력 토큰</th><th>캐시 입력 (GPT)</th><th>출력 토큰</th></tr></thead><tbody>'+row('<b>오늘</b>',day)+row('<b>이번 달</b>',mon)+
-    Object.keys(mon.by).sort(function(p,q){ return mon.by[q].c-mon.by[p].c; }).map(function(id){ return row('└ '+String(id).replace(/[<>&"]/g,'')+' <span class="small">(이번 달)</span>', mon.by[id]); }).join('')+'</tbody></table>'+
+    Object.keys(mon.by).sort(function(p,q){ return mon.by[q].c-mon.by[p].c; }).map(function(id){ return row('└ '+gmUsageName(id)+' <span class="small">(이번 달)</span>', mon.by[id]); }).join('')+'</tbody></table>'+
     (mon.w?'<p class="small">이번 달 웹 검색 '+mon.w+'번 (Gemini 3 이후는 한 달 5,000번까지 무료라 요금에 넣지 않았다)</p>':'');
 }
 function gmMPrice(){
@@ -23763,7 +23810,7 @@ function owBoardPrompt(idea,story,count){
     'cuts: n은 1부터 '+count+'까지. 덜 중요한 대목은 합치고 절정과 그 앞뒤에 컷을 넉넉히 쓴다. 절정 컷에는 그 일과 그 대사만 담고, 대답이나 반응은 다음 컷으로 넘긴다.',
     'shot: els 장소 전체 · ls 온몸과 둘레 · fs 전신 · ms 허리 위 · bs 가슴 위 · cu 얼굴 · ecu 눈·손·물건 하나 · two 두 사람 · ots 어깨 너머 · empty 사람 없는 배경 중 하나. 장면이 바뀌면 넓은 컷으로 자리를 보여 주고, 대화는 크기를 섞어 같은 크기를 세 번 잇지 않는다. 절정은 가장 넓거나 가장 가깝게. ots는 드물게.',
     'screen: 그림에 보이는 것만 쓴다. 한 컷은 멈춘 한 순간이다. 이어지는 동작은 가장 중요한 순간 하나만 그린다. 누가 어디에서 어떤 자세로 무엇을 하는지, 시선과 표정. 같은 장면에서는 자리를 지키고, 앞 컷의 자세가 이어지면 다시 적는다.',
-    'dialogue: 「이름: 문장」 꼴. 여러 마디면 줄을 바꾼다. 없으면 빈칸.',
+    'dialogue: 이름, 쌍점, 문장 순서로 쓴다. 예) 지우: 안녕. 괄호나 따옴표로 감싸지 않는다. 여러 마디면 줄을 바꾼다. 없으면 빈칸.',
     'narration: 시간이 흐른 것이나 속마음처럼 그림과 대사로 보여 줄 수 없는 것만 짧은 한 문장으로. 대부분의 컷은 비운다. 화면의 동작을 다시 설명하지 않고, 인물 이름을 쓰지 않는다.',
     'who: 이 컷 화면에 몸이 보이는 사람만. 목소리만 들리면 넣지 않는다.',
     '장면마다 드러나는 컷 앞에 준비 컷(침묵, 스치는 단서, 멈칫하는 손)을 하나 둔다.'].map(x=>'- '+x).join('\n')+
@@ -23811,6 +23858,14 @@ function owWith(board,fn){
   B=board; ta.value=board.story;
   try{ return fn(); }finally{ B=keep; ta.value=text; }
 }
+// AI가 「이름: 문장」처럼 감싸서 주면 벗긴다. 콘티 구성기는 줄 맨 앞의 「이름:」으로 말하는 사람을 찾는다
+function owLine(v){
+  const un=s=>{ const m=/^(?:「([^「」]*)」|“([^“”]*)”|"([^"]*)")$/.exec(s); return m?(m[1]??m[2]??m[3]).trim():s; };
+  return comicText(v,1200).replace(/」[ \t]*[\/,]?[ \t]*「/g,'」\n「').split('\n').map(s=>{
+    s=un(s.trim()); const m=/^「([^「」:：]{1,12}[:：][\s\S]*)」$/.exec(s); if(m) s=m[1].trim();
+    const p=/^([^:：()\s][^:：()]{0,11})\s*[:：]\s*(.+)$/.exec(s); return p?p[1].trim()+': '+un(p[2].trim()):s;
+  }).filter(Boolean).join('\n');
+}
 // 목소리만 들리는 사람인가. 화면 설명에 이름이 따로 나오면 몸도 보이는 것으로 본다
 function owVoice(n, scr, line){
   const v=[n+'(목소리',n+'의 목소리']; if(!v.some(x=>(scr+'\n'+line).includes(x))) return false;
@@ -23825,7 +23880,7 @@ function owToBoard(data,{idea,story}){
     chars.push({name,role:m?.role||comicText(ch.role,80),look:m?.look||{},...(m?.desc?{note:String(m.desc).slice(0,80)}:{}),sheet:{kind:'조연',look:comicText(m?full?.look:ch.look,200)}});
   });
   const cuts=data.cuts.map((c,i)=>{
-    const scr=comicText(c.screen,600), line=comicText(c.dialogue,1200);
+    const scr=comicText(c.screen,600), line=owLine(c.dialogue);
     const who=(Array.isArray(c.who)?c.who:[]).map(comicName).filter(n=>names.has(n)&&!owVoice(n,scr,line)).map(n=>names.get(n));
     return {n:i+1,k:owShot(c.shot),scr,line,nar:comicText(c.narration,400),who:[...new Set(who)].slice(0,5),batchId:recId()};
   });
