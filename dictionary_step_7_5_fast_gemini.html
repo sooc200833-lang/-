@@ -17834,12 +17834,14 @@ function c3FlowPlan(sc){
   if(PW) PW.items.forEach(function(m){ if(m.mode==='skip') return; var q=seq[m.i]; q.pt=pt; q.pm=m.mode; if(m.mode==='swap') q.r=m.role; });
   var T=seq.map(function(q,i){ var c=q.c, r=q.r, p=q.p, b, o=false, pay=!!c.techRole;
     try{ var g=typeof gtRole==='function'?gtRole(q.n):null; if(g && g.r==='pay') pay=true; }catch(e){}
+    var ydM=ydMarks(q.n); if(ydM.why) pay=true;
     b=r==='공간'?2:r==='반응'?(p>=2?1:0):1;
     if(i===0 && !pay && r!=='손·소품' && !/^(cu|ecu)$/.test(c.k||'')) b=2;          // 장면 첫 컷은 넓게(눈에 띄는 행동·소품 컷이 아니면)
     else if(i===N-1 && N>=3 && !pay) b=2;                                             // 장면 끝은 넓게(여운·여백)
     if(pay){ if(p>=2){ b=1; o=true; } else b=0; }                                   // 드러나는 컷은 더 가깝게
     else if(i>0 && i<N-1 && p===2 && (r==='화자'||r==='반응')){ var pv=seq[i-1]; if(pv.p>=2 && (pv.r==='화자'||pv.r==='반응')) o=true; }   // 주고받기: 두 번째 컷부터 어깨 너머
-    var tg={n:q.n, b:b, o:o, r:r, p:p, pay:pay, pin:i===0||i===N-1||pay||q.pm==='swap'};   // 바꿔 읽은 컷은 「같은 구간 세 번」 고치기에서 빼 흐름이 되돌려지지 않게
+    if(ydM.quiet&&!pay){ b=2; o=false; }
+    var tg={n:q.n, b:b, o:o, r:r, p:p, pay:pay, pin:ydM.quiet||i===0||i===N-1||pay||q.pm==='swap'};   // 바꿔 읽은 컷은 「같은 구간 세 번」 고치기에서 빼 흐름이 되돌려지지 않게
     if(q.pt){ tg.pt=q.pt.id; tg.pm=q.pm; tg.pn=q.pt.name; tg.pa=q.pt.roles.join('→'); if(q.pm==='swap') tg.pr=q.r; }
     return tg; });
   // 어깨 너머는 이어서 쓰지 않고(한 컷 건너), 같은 구간이 세 번 이어지면 셋째를 바꾼다(다음 컷이 넓으면 가깝게, 아니면 넓게)
@@ -26663,7 +26665,7 @@ const udHistory = (() => {
     const top=new Map(), cuts=new Map(), seen=new Set();
     for(const key of Object.keys(B||{})){
       if(key==='cuts'||(ignored.has(key)&&!(exact&&key==='flowPrev'))) continue;
-      const value=JSON.stringify(B[key],exact?undefined:withoutTime);
+      const value=JSON.stringify(B[key],exact||key==='dir'?undefined:withoutTime);
       if(value!==undefined) top.set(key,value);
     }
     (B?.cuts||[]).forEach((c,i)=>{
@@ -27441,6 +27443,7 @@ function writeAll(fromN){
     }).catch(function(error){ fail({a:0}, error.message||String(error)); });
   }
   function next(){
+    if(!fromN&&!next.yd){ next.yd=true; return ydBeforeCuts(next); }
     if(i>=list.length){
       var blank=B.cuts.find(function(c){ return !c.scr && !c.comicArt; });
       if(!list.length || blank){ fail({a:blank?.n||0},blank?'화면 설명이 빈 컷이 남았어요.':'배치할 컷 범위를 찾지 못했어요.'); return; }
@@ -27953,7 +27956,7 @@ function flowDecorate(){
   bar.innerHTML='<div class="ct-flowh"><b>흐름 점검</b> <span class="small">'+(items.length?'끊기는 곳 '+items.length+'개':'끊기는 곳 없음')+
     (when?' · AI '+(when.getMonth()+1)+'/'+when.getDate()+' '+when.getHours()+':'+('0'+when.getMinutes()).slice(-2)+(nAI?'':' 끊김 없음'):' · AI 점검 전')+'</span>'+
     '<button class="chip" id="ct-flowgo" type="button"'+(flowBusy||FLOW_FIXING?' disabled':'')+'>'+(flowBusy?'점검하는 중…':'흐름 점검')+'</button>'+
-    (items.some(function(x){return !x.suggest;})?'<button class="chip" id="ct-flowall" type="button"'+(FLOW_FIXING?' disabled':'')+' title="AI가 중복 컷 삭제, 대사 수정, 컷 재배치를 적용한다">'+(FLOW_FIXING?'고치는 중…':'모두 고치기')+'</button>':'')+
+    (items.some(function(x){return !x.suggest&&!x.manual;})?'<button class="chip" id="ct-flowall" type="button"'+(FLOW_FIXING?' disabled':'')+' title="AI가 중복 컷 삭제, 대사 수정, 컷 재배치를 적용한다">'+(FLOW_FIXING?'고치는 중…':'모두 고치기')+'</button>':'')+
     '<label class="small"><input type="checkbox" id="ct-flowauto"'+(flowAuto()?' checked':'')+'> 다 쓴 뒤 자동으로</label>'+
     '<label class="small"><input type="checkbox" id="ct-trauto"'+(trAuto()?' checked':'')+'> 장면 전환 자동 보조</label></div>'+
     '<p class="small" id="ct-flowmsg" role="status">'+cesc(FLOW_MSG)+'</p>'+boardStats()+
@@ -28117,6 +28120,7 @@ function pgPlan(x, mode){ mode=mode||'base';   // 흐름별 3안(2026-12-14): ca
     items.push(it); }
   var cap=L>=9?3:L>=4?2:1, here=items.filter(function(q){ return pgEmph(q.c); }).length, all=B.cuts.filter(pgEmph).length, gcap=Math.ceil(N*.4), room=Math.min(cap-here, gcap-all);
   if(mode==='bold'){ cap+=1; gcap=Math.ceil(N*.55); room=Math.min(cap-here, gcap-all); } else if(mode==='calm') room=Math.min(room, 1);   // 강하게: 장면당 강조 하나 더(판 전체 55%까지) · 차분하게: 하나만
+  if(B.dir&&!B.dir.off){ cap=ydCap(cap,a,b,mode); room=Math.min(cap-here,gcap-all,mode==="calm"?1:Infinity); }
   var plan={items:items, L:L, cap:cap, here:here, room:room, recs:[], note:'', dropped:0};
   if(L<2){ plan.note='컷이 한 개뿐인 장면이라 추천할 것이 없다.'; return plan; }
   if(room<=0){ plan.note=here>=cap?'이 장면에는 이미 큰 칸·겹침·사선이 '+here+'개 있어 더 추천하지 않는다(이 길이의 장면은 '+cap+'개까지).':'판 전체에 큰 칸·겹침·사선이 이미 '+all+'개로 많아 더 추천하지 않는다(전체 컷의 40%까지).'; return plan; }
@@ -28132,8 +28136,9 @@ function pgPlan(x, mode){ mode=mode||'base';   // 흐름별 3안(2026-12-14): ca
     if(k==='stand') cand.push({i:i, grp:'stand', score:66, label:'넓은 칸', why:'대치 — 사이 거리', note:'넓은 칸 — 두 사람 사이의 거리', more:'맞선 두 사람을 양 끝에 두고 그 사이 거리로 긴장을 보여 준다', rec:{size:'wide', use:'standoff'}});
     // ③ 결정적 반응·고백·충격·클라이맥스 → 크게(만화는 한 줄을 혼자 쓰는 가로 칸, 웹툰은 전신이면 세로로 긴 칸)
     var cl=0; if(wt&&(c.focus||c.hook)) cl=95; else if(big && /^(cu|ecu|bs|ms|fs|two|stand|ots)$/.test(k)) cl=72+(i===L-1?10:0)+(hard?8:0); else if(hard && i===L-1 && L>=3 && !/^(insert|empty|pov)$/.test(k) && r!=='손·소품') cl=58;
+    var ydWhy=ydMarks(it.n).why; if(ydWhy) cl=ydWhy==='이 화의 절정'?110:105;
     if(cl){ var tall=wt&&(k==='fs'||c.ang==='low');
-      cand.push({i:i, grp:'climax', score:cl, label:tall?'세로로 긴 칸':wt?'가로로 긴 큰 칸':'큰 칸(한 줄 혼자)', why:'결정적인 순간', note:tall?'세로로 긴 칸 — 결정적인 등장':wt?'가로로 긴 칸 — 결정적인 순간':'큰 칸 — 결정적인 순간', more:tall?'몸 전체를 세로로 길게 보여 줘 이 컷이 이 장면의 정점임을 알린다':wt?'화면 폭을 다 써서 이 컷이 이 장면의 정점임을 알린다':'한 줄을 혼자 써서 이 컷이 이 장면의 정점임을 알린다', rec:tall?{size:'tall', use:'entrance'}:{size:'wide', use:'impact'}}); }
+      cand.push({i:i, grp:'climax', score:cl, label:tall?'세로로 긴 칸':wt?'가로로 긴 큰 칸':'큰 칸(한 줄 혼자)', why:ydWhy||'결정적인 순간', note:tall?'세로로 긴 칸 — 결정적인 등장':wt?'가로로 긴 칸 — 결정적인 순간':'큰 칸 — 결정적인 순간', more:tall?'몸 전체를 세로로 길게 보여 줘 이 컷이 이 장면의 정점임을 알린다':wt?'화면 폭을 다 써서 이 컷이 이 장면의 정점임을 알린다':'한 줄을 혼자 써서 이 컷이 이 장면의 정점임을 알린다', rec:tall?{size:'tall', use:'entrance'}:{size:'wide', use:'impact'}}); }
     // ④ 손·소품 인서트·짧은 반응 → 앞 컷 위에 겹친 작은 칸
     if(i>0 && prv && pgShort(c)){
       if(k==='insert' || r==='손·소품') cand.push({i:i, grp:'over', score:70, label:'겹친 작은 칸', why:'손·소품 인서트', note:'겹친 작은 칸 — 손·소품 인서트', more:'앞 컷 위에 작게 얹어 같은 순간의 디테일로 읽히게 한다', rec:{over:{side:'r', w:38, ov:70}}});
@@ -28162,7 +28167,7 @@ function pgPlan(x, mode){ mode=mode||'base';   // 흐름별 3안(2026-12-14): ca
     if(cost>left){ it.rec=null; drop[q.i]=1; return; }
     curLone=nl; seen[q.i]=1; q.c=it.c; q.n=it.n; sel.push(q); cnt[g]=(cnt[g]||0)+1; left-=cost;
     if(q.rec.shape){ var nx=items[q.i+1];   // 사선은 다음 컷이 같은 움직임이면 같은 사선을 이어 받아 틈이 일정하다(한 번만 센다)
-      if(nx && nx.st==='free' && !nx.rec && !pgBig(nx.c) && (+nx.c.dyn>=1||PG_SUDDEN.test(pgTxt(nx.c))) && !/^(insert|empty)$/.test(nx.k)){
+      if((!B.dir||B.dir.off||left>0) && nx && nx.st==='free' && !nx.rec && !pgBig(nx.c) && (+nx.c.dyn>=1||PG_SUDDEN.test(pgTxt(nx.c))) && !/^(insert|empty)$/.test(nx.k)){
         var q2={i:nx.i, grp:'move', score:q.score-1, c:nx.c, n:nx.n, label:'사선 칸', why:'앞 칸과 같은 사선', note:'사선 칸 — 앞 칸과 같은 사선', more:'이어지는 움직임이라 같은 사선을 쓰면 칸 사이 틈이 일정하다', rec:{shape:{skT:q.rec.shape.skT, skB:q.rec.shape.skB}}};
         nx.rec=q2; seen[nx.i]=1; sel.push(q2); } } });
   sel.sort(function(p,q){ return p.i-q.i; }); plan.recs=sel; plan.dropped=Object.keys(drop).filter(function(i){ return !seen[i]; }).length;
@@ -28544,7 +28549,7 @@ document.getElementById('ct-board').addEventListener('click', function(e){
   if(b.classList.contains('ct-flowredo')) flowApplyAI([it],b);
 }, true);
 var FLOW_FIXING=false;
-function flowFixAll(btn){ var issues=flowAll().filter(function(x){ return !x.suggest; }); if(issues.length) return flowApplyAI(issues,btn); }
+function flowFixAll(btn){ var issues=flowAll().filter(function(x){ return !x.suggest&&!x.manual; }); if(issues.length) return flowApplyAI(issues,btn); }
 // 다시 쓸 때 지난 점검에서 짚은 곳을 프롬프트에 붙인다(AI로 콘티 쓰기 다시·이 구간 다시 쓰기·모두 고치기)
 var _flowCP=cutPrompt; cutPrompt=function(ch){
   var t=_flowCP.apply(this, arguments);
@@ -28557,6 +28562,420 @@ var _flowWA=writeAll; writeAll=function(fromN){ try{ if(B && !running && !fromN)
 var _flowRB=renderBoard; renderBoard=function(){ _flowRB.apply(this, arguments); try{ flowDecorate(); }catch(e){} };
 var _flowRC=refreshCut; refreshCut=function(){ _flowRC.apply(this, arguments); clearTimeout(flowDecorate._t); flowDecorate._t=setTimeout(function(){ try{ flowDecorate(); }catch(e){} },30); };
 window.__ctFlow={rules:flowRules, all:flowAll, check:flowCheck, parse:function(t){ return flowParse(t); }, decorate:flowDecorate};
+
+// [[MOD:epdir]] 한 화 연출 설계. 컷 번호는 읽을 때만 계산한다.
+function ydScenes(){
+  var n=B?.cuts?.length||0;
+  if(!n) return [];
+  var rows=sceneList().filter(x=>x.a>=1&&x.a<=n&&x.b>=x.a).map(x=>({...x,b:Math.min(n,x.b)}));
+  return rows.length?rows:[{a:1,b:n}];
+}
+function ydText(s,n=40){ return typeof s==='string'?s.replace(/\s+/g,' ').trim().replace(/\s*[.。]+$/,'').slice(0,n).trim():''; }
+function ydId(n){ return B?.cuts?.[n-1]?.batchId||null; }
+function ydInside(n,x){ return Number.isInteger(n)&&n>=x.a&&n<=x.b; }
+function ydPay(x){
+  for(let i=x.a;i<=x.b;i++) if(gtRole(i)?.r==='pay'||B.cuts[i-1].techRole) return i;
+  return x.b;
+}
+function ydResolve(d=B?.dir){
+  if(typeof d==='string') return (B?.cuts||[]).findIndex(c=>c.batchId===d)+1;
+  if(!d||!Array.isArray(d.beats)||!B?.cuts?.length) return null;
+  var ids=new Map(), beats=[], used=new Set();
+  B.cuts.forEach((c,i)=>{ if(c.batchId) ids.set(c.batchId,i+1); });
+  d.beats.forEach((r,i)=>{
+    if(!r) return;
+    let a=ids.get(r.s);
+    if(!a||used.has(a)) return;
+    used.add(a);
+    beats.push({...r,i,a,at:ids.get(r.at),quiet:ids.get(r.quiet)||null});
+  });
+  beats.sort((p,q)=>p.a-q.a);
+  if(!beats.length) return null;
+  // 일반 컷 추가는 배정표의 번호를 옮기지 않는다. 살아 있는 장면 첫 컷이 경계다.
+  beats.forEach((x,i)=>{
+    x.b=beats[i+1]?beats[i+1].a-1:B.cuts.length;
+    if(!ydInside(x.at,x)) x.at=x.b;
+    if(!ydInside(x.quiet,x)) x.quiet=null;
+  });
+  var peak=ids.get(d.peak)||beats.reduce((p,q)=>p.t>=q.t?p:q).at;
+  var seeds=(Array.isArray(d.seeds)?d.seeds:[]).map((s,i)=>({i,t:s?.t,a:ids.get(s?.a),b:ids.get(s?.b)})).filter(s=>s.t&&s.a<s.b);
+  return {...d,beats,peak,seeds};
+}
+function ydActive(){ return B?.dir&&!B.dir.off?ydResolve():null; }
+function ydMarks(n,d=ydActive()){
+  if(typeof n==='object') n=n?.n;
+  var x=d?.beats.find(x=>ydInside(n,x)), peak=!!d&&d.peak===n, reveal=!!(x?.show&&x.at===n);
+  return {x,peak,reveal,quiet:!!x&&x.quiet===n,why:peak?'이 화의 절정':reveal?'여기서 공개':''};
+}
+function ydRule(){
+  var rows=ydScenes(); if(!rows.length) return null;
+  batchEnsureCutIds(B);
+  var top=0, beats=rows.map((x,i)=>{
+    let type=SK_TYPES[x.type]?x.type:'', txt=[B.band&&bandOf(x.a)?.name,x.sum,x.role,x.name,...B.cuts.slice(x.a-1,x.b).map(c=>c.scr)].join(' ');
+    let t=/^(confess|reveal|clash)$/.test(type)||/고백|폭로|충돌|반전/.test(txt)?5:
+      /절정|추격|대치/.test(txt)||/^(action|hook|cold)$/.test(type)?4:/^(talk|move|daily|open)$/.test(type)?2:3;
+    return {s:ydId(x.a),t,emo:'',hold:'',holdHow:'',show:'',at:ydId(ydPay(x)),quiet:null,
+      pace:/^(action|clash|move|cold)$/.test(type)?'fast':/^(confess|reveal|quiet)$/.test(type)?'slow':'mid',ed:0};
+  });
+  beats.forEach((x,i)=>{ if(x.t>beats[top].t) top=i; });
+  let peak=beats[top].at, n=B.cuts.findIndex(c=>c.batchId===peak)+1;
+  if(beats[top+1]) beats[top+1].t=Math.max(1,Math.min(beats[top+1].t,beats[top].t-2));
+  let j=rows.findIndex(x=>ydInside(n+1,x)); if(j>=0) beats[j].quiet=ydId(n+1);
+  let hook=B.cuts.slice().reverse().find(c=>c.hook)||B.cuts.at(-1);
+  return {v:1,key:srcKey(),by:'rule',off:0,first:'첫 장면의 상황을 한눈에 보여 준다',last:{kind:EPEND[0],q:ydText(hook.line||hook.scr).match(/[^.!?]*\?/)?.[0]||'다음에는 어떤 일이 벌어질까?'},peak,beats,seeds:[]};
+}
+function ydSchema(){
+  const S={type:'string'}, I={type:'integer'}, obj=properties=>({type:'object',properties,required:Object.keys(properties)}), list=p=>({type:'array',items:obj(p)});
+  return obj({first:S,last:obj({kind:S,q:S}),peak:I,beats:list({s:I,t:I,emo:S,hold:S,holdHow:S,show:S,at:I,quiet:I,pace:S}),seeds:{...list({t:S,a:I,b:I}),maxItems:4}});
+}
+function ydParse(raw,d=ydRule()){
+  if(!d) return null;
+  let o=raw;
+  if(typeof raw==='string'){
+    let s=raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
+    try{ o=JSON.parse(s); }catch(e){ let m=/"beats"\s*:\s*\[/.exec(s); o=m?{beats:ctJsonSalvage(s.slice(m.index))}:null; }
+  }
+  if(!Array.isArray(o?.beats)) return d;
+  const rows=ydScenes(), seen=new Set(), all={a:1,b:B.cuts.length};
+  o.beats.forEach(r=>{
+    let i=r?.s-1,x=rows[i]; if(!x||!Number.isInteger(r.s)||seen.has(i)||!Number.isFinite(r.t)) return;
+    seen.add(i);
+    let hold=ydText(r.hold), at=ydInside(r.at,x)?r.at:ydPay(x);
+    Object.assign(d.beats[i],{t:clamp(Math.round(r.t),1,5),emo:ydText(r.emo,20),hold,holdHow:hold?ydText(r.holdHow,30):'',show:ydText(r.show),
+      at:ydId(at),quiet:ydInside(r.quiet,x)&&(!r.show||r.quiet!==at)?ydId(r.quiet):null,pace:['slow','mid','fast'].includes(r.pace)?r.pace:'mid'});
+  });
+  if(!seen.size) return d;
+  d.by='ai'; d.first=ydText(o.first); d.last={kind:EPEND.includes(o.last?.kind)?o.last.kind:'',q:ydText(o.last?.q)};
+  let peak=[o.peak].flat().find(n=>ydInside(n,all));
+  d.peak=ydId(peak)||d.beats.reduce((p,q)=>p.t>=q.t?p:q).at;
+  d.beats.forEach(r=>{ if(r.quiet===d.peak) r.quiet=null; });
+  let next=ydResolve(d.peak)+1, pause=rows.findIndex(x=>ydInside(next,x));
+  if(pause>=0){
+    let beat=d.beats[pause];
+    if(!beat.quiet&&(!beat.show||beat.at!==ydId(next))) beat.quiet=ydId(next);
+  }
+  if(Array.isArray(o.seeds)) for(let r of o.seeds){
+    let t=ydText(r?.t,24);
+    if(t&&ydInside(r.a,all)&&ydInside(r.b,all)&&r.a<r.b&&!d.seeds.some(s=>s.t===t)) d.seeds.push({t,a:ydId(r.a),b:ydId(r.b)});
+    if(d.seeds.length===4) break;
+  }
+  return d;
+}
+function ydTech(x,next){
+  let info=dcInfo(x);
+  if(!info) return '';
+  let n=info.tm==='다음 장면'?next?.a:info.tm==='중간 컷'&&x.b-x.a>=2?Math.floor((x.a+x.b)/2):x.b;
+  return n?'대사 기법 강조 '+n:'';
+}
+function ydPrompt(rows){
+  let turns='';
+  if(boardMode()==='manga'){ pageMap(); turns=Object.keys(PG_START).filter(n=>PG_START[n]>1&&PG_START[n]%2).join('·'); if(turns) turns='쪽을 넘긴 뒤 첫 컷은 '+turns+'번이라 드러내기 좋은 자리다.'; }
+  const done=B.cuts.filter(c=>c.scr||c.line||c.nar||c.gptVisualDirection).map(c=>cutRow(c,60,35)+(c.gptVisualDirection?' '+ydText(c.gptVisualDirection,40):''));
+  return [srcAll(),funBlock(),
+    '[장면 — 번호 | 컷 범위 | 종류 | 장소 | 무슨 일 | 하는 일]\n'+rows.map((x,i)=>[i+1,x.a+'–'+x.b+'번',SK_TYPES[x.type]?.name||'',x.place||'',x.sum||x.desc||'',x.role||'',ydTech(x,rows[i+1])].join(' | ')).join('\n'),
+    done.length?'[이미 쓴 컷 — 번호|구도|인물|화면|대사|나레이션]\n'+done.join('\n'):'',
+    '[할 일]\n이야기는 위에 이미 정해져 있다. 사건 순서·대사·결말은 그대로 두고, 독자가 무엇을 언제 알게 되고 어디서 긴장하는지만 정한다. 전체 '+B.cuts.length+'컷, '+(boardMode()==='manga'?'만화 판형. '+turns:'세로 스크롤 웹툰.')+'\n'+[
+    'beats: 장면마다 하나. s는 장면 번호.',
+    't 긴장: 1 편안하다 · 2 조금 걸린다 · 3 신경 쓰인다 · 4 팽팽하다 · 5 터진다. 계속 오르게 하지 말고 조였다가 한 번 풀고 다시 조인다. 5는 절정 장면에만 쓴다.',
+    'emo: 그 장면에서 중심 인물의 마음이 바뀌는 방향. 예) 불안 → 안도',
+    'show와 at: 그 장면에서 독자가 처음 알게 되는 가장 중요한 것 하나와, 그것이 눈에 보이는 컷 번호. 장면마다 많아야 하나이고 새로 알게 되는 것이 없으면 비운다.',
+    'hold와 holdHow: 그 show를 at 컷 전까지 감춰 둘 이름과 가리는 방법. 원고가 처음부터 밝힌 것은 감추지 않고 비운다. 방법은 그림으로 적는다. 예) 뒷모습만, 손만, 화면 밖 목소리, 말이 끊긴다',
+    'quiet: 말 없이 숨을 고를 컷 번호. 절정이나 큰 말 바로 뒤가 좋다. 원고에 대사가 있는 컷은 고르지 않는다. 없으면 0.',
+    'pace: 몰아치는 장면 fast, 머무는 장면 slow, 나머지 mid.',
+    'peak: 이 화에서 가장 크게 남아야 할 컷 하나의 번호.',
+    'seeds: 앞에서 스치듯 보이고(a번 컷) 뒤에서 뜻이 생기는(b번 컷) 물건·말·버릇. 둘 다 원고에 있을 때만, 많아야 4개.',
+    'first: 첫 컷에서 독자를 붙잡을 것. 장소 소개보다 이상한 점·질문·행동.',
+    'last: 마지막 컷에서 답하지 않고 남길 질문 q와 끝맺는 방식 kind. kind는 여기서 고르거나 비운다: '+EPEND.join(' / ')].map(x=>'- '+x).join('\n'),
+    '원고에 없는 사건·물건·인물을 만들지 않는다. 알맞은 것이 없으면 빈칸으로 둔다. 글은 모두 짧은 한국어, emo 20자·seeds.t 24자·holdHow 30자·나머지 40자 안쪽. JSON만 쓴다.'].filter(Boolean).join('\n\n');
+}
+
+function ydSceneKey(){
+  return JSON.stringify(ydScenes().map((x,i,rows)=>[x.a,x.b,SK_TYPES[x.type]?x.type:guessType(x,i,rows.length),x.sum,x.tech]));
+}
+function ydCurrent(){
+  const d=B?.dir;
+  if(!d||d.off||d.key!==srcKey()||d.sceneKey&&d.sceneKey!==ydSceneKey()) return false;
+  const rows=ydScenes();
+  return d.beats?.length===rows.length&&d.beats.every((r,i)=>r.s&&r.s===ydId(rows[i].a));
+}
+async function ydPlan({force=false,writing=false}={}){
+  const board=B, old=B?.dir;
+  if(!B?.cuts?.length||old?.off&&(!force||ydResolve(old))) return;
+  const key=srcKey(), rows=ydScenes(), anchors=rows.map(x=>B.cuts[x.a-1]);
+  if(!force&&ydCurrent()) return;
+  const sceneKey=ydSceneKey();
+  let raw=null;
+  ctWriteStatus('한 화의 긴장과 공개 순서를 정하는 중…');
+  try{
+    if(aiReady()) raw=await ctWriteAsk('원고에 충실한 한 화 연출 설계. 짧은 한국어로 쓴다.',ydPrompt(rows),1800,
+      {job:'story',keepModel:true,schema:ydSchema(),thinkText:1,alLabel:'한 화 연출 설계'});
+  }catch(e){}
+  if(B!==board||B.dir!==old||window.__stale||srcKey()!==key||ydSceneKey()!==sceneKey||anchors.some((c,i)=>B.cuts[rows[i].a-1]!==c)) return;
+  if(!writing) udHistory.begin('한 화 연출 설계');
+  try{
+    let d;
+    try{ d=raw&&!aiIsErr(raw)?ydParse(raw):null; }catch(e){}
+    if(!d) d=ydRule();
+    d.sceneKey=sceneKey;
+    d.beats=d.beats.map((r,i)=>{
+      let prev=old?.beats?.find(p=>p.ed&&p.s===r.s);
+      if(!prev&&old?.beats?.[i]?.ed&&!B.cuts.some(c=>c.batchId===old.beats[i].s)) prev=old.beats[i];
+      return prev?{...prev,s:r.s}:r;
+    });
+    if(old?.firstEd){ d.first=old.first; d.firstEd=1; }
+    if(old?.lastEd){ d.last=old.last; d.lastEd=1; }
+    if(old?.seedEd){ d.seeds=old.seeds; d.seedEd=1; }
+    B.dir=d; save();
+    ctWriteStatus(d.by==='rule'?'AI 설계 대신 장면에 맞춰 기본 설계를 만들었어요.':'한 화 연출 설계를 만들었어요.');
+    if(writing&&d.by==='rule') stat('AI 설계 대신 기본 설계로 컷을 씁니다.');
+    renderBoard(); ydRender();
+  }finally{ if(!writing) udHistory.end(); }
+}
+function ydBeforeCuts(next){
+  let board=B;
+  ydPlan({writing:true}).catch(()=>{ if(B===board) stat('설계를 건너뛰고 컷을 씁니다.'); }).then(()=>{
+    if(B===board&&!window.__stale) next();
+    else { running=false; setBusy(false); udHistory.end(); }
+  });
+}
+// 빈 컷을 다시 깔 때도 이 판에서 이미 쓰는 참조를 유지한다.
+var ydLay=layScenes;
+layScenes=function(){
+  if(running&&ydCurrent()) return 0;
+  let ids=B?.dir&&new Map(B.cuts.map(c=>[c,c.batchId])), result=ydLay.apply(this,arguments);
+  if(ids) B.cuts.forEach(c=>{ if(ids.get(c)) c.batchId=ids.get(c); });
+  return result;
+};
+var ydSpeed={fast:'빠르게',mid:'보통',slow:'느리게'};
+function ydBlock(ch){
+  let d=ydActive(); if(!d) return '';
+  const inside=n=>ydInside(n,ch), L=['[한 화 연출 설계 — 따른다]','원고와 어긋나면 원고가 우선. 사건·대사는 바꾸거나 만들지 않고 컷을 나누고 보여 주는 방법으로만 따른다.',
+    '긴장 1–2는 넓은 컷으로 여유 있게, 4–5는 얼굴·손 같은 가까운 컷을 늘린다. 공개 컷 바로 앞에는 그것을 알아차리는 사람의 눈길이나 멈춘 손을 둔다.'];
+  if(inside(1)&&d.first) L.push('1번 컷에서 붙잡을 것: '+d.first);
+  if(inside(d.peak)) L.push('이 화의 절정은 '+d.peak+'번 컷 — 가장 크고 분명하게 보여 준다.');
+  if(inside(B.cuts.length)&&(d.last.kind||d.last.q)) L.push('마지막 '+B.cuts.length+'번 컷: '+[d.last.kind,d.last.q&&'남길 질문 「'+d.last.q+'」'].filter(Boolean).join(', ')+'. 답은 보여 주지 않는다.');
+  d.seeds.forEach(s=>{ if(inside(s.a)) L.push(s.a+'번 컷에 스치듯 보여 둔다: '+s.t+' ('+s.b+'번에서 뜻이 생긴다)'); if(inside(s.b)) L.push(s.b+'번 컷에서 다시 보여 준다: '+s.t+' ('+s.a+'번에서 보인 것)'); });
+  let before=d.beats.filter(x=>x.b<ch.a).pop(), after=d.beats.find(x=>x.a>ch.b);
+  if(before||after) L.push([before&&'앞 장면은 긴장 '+before.t,after&&'다음 장면은 긴장 '+after.t].filter(Boolean).join(', ')+'.');
+  let hide=[], here=[];
+  d.beats.forEach(x=>{
+    if(x.at>ch.b&&x.hold) hide.push(x.hold+'('+x.at+'번)');
+    if(x.a<=ch.b&&x.b>=ch.a) here.push('· '+x.a+'–'+x.b+'번: 긴장 '+x.t+(x.emo?', '+x.emo:'')+(x.pace==='mid'?'':', '+ydSpeed[x.pace])+
+      (x.show&&inside(x.at)?'. '+x.at+'번에서 드러난다: '+x.show:'')+(x.quiet?'. '+x.quiet+'번은 말 없는 컷':'')+
+      (x.hold&&x.at>ch.a&&inside(x.at)?'. '+x.at+'번 전까지 감춘다: '+x.hold+(x.holdHow?'('+x.holdHow+')':''):''));
+  });
+  // 넘치면 먼 장면의 감출 것부터 뺀다
+  const tail=()=>hide.length?['이 구간에서는 아직 드러내지 않는다(괄호 번호에서 밝혀진다): '+hide.join(' · ')]:[];
+  while(hide.length&&L.concat(here,tail()).join('\n').length>1196) hide.pop();
+  return L.concat(here,tail()).join('\n').slice(0,1196);
+}
+var ydCP=cutPrompt;
+cutPrompt=function(ch){ let base=ydCP.apply(this,arguments), extra=ydBlock(ch); return extra?base+'\n\n'+extra:base; };
+function ydGap(c,prev=B?.cuts?.[c.n-2]){
+  if(!B?.dir||B.dir.off||c.gpx!=null||(c.gap!=null&&c.gap!=='')||trAppliedBoundary(c)) return null;
+  let d=ydActive(); if(!d) return null;
+  let m=ydMarks(c.n,d);
+  if(prev&&trAuto()){
+    let a=sceneOfCut(c.n), b=sceneOfCut(prev.n);
+    if(a&&b&&a.a!==b.a&&trRule(a,prev,b)) return null;
+  }
+  if(m.peak) return 260;
+  if(m.reveal) return m.x.t>3?220:m.x.t>2?180:120;   // 긴장이 낮은 장면의 공개는 짧게 쉰다
+  if(c.n===d.peak+1) return 180;
+  return m.x?.pace==='fast'?36:m.x?.pace==='slow'?100:null;
+}
+var ydFx=fxGap0, ydLevel=gapOf;
+fxGap0=function(c,prev){ return ydGap(c,prev)??ydFx.apply(this,arguments); };
+gapOf=function(c){
+  let g=ydGap(c);
+  return g==null?ydLevel.apply(this,arguments):g>=180?3:g===36?0:2;
+};
+function ydCap(cap,a,b,mode){
+  let d=ydActive(); if(!d) return cap;
+  return ydInside(d.peak,{a,b})?cap+(mode==='calm'?0:1):ydMarks(a,d).x?.t<=2?1:cap;
+}
+var ydCard=cardHTML;
+cardHTML=function(c){
+  let html=ydCard.apply(this,arguments), m=ydMarks(c.n);
+  return m.why?html.replace('</b>','</b><span class="ct-hintr">'+(m.peak?'절정':'공개')+'</span>'):html;
+};
+function ydPrefix(c){ let s=gtsX(c,'dir'); return s?s+' / ':''; }
+function ydGpt(c,ko){
+  let d=ydActive(); if(!d) return '';
+  let m=ydMarks(c.n,d), x=m.x, words=[];
+  if(m.peak) words.push(ko?'이 화의 절정':'Climax of the episode');
+  if(m.reveal) words.push((ko?'여기서 처음 보인다: ':'First reveal: ')+x.show.slice(0,30));
+  if(m.quiet) words.push(ko?'조용히 넓게':'Quiet wide shot');
+  if(x?.hold&&c.n<x.at) words.push(ko?'아직 안 보이게: '+x.hold.slice(0,20)+' — '+(x.holdHow||'뒷모습이나 손만'):
+    'Hide '+x.hold.slice(0,18)+' — '+(x.holdHow||'back or hands only'));
+  return words.join(' · ').slice(0,60);
+}
+window.__gptx.add('dir',ydGpt);
+var ydFlow=flowRules;
+flowRules=function(){
+  let out=ydFlow.apply(this,arguments), d=ydActive(); if(!d||!B.cuts.some(c=>c.scr||c.line)) return out;
+  const cuts=B.cuts, texts=cuts.map(c=>[c.scr,c.line].join(' ')), names=new Set((B.chars||[]).map(c=>c.name)), issues=[];
+  function add(n,why,fix){ if(issues.length<5) issues.push({n,kind:'공개',why,fix,src:'rule',manual:1}); }
+  // 헛짚는 안내가 더 성가시므로, 적힌 낱말이 한 컷에 모두 있을 때만 알린다
+  function words(s){
+    const ws=(s.match(/[가-힣a-zA-Z0-9]{2,}/g)||[]).map(w=>w.replace(/^(.{2,})(은|는|이|가|을|를|의)$/,'$1')).filter(w=>!names.has(w)&&!/^(사람|누구|모습|정체|사실)$/.test(w));
+    return ws.some(w=>texts.filter(t=>t.includes(w)).length<=Math.max(2,texts.length*.5))?ws:[];
+  }
+  d.beats.forEach(x=>{
+    const keys=x.hold?words(x.hold):[], i=keys.length?texts.findIndex((t,i)=>i+1<x.at&&keys.every(w=>t.includes(w))):-1;
+    if(i>=0) add(i+1,x.at+'번에서 밝힐 「'+x.hold+'」, 여기서 벌써 보인다','원고를 확인하고 이 컷에서는 가린다'+(x.holdHow?' — '+x.holdHow:''));
+  });
+  d.seeds.forEach(s=>{
+    const keys=words(s.t);
+    if(keys.length&&keys.every(w=>texts[s.b-1].includes(w))&&!texts.slice(0,s.b-1).some(t=>keys.some(w=>t.includes(w))))
+      add(s.a,s.b+'번에 나오는 「'+s.t+'」, 앞에서 보여 준 적이 없다','원고에 있는 단서를 이 컷에서 먼저 보여 준다');
+  });
+  if(!cuts.at(-1).hook) add(cuts.length,'마지막 컷에 넘김 표시가 없다','끝에 남길 질문을 확인하고 넘김을 표시한다');
+  let c=cuts[d.peak-1];
+  if(c&&!pgEmph(c)&&!c.focus&&!/^(cu|ecu)$/.test(c.k)) add(d.peak,'절정이 다른 컷과 비슷하다','큰 칸이나 가까운 구도로 강조한다');
+  return out.concat(issues);
+};
+window.__ctFlow.rules=flowRules;
+
+// [[CSS:epdir]]
+var ydStyle=document.createElement('style');
+ydStyle.textContent=[
+  '#ct-dir{font-size:.87rem;color:var(--ink);overflow-wrap:anywhere;margin:.5rem 0}',
+  '#ct-dir details{border:1px solid var(--rule);border-radius:10px;padding:0 .6rem}',
+  '#ct-dir summary{cursor:pointer;padding:.65rem 0;box-sizing:border-box}',
+  '#ct-dir :is(summary,button,input,select){min-height:40px;max-width:100%}',
+  '#ct-dir :is(input,select){background:var(--paper);color:var(--ink);border:1px solid var(--rule-hard);padding:.3rem .4rem;font-size:16px;box-sizing:border-box;min-width:0;width:100%}',
+  '#ct-dir label{display:grid;grid-template-columns:5.3em 1fr;align-items:center;margin:.25rem 0}',
+  '#ct-dir .yd-row{width:100%;text-align:left;white-space:normal;padding:.55rem 0;border:0;border-top:1px solid var(--rule);background:none;color:inherit}',
+  '#ct-dir button{min-width:40px;margin:.12rem 0}',
+  '#ct-dir [aria-pressed=true]{background:var(--ink);color:var(--paper)}',
+  '#ct-dir .yd-edit{padding:.5rem 0}#ct-dir svg{display:block;width:100%;height:auto;color:var(--ink)}','#ct-dir .yd-key{margin:.1rem 0 .4rem}','#ct-dir .yd-row span{display:block;color:var(--ink-3);font-size:.94em;padding-top:.15rem}'
+].join('\n');
+document.head.appendChild(ydStyle);
+// [[/CSS:epdir]]
+// 위: 장면별 긴장, 가운데 점선: 심은 단서 → 거둔 자리, 맨 아래: 장면 번호. 칸 폭에 맞춰 그려 글자가 찌그러지지 않는다
+function ydGraph(d){
+  const W=Math.max(260,Math.min(900,(ydBox.clientWidth||340)-22)), N=Math.max(1,B.cuts.length-1), X=n=>Math.round(14+(W-28)*(n-1)/N), Y=t=>80-14*(t-1);
+  const at=x=>[X((x.a+x.b)/2),Y(x.t)], pts=d.beats.map(at);
+  return '<svg role="img" aria-label="장면별 긴장 '+d.beats.map(x=>x.t).join(', ')+'. 절정 '+d.peak+'번 컷." viewBox="0 0 '+W+' 124">'+
+    d.seeds.map((s,i)=>'<path d="M'+X(s.a)+' 90 Q'+X((s.a+s.b)/2)+' '+(98+i*6)+' '+X(s.b)+' 90" stroke="var(--note)" stroke-dasharray="2 3" fill="none"/>').join('')+
+    '<polyline fill="none" stroke="currentColor" stroke-width="1.5" points="'+pts.join(' ')+'"/>'+
+    pts.map(([a,b],i)=>{
+      const x=d.beats[i];
+      return '<g fill="currentColor"><circle cx="'+a+'" cy="'+b+'" r="'+(x.show?4.5:2)+'"/>'+
+        (x.quiet?'<circle cx="'+(a+10)+'" cy="'+b+'" r="3.5" fill="var(--paper)" stroke="currentColor"/>':'')+
+        (ydInside(d.peak,x)?'<text x="'+a+'" y="'+(b-8)+'" text-anchor="middle" font-size="15">★</text>':'')+
+        '<text x="'+a+'" y="120" text-anchor="middle" font-size="11" fill="var(--ink-3)">'+(i+1)+'</text></g>';
+    }).join('')+'</svg><p class="small yd-key">위로 갈수록 긴장 · ★ 절정 · ● 공개 · ○ 조용한 컷 · 점선 단서 · 숫자는 장면</p>';
+}
+var ydBox=document.createElement('div'), ydEdit=-1, ydSeed=false, ydBusy=false;
+ydBox.id='ct-dir';
+document.getElementById('ct-s4sum').before(ydBox);
+function ydBtn(key,title,more=''){ return '<button type="button" class="chip" data-yd="'+key+'" '+more+'>'+cesc(title)+'</button>'; }
+function ydInput(k,title,v,max=40){ return '<label>'+title+'<input name="'+k+'" maxlength="'+max+'" value="'+cesc(v)+'"></label>'; }
+function ydSelect(k,title,v,x,none){
+  let options=none?'<option value="0">없음</option>':'';
+  for(let n=x.a;n<=x.b;n++) options+='<option value="'+n+'" '+(v===n?'selected':'')+'>'+n+'번</option>';
+  return '<label>'+title+'<select name="'+k+'">'+options+'</select></label>';
+}
+function ydEditor(x){
+  return '<div class="yd-edit">긴장 '+[1,2,3,4,5].map(t=>ydBtn('t',t,'aria-pressed="'+(x.t===t)+'"')).join('')+
+    ydInput('emo','감정',x.emo,20)+ydInput('hold','감출 것',x.hold)+ydInput('holdHow','가리는 법',x.holdHow,30)+ydInput('show','드러낼 것',x.show)+
+    ydSelect('at','공개 컷',x.at,x)+ydSelect('quiet','조용한 컷',x.quiet,x,true)+
+    '<label>빠르기<select name="pace">'+Object.entries(ydSpeed).map(([k,v])=>'<option value="'+k+'" '+(x.pace===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+    ydBtn('save','저장')+ydBtn('cancel','취소')+(B.cuts.slice(x.a-1,x.b).some(c=>c.scr||c.line)?ydBtn('redo','이 장면 컷 다시 쓰기'):'')+'</div>';
+}
+function ydRender(){
+  if(ydBox.ydBoard!==B){ ydEdit=-1; ydSeed=false; ydBox.ydBoard=B; }
+  let d=ydResolve(), open=ydBox.querySelector('details')?.open, title='한 화 연출 설계 · ';
+  if(!d){ ydBox.innerHTML='<details '+(open?'open':'')+'><summary>'+title+'아직 없음 '+ydBtn('make','설계 만들기','title="긴장·공개 순서·절정·마지막 컷을 먼저 정해 컷 쓰기와 간격·구도·그림 요청에 쓴다"')+'</summary></details>'; return; }
+  title+=(d.off?'꺼짐 · ':'')+'절정 '+d.peak+'번 · 공개 '+d.beats.filter(x=>x.show).length+'곳 · 마지막: '+(d.last.kind||d.last.q||'미정');
+  let range={a:1,b:B.cuts.length};
+  ydBox.innerHTML='<details '+(open?'open':'')+'><summary>'+cesc(title)+'</summary>'+ydGraph(d)+
+    ydInput('first','첫 컷',d.first)+ydInput('last','마지막 컷',d.last.q)+
+    d.beats.map((x,j)=>'<button type="button" class="yd-row" data-yd="row" data-i="'+x.i+'" aria-expanded="'+(ydEdit===x.i)+'">'+
+      cesc((j+1)+'장면 · '+x.a+'–'+x.b+'번 · 긴장 '+x.t+(x.emo?' — '+x.emo:''))+(x.show?'<span>'+cesc(x.at+'번에서 공개: '+x.show)+'</span>':'')+(x.hold?'<span>'+cesc('그 전까지 감춤: '+x.hold+(x.holdHow?' — '+x.holdHow:''))+'</span>':'')+'</button>'+
+      (ydEdit===x.i?ydEditor(x):'')).join('')+
+    d.seeds.map(s=>'<div>'+cesc(s.t)+' · '+s.a+'번 심기 → '+s.b+'번 거두기 '+ydBtn('remove','빼기','data-i="'+s.i+'"')+'</div>').join('')+
+    (ydSeed?ydInput('seed','단서','',24)+ydSelect('a','심기',1,range)+ydSelect('b','거두기',range.b,range)+ydBtn('add','저장')+ydBtn('stop','취소'):
+      d.seeds.length<4&&range.b>1?ydBtn('seed','＋ 단서'):'')+
+    '<div>'+(d.off?'':ydBtn('make','설계 다시 만들기'))+ydBtn('toggle',d.off?'설계 켜기':'설계 끄기')+'</div></details>';
+}
+var ydS4=renderS4;
+renderS4=function(){ ydS4.apply(this,arguments); ydRender(); };
+function ydChange(fn,refresh=true){
+  udHistory.begin('한 화 연출 수정');
+  try{ fn(B.dir); save(); if(refresh){ renderBoard(); ydRender(); } }finally{ udHistory.end(); }
+}
+ydBox.addEventListener('change',e=>{
+  let {name,value}=e.target;
+  if(!B?.dir||running||ydBusy||!['first','last'].includes(name)) return;
+  ydChange(d=>{ if(name==='first') d.first=ydText(value); else d.last.q=ydText(value); d[name+'Ed']=1; },false);
+});
+async function ydMake(){
+  let d=B?.dir;
+  if((d?.beats?.some(x=>x.ed)||d?.firstEd||d?.lastEd||d?.seedEd)&&!confirm('직접 고친 줄은 남기고 나머지 설계를 다시 만들까요?')) return;
+  ydEdit=-1; ydSeed=false; ydBusy=true; setBusy(true);
+  try{
+    if(!B?.cuts?.length) ctPrepareWritingBoard();
+    if(!B.scenes?.length&&!B.flow?.scenes?.length&&!boardHasWork()&&!B.cuts.some(c=>c.comicArt||c.imagePoseArt||c.gptVisualDirection)&&aiReady()&&srcAll()){
+      ctPrepareWritingBoard();
+      let board=B, key=srcKey();
+      ctWriteStatus('이야기를 읽고 장면을 나누는 중…');
+      try{
+        let raw=await ctWriteAsk(RSYS,reviewPrompt(),1800,{temperature:.5,job:'story'});
+        if(board!==B||srcKey()!==key||window.__stale) return;
+        let r=parseScenes(aiClean(raw)); tileScenes(r.scenes);
+        if(r.scenes.length){
+          udHistory.begin('장면 나누기');
+          try{ B.story=document.getElementById('ct-story').value; B.scenes=r.scenes; B.scenesNote=r.note; B.scenesTot=r.total; B.scenesKey=srcKey(); B.flow=null; layScenes(); syncCast(); save(); renderAll(); }
+          finally{ udHistory.end(); }
+        }
+      }catch(e){ if(board!==B) return; }
+    }
+    await ydPlan({force:true});
+  }catch(e){ ctWriteStatus('설계를 만들지 못했어요. 컷 배치는 계속할 수 있어요.'); }
+  finally{ ydBusy=false; if(!running) setBusy(false); }
+}
+ydBox.addEventListener('click',e=>{
+  let btn=e.target.closest('[data-yd]'); if(!btn) return;
+  e.preventDefault();
+  if(running||planBusy||redoBusy||ydBusy) return;
+  let key=btn.dataset.yd, i=+btn.dataset.i, d=ydResolve(), x=d?.beats.find(x=>x.i===ydEdit);
+  const val=k=>ydBox.querySelector('[name="'+k+'"]').value;
+  if(key==='make') return ydMake();
+  if(!d) return;
+  if(key==='toggle') return ydChange(p=>{ p.off=p.off?0:1; });
+  if(key==='t'){ ydBox.querySelectorAll('[data-yd=t]').forEach(b=>b.setAttribute('aria-pressed',b===btn)); return; }
+  if(key==='row') ydEdit=ydEdit===i?-1:i;
+  if(key==='cancel') ydEdit=-1;
+  if(key==='save'&&x) return ydChange(p=>{
+    batchEnsureCutIds(B);
+    Object.assign(p.beats[x.i],{t:+ydBox.querySelector('[aria-pressed=true]').textContent,emo:ydText(val('emo'),20),hold:ydText(val('hold')),
+      holdHow:ydText(val('holdHow'),30),show:ydText(val('show')),at:ydId(+val('at')),quiet:ydId(+val('quiet')),pace:val('pace'),ed:1});
+    ydEdit=-1;
+  });
+  if(key==='redo'&&x){
+    if(!aiReady()) return ctWriteStatus('AI 연결이 있어야 컷을 다시 쓸 수 있어요.');
+    if(confirm(x.a+'–'+Math.min(x.b,x.a+23)+'번 컷을 저장된 설계로 다시 쓸까요?')) redoScene(x.a,'',null,x);
+    return;
+  }
+  if(key==='seed') ydSeed=true;
+  if(key==='stop') ydSeed=false;
+  if(key==='remove') return ydChange(p=>{ p.seeds.splice(i,1); p.seedEd=1; });
+  if(key==='add'){
+    let t=ydText(val('seed'),24), a=+val('a'), b=+val('b');
+    if(!t||a>=b||d.seeds.some(s=>s.t===t)) return ctWriteStatus('새 단서를 적고 심기보다 뒤에 있는 컷에서 거두세요.');
+    return ydChange(p=>{
+      batchEnsureCutIds(B);
+      p.seeds=d.seeds.map(s=>p.seeds[s.i]).concat({t,a:ydId(a),b:ydId(b)}); p.seedEd=1; ydSeed=false;
+    });
+  }
+  ydRender();
+});
+window.__ctDir={rule:ydRule,parse:ydParse,schema:ydSchema,resolve:ydResolve,block:ydBlock,gap:ydGap,marks:ydMarks};
+// [[/MOD:epdir]]
+
 
 /* ---------- 대사·나레이션 추천 (2026-10-18) ----------
    「원고 분석해 컷 배치」는 대사를 원고(대강 이야기·웹소설·컷별 콘티)에 적힌 말 그대로만 넣는다(ctSrcOnly, 기본 켬).
@@ -31658,8 +32077,8 @@ function batchPrompt(cuts,layout,opt){
     (cuts.length<layout.cols*layout.rows?'마지막 남는 칸은 비워 두세요.\n':'')+
     cuts.map(function(c,i){
       var legend=(c.imagePoseLegend||[]).map(function(entry){return entry.color+' = '+entry.name;}).join(', ');
-      if(c.imagePoseArt) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 덧그린 선의 인물 배치와 자세를 우선 적용하고, 얼굴에 표현된 표정과 시선도 반영하세요. '+(c.imagePose3d?'첨부의 3D 배경은 카메라와 공간 배치 기준입니다. 색·재질·조명은 장면 배경 콘셉트를 따르세요. ':'')+''+(legend?'선 색상은 인물 식별용이며 완성 그림의 의상 색상으로 사용하지 마세요. '+legend+'. ':'')+[cutBgLine(c,sceneOfCut(c.n)).trim(),c.scr,c.line,c.nar,c.gptVisualDirection].filter(Boolean).join(' / ');
-      if(c.gptVisualDirection) return '칸 '+(i+1)+' · 원본 '+c.n+'번: 지정 장면 — '+c.gptVisualDirection+' / 인물 '+flowNames(c).join(', ');
+      if(c.imagePoseArt) return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+ydPrefix(c)+'덧그린 선의 인물 배치와 자세를 우선 적용하고, 얼굴에 표현된 표정과 시선도 반영하세요. '+(c.imagePose3d?'첨부의 3D 배경은 카메라와 공간 배치 기준입니다. 색·재질·조명은 장면 배경 콘셉트를 따르세요. ':'')+''+(legend?'선 색상은 인물 식별용이며 완성 그림의 의상 색상으로 사용하지 마세요. '+legend+'. ':'')+[cutBgLine(c,sceneOfCut(c.n)).trim(),c.scr,c.line,c.nar,c.gptVisualDirection].filter(Boolean).join(' / ');
+      if(c.gptVisualDirection) return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+ydPrefix(c)+'지정 장면 — '+c.gptVisualDirection+' / 인물 '+flowNames(c).join(', ');
       return '칸 '+(i+1)+' · 원본 '+c.n+'번: '+[c.scr,compText(c),cutBgLine(c,sceneOfCut(c.n)).trim(),'인물 '+flowNames(c).join(', '),
         '표정 '+flowNames(c).map(function(n){return n+' '+cmp75Emotion(c,n);}).join(', '),
         c.line&&'대사 참고 '+c.line,c.nar&&'내레이션 참고 '+c.nar,stage3dPrompt(c,1),c.s3||(!c.cam&&c3iText(c))?'':'카메라 '+JSON.stringify(c.cam||{})].filter(Boolean).join(' / ');
