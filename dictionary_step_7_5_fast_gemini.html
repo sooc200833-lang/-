@@ -1276,6 +1276,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 .ct-ed .ct-nrow > label:first-child{flex:1 1 12rem}
 .ct-ed{display:grid; gap:.35rem; padding:.5rem; background:var(--paper-2); font-size:.8rem; cursor:auto}
 .ct-ed label{display:grid; gap:.15rem}
+.ct-ed .ci-option{display:flex; align-items:center; gap:.35rem}
 .ct-ed select,.ct-ed textarea,.ct-ed input{font:inherit; font-size:.84rem; background:var(--paper); color:var(--ink); border:1px solid var(--rule-hard); padding:.2rem .3rem; min-width:0}
 .ct-ed .filterbar{margin:0}
 #ct-chars{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:14px 12px; margin:0 0 1rem}
@@ -8136,6 +8137,28 @@ async function workExport(it){
   gdArtRefs({board:it.board, sheets:meta.csIndex}).forEach(function(id){ var u=art.get(id); if(gdImageURL(u)) images[id]=u; });
   return {blob:await bkPackBlob(meta, images), count:Object.keys(images).length, faces:Object.keys(meta.sprites).length};
 }
+function ciEnsureIds(board){
+  const used=new Set(), list=(board?.chars||[]).filter(ch=>ch&&typeof ch==='object');
+  const reserved=new Set(list.map(ch=>ch.id));
+  let changed=false;
+  for(const ch of list){
+    if(!ch.id||used.has(ch.id)){
+      let id;
+      do { id=crypto.getRandomValues(new Uint32Array(1))[0].toString(36).padStart(7,'0'); } while(reserved.has(id));
+      ch.id=id; reserved.add(id); changed=true;
+    }
+    used.add(ch.id);
+  }
+  return changed;
+}
+function ciAddChar(board,ch){
+  board.chars.push(ch);
+  ciEnsureIds(board);
+}
+function ciCharsForSignature(board){
+  return board.chars?.map(({id,...ch})=>ch);
+}
+
 async function workImport(file){
   var art=window.__ppArt; await art?.ready?.();
   if(!art?.ok()) throw Error('이 기기의 그림 저장소를 열 수 없어요.');
@@ -8152,6 +8175,13 @@ async function workImport(file){
     await art.put(nid,u,true); added++;
   }
   Object.keys(map).forEach(function(id){ var re=new RegExp('"'+id+'"','g'); board=board.replace(re,'"'+map[id]+'"'); cs=cs.replace(re,'"'+map[id]+'"'); });
+  if(Object.keys(map).length){
+    const remapped=JSON.parse(board);
+    (bd.chars||[]).forEach((ch,i)=>{ if(ch?.id) remapped.chars[i].id=ch.id; });
+    bd=remapped;
+    board=JSON.stringify(bd);
+  }
+  if(ciEnsureIds(bd)) board=JSON.stringify(bd);
   var it=Object.assign({}, pack.item, {board:board}); delete it.id; delete it.at; delete it.auto;
   if(recList('contiSaved').some(function(x){ return x.name===it.name; })) it.name=String(it.name||'콘티').slice(0,40)+' (가져옴)';
   it.created=Date.now(); recPut('contiSaved', it);
@@ -15662,11 +15692,11 @@ function syncCast(){
   var st=document.getElementById('ct-story'), text=(st?st.value:'')+' '+(B.story||'')+' '+(B.cuts||[]).map(function(c){ return (c.scr||'')+' '+(c.line||'')+' '+(c.who||[]).join(' '); }).join(' ');
   var add=0;
   all.forEach(function(m){
-    var ex=null; B.chars.forEach(function(c){ if(c.name===m.name) ex=c; });
+    var ex=ciByName(m.name);
     if(ex){ if(!CT_CAST_LOCK[m.name]) ex.look=m.look; if(!ex.role) ex.role=m.role; if(!ex.note && m.desc) ex.note=String(m.desc).slice(0,80); return; }   // 생김새는 등장인물 페이지가 기준
     if(B.removed && B.removed[m.name]) return;   // 콘티에서 지운 인물은 다시 넣지 않는다
     if([m.name].concat(m.alias||[]).some(function(n){ return n && n.length>=2 && text.indexOf(n)>-1; })){
-      B.chars.push({name:m.name, role:m.role, look:m.look, note:String(m.desc||'').slice(0,80)}); add++; }
+      ciAddChar(B,{name:m.name, role:m.role, look:m.look, note:String(m.desc||'').slice(0,80)}); add++; }
   });
   return add;
 }
@@ -15828,30 +15858,280 @@ function renderChars(){
   });
   try{ renderSerial(); }catch(e){}
 }
+// [[MOD:charid]]
+function ciById(id){ return chars().find(ch=>ch.id===id); }
+function ciByName(name){ return chars().find(ch=>ch.name===name); }
+function ciPut(map,key,value){
+  Object.defineProperty(map,key,{value,writable:true,enumerable:true,configurable:true});
+}
+function ciSharedPlan(old,name){
+  const copies=[];
+  for(const [key,label] of [['csIndex','시트 색인'],['ppProf','인물 프로필']]){
+    let map;
+    try{ map=JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){ continue; }
+    if(map&&Object.hasOwn(map,old)&&!Object.hasOwn(map,name)){
+      copies.push([label,()=>{ ciPut(map,name,map[old]); localStorage.setItem(key,JSON.stringify(map)); }]);
+    }
+  }
+  const source=castFind(old);
+  if(!castFind(name)&&source) copies.push(['등장인물 기록',()=>{
+    const copy={...source,name,alias:[],made:Date.now()};
+    delete copy.id;
+    recPut(CAST_KEY,copy); castRefresh();
+  }]);
+  return copies;
+}
+function ciRenamePlan(id,name,free){
+  const ch=ciById(id);
+  if(!ch) return {error:'편집할 인물을 찾지 못했어요.'};
+  if(!name) return {error:'인물 이름을 적어 주세요.'};
+  if(chars().some(item=>item!==ch&&item.name===name)) return {error:'이 콘티에 이미 있는 이름이에요.'};
+  const old=ch.name, edits=[], count={cuts:0,lines:0,translations:0,text:0};
+  if(old===name) return {edits,count,copies:[]};
+  const esc=old.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
+  const boundary='[\\p{L}\\p{N}_]';
+  const mention=new RegExp('(?<!'+boundary+')'+esc+'(?=(?:은|는|이|가|을|를|과|와|의|에|에게|께|에서|한테|도|만|으로|로|이나|나|랑|하고|처럼|보다|까지|부터|였다|이다)?(?!'+boundary+'))','gu');
+  const prefix=new RegExp('(^|\\n|[ \\t]+/[ \\t]+)([ \\t]*)'+esc+'(?=[ \\t]*[:：])','g');
+  const replace=value=>typeof value==='string'&&old?value.replace(mention,()=>name):value;
+  const prose=value=>free?replace(value):value;
+  const exact=value=>value===old?name:value;
+  const values=value=>Array.isArray(value)?value.map(exact):replace(value);
+  const line=value=>typeof value==='string'&&old?value.split('\n').map(row=>{
+    const marker=row.match(prefix);
+    if(!marker) return prose(row);
+    let offset=0, result='';
+    for(const match of row.matchAll(prefix)){
+      result+=prose(row.slice(offset,match.index))+match[1]+match[2]+name;
+      offset=match.index+match[0].length;
+    }
+    return result+prose(row.slice(offset));
+  }).join('\n'):value;
+  function set(obj,key,value){
+    if(obj&&value!==obj[key]) edits.push(()=>ciPut(obj,key,value));
+  }
+  function field(obj,key,fn){
+    if(!obj||!Object.hasOwn(obj,key)) return;
+    const before=obj[key], after=fn(before);
+    if(Array.isArray(after)&&Array.isArray(before)&&after.every((v,i)=>v===before[i])) return;
+    set(obj,key,after);
+  }
+  function fields(obj,keys,fn){ keys.forEach(k=>field(obj,k,fn)); }
+  function people(list,keys){
+    if(Array.isArray(list)) list.forEach(item=>{
+      if(item&&typeof item==='object') fields(item,keys,exact);
+    });
+  }
+  function rekey(map){
+    if(!map||!Object.hasOwn(map,old)) return;
+    edits.push(()=>{
+      if(!Object.hasOwn(map,name)) ciPut(map,name,map[old]);
+      delete map[old];
+    });
+  }
+  function keyed(obj,keys){ keys.forEach(k=>rekey(obj?.[k])); }
+  function textFields(obj,keys){
+    const before=edits.length;
+    fields(obj,keys,prose);
+    count.text+=edits.length-before;
+  }
+  function check(result){
+    field(result,'nm',values);
+    people(result?.w,['who','speaker']);
+    for(const issue of result?.w||[]) field(issue,'t',issue.k==='인원'?replace:line);
+  }
+  const flowSigs=new Map(), toneSources=new Map();
+  for(const cut of B.cuts||[]){
+    const start=edits.length;
+    fields(cut,['who','cast'],values);
+    for(const key of ['who','cast','stage3d','imagePoseLegend','lines','dlg']) people(cut[key],['name','nm','who','speaker']);
+    field(cut,'speaker',exact);
+    keyed(cut,['wp']);
+    if(cut.imagePoseLegend?.some(item=>item.name===old)){
+      // IndexedDB strokes keep their original layer keys even when the displayed name changes.
+      const layers={...cut.imagePoseLayerKeys};
+      const layer=Object.hasOwn(layers,old)?layers[old]:old;
+      delete layers[old];
+      ciPut(layers,name,layer);
+      set(cut,'imagePoseLayerKeys',layers);
+    }
+    people(cut.comp?.ppl,['nm']);
+    const nextLine=line(cut.line);
+    if(typeof cut.line==='string'){
+      count.lines+=old?[...cut.line.matchAll(prefix)].length:0;
+      set(cut,'line',nextLine);
+    }
+    fields(cut,['imageSourceLine','dialogue'],line);
+    if(edits.length>start) count.cuts++;
+    textFields(cut,['scr','nar','cnote','hint','desc','action','imageReading','imageSourceNarration','gptVisualDirection','narJa']);
+    field(cut,'ja',v=>Array.isArray(v)?v.map(prose):v);
+    for(const bubble of [...(cut.bs||[]),...(cut.fxt||[]),cut.ns]) textFields(bubble,['t']);
+    textFields(cut.transitionApplied,['caption']);
+    for(const language of Object.values(cut.tl||{})){
+      for(const slot of Object.values(language||{})){
+        if(!slot||typeof slot!=='object') continue;
+        if(slot.who===old) count.translations++;
+        field(slot,'who',exact);
+        field(slot,'text',prose);
+      }
+    }
+    check(cut.artChk); check(cut.artErase?.artChk);
+    flowSigs.set(flowSig(cut),String(prose(cut.scr)||'')+'|'+String(nextLine||''));
+    if(cut.batchId) toneSources.set(cut.batchId,[grokToneSource(cut),grokToneSource({...cut,line:nextLine,scr:prose(cut.scr),nar:prose(cut.nar),cnote:prose(cut.cnote)})]);
+    people(cut.attachments,['owner','who','name']);
+    people(cut.refs,['owner','who']);
+    for(const row of [...(Array.isArray(cut.lines)?cut.lines:[]),...(Array.isArray(cut.dlg)?cut.dlg:[])]) textFields(row,['line','text']);
+  }
+  for(const d of B.dlg||[]){
+    fields(d,['who','speaker'],exact);
+    textFields(d,['line','why']);
+  }
+  keyed(B,['jaNames','grokVoices','grokAiVoices']);
+  const reserved=['lineup','엑스트라','동물','사물'];
+  if(!reserved.includes(old)&&!reserved.includes(name)) keyed(B,['sheetArts']);
+  for(const map of Object.values(B.tlGloss||{})) rekey(map);
+  if(B.removed&&Object.hasOwn(B.removed,name)) edits.push(()=>delete B.removed[name]);
+  edits.push(()=>{ B.removed ||= {}; ciPut(B.removed,old,1); });
+  people(B.imageActorColors,['name']);
+  people(B.attachments,['owner','who','name']);
+  people(B.refs,['owner','who']);
+  for(const scene of [...(B.scenes||[]),...(B.skScenes||[]),...(B.flow?.scenes||[])]){
+    fields(scene,['who','cast'],values);
+    people(scene.cast,['name','who']);
+    field(scene,'sig',sig=>flowSigs.get(sig)??sig);
+    textFields(scene,['name','desc','sum','show','role']);
+  }
+  for(const scene of Object.values(B.scenePr||{})){
+    textFields(scene,['beat','setting']);
+    for(const panel of scene.panels||[]){
+      keyed(panel,['faces']);
+      textFields(panel,['see','staging','emph']);
+    }
+  }
+  for(const item of [...(B.flow?.items||[]),...(B.flowPrev||[])]){
+    field(item,'sig',sig=>flowSigs.get(sig)??sig);
+    textFields(item,['why','fix']);
+  }
+  for(const key of Object.keys(B.flowIgn||{})){
+    for(const [before,after] of flowSigs){
+      const match='|'+before+'|', at=key.indexOf(match);
+      if(at<0) continue;
+      const next=key.slice(0,at+1)+after+'|'+prose(key.slice(at+match.length));
+      if(next!==key) edits.push(()=>{
+        if(!Object.hasOwn(B.flowIgn,next)) ciPut(B.flowIgn,next,B.flowIgn[key]);
+        delete B.flowIgn[key];
+      });
+      break;
+    }
+  }
+  for(const [key,entry] of Object.entries(B.grokAiTones||{})){
+    const pair=toneSources.get(key);
+    if(pair&&entry.source===pair[0]) set(entry,'source',pair[1]);
+    textFields(entry,['visual','sound','ambient','effects']);
+  }
+  for(const [key,entry] of Object.entries(B.grokVideoEdits||{})){
+    if(typeof entry==='string') field(B.grokVideoEdits,key,line);
+    else field(entry,'text',line);
+  }
+  for(const entry of Object.values(B.grokCutDirection||{})) textFields(entry,['note']);
+  for(const voice of [...Object.values(B.grokVoices||{}),...Object.values(B.grokAiVoices||{})]) textFields(voice,['voice','acting']);
+  textFields(B.grokAiMusic,['text']);
+  textFields(B,['story','imageStoryDraft']);
+  textFields(B.fun,['goal']);
+  field(B.fun,'fun',v=>Array.isArray(v)?v.map(prose):v);
+  for(const person of chars()){
+    textFields(person,['note','role']);
+    textFields(person.sheet,['pers','speech','want','fear','rel','look','lookEn']);
+    textFields(person.bible,['props']);
+    field(person.bible,'keep',v=>Array.isArray(v)?v.map(prose):v);
+    for(const outfit of person.bible?.outfits||[]) textFields(outfit,['t']);
+  }
+  set(ch,'name',name);
+  return {edits,count,copies:ciSharedPlan(old,name)};
+}
+function ciRename(id,newName,opts={}){
+  const name=String(newName||'').trim(), ch=ciById(id), old=ch?.name;
+  const plan=ciRenamePlan(id,name,!!opts.free);
+  if(plan.error) return plan.error;
+  if(window.__stale) return '새로고침한 뒤 다시 저장해 주세요.';
+  const rename=old!==name;
+  if(rename&&udHistory.busy()) return '지금 작업이 끝나면 다시 저장해 주세요.';
+  if(rename) udHistory.begin('인물 이름 바꾸기 · '+old+' → '+name,true);
+  try{
+    if(opts.edit) opts.edit(ch);
+    const current=opts.edit&&rename?ciRenamePlan(id,name,!!opts.free):plan;
+    current.edits.forEach(apply=>apply());
+    if(rename&&opts.free){
+      const story=document.getElementById('ct-story');
+      const priorKey=B.scenesKey===srcKey();
+      story.value=B.story||'';
+      if(priorKey) B.scenesKey=srcKey();
+    }
+    save(rename);
+    if(save.warned){
+      if(rename) udHistory.rollback();
+      return '저장하지 못했어요. 저장 공간을 확인해 주세요.';
+    }
+    for(const [,copy] of current.copies){
+      try{ copy(); }catch(e){ stat('일부 인물 자료를 복사하지 못했어요.'); }
+    }
+    if(rename) window.__ppFix?.copyFaces(old,name).catch(()=>stat('얼굴 그림을 복사하지 못했어요.'));
+    const target=castFind(name);
+    if(target&&(!rename||target.name===name||target!==castFind(old))){
+      window.__castUpsert?.({name,fig:ch.look});
+    }
+    return '';
+  }finally{ if(rename) udHistory.end(); }
+}
+// [[/MOD:charid]]
 function editChar(i){
   var ch=chars()[i], box=document.getElementById('ct-chars'); if(!ch||!box) return;
   var card=box.children[i]; if(!card || card.querySelector('.ct-ed')) return;
+  const id=ch.id;
   var lk=ch.look||{}, ed=document.createElement('div'); ed.className='ct-ed';
   ed.innerHTML='<label>이름 <input class="cn" type="text"></label><label>역할 <input class="cr" type="text" placeholder="예: 주인공, 라이벌"></label>'+
     '<div class="ct-fig">'+figCtlHTML(lk)+'</div>'+
     '<label>메모 <input class="cm" type="text"></label>'+
     '<fieldset class="ct-shed"><legend class="small">캐릭터 시트</legend>'+[['pers','성격'],['speech','말투'],['want','원하는 것'],['fear','약점'],['rel','관계'],['look','생김새'],['lookEn','생김새(영어, 그림용)']].map(function(r){ return '<label>'+r[1]+' <textarea rows="'+(r[0].indexOf('look')===0?2:1)+'" data-sh="'+r[0]+'"></textarea></label>'; }).join('')+'</fieldset>'+
+    '<label class="ci-option"><input class="ci-free" type="checkbox"> 이야기·컷 글 속 이름도 바꾸기</label>'+
+    '<p class="small ci-preview" role="status"></p>'+
     '<div class="filterbar"><button class="chip ok" type="button">저장</button><button class="chip x" type="button">닫기</button></div>';
   ed.querySelector('.cn').value=ch.name||''; ed.querySelector('.cr').value=ch.role||''; ed.querySelector('.cm').value=ch.note||'';
   ed.querySelectorAll('[data-sh]').forEach(function(t){ t.value=(ch.sheet||{})[t.dataset.sh]||''; });
   card.appendChild(ed);
   ed.querySelector('.x').addEventListener('click',function(){ ed.remove(); });
+  const nameInput=ed.querySelector('.cn'), free=ed.querySelector('.ci-free'), preview=ed.querySelector('.ci-preview');
+  function paintRename(){
+    const next=nameInput.value.trim(), plan=ciRenamePlan(id,next,free.checked);
+    if(plan.error){ preview.textContent=plan.error; return; }
+    if(ch.name===next){ preview.textContent=''; return; }
+    const n=plan.count, parts=[
+      n.cuts&&'인물·화자 '+n.cuts+'컷', n.lines&&'대사 '+n.lines+'줄',
+      n.translations&&'번역 '+n.translations+'줄', n.text&&'글 '+n.text+'곳',
+      plan.edits.length>2&&'설정·참조 포함',
+      ...plan.copies.map(([label])=>label+' 복사'),
+      window.__ppFix?.canCopyFaces(ch.name,next)&&'얼굴 그림 복사'
+    ].filter(Boolean);
+    preview.textContent=ch.name+' → '+next+' · '+(parts.join(', ')||'인물 이름 변경');
+  }
+  nameInput.addEventListener('input',paintRename);
+  free.addEventListener('change',paintRename);
+  window.__ppArt?.ready?.().then(()=>{ if(ed.isConnected) paintRename(); });
   ed.querySelector('.ok').addEventListener('click',function(){
-    var old=ch.name, nn=ed.querySelector('.cn').value.trim()||old;
-    ch.name=nn; ch.role=ed.querySelector('.cr').value.trim(); ch.note=ed.querySelector('.cm').value.trim();
-    ch.look=figClean(castFigRead(ed));
-    var sh=Object.assign({}, ch.sheet||{}), any=false; ed.querySelectorAll('[data-sh]').forEach(function(t){ var v=t.value.trim(); if(v){ sh[t.dataset.sh]=v.slice(0,240); any=true; } else delete sh[t.dataset.sh]; }); if(any||ch.sheet) ch.sheet=sh;
-    if(old!==nn){ var esc=old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), re=new RegExp('^'+esc+'(\\s*[:：])','gm');
-      B.cuts.forEach(function(c){ if(c.who) c.who=c.who.map(function(w){ return w===old?nn:w; }); if(c.line) c.line=c.line.replace(re, nn+'$1'); if(c.wp&&c.wp[old]){ c.wp[nn]=c.wp[old]; delete c.wp[old]; } if(c.comp&&c.comp.ppl) c.comp.ppl.forEach(function(p){ if(p.nm===old) p.nm=nn; }); });
-      (B.dlg||[]).forEach(function(d){ if(d.who===old) d.who=nn; }); if(B.jaNames&&B.jaNames[old]){ B.jaNames[nn]=B.jaNames[old]; delete B.jaNames[old]; }
-      try{ var F=window.__ppFix; if(F&&F.spr&&F.spr[old]&&F.setFaces){ F.setFaces(nn, F.spr[old], F.isHead?F.isHead(old):true); } }catch(e){} }
-    if(window.__castFind && window.__castFind(nn) && window.__castUpsert) window.__castUpsert({name:nn, fig:ch.look});   // 등장인물 페이지에 있는 인물이면 생김새를 같이 고친다
-    save(); renderChars(); renderBoard();
+    const renaming=ciById(id)?.name!==nameInput.value.trim();
+    const error=ciRename(id,nameInput.value,{free:free.checked,edit(person){
+      person.role=ed.querySelector('.cr').value.trim();
+      person.note=ed.querySelector('.cm').value.trim();
+      person.look=figClean(castFigRead(ed));
+      const sheet={...person.sheet};
+      ed.querySelectorAll('[data-sh]').forEach(t=>{
+        const value=t.value.trim();
+        if(value) sheet[t.dataset.sh]=value.slice(0,240);
+        else delete sheet[t.dataset.sh];
+      });
+      if(Object.keys(sheet).length||person.sheet) person.sheet=sheet;
+    }});
+    if(error){ preview.textContent=error; return; }
+    udHistory.render(renaming,()=>{ renderChars(); renderBoard(); });
   });
 }
 function ensureB(){ if(!B){ B={total:+document.getElementById('ct-total').value||70, band:[], cl:[], drawn:'', story:document.getElementById('ct-story').value, cuts:[], chars:[]}; } if(!B.chars) B.chars=[]; return B; }
@@ -15879,7 +16159,7 @@ function makeSheets(){
     var prof={}; try{ prof=JSON.parse(localStorage.getItem('ppProf')||'{}'); }catch(e){}
     var made=0;
     j.forEach(function(x){ if(!x||!x.name) return; var nm=String(x.name).trim().slice(0,20), ch=null;
-      B.chars.forEach(function(c){ if(c.name===nm) ch=c; }); if(!ch){ ch={name:nm, role:'', look:{}, note:''}; B.chars.push(ch); } if(B.removed) delete B.removed[nm];
+      B.chars.forEach(function(c){ if(c.name===nm) ch=c; }); if(!ch){ ch={name:nm, role:'', look:{}, note:''}; ciAddChar(B,ch); } if(B.removed) delete B.removed[nm];
       if(x.role) ch.role=String(x.role).slice(0,30);
       ch.sheet={kind:/조연/.test(x.kind||'')?'조연':'주연', pers:String(x.pers||'').slice(0,80), speech:String(x.speech||'').slice(0,120), want:String(x.want||'').slice(0,80), fear:String(x.fear||'').slice(0,80), rel:String(x.rel||'').slice(0,100), look:String(x.look||'').slice(0,200), lookEn:String(x.lookEn||'').slice(0,240)};
       var lk=figClean({hair:x.hair, build:x.build, dark:x.dark===true, glasses:x.glasses===true, hat:x.hat===true, scar:x.scar===true}); ch.look=Object.assign({}, ch.look||{}, lk);
@@ -15911,7 +16191,7 @@ function findChars(){
       var lk=figClean({hair:x.hair, build:x.build, dark:x.dark===true, glasses:x.glasses===true, hat:x.hat===true, scar:x.scar===true}), gl=castFigGuess(String(x.looktext||'')+' '+String(x.note||''));
       FIG_KEYS.forEach(function(k){ if(!lk[k] && gl[k]) lk[k]=gl[k]; }); FIG_BOOL.forEach(function(k){ if(gl[k]) lk[k]=true; });
       if(ex && ex.name===nm){ kept++; return; }
-      B.chars.push({name:nm, role:String(x.role||'').slice(0,30), look:lk, note:String(x.note||'').slice(0,80)}); added++; if(B.removed) delete B.removed[nm];
+      ciAddChar(B,{name:nm, role:String(x.role||'').slice(0,30), look:lk, note:String(x.note||'').slice(0,80)}); added++; if(B.removed) delete B.removed[nm];
     });
     save(); renderChars(); renderBoard();
     stat('인물 '+added+'명을 넣었다.'+(kept?' 이미 있던 '+kept+'명은 그대로 뒀다.':'')+' 생김새는 「고치기」로 바꿀 수 있다.');
@@ -15969,8 +16249,8 @@ function srcAll(){   // 대강 이야기 + 참고 글을 하나로
 
 /* ---------- 저장 ---------- */
 var B=null;
-function load(){ try{ B=JSON.parse(localStorage.getItem('contiBoard')||'null'); }catch(e){ B=null; } udHistory.clear(); }
-function save(){ if(window.__stale) return; try{ if(B){ if(!udHistory.applying()) alHumanChanges(); if(!root.classList.contains('ct-choosing')) B.projectStep=CSTEP||1; B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); udHistory.record(); if(typeof stTouch==='function') stTouch(); alRefresh(); save.warned=0; } }catch(e){ if(!save.warned){ save.warned=1; var w=document.getElementById('ct-stat'), tx='저장 공간이 가득 차서 콘티를 저장하지 못했어요. 「백업」을 받은 뒤 콘티 저장소에서 안 쓰는 콘티를 지워 주세요.'; if(w) w.textContent=tx; try{ alert(tx); }catch(x){} } } }   // 드라이브에서 받은 뒤(새로고침 전)에는 덮어쓰지 않는다. 바꾸면 드라이브에도 올라간다(GD_KEYS)
+function load(){ try{ B=JSON.parse(localStorage.getItem('contiBoard')||'null'); }catch(e){ B=null; } if(ciEnsureIds(B)&&!window.__stale){ try{ localStorage.setItem('contiBoard',JSON.stringify(B)); }catch(e){} } udHistory.clear(); }
+function save(skipHumanLog){ if(window.__stale) return; try{ if(B){ ciEnsureIds(B); if(skipHumanLog!==true&&!udHistory.applying()) alHumanChanges(); if(!root.classList.contains('ct-choosing')) B.projectStep=CSTEP||1; B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); udHistory.record(); if(typeof stTouch==='function') stTouch(); alRefresh(); save.warned=0; } }catch(e){ if(!save.warned){ save.warned=1; var w=document.getElementById('ct-stat'), tx='저장 공간이 가득 차서 콘티를 저장하지 못했어요. 「백업」을 받은 뒤 콘티 저장소에서 안 쓰는 콘티를 지워 주세요.'; if(w) w.textContent=tx; try{ alert(tx); }catch(x){} } } }   // 드라이브에서 받은 뒤(새로고침 전)에는 덮어쓰지 않는다. 바꾸면 드라이브에도 올라간다(GD_KEYS)
 function srcGet(){ try{ return JSON.parse(localStorage.getItem('contiSrc')||'null'); }catch(e){ return null; } }
 
 /* ---------- 클리셰의 연출 도구 → 구도 순서 ---------- */
@@ -17333,6 +17613,7 @@ function c3SameSig(A, B2){ return A.sz===B2.sz && A.tn===B2.tn && A.fc===B2.fc &
 // 켜고 끄기: localStorage c3Flow('0'이면 끔, 기본 켬). 장면별로 끄기: B.c3flow[장면 첫 컷의 fid]='off'(컷을 끼워 번호가 밀려도 따라간다. 예전 저장은 번호였고 c3FlowKey가 옮긴다)(켠 장면은 'auto'), 실행 때의 한 줄 요약은 B.c3flowTxt
 var C3_FLOWMAP=null;
 function c3FlowKey(sc){ var c=B&&B.cuts&&B.cuts[sc.a-1]; if(!c) return String(sc.a);
+  if(!c.fid && udHistory.restoring()) return String(sc.a);
   if(!c.fid){ c.fid='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     ['c3flow','c3flowTxt'].forEach(function(k){ var o=B[k]; if(o && o[sc.a]!=null){ o[c.fid]=o[sc.a]; delete o[sc.a]; } }); }   // 예전에 번호로 적은 값은 이 장면 첫 컷을 따라가게 옮긴다
   return c.fid; }
@@ -22344,7 +22625,7 @@ document.addEventListener('change', function(e){ var t=e.target;
 document.addEventListener('click', function(e){ var r=e.target.closest&&e.target.closest('[data-reslice]'); if(r){ var ch=chars()[+r.dataset.reslice]; if(ch&&ch.sheetArt) chSlice(ch,ch.sheetArt); } });
 document.addEventListener('click', function(e){ var b=e.target.closest&&e.target.closest('[data-shqok]'); if(!b) return; var i=+b.dataset.shqok, sel=document.querySelector('[data-shq="'+i+'"]'), v=sel&&sel.value, id=SHQ[i];
   if(!v) return stat('누구 시트인지 먼저 고른다'); ensureB();
-  if(v==='new'){ var nm=(document.querySelector('[data-shqn="'+i+'"]').value||'').trim().slice(0,20); if(!nm) return stat('새 인물 이름을 적는다'); var ex=null; B.chars.forEach(function(x){ if(x.name===nm) ex=x; }); if(!ex){ ex={name:nm, role:'', look:{}, note:''}; B.chars.push(ex); } if(B.removed) delete B.removed[nm]; ex.sheetArt=id; chSlice(ex,id); }
+  if(v==='new'){ var nm=(document.querySelector('[data-shqn="'+i+'"]').value||'').trim().slice(0,20); if(!nm) return stat('새 인물 이름을 적는다'); var ex=null; B.chars.forEach(function(x){ if(x.name===nm) ex=x; }); if(!ex){ ex={name:nm, role:'', look:{}, note:''}; ciAddChar(B,ex); } if(B.removed) delete B.removed[nm]; ex.sheetArt=id; chSlice(ex,id); }
   else if(v.indexOf('c:')===0){ var n2=v.slice(2); chars().forEach(function(x){ if(x.name===n2){ x.sheetArt=id; chSlice(x,id); } }); }
   else { B.sheetArts=B.sheetArts||{}; B.sheetArts[v.slice(2)]=id; stat('시트를 넣었다'); }
   SHQ.splice(i,1); save(); renderChars(); renderProps(); shqRender(); try{ renderKey(); stepNav(); }catch(er){} });
@@ -22366,7 +22647,7 @@ document.addEventListener('click', function(e){ var t=e.target; if(t.id!=='ct-ch
     '형식: [{"name":"인물","why":"문제 한 줄","field":"pers|speech|want|fear|rel|look|lookEn|role 중 하나(고칠 항목, 없으면 빈칸)","fix":"고친 값(없으면 빈칸)"}]', 2000, {json:true, temperature:0.3}).then(function(r){ t.disabled=false; stat('시트 점검 끝');
     if(aiIsErr(r)) return stat(r); var j=[]; try{ var m=String(r).match(/\[[\s\S]*\]/); j=JSON.parse(m?m[0]:r); }catch(er){} show(Array.isArray(j)?j:[]); }); });
 document.addEventListener('click', function(e){ var t=e.target.closest&&e.target.closest('[data-cfix]'); if(!t) return; var o=document.getElementById('ct-chkout'), r=(o.__all||[])[+t.dataset.cfix]; if(!r) return;
-  var ch=null; chars().forEach(function(x){ if(x.name===r.name) ch=x; }); if(!ch){ B.chars.push(ch={name:r.name, role:'', look:{}, note:''}); }
+  var ch=null; chars().forEach(function(x){ if(x.name===r.name) ch=x; }); if(!ch){ ciAddChar(B,ch={name:r.name, role:'', look:{}, note:''}); }
   if(r.field==='role') ch.role=r.fix; else { ch.sheet=ch.sheet||{}; ch.sheet[r.field]=r.fix; if(r.field==='look') ch.note=String(r.fix).slice(0,80); }
   save(); renderChars(); t.outerHTML='<span class="small">적용함</span>'; stepNav(); });
 
@@ -25798,6 +26079,7 @@ function pageDecorate(){
    새 뼈대·새 판은 잇기가 풀린다. AI로 다 쓰면(설정 ctAutoStore, 기본 켬) 이어진 콘티를 고치거나 새 콘티로 저장한다. */
 function stAuto(){ try{ return localStorage.getItem('ctAutoStore')!=='0'; }catch(e){ return true; } }
 function stMeta(bd){
+  ciEnsureIds(bd);
   var C=bd.cuts||[];
   return {total:bd.total||C.length, mode:bd.mode==='webtoon'?'webtoon':'manga',imageComposer:!!bd.imageComposer,autoComic:!!bd.autoComic, scenes:((bd.scenes&&bd.scenes.length)||(bd.flow&&bd.flow.scenes&&bd.flow.scenes.length)||(bd.skScenes&&bd.skScenes.length)||0),
     written:C.filter(function(c){ return c.scr; }).length, story:String(bd.story||'').replace(/\s+/g,' ').trim().slice(0,120),
@@ -25848,7 +26130,7 @@ function stSave(name, asNew, quiet){
   return it;
 }
 var stT=0;
-function stKeep(){ if(window.__stale || !B) return; try{ B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); }catch(e){} }   // 잇기(sid)만 판에 적는다(save를 거치면 다시 stTouch)
+function stKeep(){ if(window.__stale || !B) return; try{ ciEnsureIds(B); B.at=Date.now(); localStorage.setItem('contiBoard', JSON.stringify(B)); }catch(e){} }   // 잇기(sid)만 판에 적는다(save를 거치면 다시 stTouch)
 function stTouch(){   // save()가 부른다: 이어진 콘티를 조용히 고친다
   if(!B) return; if(!B.sid && !(stAuto() && boardHasWork() && !B.stOff)) return; clearTimeout(stT);
   stT=setTimeout(function(){ if(window.__stale || !B || running) return;
@@ -25860,6 +26142,11 @@ function stLoad(id){
   if(running){ stat('쓰는 중에는 불러올 수 없다.'); return false; }
   var nb=null; try{ nb=JSON.parse(it.board); }catch(e){} if(!nb || !nb.cuts){ stat('저장한 콘티를 읽지 못했다.'); return false; }
   var prevSnap=(B && B.sid!==id && boardHasWork() && !root.classList.contains('ct-choosing'))?JSON.stringify(B):null;
+  if(ciEnsureIds(nb)){
+    const store=recLoad('contiSaved');
+    store.items[id].board=JSON.stringify(nb);
+    try{ recSave('contiSaved',store); }catch(e){}
+  }
   nb.sid=id; if(!nb.projectStep) nb.projectStep=1; if(!nb.projectRefs) nb.projectRefs={}; B=nb; udHistory.clear(); udHistory.keep('「'+it.name+'」 열기 전 판', prevSnap); save(); document.getElementById('ct-story').value=B.story||''; totalSet(B.total,B.comicImport||B.autoComic); if(window.__ctModeSync) window.__ctModeSync(); syncCast(); renderAll();
   stLinkPaint(); stat('저장소의 「'+it.name+'」을 열었다. 고치는 대로 저장소에도 반영된다.'); return true;
 }
@@ -25928,7 +26215,7 @@ const udHistory = (() => {
   const ignored=new Set(['aiLog','at','sid','stOff','projectStep','exported','flowPrev','prePolish','postPolish']);
   const cache=new Set(['artChk','txtChk','faceChk','_pl']);
   const fieldSelector='textarea,input:not([type=button]):not([type=file]),[contenteditable]:not([contenteditable=false])';
-  let last=null, pending='', job=null, field=null, burst=0, applying=false;
+  let last=null, pending='', job=null, field=null, burst=0, applying=false, restoring=false;
 
   function cutKey(c,i,seen){
     const id=c.batchId&&'id:'+c.batchId;
@@ -25936,15 +26223,15 @@ const udHistory = (() => {
     seen.add(id);
     return id;
   }
-  function snapshot(){
+  function snapshot(exact=false){
     const top=new Map(), cuts=new Map(), seen=new Set();
     for(const key of Object.keys(B||{})){
-      if(key==='cuts'||ignored.has(key)) continue;
-      const value=JSON.stringify(B[key],withoutTime);
+      if(key==='cuts'||(ignored.has(key)&&!(exact&&key==='flowPrev'))) continue;
+      const value=JSON.stringify(B[key],exact?undefined:withoutTime);
       if(value!==undefined) top.set(key,value);
     }
     (B?.cuts||[]).forEach((c,i)=>{
-      cuts.set(cutKey(c,i,seen),JSON.stringify(c,(key,value)=>cache.has(key)?undefined:withoutTime(key,value)));
+      cuts.set(cutKey(c,i,seen),JSON.stringify(c,exact?undefined:(key,value)=>cache.has(key)?undefined:withoutTime(key,value)));
     });
     return {top,cuts,order:Array.isArray(B?.cuts)?[...cuts.keys()]:null};
   }
@@ -26009,10 +26296,11 @@ const udHistory = (() => {
     const next=snapshot(), label=job?.label||pending;
     pending='';
     if(!last||applying){ last=next; return; }
-    let patch=diff(last,next);
+    const exact=!!job?.before;
+    let patch=exact?diff(job.before,snapshot(true)):diff(last,next);
     if(!patch.order&&!patch.top.length&&!patch.cuts.length) return;
     const prev=past.at(-1), title=label||(field&&prev?.field===burst?prev.label:describe(patch)), now=Date.now();
-    const merge=!future.length&&prev&&!prev.special&&((job&&prev.job===job)||
+    const merge=!exact&&!future.length&&prev&&!prev.special&&!prev.exact&&((job&&prev.job===job)||
       (field&&!job&&prev.field===burst&&(!label||prev.label===title))||
       (prev.label===title&&prev.burst===burst&&now-prev.time<1000));
     future.length=0;
@@ -26025,7 +26313,7 @@ const udHistory = (() => {
     }
     last=next;
     if(patch.order||patch.top.length||patch.cuts.length){
-      past.push({patch,label:title,time:now,field:field?burst:null,burst,job,
+      past.push({patch,exact,label:title,time:now,field:field?burst:null,burst,job,
         bytes:JSON.stringify(patch).length*2});
       let bytes=past.reduce((sum,entry)=>sum+entry.bytes,0);
       while(past.length>100||bytes>maxBytes) bytes-=past.shift().bytes;
@@ -26060,7 +26348,7 @@ const udHistory = (() => {
     last=B?snapshot():null;
     paint();
   }
-  function apply(patch,side){
+  function apply(patch,side,exact=false){
     const cuts=new Map(), seen=new Set();
     for(const [key,before,after] of patch.top){
       const raw=side===0?before:after;
@@ -26074,7 +26362,7 @@ const udHistory = (() => {
       const current=cuts.get(key);
       if(typeof raw==='number'){ current.n=raw; continue; }
       const restored=JSON.parse(raw);
-      if(current){
+      if(current&&!exact){
         for(const k of cache) if(current[k]!==undefined&&k!=='_pl'&&
           current.art===restored.art&&current.scr===restored.scr&&current.line===restored.line&&current.nar===restored.nar) restored[k]=current[k];
       }
@@ -26127,10 +26415,10 @@ const udHistory = (() => {
     const prior=artIds(B);
     applying=true;
     try{
-      apply(entry.patch,side);
+      apply(entry.patch,side,entry.exact);
       save();
       if(save.warned){
-        apply(entry.patch,1-side); last=snapshot();
+        apply(entry.patch,1-side,entry.exact); last=snapshot();
         return false;
       }
     }finally{ applying=false; }
@@ -26139,8 +26427,10 @@ const udHistory = (() => {
     if(total) total.value=String(B.total??'');
     document.getElementById('ct-story').value=B.story||'';
     window.__ctModeSync?.();
-    ceClose(); renderRefs(); renderAll(); renderSteps();
-    if(CSTEP===8){ fxPaintAll(); fxPanel(); spPaint(); tlTranslate.paint(); }
+    render(entry.exact,()=>{
+      ceClose(); renderRefs(); renderAll(); renderSteps();
+      if(CSTEP===8){ fxPaintAll(); fxPanel(); spPaint(); tlTranslate.paint(); }
+    });
     alRefresh(); paint();
     const message=(side?'다시 했어요 · ':'되돌렸어요 · ')+entry.label;
     const images=[...artIds(B)].filter(id=>!prior.has(id)), board=B;
@@ -26179,8 +26469,15 @@ const udHistory = (() => {
   window.__undo=api;
   window.__udProtectsArt=protects;
   function keep(label,snap){ if(!snap) return; past.push({special:snap,label,time:Date.now(),field:null,burst:-1,job:null,bytes:snap.length*2}); paint(); }
-  return {record,clear,paint,ai,keep,label:putLabel,applying:()=>applying,
-    begin(label){ job={label}; burst++; }, end(){ job=null; burst++; }, undo:api.undo};
+  function render(exact,callback){
+    const prior=restoring;
+    restoring=!!exact;
+    try{ callback(); }finally{ restoring=prior; }
+  }
+  return {record,clear,paint,ai,keep,busy,render,label:putLabel,applying:()=>applying,restoring:()=>restoring,
+    begin(label,exact=false){ job={label,before:exact?snapshot(true):null}; burst++; },
+    rollback(){ if(job?.before){ apply(diff(job.before,snapshot(true)),0,true); document.getElementById("ct-story").value=B.story||""; } },
+    end(){ job=null; burst++; }, undo:api.undo};
 })();
 function undoBar(){
   let bar=document.getElementById('ct-undo');
@@ -28005,7 +28302,7 @@ function castAddList(list, why){
     if(ex){ ex.look=m.look; if(!ex.role) ex.role=m.role; if(!ex.note) ex.note=m.desc; kitApply(ex, m.kit); upd++; }
     else { var nc={name:m.name, role:m.role, look:m.look, note:String(m.desc||'').slice(0,80)};
       if(!m.kit || !m.kit.sheet){ var sh={}; if(m.persona) sh.pers=m.persona; if(m.speech) sh.speech=m.speech; if(m.lack) sh.fear=m.lack; if(m.looktxt) sh.look=m.looktxt; if(Object.keys(sh).length) nc.sheet=sh; }
-      kitApply(nc, m.kit); B.chars.push(nc); add++; } });
+      kitApply(nc, m.kit); ciAddChar(B,nc); add++; } });
   save(); renderChars(); renderBoard(); try{ stepNav(); }catch(e){}
   stat(why+' 인물 '+add+'명을 가져왔다.'+(upd?' 이미 있던 '+upd+'명은 생김새·시트를 맞췄다.':'')+(list.some(function(m){ return m.kit; })?' 보관해 둔 시트·그림도 함께 왔다.':''));
 }
@@ -28138,7 +28435,7 @@ window.__ctPortrait=function(cv){ if(drawMode()==='3d'){ queue(cv); return; } ne
 window.__ctSHOTS=SHOTS; window.__ctANGS=ANGS; window.__ctShotName=shotName; window.__ctAngName=angName; window.__ctPoseJ=POSE_J; window.__ctPoseInfo=POSE_INFO;
 window.__d3Sprite=d3Sprite; window.__d3Sets=D3_SETS; window.__d3EmoKo=D3_EMO_KO; window.__d3PropKo=D3_PROP_KO; window.__setDraw=setDraw; window.__drawMode=drawMode; window.__ctCutData=function(cv,c){ return cutData(cv,c); }; window.__ctWhoOf=function(c){ return whoOf(c); }; window.__ctApplyBest=applyBest;
 document.getElementById('ct-sheet').addEventListener('click', makeSheets);
-document.getElementById('ct-addch').addEventListener('click', function(){ ensureB(); B.chars.push({name:'인물 '+(B.chars.length+1), role:'', look:{}, note:''}); save(); renderChars(); editChar(B.chars.length-1); });
+document.getElementById('ct-addch').addEventListener('click', function(){ ensureB(); ciAddChar(B,{name:'인물 '+(B.chars.length+1), role:'', look:{}, note:''}); save(); renderChars(); editChar(B.chars.length-1); });
 document.getElementById('ct-chars').addEventListener('toggle', function(e){ var d=e.target; if(!d.classList || !d.classList.contains('ct-chff')) return; var x=d.querySelector('.ct-chffx'); if(d.open){ if(window.__faceFitUI) window.__faceFitUI(x, x.dataset.nm); } else x.innerHTML=''; }, true);   // 🙂 캐릭터 카드에서 3D 얼굴 맞추기
 document.getElementById('ct-chars').addEventListener('click', function(e){
   var t=e.target.closest('button'); if(!t||!B) return;
@@ -28342,7 +28639,7 @@ function enterProject(step){
      });
      if(Object.keys(sb).length) next.sceneBg=sb;
      var stq=o.scenes.map(function(x,i){ return x.tech&&x.tech.id?{i:i, n:o.scenes.length, place:String(x.place||'').slice(0,30), time:String(x.time||'').slice(0,20), tech:x.tech}:null; }).filter(Boolean); if(stq.length) next.seqTech=stq; }   // 장면 배정을 AI가 새로 짜도 대사 연출 기법을 장소로 다시 붙인다(seqTechFor)   // 주인공 목표·재미 요소(콘티 1단계 🎯 칸)
-   localStorage.setItem('contiBoard',JSON.stringify(next)); B=next;
+   ciEnsureIds(next); localStorage.setItem('contiBoard',JSON.stringify(next)); B=next;
    var st=document.getElementById('ct-story'); if(st) st.value=next.story;
    totalSet(n); if(next.scenes){ try{ if(typeof layScenes==='function') layScenes(); if(typeof srcKey==='function') B.scenesKey=srcKey(); }catch(er){} } if(window.__ctModeSync) window.__ctModeSync(); renderAll(); try{ renderProps(); }catch(er){}
    var id=stSave(o.name||'장편 만화', true, true); enterProject(1); save();
@@ -29174,7 +29471,7 @@ async function comicApply(){
 }
 function imageActorPalette(board,names){
   var colors=['#1758bd','#bc3800','#08734c','#96258c','#006d88','#a52040','#795300','#5131a8'];
-  var saved=board.imageActorColors||(board.imageActorColors=[]);
+  var saved=udHistory.restoring()?(board.imageActorColors||[]).slice():(board.imageActorColors||(board.imageActorColors=[]));
   names.forEach(function(name){
     if(saved.some(function(entry){return entry.name===name;})) return;
     var i=saved.length;
@@ -29185,7 +29482,10 @@ function imageActorPalette(board,names){
 function cutActorPalette(board,cut){
   var names=Array.from(new Set((board.chars||[]).map(function(ch){return ch.name;}).concat(whoOf(cut).map(function(person){return person.name;})).filter(Boolean)));
   var extras=(board.props||[]).filter(function(item){return item.kind==='엑스트라'&&item.imageBrushId;});
-  var palette=imageActorPalette(board,names);
+  var palette=imageActorPalette(board,names).map(function(entry){
+    var layers=cut.imagePoseLayerKeys;
+    return layers&&Object.hasOwn(layers,entry.name)?{...entry,key:layers[entry.name]}:entry;
+  });
   extras.forEach(function(item){
     var made=item.arts?.some(Boolean)||item.faces?.some(Boolean);
     var color=made?imageActorPalette(board,['extra:'+item.imageBrushId])[0].color:'#3d4046';
@@ -29819,7 +30119,7 @@ async function imageGroupAll(board,host,button){
     groups.forEach(function(group){
       if(!group.faces.length) return;
       var ch=group.existing;
-      if(!ch){ch={name:group.name,role:group.role,note:group.look,look:{},sheet:{kind:'조연',look:group.look,speech:group.speech}};board.chars.push(ch);created++;}
+      if(!ch){ch={name:group.name,role:group.role,note:group.look,look:{},sheet:{kind:'조연',look:group.look,speech:group.speech}};ciAddChar(board,ch);created++;}
       ch.imageFaceIds=(ch.imageFaceIds||[]).concat(group.faces.map(function(f){return f.id;}));
       if(!ch.comicRef) ch.comicRef=ch.imageFaceIds[0];
       group.faces.forEach(function(face){var cut=cuts.get(face.cutId);cut.who=Array.from(new Set((cut.who||[]).concat(ch.name)));assigned++;});
@@ -29926,7 +30226,7 @@ document.getElementById('ct-image-cast').addEventListener('click',function(e){
       });
     }
   }
-  if(!ch){ch={name:name,look:{},sheet:{kind:'조연'}};board.chars.push(ch);}
+  if(!ch){ch={name:name,look:{},sheet:{kind:'조연'}};ciAddChar(board,ch);}
   if(!ch.sheet) ch.sheet={kind:'조연'};
   var field=function(key){return host.querySelector('[data-image-profile="'+key+'"]').value.trim();};
   var editing=!!host.dataset.editName;
@@ -30673,7 +30973,7 @@ function batchAsk(button,action){
   });
 }
 function batchSignature(board){
-  return JSON.stringify([board.cuts,board.chars,board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
+  return JSON.stringify([board.cuts,ciCharsForSignature(board),board.sceneBg,board.scenePr,board.sheetArts,board.scenes,board.skScenes,board.flow,batchArtRevision],
     function(key,value){return key==='batchId'||key==='gptVisualDirection'||key==='artChk'||key==='scMem'||key==='txtChk'||key==='faceChk'||key==='artUp'||key==='artErase'||key==='aiLog'||key==='tl'||key==='tlView'||key==='tlGloss'?undefined:value;});   // artChk: 받은 그림 확인 결과는 참고 격자와 상관없다 [[MOD:artcheck]]
 }
 var batchPrep=null,batchPrepTimer=0,batchArtRevision=0;
@@ -31889,7 +32189,7 @@ function renderGrokClip(){
   grokScheduleReferences();
 }
 function grokRefKey(plans){
-  return JSON.stringify([batchArtRevision,B.chars,B.sceneBg,B.sheetArts,plans.map(function(plan){
+  return JSON.stringify([batchArtRevision,ciCharsForSignature(B),B.sceneBg,B.sheetArts,plans.map(function(plan){
     return [plan.signature,plan.cuts.map(function(c){return [c.art,c.comp];})];
   })]);
 }
@@ -32833,7 +33133,7 @@ function ctCastApply(list, replace){
   cs.forEach(function(m){
     var ex=null; B.chars.forEach(function(c){ if(c.name===m.name) ex=c; });
     if(ex){ ex.look=m.look; if(m.role) ex.role=m.role; ex.jobCast=1; }
-    else B.chars.push({name:m.name, role:m.role, look:m.look, note:'', jobCast:1});
+    else ciAddChar(B,{name:m.name, role:m.role, look:m.look, note:'', jobCast:1});
     CT_CAST_LOCK[m.name]=1; if(B.removed) delete B.removed[m.name];
   });
   return cs.map(function(m){ return m.name; });
@@ -36519,7 +36819,44 @@ function sheetBoxes(src){ return urlCanvas(src).then(function(c){ var rows=slice
 function cropSheet(c, box, nobg){ var src=nobg?c:removeBg(c,34), w=src.width, x0=Math.max(0,Math.round(box.x)), y0=Math.max(0,Math.round(box.y)), x1=Math.min(w-1,Math.round(box.x+box.w)), y1=Math.min(src.height-1,Math.round(box.y+box.h));
   var d=src.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,src.height).data, r=cropBox(src,d,w,x0,x1,y0,y1); return r?r.u:''; }
 function setFaces(name, m, head){ SPR[name]=Object.assign({}, m); sprHeadSet(name, head!==false); return put('spr',{id:name,m:SPR[name]}).then(function(){ try{ rerender(); }catch(e){} }); }
-window.__ppFix={isHead:function(n){ return !!SPRH[n]; }, sheetBoxes:sheetBoxes, cropSheet:cropSheet, setFaces:setFaces, importCharSheet:importCharSheet, EMN:EMN, allPrompt:allPrompt, manuscript:manuscript, cutPrompt:cutPrompt, sheetPrompt:sheetPrompt, slice:slice, removeBg:removeBg, openFaces:openFaces, spr:SPR};
+function ciCanCopyFaces(old,name){
+  return Object.hasOwn(SPR,old)&&!Object.hasOwn(SPR,name);
+}
+function ciCopyHead(old,name){
+  Object.defineProperty(SPRH,name,{value:SPRH[old],enumerable:true,writable:true,configurable:true});
+  localStorage.setItem('sprHead',JSON.stringify(SPRH));
+}
+async function ciCopyFaces(old,name){
+  await artReady;
+  if(!ciCanCopyFaces(old,name)||!DB){
+    if(!Object.hasOwn(SPR,name)&&Object.hasOwn(SPRH,old)&&!Object.hasOwn(SPRH,name)) ciCopyHead(old,name);
+    return;
+  }
+  let m;
+  const copied=await new Promise((resolve,reject)=>{
+    const tx=DB.transaction('spr','readwrite');
+    const store=tx.objectStore('spr'), target=store.get(name);
+    let added=false;
+    target.onsuccess=()=>{
+      if(target.result) return;
+      const source=store.get(old);
+      source.onsuccess=()=>{
+        if(!source.result) return;
+        m=source.result.m;
+        store.add({id:name,m});
+        added=true;
+      };
+    };
+    tx.oncomplete=()=>resolve(added);
+    tx.onabort=()=>reject(tx.error);
+  });
+  if(copied){
+    Object.defineProperty(SPR,name,{value:m,enumerable:true,writable:true,configurable:true});
+    if(!Object.hasOwn(SPRH,name)&&Object.hasOwn(SPRH,old)) ciCopyHead(old,name);
+    try{ rerender(); }catch(e){}
+  }
+}
+window.__ppFix={copyFaces:ciCopyFaces,canCopyFaces:ciCanCopyFaces,isHead:function(n){ return !!SPRH[n]; }, sheetBoxes:sheetBoxes, cropSheet:cropSheet, setFaces:setFaces, importCharSheet:importCharSheet, EMN:EMN, allPrompt:allPrompt, manuscript:manuscript, cutPrompt:cutPrompt, sheetPrompt:sheetPrompt, slice:slice, removeBg:removeBg, openFaces:openFaces, spr:SPR};
 var artReady=idb().then(function(){ return all('spr'); }).then(function(L){ L.forEach(function(r){ SPR[r.id]=r.m; }); return all('art'); }).then(function(L){ L.forEach(function(r){ ART[r.id]=r.u; }); rerender(); deco(); try{ document.dispatchEvent(new Event('pp-art-ready')); }catch(e){} });
 deco();
 })();
