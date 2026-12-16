@@ -1,0 +1,67 @@
+const assert = require("node:assert/strict");
+(async () => {
+  const { onRequestGet } = await import("../functions/api/google-view.js");
+  const path = "https://test.invalid/api/google-view?";
+  const query = "lat=35.3&lon=139.5&heading=359&pitch=-5&fov=110";
+  const env = {
+    GOOGLE_MAPS_EMBED_KEY: "test-embed",
+    GOOGLE_STREETVIEW_METADATA_KEY: "test-secret",
+  };
+  const get = (vars = env, args = query) =>
+    onRequestGet({ request: new Request(path + args), env: vars });
+  const original = global.fetch;
+  let calls = 0;
+  let payload = {
+    status: "OK",
+    pano_id: "demo",
+    location: { lat: 35.3003, lng: 139.5 },
+    copyright: "<script>",
+    date: "2024-01",
+  };
+  try {
+    global.fetch = async (url) => {
+      calls++;
+      const u = new URL(url);
+      if (
+        u.origin + u.pathname !==
+          "https://maps.googleapis.com/maps/api/streetview/metadata" ||
+        u.searchParams.get("key") !== "test-secret"
+      )
+        throw Error();
+      return Response.json(payload);
+    };
+    for (const bad of [
+      "lat=91&lon=2",
+      "lat=&lon=1",
+      "lat=0",
+      "lat=0&lon=1&heading=abc",
+    ])
+      assert.equal((await get(env, bad)).status, 400);
+    const unconfigured = await (await get({})).text();
+    assert.doesNotMatch(unconfigured, /<iframe/);
+    assert.match(unconfigured, /map_action=pano/);
+    const embed = await (
+      await get({ GOOGLE_MAPS_EMBED_KEY: "test-embed" })
+    ).text();
+    assert.match(embed, /embed\/v1\/streetview/);
+    assert.equal(calls, 0);
+    const res = await get();
+    assert.match(res.headers.get("cache-control"), /no-store/);
+    const html = await res.text();
+    assert.match(html, /pano=demo/);
+    assert.match(html, /fov=100/);
+    assert.match(html, /heading=359/);
+    assert.doesNotMatch(html, /test-secret|<script>/);
+    payload = { status: "ZERO_RESULTS" };
+    assert.doesNotMatch(await (await get()).text(), /<iframe/);
+    payload = { status: "REQUEST_DENIED" };
+    assert.match(await (await get()).text(), /조회 실패/);
+    assert.equal(calls, 3);
+    console.log("Google view tests passed");
+  } finally {
+    global.fetch = original;
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

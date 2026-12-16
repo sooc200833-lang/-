@@ -1474,3 +1474,4 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 한국 검색 보정. 장면별 권역과 수계명, 교량 위치 및 평행 구간 판정, 실제 사진 로딩을 검증했다. 세부 결과는 background-finder/DEVELOPMENT.md 마지막 절 참조.
 일본 검색 권역과 능선·철길 시야 판정 보완. 한국 공개 사진 부족 시 지명·좌표와 외부 지도 연결. background-finder/ROADVIEW.md와 DEVELOPMENT.md 참고.
 전 세계 도시·마을 지명 검색 및 장면별 6권역 표본 비교, 상하 시야각 판정 추가. 검증 기록은 background-finder/DEVELOPMENT.md 참고.
+2026-12-16 배경 탐색기 Google 스트리트 뷰 전용 화면. 설정은 background-finder/ROADVIEW.md 참고. 운영 키는 저장소에 포함하지 않음.

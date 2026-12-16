@@ -304,6 +304,14 @@
       margin: 4px 0 8px;
       color: #265848;
     }
+    .place .row a[href^="/api/google-view"] {
+      padding: 8px 11px;
+      background: #24584b;
+      border-radius: 7px;
+      color: white;
+      text-decoration: none;
+      font-weight: 600;
+    }
   </style>
   <main>
     <a href="../">← 나물의 작업실</a>
@@ -378,7 +386,8 @@
           <option value="10000">10 km</option>
           <option value="20000">20 km</option></select
         ><button id="search" class="primary">장소 추천</button
-        ><button id="near">현재 중심 사진</button>
+        ><button id="near">현재 중심 사진</button
+        ><button id="centerView">중심 구글 거리뷰 ↗</button>
       </div>
       <div class="row world">
         <input
@@ -664,6 +673,7 @@
         cov.textContent = p.coverage?.label || "로드뷰 미확인";
         const row = document.createElement("div");
         row.className = "row";
+        addMapLink(row, "구글 거리뷰 보기", googleViewUrl(p));
         row.append(
           button("사진 찾기", () => {
             map?.setView([p.lat, p.lon], 16);
@@ -738,6 +748,13 @@
       return promise;
     }
     $("coverage").onclick = checkCoverage;
+    $("centerView").onclick = () => {
+      try {
+        window.open(googleViewUrl(center()), "_blank", "noopener,noreferrer");
+      } catch (e) {
+        txt("status", e.message);
+      }
+    };
     $("near").onclick = () => {
       try {
         findPhotos(center());
