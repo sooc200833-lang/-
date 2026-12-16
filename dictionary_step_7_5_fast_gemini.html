@@ -3158,44 +3158,95 @@ body:has(dialog[data-actor-sketch][open]) #ix-open{display:none!important}
 
 <section class="blk" id="autocomic">
   <style>
+    /* [[CSS:onework]] */
     #autocomic{--auto-key:#355d72;--auto-key-ink:#fff}
-    #autocomic .auto-desk{display:grid;grid-template-columns:minmax(0,3fr) minmax(240px,2fr);gap:clamp(1rem,4vw,2rem);max-width:64rem}
-    #autocomic .auto-compose{display:grid;gap:.65rem;padding:clamp(.85rem,2.4vw,1.3rem);border:1px solid var(--rule-hard);border-top:4px solid var(--auto-key);background:var(--paper-2)}
-    #autocomic .auto-compose textarea{display:block;width:100%;min-height:11rem;box-sizing:border-box;resize:vertical;color:var(--ink);background:var(--paper);border:1px solid var(--rule-hard);padding:.8rem;font:inherit}
-    #autocomic .auto-actions{display:flex;justify-content:space-between;align-items:end;flex-wrap:wrap;gap:.55rem}
-    #autocomic .auto-actions input{width:4.5rem}
-    #autocomic .auto-primary{min-height:42px;color:var(--auto-key-ink);background:var(--auto-key);border-color:var(--auto-key)}
+    #autocomic .lede{margin-bottom:1rem}
+    #autocomic #ct-auto-form,#autocomic .ow-foot{max-width:46rem}
+    #autocomic .ow-card{border:1px solid var(--rule-hard);background:var(--paper-2);margin:0 0 .7rem;scroll-margin-top:5rem}
+    #autocomic .ow-card>summary{display:flex;gap:.7rem;align-items:center;min-height:44px;box-sizing:border-box;padding:.4rem .9rem;cursor:pointer;list-style:none}
+    #autocomic .ow-card>summary b{flex:none}
+    #autocomic .ow-card>summary .small{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #autocomic .ow-card>summary::-webkit-details-marker{display:none}
+    #autocomic .ow-card>summary::after{content:"펴기";margin-left:auto;flex:none;font-size:.79rem;color:var(--ink-3)}
+    #autocomic .ow-card[open]>summary::after{content:"접기"}
+    #autocomic .ow-card>:not(summary){margin:0 .9rem .7rem}
+    #autocomic :is(textarea,input,select){color:var(--ink);background:var(--paper);border:1px solid var(--rule-hard);font:inherit;box-sizing:border-box}
+    #autocomic textarea{display:block;width:calc(100% - 1.8rem);padding:.7rem;resize:vertical;line-height:1.75}
+    #autocomic #ct-auto-plot{min-height:14rem;max-height:60vh;overflow:auto}
+    #autocomic input{min-height:42px;padding:.2rem .5rem}
+    #autocomic #ct-auto-count{width:4.5rem}
+    #autocomic .ow-row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+    #autocomic .ow-row .chip{min-height:42px;padding:.22rem .8rem}
+    #autocomic #ow-ask{flex:1 1 12rem;min-width:0}
+    #autocomic .chip.ow-go{color:var(--auto-key-ink);background:var(--auto-key);border-color:var(--auto-key);font-weight:700}
+    #autocomic .ow-note{color:var(--mark);font-size:.87rem}
+    #autocomic h4{margin:1rem 0 .3rem;font-size:.92rem}
+    #autocomic .ow-list{list-style:none;margin:0;padding:0}
+    #autocomic .ow-list li{max-width:none;display:flex;gap:.8rem;padding:.5rem 0;border-top:1px solid var(--rule)}
+    #autocomic .ow-list li>b{flex:0 0 1.6rem;text-align:right;color:var(--ink-3)}
+    #autocomic .ow-list li>div{min-width:0;overflow-wrap:anywhere}
+    #autocomic .ow-list p{margin:.15rem 0 0;font-size:.92rem;line-height:1.6}
+    #autocomic .ow-list .ow-line{white-space:pre-line;font-weight:600}
+    #autocomic .ow-list .ow-nar{color:var(--ink-2)}
     #autocomic .auto-flow{list-style:none;padding:0;margin:.5rem 0 0;border-top:1px solid var(--rule-hard)}
     #autocomic .auto-flow li{border-bottom:1px solid var(--rule);padding:.55rem 0}
     #autocomic .auto-flow button{width:100%;min-height:42px;display:flex;flex-wrap:wrap;gap:.15rem .75rem;align-items:center;justify-content:space-between;text-align:left}
-    #autocomic label.auto-project{display:grid;gap:.3rem}
-    #autocomic .auto-project select{max-width:100%;min-height:40px}
-    #autocomic :is(.auto-project,.auto-flow)[hidden]{display:none}
-    #autocomic [role=status]:empty{display:none}
+    #autocomic #ow-old>summary{padding:.75rem 0;cursor:pointer}
+    #autocomic #tg-open-auto{min-height:42px}
+    #autocomic .auto-project select{width:100%;min-height:42px}
+    #autocomic [hidden],#autocomic p:empty,#autocomic #ow-state:has(#ct-auto-comic-status:empty){display:none}
     #autocomic :focus-visible{outline:2px solid var(--note);outline-offset:2px}
-    @media(max-width:650px){#autocomic .auto-desk{grid-template-columns:1fr}}
+    @media(max-width:650px){#autocomic :is(textarea,input,select){font-size:16px}}
+    /* [[/CSS:onework]] */
   </style>
   <h2 class="big">단편 만화 작업</h2>
-  <div class="auto-desk">
-    <form id="ct-auto-form" class="auto-compose">
-      <label for="ct-auto-idea"><b>만화 아이디어</b></label>
-      <textarea id="ct-auto-idea" rows="6" maxlength="6000" placeholder="예: 폐점 직전의 마법 서점에 내일의 일기가 배달된다. 점원은 일기의 주인을 찾아야 한다."></textarea>
-      <div class="filterbar"><button type="button" class="chip" id="ct-auto-plan">구성안 만들기</button><span class="small" id="ct-auto-plan-status" role="status"></span></div>
-      <div id="ct-auto-plan-output"></div>
-      <div class="auto-actions">
-        <label>컷 수 <input id="ct-auto-count" type="number" min="4" max="20" value="12" required></label>
-        <button type="submit" class="chip auto-primary" id="ct-auto-comic">줄거리 쓰기</button>
+  <p class="lede">짧은 아이디어를 4~20컷 만화 콘티로 바꿔 줘요. 그림은 콘티 구성기에서 이어서 그려요.</p>
+  <form id="ct-auto-form">
+    <p class="small" id="ow-ai" hidden>먼저 AI를 연결해 주세요. <a href="#ai">AI 연결</a></p>
+    <details class="ow-card" id="ow-idea" open>
+      <summary><b>아이디어</b> <span class="small" id="ow-idea-sum"></span></summary>
+      <textarea id="ct-auto-idea" rows="5" maxlength="6000" aria-label="만화 아이디어" placeholder="예: 폐점 직전의 마법 서점에 내일의 일기가 배달된다. 점원은 일기의 주인을 찾아야 한다."></textarea>
+      <div class="ow-row">
+        <label>컷 수 <input id="ct-auto-count" type="number" min="4" max="20" value="12"></label>
+        <button type="button" class="chip ow-go" id="ct-auto-comic">콘티까지 만들기</button>
+        <button type="button" class="chip" id="ow-one">이야기만 먼저 쓰기</button>
       </div>
-      <p role="status" id="ct-auto-comic-status"></p>
-      <div id="ct-auto-writing"></div>
-    </form>
-    <div>
-      <h3>작업 이어가기</h3>
-      <label class="auto-project" id="ct-auto-project-label" hidden>단편 프로젝트 <select id="ct-auto-project"></select></label>
-      <p id="ct-auto-empty" class="small">아이디어로 초안을 만들면 콘티 확인부터 완성본 저장까지 이어갈 수 있어요.</p>
-      <ol class="auto-flow" id="ct-auto-flow" hidden></ol>
-      <div class="filterbar" style="margin-top:.8rem"><button type="button" class="chip" id="tg-open-auto">🎮 GPT로 텍스트게임 해보기 (실험)</button></div>
+      <p class="small">이야기를 쓰고, 그 이야기를 컷으로 나눠요. AI를 두 번 불러요.</p>
+      <div id="ow-state" class="ow-row"><span class="small"><span role="status" id="ct-auto-comic-status"></span><span id="ow-sec" aria-hidden="true"></span></span><button type="button" class="chip" id="ow-stop" hidden>여기까지만</button></div>
+    </details>
+    <details class="ow-card" id="ow-story" hidden>
+      <summary><b>이야기</b> <span class="small" id="ow-story-sum"></span></summary>
+      <p class="ow-note" id="ow-story-note"></p>
+      <textarea id="ct-auto-plot" maxlength="6000" aria-label="이야기"></textarea>
+      <div class="ow-row"><button type="button" class="chip" id="ow-conti">이 이야기로 콘티 만들기</button></div>
+      <div class="ow-row">
+        <input id="ow-ask" maxlength="300" aria-label="이야기를 어떻게 고칠지" placeholder="예: 결말을 더 쓸쓸하게">
+        <button type="button" class="chip" id="ow-re">다시 쓰기</button>
+        <button type="button" class="chip" id="ow-back" hidden>이전 글로</button>
+      </div>
+    </details>
+    <details class="ow-card" id="ow-board" hidden>
+      <summary><b>콘티</b> <span class="small" id="ow-board-sum"></span></summary>
+      <p class="ow-note" id="ow-board-note"></p>
+      <div class="ow-row">
+        <button type="button" class="chip" id="ow-open">콘티 구성기에서 이어 그리기</button>
+        <button type="button" class="chip" id="ow-again">콘티 다시 만들기</button>
+      </div>
+      <div id="ow-cuts"></div>
+    </details>
+  </form>
+  <div class="ow-foot">
+    <div class="ow-row">
+      <button type="button" class="chip" id="ow-clear" hidden>비우기</button>
+      <span class="small" id="ow-undo" hidden>비웠어요. 만든 콘티는 저장소에 남아 있어요. <button type="button" class="chip">되돌리기</button></span>
     </div>
+    <details id="ow-old" hidden>
+      <summary class="small" id="ow-old-n"></summary>
+      <label class="auto-project" id="ct-auto-project-label">단편 고르기 <select id="ct-auto-project"></select></label>
+      <ol class="auto-flow" id="ct-auto-flow" hidden></ol>
+      <p class="small">지우거나 이름을 바꾸려면 <a href="#contis">콘티 저장소</a>로 가세요.</p>
+    </details>
+    <div class="filterbar" style="margin-top:1.2rem"><button type="button" class="chip" id="tg-open-auto">🎮 GPT로 텍스트게임 해보기 (실험)</button></div>
   </div>
 </section>
 <section class="blk" id="conti">
@@ -6279,7 +6330,7 @@ var PAGES=[
  {g:'생성기·구성기',id:'shuffle',t:'랜덤 구성기',d:'소재·클리셰·엔딩을 한 번에. 연재 모드와 고정 지원.'},
  {g:'생성기·구성기',id:'ideacomp',t:'아이디어 구성기',d:'적어 둔 아이디어로 소재·클리셰·엔딩·주인공을 골라 구성안을 만든다.'},
  {g:'생성기·구성기',id:'conti',t:'콘티 구성기',d:'구성기의 이야기와 클리셰 컷 배정으로 컷마다 구도 그림과 글을 짠다.'},
- {g:'생성기·구성기',id:'autocomic',t:'단편 만화 작업',d:'한 편의 아이디어를 구성안·줄거리·웹소설·콘티로 발전시킨다.'},
+ {g:'생성기·구성기',id:'autocomic',t:'단편 만화 작업',d:'짧은 아이디어를 4~20컷 만화 콘티로 바꾼다. 그림은 콘티 구성기에서 이어서 그린다.'},
  {g:'생성기·구성기',id:'imageconti',t:'이미지 구성기',d:'원본 이미지에서 컷·대사·인물을 가져와 인물과 대사를 연결한다.'},
  {g:'색인',id:'index',t:'클리셰 색인',d:'813개. 기능·연출 도구·배치·상태·지면으로 검색.'},
  {g:'색인',id:'motifidx',t:'소재 색인',d:'138개. 세계 규칙·사회 조건·인물 처지. 원작 표시 포함.'},
@@ -16447,7 +16498,7 @@ document.addEventListener('change', function(e){
 function ctAutoSources(board){
   var writing=board?.autoWriting;
   if(!board?.autoComic || !writing) return '';
-  return [['작가 아이디어',writing.idea],['선택한 구성안',writing.plan],['줄거리 원문',writing.plot],['웹소설 원문',writing.novel]]
+  return [['작가 아이디어',writing.idea],['선택한 구성안',writing.plan],['줄거리 원문',writing.v===2?'':writing.plot],['웹소설 원문',writing.novel]]
     .filter(function(entry){ return typeof entry[1]==='string' && entry[1].trim(); })
     .map(function(entry){ return '['+entry[0]+']\n'+entry[1]; }).join('\n\n');
 }
@@ -23599,193 +23650,303 @@ function prepareSceneBackgrounds(t){ if(!B||!B.cuts||!B.cuts.length) return stat
       save(); renderBg(); stepNav(); stat('장면 '+k+'개 배경을 짰다'); return k>0; }).finally(function(){t.disabled=false;});
 }
 document.getElementById('ct-bgai').onclick=function(){prepareSceneBackgrounds(this);};
-var autoComicPlan={};
-function resetAutoComicWriting(){
-  document.getElementById('ct-auto-writing').replaceChildren();
-  document.getElementById('ct-auto-comic').textContent='줄거리 쓰기';
-  document.getElementById('ct-auto-comic-status').textContent='';
+// [[MOD:onework]] 단편 만화 작업 (2026-12-16): 아이디어 → 이야기 → 콘티, AI 두 번. 구성안·웹소설·자동 장면 잇기는 사용자 요청으로 뺐다
+const owEl=id=>document.getElementById(id), OW={run:null,board:null,name:'',timer:0,tick:0};
+const OW_ALIAS={ws:'ls',wide:'ls',long:'ls',lws:'ls',est:'els',establishing:'els',ews:'els',extremewide:'els',extremelong:'els',full:'fs',medium:'ms',mid:'ms',mcu:'bs',mediumclose:'bs',bust:'bs',
+  close:'cu',extremeclose:'ecu',xcu:'ecu',detail:'ecu','2':'two',overtheshoulder:'ots',overshoulder:'ots',background:'empty'};
+let owD=owBlank();
+function owBlank(){ return {v:2,idea:'',count:12,story:'',raw:'',from:'',prev:null,sid:'',made:null,undo:null}; }
+function owHash(s){ s=String(s).trim(); let h=0; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return s.length+':'+h; }
+function owCount(){ return clamp(Math.round(+owD.count||12),4,20); }
+// 만든 뒤에 앞 글이 바뀌었는지. 지우지 않고 알리기만 한다
+function owStale(d=owD){
+  return {story:!!d.story&&d.from!==owHash(d.idea), board:!d.sid||!d.made?'':d.made.story!==owHash(d.story)?'story':d.made.count!==owCount()?'count':''};
 }
-autoComicPlan.onChange=resetAutoComicWriting;
-async function makeAutoComicPlan(){
-  var button=document.getElementById('ct-auto-plan'), field=document.getElementById('ct-auto-idea');
-  var status=document.getElementById('ct-auto-plan-status'), output=document.getElementById('ct-auto-plan-output');
-  if(!field.value.trim()){status.textContent='만화 아이디어를 먼저 적어 주세요.';return '';}
-  if(!aiReady()){status.textContent='AI 연결을 설정해 주세요.';return '';}
-  button.disabled=true;status.textContent='';
-  autoComicPlan.onRateWait=function(wait){status.textContent='요청 한도에 도달했어요. '+Math.ceil(wait/1000)+'초 뒤 구성안을 다시 시도해요.';};
+function owSave(){
+  clearTimeout(OW.timer); OW.timer=0;
+  try{ localStorage.setItem('ctAutoComicDraft',JSON.stringify(owD)); OW.full=false; }
+  catch(e){ if(!OW.full) owSay('저장 공간이 가득 차서 이 글을 저장하지 못했어요. 새로고침하기 전에 복사해 두세요.'); OW.full=true; }
+}
+function owLater(){ clearTimeout(OW.timer); OW.timer=setTimeout(owSave,400); }
+function owLoad(){
   try{
-    await ideaRec(output,field,autoComicPlan);
-    status.textContent='';
-    return autoComicPlan.plan?.()||'';
-  }finally{button.disabled=false;}
+    const d=JSON.parse(localStorage.getItem('ctAutoComicDraft')||'null');
+    if(d&&typeof d==='object') owD={...owBlank(),...d,v:2,idea:String(d.idea||''),story:String(d.story||'')};
+  }catch(e){}
 }
-document.getElementById('ct-auto-plan').onclick=async function(){
-  if(document.getElementById('ct-auto-comic').disabled) return;
-  resetAutoComicWriting();
-  try{await makeAutoComicPlan();}
-  catch(error){document.getElementById('ct-auto-plan-status').textContent=error.message||'구성안을 만들지 못했어요. 다시 시도해 주세요.';}
-};
-document.getElementById('ct-auto-idea').addEventListener('input',function(){
-  autoComicPlan.tok=(autoComicPlan.tok||0)+1;
-  document.getElementById('ct-auto-plan-output').replaceChildren();
-  document.getElementById('ct-auto-plan-status').textContent='';
-  resetAutoComicWriting();
-});
-document.getElementById('ct-auto-count').addEventListener('input',resetAutoComicWriting);
-function showAutoComicWriting(kind,text){
-  var box=document.getElementById('ct-auto-writing'), details=document.createElement('details');
-  var summary=document.createElement('summary'), body=document.createElement('textarea');
-  var novel=kind==='웹소설', button=document.getElementById('ct-auto-comic');
-  details.open=true;body.rows=novel?12:7;
-  body.id=novel?'ct-auto-novel':'ct-auto-plot';body.setAttribute('aria-label',kind);body.value=text;
-  if(novel) box.querySelector('details').open=false;
-  else body.addEventListener('input',function(){
-    box.querySelector('#ct-auto-novel')?.closest('details').remove();
-    button.textContent='웹소설 쓰기';
+
+// ---- 화면
+function owSay(text){ owEl('ct-auto-comic-status').textContent=text; owEl('ow-sec').textContent=''; }
+function owRefresh(){   // 저장소를 읽는 일은 페이지를 열 때와 콘티를 만든 뒤에만 한다
+  const item=stItem(owD.sid); OW.board=null; OW.name=item?.name||'';
+  try{ OW.board=item&&(B?.sid===item.id?B:JSON.parse(item.board)); }catch(e){}
+  if(!OW.board?.cuts?.length) OW.board=null;
+  owPreview(); renderAutoComic(owD.sid);
+}
+function owPaint(){
+  const s=owStale(), has=!!owD.story, board=OW.board, ready=aiReady(), run=!!OW.run, show=(id,on)=>{ owEl(id).hidden=!on; };
+  [['ct-auto-idea',owD.idea],['ct-auto-count',owD.count],['ct-auto-plot',owD.story]].forEach(([id,v])=>{ if(owEl(id).value!==String(v)) owEl(id).value=v; });
+  show('ow-ai',!ready); show('ow-story',has); show('ow-board',!!board);
+  const line=owD.idea.trim().replace(/\s+/g,' ');
+  owEl('ow-idea-sum').textContent=line?owCount()+'컷 · '+line.slice(0,80):'';
+  owEl('ow-story-sum').textContent=has?owD.story.trim().length+'자':'';
+  owEl('ow-board-sum').textContent=board?OW.name+' · '+board.cuts.length+'컷':'';
+  owEl('ow-story-note').textContent=s.story?'아이디어가 바뀌었어요. 이 이야기는 바뀌기 전 아이디어로 쓴 글이에요.':'';
+  owEl('ow-board-note').textContent=!board?'':s.board==='story'?'이야기를 고친 뒤라 이 콘티와 다를 수 있어요.':s.board==='count'?'컷 수가 '+owD.made.count+'컷에서 '+owCount()+'컷으로 바뀌었어요.':'';
+  show('ow-one',!has||s.story); show('ow-back',!!owD.prev); show('ow-conti',!board||!!s.board);
+  show('ow-clear',!!(owD.idea.trim()||has||board)); show('ow-undo',!!owD.undo&&!owD.idea.trim()&&!has);
+  // 눈에 띄는 단추는 다음에 할 일 하나만
+  const next=!has||s.story?'ct-auto-comic':!board||s.board?'ow-conti':'ow-open';
+  ['ct-auto-comic','ow-conti','ow-open'].forEach(id=>owEl(id).classList.toggle('ow-go',id===next));
+  if(!run) ['ct-auto-comic','ow-one','ow-re','ow-conti','ow-again'].forEach(id=>{ owEl(id).disabled=!ready; });
+  wsFit(owEl('ct-auto-plot'));
+}
+function owOpen(id){   // 지금 할 칸만 편다
+  id=id||(OW.board?'ow-board':owD.story?'ow-story':'ow-idea');
+  ['ow-idea','ow-story','ow-board'].forEach(k=>{ owEl(k).open=k===id; });
+  owHost(owEl(id)); owPaint();
+}
+// 진행 글은 지금 일하는 칸에 둔다. 콘티 칸은 컷 목록이 길어 목록 위에
+function owHost(card){ const list=card.querySelector('#ow-cuts'); list?list.before(owEl('ow-state')):card.append(owEl('ow-state')); }
+function owPreview(){
+  const box=owEl('ow-cuts'), board=OW.board; box.replaceChildren(); if(!board) return;
+  const add=(to,tag,cls,text)=>{ const e=document.createElement(tag); if(cls) e.className=cls; if(text) e.textContent=text; to.append(e); return e; };
+  const dir=board.dir&&!board.dir.off?board.dir:null, rows=(board.scenes||[]).filter(x=>x?.a>=1), list=rows.length?rows:[{a:1}];
+  list.forEach((x,i)=>{
+    const last=list[i+1]?list[i+1].a-1:board.cuts.length;
+    add(box,'h4','',[(i+1)+'장면',x.name,x.place,x.time].filter(Boolean).join(' · '));
+    const ol=add(box,'ol','ow-list');
+    board.cuts.slice(x.a-1,last).forEach((c,k)=>{
+      const li=add(ol,'li'), mark=dir&&(dir.peak===c.batchId?'절정':dir.beats?.some(b=>b.show&&b.at===c.batchId)?'공개':'');
+      add(li,'b','',String(x.a+k)); const body=add(li,'div');
+      add(body,'span','small',[shotName(c.k),mark].filter(Boolean).join(' · '));
+      if(c.scr) add(body,'p','',c.scr);
+      if(c.nar) add(body,'p','ow-nar',c.nar);
+      if(c.line) add(body,'p','ow-line',c.line);
+    });
   });
-  summary.textContent=kind;details.append(summary,body);box.append(details);
-  button.textContent=novel?'콘티 초안 만들기':'웹소설 쓰기';
 }
-function autoComicDraft(){
-  var field=document.getElementById('ct-auto-idea'), count=document.getElementById('ct-auto-count');
+
+// ---- AI 1: 이야기
+function owStoryPrompt(idea,count,ask,base){
+  const cx=wsCtx(idea+(base?'\n'+base:'')), lo=Math.round((200+count*42)/100)*100, hi=Math.round(lo*1.6/100)*100;
+  return '[작가 아이디어 — 최우선]\n'+idea+(cx?'\n\n'+cx:'')+(base?'\n\n[지금 이야기]\n'+base+'\n\n[작가의 요청]\n'+ask:'')+'\n\n[할 일]\n'+
+    (base?'지금 이야기를 작가의 요청대로 고쳐 처음부터 끝까지 다시 적는다. 요청과 상관없는 사건·이름·대사는 그대로 둔다. 작가가 손으로 고친 글일 수 있으니 존중한다.'
+      :'이 아이디어로 '+count+'컷짜리 만화 한 편의 이야기를 쓴다.')+' 이 글을 바로 컷으로 나눌 것이라 눈에 보이게 쓴다.\n'+[
+    '사건은 하나, 장면은 '+(count<=8?'1~2':count<=14?'2~3':'3~4')+'개로 좁힌다. 「며칠 뒤」처럼 시간을 건너뛰며 사건을 늘어놓지 말고, 한 장면 안에서 관계가 바뀌는 순간을 크게 보여 준다.',
+    '앞 사건이 원인이 되어 다음 사건이 일어난다. 우연으로 풀지 않는다. 주인공이 원하던 것의 의미가 중간에 한 번 바뀐다.',
+    '이 이야기에만 있는 구체적인 물건이나 행동 하나를 가운데 둔다. 독자가 예상한 반응을 한 번 뒤집는다. 주인공에게 말버릇이나 습관 하나를 준다.',
+    '첫 장면에서 바로 이상한 점이나 궁금한 점이 보이게 한다. 마지막은 설명이나 교훈이 아니라 장면 하나로 끝낸다.',
+    '「갈등이 깊어진다」「마음을 열게 된다」처럼 요약하지 말고 실제로 하는 행동·표정·물건으로 쓴다.',
+    '꼭 필요한 대사는 장면 안에 큰따옴표로 넣는다. 한마디는 25자 안쪽, 모두 '+Math.ceil(count/2)+'~'+count+'마디쯤.',
+    '인물은 이름으로 쓴다(「소녀」「그」처럼 두지 않는다). 이름이 없으면 어울리는 한국 이름을 지어 끝까지 같은 이름으로 쓴다.',
+    '장면 순서대로 문단을 나눈다. '+lo+'~'+hi+'자. 제목·번호·설명은 붙이지 않는다.'].map(x=>'- '+x).join('\n');
+}
+async function owWrite(ask){
+  const idea=owD.idea.trim(), base=ask?owD.story.trim():'';
+  const reply=await aiAsk('한국어 만화 각본가다. 이야기 본문만 쓴다.',owStoryPrompt(idea,owCount(),ask,base),2400,{job:'story',temperature:base?.5:.8,onRateWait:owRate});
+  if(aiIsErr(reply)) throw Error(autoComicAiError(reply));
+  const text=comicText(reply,6000).replace(/^```\w*\n?|\n?```$/g,'').trim();
+  if(!text) throw Error('글을 받지 못했어요.');
+  if(owD.story.trim()) owD.prev={story:owD.story,raw:owD.raw,from:owD.from};
+  Object.assign(owD,{story:text,raw:text,from:owHash(idea),undo:null}); owSave();
+}
+
+// ---- AI 2: 콘티
+function owBoardPrompt(idea,story,count){
+  return '[이야기]\n'+story+(idea?'\n\n[처음 아이디어 — 참고만]\n'+idea.slice(0,800):'')+
+    '\n\n[할 일]\n이 이야기를 '+count+'컷 세로 스크롤 웹툰 콘티로 나눈다. 장면(scenes)과 연출을 먼저 정하고 그에 맞춰 컷(cuts)을 쓴다. 사건 순서와 결말은 그대로 두고 큰따옴표 대사는 빠뜨리지 않는다. 이야기에 없는 사건·인물은 만들지 않는다.\n'+[
+    'title: 12자 안쪽 제목.',
+    'chars: 나오는 사람. name은 이야기에 나온 이름 그대로, role은 주인공·친구 같은 역할, look은 나이·머리·옷처럼 그림에 필요한 생김새 한 줄.',
+    'scenes: 장소와 시간이 이어지는 컷 묶음, 모두 '+(count<=8?'1~3':count<=14?'2~5':'3~6')+'개. 말하는 사람이나 카메라만 바뀌면 같은 장면이다. a와 b는 첫 컷과 끝 컷 번호로 1부터 '+count+'까지 빈틈없이 잇는다. name은 12자 안쪽 장면 이름, place는 장소, time은 때, sum은 무슨 일이 일어나는지 한 줄.',
+    ...ydFields(),
+    'cuts: n은 1부터 '+count+'까지. 덜 중요한 대목은 합치고 절정과 그 앞뒤에 컷을 넉넉히 쓴다. 절정 컷에는 그 일과 그 대사만 담고, 대답이나 반응은 다음 컷으로 넘긴다.',
+    'shot: els 장소 전체 · ls 온몸과 둘레 · fs 전신 · ms 허리 위 · bs 가슴 위 · cu 얼굴 · ecu 눈·손·물건 하나 · two 두 사람 · ots 어깨 너머 · empty 사람 없는 배경 중 하나. 장면이 바뀌면 넓은 컷으로 자리를 보여 주고, 대화는 크기를 섞어 같은 크기를 세 번 잇지 않는다. 절정은 가장 넓거나 가장 가깝게. ots는 드물게.',
+    'screen: 그림에 보이는 것만 쓴다. 한 컷은 멈춘 한 순간이다. 이어지는 동작은 가장 중요한 순간 하나만 그린다. 누가 어디에서 어떤 자세로 무엇을 하는지, 시선과 표정. 같은 장면에서는 자리를 지키고, 앞 컷의 자세가 이어지면 다시 적는다.',
+    'dialogue: 「이름: 문장」 꼴. 여러 마디면 줄을 바꾼다. 없으면 빈칸.',
+    'narration: 시간이 흐른 것이나 속마음처럼 그림과 대사로 보여 줄 수 없는 것만 짧은 한 문장으로. 대부분의 컷은 비운다. 화면의 동작을 다시 설명하지 않고, 인물 이름을 쓰지 않는다.',
+    'who: 이 컷 화면에 몸이 보이는 사람만. 목소리만 들리면 넣지 않는다.',
+    '장면마다 드러나는 컷 앞에 준비 컷(침묵, 스치는 단서, 멈칫하는 손)을 하나 둔다.'].map(x=>'- '+x).join('\n')+
+    '\n알맞은 것이 없는 칸은 빈칸(번호는 0)으로 둔다. emo 20자·seeds.t 24자·holdHow 30자·나머지 연출 칸은 40자 안쪽. JSON만 쓴다.';
+}
+function owSchema(){
+  const S={type:'string'}, I={type:'integer'}, obj=p=>({type:'object',properties:p,required:Object.keys(p)}), list=items=>({type:'array',items});
+  return obj({title:S,chars:list(obj({name:S,role:S,look:S})),
+    scenes:list(obj({name:S,place:S,time:S,sum:S,a:I,b:I,t:I,emo:S,hold:S,holdHow:S,show:S,at:I,quiet:I,pace:S})),
+    first:S,last:obj({kind:S,q:S}),peak:I,seeds:list(obj({t:S,a:I,b:I})),
+    cuts:list(obj({n:I,shot:S,screen:S,dialogue:S,narration:S,who:list(S)}))});
+}
+function owShot(v){
+  let s=String(v||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(SHOTS.some(x=>x[0]===s)) return s;
+  s=s.replace(/(shot|up)$/,'').replace(/(shot|up)$/,'');
+  return OW_ALIAS[s]||(SHOTS.some(x=>x[0]===s)?s:'ms');
+}
+function owParse(raw){
+  let data=raw;
+  if(typeof raw==='string') try{ data=JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0]||raw); }catch(e){ throw Error('AI 답이 중간에 끊겼어요. 다시 눌러 주세요.'); }
+  const cuts=Array.isArray(data?.cuts)?data.cuts.filter(c=>c&&typeof c==='object'):[], drawn=cuts.filter(c=>comicText(c.screen,600)).length;
+  if(cuts.length<4||cuts.length>24||drawn<cuts.length*.8) throw Error('AI가 콘티를 제대로 쓰지 못했어요('+drawn+'컷). 다시 눌러 주세요.');
+  return {...data,cuts};
+}
+// 장소·시간이 바뀌면 새 장면. AI가 scenes를 안 줬을 때만 쓴다. 낱말이 하나라도 겹치면(도서관 서가·도서관 출구) 같은 곳으로 본다
+function owSame(a,b){
+  a=comicText(a,80); b=comicText(b,80); if(!a||!b||a.includes(b)||b.includes(a)) return true;
+  const w=x=>x.split(/[\s,·\/]+/).filter(t=>t.length>=2), wb=w(b); return w(a).some(t=>wb.includes(t));
+}
+function owScenes(data){
+  const cuts=data.cuts, seen=new Set(); let cur=null;
+  let rows=(Array.isArray(data.scenes)?data.scenes:[]).filter(x=>Number.isInteger(x?.a)&&x.a>=1&&x.a<=cuts.length&&!seen.has(x.a)&&seen.add(x.a)).sort((p,q)=>p.a-q.a);
+  if(!rows.length) cuts.forEach((c,i)=>{
+    if(!cur||c.sceneStart===true||!owSame(c.place,cur.place)||!owSame(c.time,cur.time)) rows.push(cur={a:i+1,place:c.place,time:c.time});
+  });
+  return rows.map((x,i)=>{
+    const a=i?x.a:1;
+    return {plan:x,row:{a,b:rows[i+1]?rows[i+1].a-1:cuts.length,name:comicText(x.name,20),place:comicText(x.place,80),time:comicText(x.time,80),sum:comicText(x.sum,120)||comicText(cuts[a-1].screen,120)}};
+  });
+}
+// 열지 않은 판을 잠깐 바꿔 끼우고 읽는다. 동기 함수만 넣는다
+function owWith(board,fn){
+  const ta=owEl('ct-story'), keep=B, text=ta.value;
+  B=board; ta.value=board.story;
+  try{ return fn(); }finally{ B=keep; ta.value=text; }
+}
+// 목소리만 들리는 사람인가. 화면 설명에 이름이 따로 나오면 몸도 보이는 것으로 본다
+function owVoice(n, scr, line){
+  const v=[n+'(목소리',n+'의 목소리']; if(!v.some(x=>(scr+'\n'+line).includes(x))) return false;
+  const seen=v.reduce((s,x)=>s.split(x).join(''),scr); return !seen.includes(n)&&!(n.length===3&&seen.includes(n.slice(1)));
+}
+function owToBoard(data,{idea,story}){
+  const names=new Map(), chars=[];
+  (Array.isArray(data.chars)?data.chars:[]).forEach(ch=>{
+    const said=comicName(ch?.name); if(!said||names.has(said)) return;
+    const m=window.__castFind?.(said), full=m&&castFind(said), name=m?.name||said; names.set(said,name); if(chars.some(c=>c.name===name)) return;
+    // 등장인물 페이지에 있는 사람은 그 설정을 쓰고 AI가 지은 생김새는 버린다
+    chars.push({name,role:m?.role||comicText(ch.role,80),look:m?.look||{},...(m?.desc?{note:String(m.desc).slice(0,80)}:{}),sheet:{kind:'조연',look:comicText(m?full?.look:ch.look,200)}});
+  });
+  const cuts=data.cuts.map((c,i)=>{
+    const scr=comicText(c.screen,600), line=comicText(c.dialogue,1200);
+    const who=(Array.isArray(c.who)?c.who:[]).map(comicName).filter(n=>names.has(n)&&!owVoice(n,scr,line)).map(n=>names.get(n));
+    return {n:i+1,k:owShot(c.shot),scr,line,nar:comicText(c.narration,400),who:[...new Set(who)].slice(0,5),batchId:recId()};
+  });
+  cuts.at(-1).hook=1;
+  const parts=owScenes(data), scenes=parts.map(x=>x.row), n=cuts.length;
+  // [[MOD:dlgconti]] 장면마다 추천 1순위 기법을 tech로 붙인다(콘티 구성기 장면 카드 「연출 기법」에서 바꿀 수 있다)
+  try{ const DF=window.__dlgfx; if(DF) scenes.forEach(scene=>{
+    const text=[scene.place,scene.time,scene.sum,...cuts.slice(scene.a-1,scene.b).map(c=>c.scr+' '+c.line)].join(' '), r=DF.recommend(text.slice(0,3000),{},1)[0]; if(!r) return;
+    scene.tech={id:r.id,timing:'auto',clue:''};
+    const tm=DF.timing(r,'auto',r.goal), pn=tm==='중간 컷'?(scene.b-scene.a>=2?Math.floor((scene.a+scene.b)/2):scene.b):tm==='다음 장면'?(scene.b<n?scene.b+1:0):scene.b;
+    if(pn) cuts[pn-1].techRole=DF.roleOf(r.pattern);
+  }); }catch(e){}
+  const board={v:2,total:n,target:n,mode:'webtoon',band:[{a:1,b:n,name:'전체'}],cl:[],story,chars,cuts,scenes,projectStep:4,projectRefs:{},imageComposer:false,autoComic:true,
+    autoWriting:{v:2,idea,plan:'',plot:story,novel:''}};
+  // 한 화 연출 설계도 같은 답에서 만든다. 쓸 만한 값이 없으면 넣지 않는다
+  try{ owWith(board,()=>{
+    const d=ydParse({...data,beats:parts.map((x,i)=>({...x.plan,s:i+1}))});
+    if(d?.by==='ai'){ d.sceneKey=ydSceneKey(); board.dir=d; }
+  }); }catch(e){}
+  return board;
+}
+async function owMake(){
+  const idea=owD.idea.trim(), story=owD.story.trim(), count=owCount();
+  const reply=await aiAsk('한국어 만화 콘티 작가다. 이야기의 사건 순서·인물·결말을 그대로 컷으로 나눈다. JSON만 쓴다.',owBoardPrompt(idea,story,count),4000+count*260,
+    {json:true,schema:owSchema(),temperature:.5,onRateWait:owRate});
+  if(aiIsErr(reply)) throw Error(autoComicAiError(reply));
+  const data=owParse(reply), board=owToBoard(data,{idea,story}), id=recId(), used=new Set(Object.values(recLoad('contiSaved').items).map(x=>x.name));
+  const title=comicText(data.title,40)||'단편 만화'; let name=title; for(let i=2;used.has(name);i++) name=title+' '+i;
+  board.sid=id; board.at=Date.now();
+  recPut('contiSaved',{id,name,folder:'기본',named:1,created:board.at,...stMeta(board)});
+  if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요. 저장 공간을 확인해 주세요.');
+  Object.assign(owD,{sid:id,made:{story:owHash(story),count},undo:null}); owSave(); owRefresh();
+  return board.cuts.length===count?count+'컷 콘티를 만들었어요.':count+'컷을 부탁했는데 '+board.cuts.length+'컷으로 나왔어요.';
+}
+
+// ---- 진행
+function owRate(wait){ clearInterval(OW.tick); owSay('요청 한도에 걸려 '+Math.ceil(wait/1000)+'초 뒤 다시 시도해요.'); }
+function owWork(step,i,n){
+  const at=Date.now(), sec=()=>{ owEl('ow-sec').textContent=' · '+Math.round((Date.now()-at)/1000)+'초'; };
+  owEl('ow-stop').hidden=!(n>1&&i===0);
+  owSay((n>1?(i+1)+'/'+n+' ':'')+(step==='story'?'이야기를 쓰는 중':'콘티로 나누는 중')); sec();
+  clearInterval(OW.tick); OW.tick=setInterval(sec,1000);
+}
+async function owRun(steps,ask=''){
+  if(OW.run) return;
+  if(steps[0]==='story'&&!owD.idea.trim()) return owSay('아이디어를 먼저 적어 주세요.');
+  if(steps[0]==='board'&&!owD.story.trim()) return owSay('이야기가 비어 있어요. 먼저 적거나 다시 써 주세요.');
+  if(!aiReady()) return owPaint();
+  const run=OW.run={stop:false}, state=owEl('ow-state'), locked=[...owEl('ct-auto-form').querySelectorAll('button,input,textarea')].filter(c=>!c.disabled&&c.id!=='ow-stop');
+  const seen=()=>{ const r=state.getBoundingClientRect(); return r.bottom>0&&r.top<innerHeight; };
+  locked.forEach(c=>{ c.disabled=true; });
+  let step='', said='', near=true;
   try{
-    var draft=JSON.parse(localStorage.getItem('ctAutoComicDraft')||'null');
-    if(draft){field.value=draft.idea||'';count.value=draft.count||12;}
-  }catch(error){}
-  document.getElementById('ct-auto-form').addEventListener('input',function(){
-    try{localStorage.setItem('ctAutoComicDraft',JSON.stringify({idea:field.value,count:count.value}));}catch(error){}
-  });
+    for(let i=0;i<steps.length&&!run.stop;i++){
+      step=steps[i]; owWork(step,i,steps.length);
+      if(step==='story'){ await owWrite(ask); said='이야기를 다 썼어요. 고칠 곳은 고친 뒤 콘티로 만드세요.'; }
+      else said=await owMake();
+      near=seen(); owOpen(step==='story'?'ow-story':'ow-board');
+      if(near) step==='story'?state.scrollIntoView?.({block:'nearest'}):owEl('ow-board').scrollIntoView?.({block:'start'});
+    }
+  }catch(e){ said=(step==='story'?'이야기를 쓰지 못했어요 · ':'콘티를 만들지 못했어요. 이야기는 그대로 있어요 · ')+(e.message||e); }
+  clearInterval(OW.tick); owEl('ow-stop').hidden=true; OW.run=null;
+  locked.forEach(c=>{ c.disabled=false; }); owPaint(); owSay(said);
 }
-autoComicDraft();
+function owOpenBoard(id,step){
+  history.pushState(null,'','#conti');show('conti');
+  if(window.__ctStore.open(id,step)) return;
+  history.replaceState(null,'','#autocomic');show('autocomic');
+  owSay('콘티를 열 수 없어요. 다른 작업이 끝난 뒤 다시 눌러 주세요.');
+}
 function renderAutoComic(preferred){
-  var select=document.getElementById('ct-auto-project'), label=document.getElementById('ct-auto-project-label');
-  var flow=document.getElementById('ct-auto-flow'), previous=preferred||select.value;
-  var items=Object.values(recLoad('contiSaved').items).filter(function(item){return item.autoComic;});
-  items.sort(function(a,b){return (b.created||0)-(a.created||0);});
-  select.replaceChildren(...items.map(function(item){return new Option(item.name,item.id);}));
-  if(items.some(function(item){return item.id===previous;})) select.value=previous;
-  label.hidden=!items.length;document.getElementById('ct-auto-empty').hidden=!!items.length;
-  var item=items.find(function(item){return item.id===select.value;}), board;
-  try{board=item&&(B?.sid===item.id?B:JSON.parse(item.board));}catch(error){}
-  flow.replaceChildren();flow.hidden=!board?.cuts?.length;
+  const select=owEl('ct-auto-project'), flow=owEl('ct-auto-flow'), previous=preferred||select.value;
+  const items=Object.values(recLoad('contiSaved').items).filter(item=>item.autoComic).sort((a,b)=>(b.created||0)-(a.created||0));
+  select.replaceChildren(...items.map(item=>new Option(item.name,item.id)));
+  if(items.some(item=>item.id===previous)) select.value=previous;
+  owEl('ow-old').hidden=owEl('ct-auto-project-label').hidden=!items.length; owEl('ow-old-n').textContent='만든 단편 '+items.length+'편';
+  const item=items.find(x=>x.id===select.value); let board;
+  try{ board=item&&(B?.sid===item.id?B:JSON.parse(item.board)); }catch(e){}
+  flow.replaceChildren(); flow.hidden=!board?.cuts?.length;
   if(flow.hidden) return;
-  var cuts=board.cuts, backgrounds=Object.values(board.sceneBg||{}).filter(function(bg){return bg.ko||bg.en||bg.art||bg.use!=null;}).length;
-  var art=window.__ppArt, drawn=cuts.filter(function(c){return c.art&&art?.get(c.art);}).length;
-  var layers=cuts.filter(function(c){var s=batchLayerSources(c);return s.people&&s.background;}).length;
-  var stages=[
-    [4,'콘티 확인',cuts.length+'컷'],
+  const cuts=board.cuts, art=window.__ppArt, backgrounds=Object.values(board.sceneBg||{}).filter(bg=>bg.ko||bg.en||bg.art||bg.use!=null).length;
+  const drawn=cuts.filter(c=>c.art&&art?.get(c.art)).length, layers=cuts.filter(c=>{ const s=batchLayerSources(c); return s.people&&s.background; }).length;
+  [[4,'콘티 확인',cuts.length+'컷'],
     [5,'배경과 장면 잇기',backgrounds?backgrounds+'곳 배경 설정':'배경·전환 확인'],
-    [6,'3D 초안과 컷 다듬기',cuts.filter(function(c){return c.s3;}).length+'/'+cuts.length+'컷에 3D 구도 지정'],
+    [6,'3D 초안과 컷 다듬기',cuts.filter(c=>c.s3).length+'/'+cuts.length+'컷에 3D 구도 지정'],
     [7,'GPT 일괄 작화',drawn+'/'+cuts.length+'컷 그림 준비'],
     [8,'완성본과 레이어 저장',layers?layers+'컷 레이어 준비':board.exported?'완성 콘티 생성됨':'완성 콘티 만들기']
-  ];
-  stages.forEach(function(stage){
-    var li=document.createElement('li'), button=document.createElement('button'), caption=document.createElement('span');
+  ].forEach(stage=>{
+    const li=document.createElement('li'), button=document.createElement('button'), caption=document.createElement('span');
     button.type='button';button.className='chip';button.dataset.autoStep=stage[0];button.dataset.autoProject=item.id;
     caption.className='small';caption.textContent=stage[2];
     button.append(stage[1],caption);li.append(button);flow.append(li);
   });
 }
-window.PAGE_ON.autocomic=function(){renderAutoComic();};
-document.getElementById('ct-auto-project').onchange=function(){renderAutoComic(this.value);};
-document.getElementById('ct-auto-flow').onclick=function(event){
-  var button=event.target.closest('[data-auto-step]');
-  if(!button) return;
-  var status=document.getElementById('ct-auto-comic-status'), id=button.dataset.autoProject, step=Number(button.dataset.autoStep);
-  history.pushState(null,'','#conti');show('conti');
-  if(window.__ctStore.open(id,step)) return;
-  history.replaceState(null,'','#autocomic');show('autocomic');
-  status.textContent='콘티를 열 수 없어요. 다른 작업이 끝난 뒤 다시 눌러 주세요.';
+
+// ---- 단추
+[['ct-auto-idea','idea'],['ct-auto-count','count'],['ct-auto-plot','story']].forEach(([id,key])=>owEl(id).addEventListener('input',function(){ owD[key]=this.value; owPaint(); owLater(); }));
+owEl('ct-auto-form').onsubmit=e=>e.preventDefault();
+owEl('ct-auto-form').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b&&b.id!=='ow-stop'&&!OW.run) owHost(b.closest('.ow-card')); },true);
+owEl('ct-auto-comic').onclick=()=>{
+  const redo=!owD.story.trim()||owStale().story;
+  if(redo&&owD.story.trim()&&owD.story!==owD.raw&&!confirm('직접 고친 이야기를 새 아이디어로 다시 쓸까요? 지금 글은 「이전 글로」에 남아요.')) return;
+  owRun(redo?['story','board']:['board']);
 };
-document.getElementById('ct-auto-form').onsubmit=async function(event){
-  event.preventDefault();
-  var button=document.getElementById('ct-auto-comic'),status=document.getElementById('ct-auto-comic-status');
-  if(button.disabled) return;
-  var idea=document.getElementById('ct-auto-idea').value.trim();
-  var count=clamp(Math.round(+document.getElementById('ct-auto-count').value||12),4,20);
-  var planButton=document.getElementById('ct-auto-plan');
-  if(!idea){status.textContent='만화 아이디어를 입력해 주세요.';return;}
-  if(planButton.disabled){status.textContent='구성안이 완성되면 다시 눌러 주세요.';return;}
-  if(!aiReady()){status.textContent='AI 연결을 설정한 뒤 다시 눌러 주세요.';return;}
-  var plotField=document.getElementById('ct-auto-plot'), novelField=document.getElementById('ct-auto-novel');
-  var plot=plotField?.value.trim()||'',novel=novelField?.value.trim()||'';
-  if((plotField&&!plot)||(novelField&&!novel)){status.textContent='비어 있는 글을 먼저 채워 주세요.';return;}
-  var form=document.getElementById('ct-auto-form'), locked=[...form.querySelectorAll('button,input,textarea')].filter(function(control){return !control.disabled;});
-  locked.forEach(function(control){control.disabled=true;});
-  autoComicPlan.locked=true;
-  function onRateWait(wait){status.textContent='요청 한도에 도달했어요. '+Math.ceil(wait/1000)+'초 뒤 이 단계를 다시 시도해요.';}
-  try{
-    status.textContent='구성안을 준비하는 중…';
-    var plan=autoComicPlan.plan?.()||await makeAutoComicPlan();
-    if(!plan) throw Error('구성안을 준비하지 못했어요. 아이디어를 확인해 주세요.');
-    if(!plot){
-      status.textContent='줄거리를 쓰는 중…';
-      // [[MOD:autofun]] (2026-12-12) 구성안 클리셰는 맞을 때만(재료를 빠짐없이 쓰라던 것이 아이디어와 상관없는 소재·모티브까지 끼워 넣었다), 컷 수에 맞게 사건 하나·장면 몇 개로 좁힌다
-      var request=writePrompt('[선택한 구성안]\n'+plan+'\n\n[작가 아이디어 — 최우선]\n'+idea,'plot',count,true);
-      request.prompt+='\n\n[이번 분량] '+count+'컷짜리 한 편이다. 사건은 하나로, 장면은 '+(count<=8?'1~2':(count<=14?'2~3':'3~4'))+'개로 좁힌다. 「며칠 뒤」처럼 시간을 건너뛰며 사건을 늘어놓지 말고, 한 장면 안에서 관계가 바뀌는 순간을 크게 보여 준다. 구성안의 엔딩·주인공 모티브도 아이디어와 맞을 때만 쓴다.';
-      plot=await alAsk('한국어 만화 각본가다. 줄거리만 쓴다.',request.prompt,request.maxTok,{job:'story',temperature:.8,onRateWait:onRateWait});
-      if(aiIsErr(plot)) throw Error(autoComicAiError(plot));
-      if(!String(plot||'').trim()) throw Error('줄거리를 받지 못했어요.');
-      showAutoComicWriting('줄거리',plot);status.textContent='줄거리를 확인하거나 고친 뒤 웹소설로 이어가세요.';return;
-    }
-    if(!novel){
-      status.textContent='줄거리를 웹소설로 풀어 쓰는 중…';
-      var conversion=convPrompt(plot,'plot','novel',count,plan);
-      novel=await alAsk('한국어 웹소설 작가다. 줄거리의 사건·등장인물·관계·결말을 유지한다.',conversion.prompt+'\n줄거리에 있는 구체적인 물건·행동·말버릇은 장면 안에서 살린다. 인물 이름은 줄거리 그대로 쓴다.',conversion.maxTok,{job:'story',temperature:.7,onRateWait:onRateWait});
-      if(aiIsErr(novel)) throw Error(autoComicAiError(novel));
-      if(!String(novel||'').trim()) throw Error('웹소설을 받지 못했어요.');
-      showAutoComicWriting('웹소설',novel);status.textContent='웹소설을 확인하거나 고친 뒤 콘티로 이어가세요.';return;
-    }
-    status.textContent='웹소설을 컷별 콘티로 바꾸는 중…';
-    var reply=await alAsk('한국어 만화 콘티 작가다. 완성한 웹소설의 사건·인물·결말을 유지하며 컷별 콘티로 바꾼다. JSON만 반환한다.',
-      '[작가 아이디어]\n'+idea+'\n\n[선택한 구성안]\n'+plan+'\n\n[웹소설 원문]\n'+novel+'\n\n[줄거리]\n'+plot+'\n\n정확히 '+count+'컷. 같은 배경과 시간 흐름을 공유하는 여러 컷은 한 장면으로 묶는다. 카메라·화자·표정만 바뀌면 같은 장소를 이어받는다. 대화와 일상에서는 인물 자리를 유지하고 정면·사선·옆·투숏·반응 클로즈업을 섞는다. 어깨 너머는 드물게 사용한다. 위치는 달리기·도약 등 실제 이동이 있을 때만 바꾼다. 앉기·기대기·손짓·시선은 자연스럽게 이어지도록 화면에 적고, 앞 컷의 자세가 이어지면 다음 컷에도 명시한다. 첫 컷 또는 장소나 시간이 뚜렷하게 바뀌는 컷만 sceneStart를 true로 표시한다. place는 모든 컷에 적는다(같은 곳이면 같은 말로, 교실→복도처럼 옮기면 바뀐 곳으로). 원고에 시간 전환 단서가 있으면 time에 그대로 적는다. chars의 name은 실제 이름으로 쓴다(나·소녀·남자1처럼 두지 않는다. 원고에 이름이 없으면 어울리는 한국 이름을 지어 모든 컷에 같은 이름으로 쓴다). 같은 인물 이름을 일관되게 쓰고 대사는 이름: 문장 형식으로 적는다. 장면마다 대사 연출 기법 하나(침묵·단서 먼저 깔기·늦게 드러내기 같은 것)가 어울리게, 장면 끝이나 중간에 드러나는 컷을 두고 그 앞에 준비 컷을 둔다. JSON: {"title":"","story":"","chars":[{"name":"","role":"","look":""}],"cuts":[{"sceneStart":true,"place":"","time":"","shot":"ms","screen":"","dialogue":"","narration":"","who":["이름"]}]}',6500,{json:true,temperature:.5,onRateWait:onRateWait});
-    if(aiIsErr(reply)) throw Error(autoComicAiError(reply));
-    var data=JSON.parse(String(reply).match(/\{[\s\S]*\}/)?.[0]||reply);
-    if(!Array.isArray(data?.cuts)||data.cuts.length!==count||!data.cuts.every(function(c){return comicText(c?.screen,600);})||!(comicText(data.story,6000)||novel)) throw Error('완성된 줄거리와 '+count+'컷을 받지 못했어요. 다시 시도해 주세요.');
-    var seen=new Set(), characters=(Array.isArray(data.chars)?data.chars:[]).flatMap(function(ch){
-      var name=comicName(ch?.name);
-      if(!name||seen.has(name)) return [];
-      seen.add(name);return [{name:name,role:comicText(ch.role,80),look:{},sheet:{kind:'조연',look:comicText(ch.look,200)}}];
-    });
-    // [[MOD:autofun]] 장면 나눔: AI의 sceneStart 표시가 빠져도 컷의 장소·시간이 바뀌면 새 장면(교실→복도→옥상이 「방과 후 교실」 한 장면으로 묶이던 것). 낱말이 하나라도 겹치면(도서관 서가·도서관 출구) 같은 곳으로 본다
-    var acSame=function(a,b){ a=String(a||'').trim(); b=String(b||'').trim(); if(!a||!b||a===b||a.indexOf(b)>-1||b.indexOf(a)>-1) return true; var w=function(x){ return x.split(/[\s,·\/]+/).filter(function(t){ return t.length>=2; }); }, wb=w(b); return w(a).some(function(t){ return wb.indexOf(t)>-1; }); };
-    var scenes=[], acCur=null, cuts=data.cuts.map(function(c,i){
-      var acPlace=comicText(c.place,80), acTime=comicText(c.time,80);
-      if(!i||c.sceneStart===true||(acCur&&(!acSame(acPlace,acCur.place)||!acSame(acTime,acCur.time)))){ acCur={a:i+1,place:acPlace||(acCur?acCur.place:''),time:acTime,sum:comicText(c.screen,120)}; scenes.push(acCur); }
-      return {n:i+1,k:/^(els|ls|fs|ms|bs|cu|ecu|two|ots|empty)$/.test(c.shot)?c.shot:'ms',scr:comicText(c.screen,600),line:comicText(c.dialogue,1200),nar:comicText(c.narration,400),who:(Array.isArray(c.who)?c.who:[]).map(comicName).filter(function(name){return seen.has(name);}).slice(0,5),batchId:recId()};
-    });
-    scenes.forEach(function(scene,i){scene.b=scenes[i+1]?scenes[i+1].a-1:cuts.length;});
-    try{ var DF=window.__dlgfx; if(DF) scenes.forEach(function(scene){   // [[MOD:dlgconti]] 장면마다 추천 1순위 기법을 tech로 붙인다(콘티 구성기 장면 카드 「연출 기법」에서 바꿀 수 있다)
-      var tx=[scene.place,scene.time,scene.sum].join(' '); for(var q=scene.a;q<=scene.b;q++) tx+=' '+(cuts[q-1].scr||'')+' '+(cuts[q-1].line||'');
-      var r=DF.recommend(tx.slice(0,3000),{},1)[0]; if(!r) return;
-      scene.tech={id:r.id,timing:'auto',clue:''};
-      var tm=DF.timing(r,'auto',r.goal), pn=tm==='중간 컷'?(scene.b-scene.a>=2?Math.floor((scene.a+scene.b)/2):scene.b):tm==='다음 장면'?(scene.b<cuts.length?scene.b+1:0):scene.b;
-      if(pn&&cuts[pn-1]) cuts[pn-1].techRole=DF.roleOf(r.pattern); }); }catch(e){}
-    var id=recId(), at=Date.now();
-    var board={v:2,sid:id,at:at,total:count,target:count,mode:'webtoon',band:[{a:1,b:count,name:'전체'}],cl:[],story:comicText(novel,6000)||comicText(data.story,6000),   // [[MOD:autofun]] 이야기 칸에는 작가가 확인한 웹소설(AI의 한두 줄 요약만 들어가 배경 짜기·GPT 요청이 그것만 봤다)
-      chars:characters,cuts:cuts,scenes:scenes,projectStep:4,imageComposer:false,autoComic:true,autoWriting:{idea:idea,plan:plan,plot:plot,novel:novel}};
-    recPut('contiSaved',{id:id,name:comicText(data.title,50)||'단편 만화',folder:'기본',named:1,created:at,...stMeta(board)});
-    if(!stItem(id)) throw Error('콘티 저장소에 저장하지 못했어요.');
-    renderAutoComic(id);
-    if(scenes.length>1){
-      status.textContent=count+'컷을 저장했어요. 장면 잇기를 추천하는 중이에요.';
-      var boundaries=scenes.map(function(scene,index){return trPlanBoundary(board,scenes,index);}).filter(Boolean);
-      var suggestions=await trRequestPlans(boundaries);
-      boundaries.forEach(function(boundary){
-        if(suggestions.has(boundary.key)) trStoreSuggestion(board,boundary,suggestions.get(boundary.key));
-      });
-      var saved=stItem(id);
-      if(saved&&suggestions.size){
-        var savedBoard=JSON.parse(saved.board);
-        if(savedBoard.at===at&&savedBoard.sid===id){
-          recPut('contiSaved',{...saved,...stMeta(board)});
-        }
-      }
-      status.textContent=count+'컷을 저장했어요. '+(suggestions.size?suggestions.size+'곳에 잇기 제안을 받았어요.':'5단계에서 잇기를 추천받을 수 있어요.');
-    }else status.textContent=count+'컷을 저장했어요. 오른쪽 작업 목록에서 콘티를 열 수 있어요.';
-  }catch(error){status.textContent='콘티 생성 실패 · '+error.message;}
-  finally{autoComicPlan.locked=false;locked.forEach(function(control){control.disabled=false;});}
-};
+owEl('ow-one').onclick=()=>owRun(['story']);
+owEl('ow-conti').onclick=owEl('ow-again').onclick=()=>owRun(['board']);
+owEl('ow-re').onclick=()=>owRun(['story'],owEl('ow-ask').value.trim());
+owEl('ow-ask').onkeydown=e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); owEl('ow-re').click(); } };
+owEl('ow-back').onclick=()=>{ const now={story:owD.story,raw:owD.raw,from:owD.from}; Object.assign(owD,owD.prev,{prev:now}); owSave(); owPaint(); owSay('이전 글로 바꿨어요. 한 번 더 누르면 되돌아와요.'); };
+owEl('ow-stop').onclick=function(){ if(OW.run) OW.run.stop=true; this.hidden=true; owSay('이야기까지만 쓰고 멈출게요'); };
+owEl('ow-open').onclick=()=>owOpenBoard(owD.sid,4);
+owEl('ow-clear').onclick=()=>{ const {undo,...old}=owD; owD={...owBlank(),undo:old}; owSave(); owRefresh(); owOpen(); owSay(''); owEl('ow-undo').querySelector('button').focus({preventScroll:true}); };
+owEl('ow-undo').querySelector('button').onclick=()=>{ owD={...owBlank(),...owD.undo}; owSave(); owRefresh(); owOpen(); };
+owEl('ow-story').addEventListener('toggle',()=>wsFit(owEl('ct-auto-plot')));
+owEl('ct-auto-project').onchange=function(){renderAutoComic(this.value);};
+owEl('ct-auto-flow').onclick=e=>{ const b=e.target.closest('[data-auto-step]'); if(b) owOpenBoard(b.dataset.autoProject,Number(b.dataset.autoStep)); };
+addEventListener('pagehide',()=>{ if(OW.timer) owSave(); });
+window.PAGE_ON.autocomic=()=>{ if(OW.run) return; owRefresh(); owOpen(); };
+owLoad(); owPaint();
+window.__ow={state:()=>owD,stale:owStale,parse:owParse,toBoard:owToBoard,shot:owShot};
+// [[/MOD:onework]]
 function cutBgLine(c, x){ var p=bgPick(c); if(p.none) return 'Background: plain, simple (no detailed background).\n'; if(p.own) return 'Background: as in the attached background image for this panel'+(p.g&&p.g.ko?' ('+p.g.ko+')':'')+'.\n'; return bgLine(p.x||x,p.g,p.url); }
 function bgLine(x,resolved,url){ var g=resolved||bgOf(x); if(!g) return ''; return 'Background (keep identical in all panels of this scene): '+[g.place, g.en||g.ko, g.light].filter(Boolean).join(' / ')+'\n'+((url||(g.art&&window.__ppArt?.get(g.art)))?'(Match the attached background reference labeled '+dispNm(x?.name||'장면')+' 배경.)\n':''); }
 
@@ -27566,7 +27727,7 @@ function flowScenes(){
     out.forEach(function(x,i){ var nx=out[i+1]; x.a=Math.max(1,x.a); x.b=Math.min(B.cuts.length, nx?nx.a-1:Math.max(x.b,x.a)); });
     return out.filter(function(x){ return x.b>=x.a; });
   }
-  return (B.scenes || []).map(function(x,ix){ return x && x.a>=1 && x.b>=x.a ? {a:x.a, b:x.b, sum:x.sum||'', place:x.place||'', time:x.time||'', who:x.who||'', role:x.role||'', show:x.show||'', type:x.type||'', lay:x.lay||null, tech:x.tech||seqTechFor(x, ix, (B.scenes||[]).length)||null, ed:x.ed||0, tr:x.tr||'', trManual:x.trManual||0, plan:1, _i:ix, src:'plan'} : null; }).filter(Boolean);
+  return (B.scenes || []).map(function(x,ix){ return x && x.a>=1 && x.b>=x.a ? {a:x.a, b:x.b, ...(x.name?{name:x.name}:{}), sum:x.sum||'', place:x.place||'', time:x.time||'', who:x.who||'', role:x.role||'', show:x.show||'', type:x.type||'', lay:x.lay||null, tech:x.tech||seqTechFor(x, ix, (B.scenes||[]).length)||null, ed:x.ed||0, tr:x.tr||'', trManual:x.trManual||0, plan:1, _i:ix, src:'plan'} : null; }).filter(Boolean);
 }
 function flowSceneOf(n){ var r=null; flowScenes().forEach(function(x){ if(!r && n>=x.a && n<=x.b) r=x; }); return r; }
 function flowNames(c){ try{ return whoOf(c).map(function(x){ return x.name; }).filter(Boolean); }catch(e){ return []; } }
@@ -28713,15 +28874,8 @@ function ydTech(x,next){
   let n=info.tm==='다음 장면'?next?.a:info.tm==='중간 컷'&&x.b-x.a>=2?Math.floor((x.a+x.b)/2):x.b;
   return n?'대사 기법 강조 '+n:'';
 }
-function ydPrompt(rows){
-  let turns='';
-  if(boardMode()==='manga'){ pageMap(); turns=Object.keys(PG_START).filter(n=>PG_START[n]>1&&PG_START[n]%2).join('·'); if(turns) turns='쪽을 넘긴 뒤 첫 컷은 '+turns+'번이라 드러내기 좋은 자리다.'; }
-  const done=B.cuts.filter(c=>c.scr||c.line||c.nar||c.gptVisualDirection).map(c=>cutRow(c,60,35)+(c.gptVisualDirection?' '+ydText(c.gptVisualDirection,40):''));
-  return [srcAll(),funBlock(),
-    '[장면 — 번호 | 컷 범위 | 종류 | 장소 | 무슨 일 | 하는 일]\n'+rows.map((x,i)=>[i+1,x.a+'–'+x.b+'번',SK_TYPES[x.type]?.name||'',x.place||'',x.sum||x.desc||'',x.role||'',ydTech(x,rows[i+1])].join(' | ')).join('\n'),
-    done.length?'[이미 쓴 컷 — 번호|구도|인물|화면|대사|나레이션]\n'+done.join('\n'):'',
-    '[할 일]\n이야기는 위에 이미 정해져 있다. 사건 순서·대사·결말은 그대로 두고, 독자가 무엇을 언제 알게 되고 어디서 긴장하는지만 정한다. 전체 '+B.cuts.length+'컷, '+(boardMode()==='manga'?'만화 판형. '+turns:'세로 스크롤 웹툰.')+'\n'+[
-    'beats: 장면마다 하나. s는 장면 번호.',
+function ydFields(){
+  return [
     't 긴장: 1 편안하다 · 2 조금 걸린다 · 3 신경 쓰인다 · 4 팽팽하다 · 5 터진다. 계속 오르게 하지 말고 조였다가 한 번 풀고 다시 조인다. 5는 절정 장면에만 쓴다.',
     'emo: 그 장면에서 중심 인물의 마음이 바뀌는 방향. 예) 불안 → 안도',
     'show와 at: 그 장면에서 독자가 처음 알게 되는 가장 중요한 것 하나와, 그것이 눈에 보이는 컷 번호. 장면마다 많아야 하나이고 새로 알게 되는 것이 없으면 비운다.',
@@ -28731,7 +28885,19 @@ function ydPrompt(rows){
     'peak: 이 화에서 가장 크게 남아야 할 컷 하나의 번호.',
     'seeds: 앞에서 스치듯 보이고(a번 컷) 뒤에서 뜻이 생기는(b번 컷) 물건·말·버릇. 둘 다 원고에 있을 때만, 많아야 4개.',
     'first: 첫 컷에서 독자를 붙잡을 것. 장소 소개보다 이상한 점·질문·행동.',
-    'last: 마지막 컷에서 답하지 않고 남길 질문 q와 끝맺는 방식 kind. kind는 여기서 고르거나 비운다: '+EPEND.join(' / ')].map(x=>'- '+x).join('\n'),
+    'last: 마지막 컷에서 답하지 않고 남길 질문 q와 끝맺는 방식 kind. kind는 여기서 고르거나 비운다: '+EPEND.join(' / ')
+  ];
+}
+function ydPrompt(rows){
+  let turns='';
+  if(boardMode()==='manga'){ pageMap(); turns=Object.keys(PG_START).filter(n=>PG_START[n]>1&&PG_START[n]%2).join('·'); if(turns) turns='쪽을 넘긴 뒤 첫 컷은 '+turns+'번이라 드러내기 좋은 자리다.'; }
+  const done=B.cuts.filter(c=>c.scr||c.line||c.nar||c.gptVisualDirection).map(c=>cutRow(c,60,35)+(c.gptVisualDirection?' '+ydText(c.gptVisualDirection,40):''));
+  return [srcAll(),funBlock(),
+    '[장면 — 번호 | 컷 범위 | 종류 | 장소 | 무슨 일 | 하는 일]\n'+rows.map((x,i)=>[i+1,x.a+'–'+x.b+'번',SK_TYPES[x.type]?.name||'',x.place||'',x.sum||x.desc||'',x.role||'',ydTech(x,rows[i+1])].join(' | ')).join('\n'),
+    done.length?'[이미 쓴 컷 — 번호|구도|인물|화면|대사|나레이션]\n'+done.join('\n'):'',
+    '[할 일]\n이야기는 위에 이미 정해져 있다. 사건 순서·대사·결말은 그대로 두고, 독자가 무엇을 언제 알게 되고 어디서 긴장하는지만 정한다. 전체 '+B.cuts.length+'컷, '+(boardMode()==='manga'?'만화 판형. '+turns:'세로 스크롤 웹툰.')+'\n'+[
+    'beats: 장면마다 하나. s는 장면 번호.',
+    ...ydFields()].map(x=>'- '+x).join('\n'),
     '원고에 없는 사건·물건·인물을 만들지 않는다. 알맞은 것이 없으면 빈칸으로 둔다. 글은 모두 짧은 한국어, emo 20자·seeds.t 24자·holdHow 30자·나머지 40자 안쪽. JSON만 쓴다.'].filter(Boolean).join('\n\n');
 }
 
