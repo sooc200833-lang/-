@@ -139,6 +139,18 @@ function addMapLink(box, name, url) {
   a.rel = "noopener noreferrer";
   box.append(a);
 }
+function googleViewUrl(p) {
+  const q = new URLSearchParams({
+    lat: p.lat.toFixed(6),
+    lon: p.lon.toFixed(6),
+  });
+  if (p.camera) {
+    q.set("heading", p.camera.heading);
+    q.set("pitch", p.camera.pitch ?? 0);
+    q.set("fov", p.camera.fov);
+  }
+  return "/api/google-view?" + q;
+}
 function mapLinks(box, p) {
   const coords = p.lat.toFixed(6) + "," + p.lon.toFixed(6);
   const line = document.createElement("div");

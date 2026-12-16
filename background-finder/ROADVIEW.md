@@ -21,3 +21,12 @@
 - [네이버 공식 예제](https://github.com/navermaps/maps.js.ncp)와 [react-naver-maps](https://github.com/zeakd/react-naver-maps), [react-kakao-maps-sdk](https://github.com/JaeSeoKim/react-kakao-maps-sdk)의 React 래퍼는 정식 SDK 사용이 필요하다. 기존 순수 JS 페이지에 별도 프레임워크를 넣을 이점이 작다.
 - [구글 공식 JS 로더](https://github.com/googlemaps/js-api-loader) 및 [예제](https://github.com/googlemaps-samples/js-api-samples)는 Apache-2.0이다. 소스 라이선스는 거리 사진의 이용권과 다르다. [비공식 streetview](https://github.com/robolyst/streetview)는 공개 지원 경로가 아니어서 제외했다.
 - 세 업체 사진은 CLIP 비교나 구도 편집·PNG 저장 입력에서 제외한다. 향후 자동 보유 확인을 원할 경우 운영자 키를 이용한 별도 공식 연동 검토가 필요하다.
+
+## 구글 전용 화면 연동 코드 · 2026-12-16
+
+위의 링크 방식에 별도 Google 전용 페이지를 추가했다. /api/google-view는 위도·경도, 방위, 기울기, 화각만 받고 입력 범위를 검사한다. 공개 지도와 구글 거리뷰는 같은 화면에 표시하지 않는다. 구글 사진을 캔버스·CLIP·사진 저장에 쓰지 않는다. Google 응답은 캐시하지 않으며 추천 지도에 옮기지 않는다.
+
+- GOOGLE_MAPS_EMBED_KEY는 Cloudflare Pages 운영 환경에 등록한다. 브라우저의 공식 iframe URL에 포함되므로 Maps Embed API와 https://namul-workroom.pages.dev/* 리퍼러로 제한해야 한다.
+- GOOGLE_STREETVIEW_METADATA_KEY는 선택 사항으로 별도 서버 비밀값에 저장한다. 서버는 [메타데이터 경로](https://developers.google.com/maps/documentation/streetview/metadata)만 호출한다. 정지 사진 경로는 호출하지 않는다. 키 권한은 Street View Static API로 한정한다. 이 키 자체는 유료 이미지 호출 권한도 가질 수 있으므로 브라우저에 전달하지 않는다.
+- Embed 키 미설정 시 외부 링크만 제공한다. 메타데이터 미설정 또는 오류는 촬영 유무 미확인으로 표시하고 [좌표 기반 뷰어](https://developers.google.com/maps/documentation/embed/embedding-map)를 시도한다. ZERO_RESULTS인 경우는 촬영 자료 미발견으로 표시한다.
+- node background-finder/google-view.test.cjs 로 오류 처리와 서버 키 비노출을 검사한다. 실제 활성화 여부는 배포 환경에서 별도로 확인해야 한다.
