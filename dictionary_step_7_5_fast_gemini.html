@@ -9020,7 +9020,7 @@ function ideaRec(box, field, state){
   function optional(id){return id==='m'||id==='early'||id==='mid'||id==='late';}
   function g(id){return optional(id)?picked[id]:(R[id]||[])[0];}
   box.innerHTML='<div class="aires"><p id="idr-sum" class="small">1/2 아이디어에서 장르와 연관어를 뽑는 중…</p><div id="idr-plan"></div>'+SEC.map(function(sc){ return '<div class="pbsec" id="idr-'+sc.id+'"><h4>'+sc.title+'</h4><p class="small">기다리는 중…</p></div>'; }).join('')+
-    '<div id="idr-extra"></div>'+(standalone?'<div class="filterbar" id="idr-bar" hidden><button class="chip" id="id-apply"><b>랜덤 구성기로 보내기</b> (구성안을 칸에 넣고 고정)</button><button class="chip" id="id-favall">전부 ☆ 담기</button><button class="chip" id="id-copy">구성안 복사</button></div>':'')+'</div>';
+    '<div id="idr-extra"></div>'+(standalone?'<div class="filterbar" id="idr-bar" hidden><button class="chip" id="id-apply"><b>랜덤 구성기로 보내기</b> (구성안을 칸에 넣고 고정)</button><button class="chip" id="id-favall">전부 ☆ 담기</button><button class="chip" id="id-copy">구성안 복사</button><button class="chip" id="id-drop" title="구성안을 지운다. 그다음 글쓰기는 아이디어만으로 한다">구성안 지우기</button></div>':'')+'</div>';
   if(!standalone) box.querySelectorAll('[id]').forEach(function(node){node.id='auto-'+node.id;});
   function el(id){ return box.querySelector('#'+(standalone?'':'auto-')+id); }
   function planText(){
@@ -9117,6 +9117,15 @@ function ideaRec(box, field, state){
   box.onclick=function(ev){
     var bt=ev.target.closest?ev.target.closest('button'):null; if(!bt) return;
     if(!standalone) ev.preventDefault();
+    if(bt.id==='id-drop'){
+      var keep=[].slice.call(box.childNodes), plan=session.plan, put=session.put, sfPlan=window.__idPlan, gp=document.createElement('p'), gb=document.createElement('button');
+      session.plan=session.put=null; window.__idPlan=null;
+      gp.className='small wgone'; gp.setAttribute('role','status'); gp.textContent='구성안을 지웠다. 이제 글쓰기는 아이디어만으로 한다. ';
+      gb.type='button'; gb.className='chip'; gb.textContent='되돌리기'; gp.append(gb); box.replaceChildren(gp);
+      gb.addEventListener('click',function(e){ e.stopPropagation(); session.plan=plan; session.put=put; window.__idPlan=sfPlan; box.replaceChildren.apply(box,keep); });
+      try{ gb.focus({preventScroll:true}); }catch(e){}
+      return;
+    }
     if(!current()||session.locked) return;
     var remove=bt.getAttribute('data-idr-remove');
     if(remove&&optional(remove)){
@@ -9402,8 +9411,9 @@ function foldList(){
   });
 }
 // ----- AI 확장 기능 -----
-function aiResult(box, title, text){
-  box.innerHTML='<div class="aires"><div class="gen-h">'+(title||'')+' <button class="chip">복사</button><button class="chip memo">메모에 넣기</button></div><div class="gen-b"></div></div>';
+function aiResult(box, title, text, canDrop){
+  box.innerHTML='<div class="aires"><div class="gen-h">'+(title||'')+' <button class="chip">복사</button><button class="chip memo">메모에 넣기</button>'+(canDrop?'<button class="chip drop">지우기</button>':'')+'</div><div class="gen-b"></div></div>';
+  if(canDrop) box.querySelector('button.drop').addEventListener('click',function(){ box.innerHTML=''; });
   box.querySelector('.gen-b').textContent=text;
   if(/^(줄거리|컷별 콘티|웹소설)$/.test(title||'') && !aiIsErr(text)){ try{ localStorage.setItem('contiSrc', JSON.stringify({title:title, text:String(text), at:Date.now()})); }catch(e){} }
   var mb=box.querySelector('button.memo');
@@ -9598,9 +9608,38 @@ function wsSave(box){
   var S=box._ws; if(!S||!S.opt.save) return;
   try{ var lastSt=null; S.stages.forEach(function(x){ if(!x.busy && !x.err && String(x.text||'').trim()) lastSt=x; });
     if(lastSt) localStorage.setItem('contiSrc', JSON.stringify({title:WNAME[lastSt.fmt]||lastSt.title, text:String(lastSt.text), at:Date.now(), from:S.opt.save})); }catch(e){}
-  try{ localStorage.setItem(S.opt.save, JSON.stringify({from:S.opt.from||'', cut:S.opt.cut, ref:String(S.opt.ref||'').slice(0,1500),
-    stages:S.stages.filter(function(x){ return !x.busy; }).map(function(x){ return {fmt:x.fmt,title:x.title,text:x.text||'',err:x.err||''}; })})); }catch(e){}
+  wsKeep(S);
 }
+function wsKeep(S){
+  var L=S.stages.filter(function(x){ return !x.busy; });
+  try{ if(!L.length){ localStorage.removeItem(S.opt.save); return; }
+    localStorage.setItem(S.opt.save, JSON.stringify({from:S.opt.from||'', cut:S.opt.cut, ref:String(S.opt.ref||'').slice(0,1500),
+    stages:L.map(function(x){ return {fmt:x.fmt,title:x.title,text:x.text||'',err:x.err||''}; })})); }catch(e){}
+}
+// [[MOD:wsclear]] 결과 지우기 (2026-12-16): i번 글 하나, i가 없으면 전부. 글 보관함에 든 글은 건드리지 않고, 되돌리기는 다음 글을 쓰기 전까지
+function wsDrop(box, i){
+  var S=box._ws; if(!S||!S.opt.save) return;
+  var old=S.stages.slice(), all=i==null, gone=all?old.slice():[old[i]], src=null;
+  if(!all) for(var k=i+1;k<old.length&&old[k].err;k++) gone.push(old[k]);   // 이 글을 바꾸다 실패한 칸도 함께
+  S.stages=old.filter(function(x){ return gone.indexOf(x)<0; });
+  wsKeep(S);
+  // 콘티 구성기에 「새 글쓰기 결과」로 다시 뜨지 않게 한다
+  try{ src=localStorage.getItem('contiSrc'); var o=JSON.parse(src||'null');
+    if(o && o.from===S.opt.save && gone.some(function(x){ return String(x.text||'')===o.text; })) localStorage.removeItem('contiSrc'); else src=null; }catch(e){ src=null; }
+  var left=S.stages.length; if(left) wsRender(box); else { box._ws=null; box.innerHTML=''; }
+  var texts=gone.filter(function(x){ return String(x.text||'').trim(); }), kept=texts.length && texts.every(function(x){ return txFind(x.fmt, x.text); });
+  var p=document.createElement('p'), b=document.createElement('button'); p.className='small wgone'; p.setAttribute('role','status');
+  p.textContent=(all?'결과를 모두 지웠다. ':WNAME[gone[0].fmt]+' 글을 지웠다. ')+(kept?'글 보관함에 있는 글은 그대로 있다. ':'');
+  b.type='button'; b.className='chip'; b.textContent='되돌리기'; p.append(b);
+  box.insertBefore(p, left ? box.querySelectorAll('.wstage')[i]||null : null);
+  b.addEventListener('click',function(){
+    S.stages=old.filter(function(x){ return !all||!x.busy; }); box._ws=S; wsKeep(S);
+    if(src && !localStorage.getItem('contiSrc')) try{ localStorage.setItem('contiSrc',src); }catch(e){}
+    wsRender(box);
+  });
+  try{ b.focus({preventScroll:true}); }catch(e){}
+}
+// [[/MOD:wsclear]]
 function wsRestore(box, key){
   if(!box || box.innerHTML.trim()) return false;
   var d=null; try{ d=JSON.parse(localStorage.getItem(key)||'null'); }catch(e){}
@@ -9620,11 +9659,17 @@ function wsRender(box){
     }
     var tools=(!st.busy && !st.err)?'<button class="chip" data-a="copy">복사</button><button class="chip" data-a="memo">메모에 넣기</button>'+
       WS_TOOLS.map(function(t,k){ return '<button class="chip" data-wt="'+k+'">'+wsEsc(t.label)+'</button>'; }).join(''):'';
+    if(!st.busy && S.opt.save) tools+='<button class="chip" data-a="drop" title="이 글을 화면에서 지운다. 글 보관함에 든 글은 그대로 있다">지우기</button>';
     var body= st.busy ? '<div class="gen-b busy">'+(i?WOBJ[S.stages[i-1].fmt]+' '+wsEsc(WNAME[st.fmt])+'로 바꾸는 중…':'만드는 중…')+'</div>'
       : st.err ? '<div class="gen-b">'+wsEsc(st.err)+'</div>'+(i?'<button class="chip" data-a="retry">다시</button>':'')
       : '<textarea class="wedit" rows="'+wsRows(st.text)+'" spellcheck="false"></textarea>'+(i===S.stages.length-1?'<div class="whint">글을 직접 고친 뒤 바꾸기를 누르면 고친 글로 바꾼다.</div>':'');
     return '<div class="aires wstage" data-i="'+i+'"><div class="gen-h">'+wsEsc(st.title)+' '+tools+conv+'</div>'+body+'</div>';
   }).join('');
+  if(S.opt.save && S.stages.filter(function(x){ return !x.busy; }).length>1){
+    var dr=document.createElement('div'), da=document.createElement('button'); dr.className='filterbar wclr';
+    da.type='button'; da.className='chip'; da.textContent='결과 모두 지우기'; da.addEventListener('click',function(){ wsDrop(box); });
+    dr.append(da); box.prepend(dr);
+  }
   [].slice.call(box.querySelectorAll('.wstage')).forEach(function(el){
     var i=+el.getAttribute('data-i'), st=S.stages[i], ta=el.querySelector('textarea.wedit');
     if(ta){ ta.value=st.text||''; setTimeout(function(){ wsFit(ta); },0);
@@ -9636,6 +9681,7 @@ function wsRender(box){
         if(wt!==null && WS_TOOLS[+wt]){ try{ WS_TOOLS[+wt].fn({stage:st, text:txt, box:box, button:b, index:i, opt:S.opt, stages:S.stages}); }catch(e){} return; }
         if(to){ wsConv(box,i,to,false); return; }
         if(a==='retry'){ wsConv(box,i-1,st.fmt,false); return; }
+        if(a==='drop'){ wsDrop(box,i); return; }
         if(a==='memo'){ var f=fmAppend(st.title,txt); b.textContent='「'+f+'」에 넣음'; setTimeout(function(){ b.textContent='메모에 넣기'; },1600); return; }
         if(a==='copy'){
           try{ if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).catch(function(){window.prompt('복사',txt);});
@@ -9683,13 +9729,13 @@ function aiBar(){
   document.getElementById('ai-link').addEventListener('click',function(){
     if(!window.__aiLink) return;
     aiBusy(out,'AI로 잇기');
-    window.__aiLink(function(t){ aiResult(out,'AI로 잇기 — 고른 이유',t); });
+    window.__aiLink(function(t){ aiResult(out,'AI로 잇기 — 고른 이유',t,1); });
   });
   document.getElementById('ai-rel').addEventListener('click',function(){
     aiBusy(out,'연관짓기');
     aiAsk(AIX_SYS,'[지금 구성]\n'+aiDrawn()+
       '\n\n뽑힌 칸들을 초반→중반→후반→엔딩 순서의 원인과 결과 사슬로 잇는다. 각 연결을 「A → B — 이유 한 문장」 형식으로 쓴다. 이어지기 어려운 연결이 있으면 그 사이에 들어갈 사건을 한 줄 제안한다. 마지막에 이 조합 전체를 한 문장으로 요약한다. 새 클리셰나 설정을 만들지 않는다.')
-    .then(function(t){ aiResult(out,'연관짓기',t); });
+    .then(function(t){ aiResult(out,'연관짓기',t,1); });
   });
   function sfWrite(chain){
     if(window.unmaskAllNow) window.unmaskAllNow();
