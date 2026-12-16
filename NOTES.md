@@ -1394,3 +1394,16 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 - 미리보기 시험(8790, 실제 모델): `assets/conti-examples` 46장 컷 나누기 43장 정확(틀린 것: 여백 없이 선으로만 나뉜 `match`·`scene-hop`, 주먹이 테두리를 뚫은 `frame-break` → 한 컷으로 두고 자르기 안내). 세로 웹툰 4,679px(떠 있는 말풍선, 2열, 검은 바탕 내레이션, 흰 테두리 말풍선) 7컷·글자 전부 정확, 약 9초. 오른쪽→왼쪽 2·1·3열 쪽 순서 정확. 첫 실행은 모델 받기 포함 첫 쪽까지 약 29초, 그 뒤 한 쪽 2~3초. 일시정지 0.1초, 새로고침 뒤 복원·이어서 분석, 화자 적고 새 콘티 저장(그림·대사·AI 사용 기록), 375px 넘침 없음. 말줄임표(…)와 쉼표 뒤 띄어쓰기는 자주 빠진다. 손글씨체 식자와 저화질 스캔, 실제 폰에서는 시험하지 않았다.
 
 [[/MOD:localread]]
+
+## 2026-12-16 — 남은 일: 앱 설치·오프라인 (PWA)
+
+- 사전 본문 [[MOD:pwa]] / [[CSS:pwa]]의 pwBoot·pwRegister, 루트 sw.js·manifest.webmanifest, assets/app/ PNG 4종. 즐겨찾기 동기화 바로 위에서 설치한다. iframe은 새 탭 링크, 독립 실행은 숨김. 아이폰·아이패드는 사파리와 저장소가 달라 이전 안내를 먼저 표시한다.
+- 사전 URL만 scope로 지정하고 HTTPS 로드 뒤 유휴 시간에 등록한다(updateViaCache none). 루프백은 ?pwa=1로만 등록한다. 로비와 storyboard_touch.html 자체는 오프라인 대상이 아니므로 설치 앱이나 사전 직링크로 연다.
+- pwNetwork는 매번 no-cache로 재검증한다. 네트워크 실패·헤더 10초 초과·5xx에서만 저장본으로 연다. pwSave가 200 HTML의 시작·끝 태그를 확인한 뒤 저장본에만 data-pw-saved 시각을 넣는다. 같은 워커에서 늦게 끝난 앞 요청은 이후 저장한 판을 덮지 않는다. 부분 응답 자체는 온라인에 그대로 전달한다.
+- 설치 때 본문과 illustration_workspace.js, 워커 8개를 개별 시도한다. 같은 출처 JS·assets는 사용 시 네트워크 우선, 판 고정 jsDelivr와 구글 폰트는 캐시 우선(CSS는 뒤에서 갱신). opaque·8 MiB 초과는 저장하지 않고 런타임 최대 64건, 용량 오류는 무시한다. dict-app- 접두사만 정리한다. AI·로그인·Drive·모델 다운로드·Range·GET 이외는 통과하며 ct-models-v1은 건드리지 않는다.
+- 해제하려면 온라인에서 사전 주소 뒤에 ?nosw=1을 붙인다. 일반 주소로 다시 열면 등록된다. 긴급 배포는 본문 등록도 끄고 같은 sw.js를 fetch 처리 없이 install에서 self.skipWaiting(), activate에서 event.waitUntil로 dict-app- 캐시만 삭제 후 self.registration.unregister()하는 파일로 교체한다. 업데이트 후 열린 탭은 닫고 다시 연다.
+- 저장본은 사용자 데이터 스냅샷을 담지 않는다. 현재 기기의 저장소를 읽으며 기존 storage 이벤트의 __stale·새로고침과 gdSync의 __dataNewer 차단을 유지한다. 저장본에서 dataMigrate가 더 큰 mangaDataVer를 보면 __stale도 켜고, gdDownload 뒤에도 탭이 낡았거나 current.dataVer가 높으면 병합·업로드 전에 중단한다. 동일 버전의 동시 편집과 __stale을 확인하지 않는 개별 저장 경로는 기존 한계가 있다. 형식 변경 시 DATA_VER을 올릴 것.
+- 인라인 문법·node --check sw.js·git diff --check 무출력, rg 이름 중복 없음, CRLF·manifest·PNG 치수 확인. 외부 임시 Node VM에서 온라인 갱신·응답 순서 역전·오프라인·5xx·시간 초과·부분/빈 본문·우회·캐시 정리·용량 오류·해제·설치 파일 누락 통과. jsdom으로 등록 조건·iframe·iOS·독립 실행·설치 이벤트·안내 닫기 확인. 실제 브라우저 설치·오프라인 재실행·Pages 재검증·실제 Drive 동기화는 미검증.
+- Codex가 만들고 Claude가 검토·시험. Claude가 고친 것: ① 10초 시간 초과는 **저장본이 있을 때만** 요청을 끊는다(없으면 느려도 기다린다). 옵션을 못 받는 브라우저는 평범한 `fetch(req)`로 다시 연다 ② `assets/**`는 no-cache로 매번 묻지 않고 브라우저 캐시를 그대로 쓴다. 쓰면서 담는 파일은 3 MiB까지 ③ 구글 글꼴 CSS `<link>`에 `crossorigin`을 붙여 저장되게 하고, 한글 글꼴 조각은 `dict-app-v1-fonts`(300개)로 나눴다(한 칸 64개를 글꼴이 다 차지했다) ④ 아이콘 PNG 4개가 속이 깨져 있어 새로 그렸다(종이색 바탕, 집중선 컷·말풍선, 4~13KB) ⑤ 저장 목록에 `korean-ocr-worker.js`·`depth-worker.js` 추가.
+- 미리보기 시험(8790, `?pwa=1`): 범위는 사전 주소 하나, 새로 고친 본문이 바로 보이고 저장본도 갱신, **시험 서버를 끄고** 열면 저장본이 글꼴까지 열리고 아래에 「저장된 판」 안내, 모델 저장소 `ct-models-v1` 유지, `?nosw=1`로 등록·캐시 모두 삭제, `?pwa=1` 없는 로컬 주소는 등록 안 함, iframe은 「새 탭에서 열어 설치」, 375px 넘침 없음. 실제 「설치」 누르기, 아이폰 홈 화면, 공개 주소에서의 오프라인은 올린 뒤에만 볼 수 있다. 로비(`index.html`·`storyboard_touch.html`)는 오프라인 대상이 아니다. **워커 파일을 새로 만들면 `sw.js`의 `pwFiles`에도 넣을 것.**
+- 기기 안 AI와 오프라인(Claude): 서비스 워커 범위가 사전 페이지 하나라서 별도 워커 파일의 요청은 잡히지 않아, 저장된 판으로 열면 AI 기능이 모두 시작하지 못했다 → pwBoot에서 저장된 판이거나 오프라인일 때만 window.Worker를 blob 워커(importScripts)로 감싸 페이지의 서비스 워커를 거치게 했다. 온라인 동작은 그대로다. 모델은 ct-models-v1, ONNX 실행기는 브라우저 HTTP 캐시에 남아 있어야 하므로 **한 번이라도 온라인에서 써 본 기능만** 오프라인에서 된다(캐시가 비워지면 다시 받아야 한다).
