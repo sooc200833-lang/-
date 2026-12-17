@@ -51,9 +51,33 @@ async function metadata(location, key) {
     return { status: "ERROR" };
   }
 }
+const streets = [
+  ["서울 · 청계천", 37.569349, 126.977588, 97],
+  ["서울 · 광화문", 37.5751, 126.97685, 2],
+  ["서울 · 강남역", 37.49795, 127.02762, 20],
+  ["부산 · 광안리", 35.15345, 129.11817, 128],
+  ["부산 · 해운대", 35.1608, 129.1604, 183],
+  ["제주 · 탑동", 33.5171, 126.5255, 355],
+  ["교토 · 산조대교", 35.009052, 135.773294, 269],
+  ["도쿄 · 시부야", 35.6595, 139.7005, 320],
+  ["도쿄 · 도쿄역", 35.68125, 139.7647, 103],
+  ["오사카 · 도톤보리", 34.6687, 135.4998, 90],
+  ["삿포로 · 오도리 공원", 43.0602, 141.3525, 92],
+  ["요코하마 · 야마시타 공원", 35.4446, 139.649, 40],
+];
+
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url),
     q = u.searchParams;
+  let street, next;
+  if (q.get("gallery") === "1") {
+    const id = Number(q.get("spot") ?? -1);
+    const index = Number.isInteger(id) && streets[id] ? id : Math.floor(Math.random() * streets.length);
+    street = streets[index];
+    next = (index + 1 + Math.floor(Math.random() * (streets.length - 1))) % streets.length;
+    ["lat","lon","heading","pitch","fov"].forEach((key,i) =>
+      q.set(key, [street[1],street[2],street[3],0,90][i]));
+  }
   const num = (k, min, max, fallback) => {
     const s = q.get(k);
     if (s === null) return fallback;
@@ -119,6 +143,26 @@ export async function onRequestGet({ request, env }) {
       escapeHtml(src) +
       '"></iframe>';
   }
+  if (street) return new Response(
+    `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>거리뷰 갤러리 · 나물의 작업실</title>
+    <style>*{box-sizing:border-box}body{margin:auto;padding:12px;max-width:1280px;background:#f2efe7;color:#252521;font:15px/1.5 system-ui,sans-serif}
+    .modes{display:flex;gap:5px;padding:4px;background:#e1e7df;border-radius:14px;margin:12px 0}
+.modes a{flex:1;text-align:center;font-weight:700;padding:11px 4px;border-radius:11px;text-decoration:none;color:#24584b;background:transparent}
+.modes a[aria-current]{background:#24584b;color:white}
+    header{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:12px 0}
+    h1{font-size:clamp(17px,4vw,26px);margin:0}small{color:#526059}
+    header a{background:#24584b;color:white;padding:12px;border-radius:12px;white-space:nowrap;text-decoration:none;font-weight:bold}
+    iframe{display:block;width:100%;height:68vh;height:calc(100dvh - 225px);min-height:275px;border:0}
+    footer{padding:10px 0}footer a{color:#24584b}</style>
+    <body><nav class="modes" aria-label="배경 탐색기"><a href="/background-finder/">찾기</a><a aria-current="page" href="/api/google-view?gallery=1">갤러리</a></nav>
+    <header><div><small>한국 · 일본 무작위 거리뷰</small><h1>${street[0]}</h1></div>
+    <a href="?gallery=1&amp;spot=${next}">다음 장소 →</a></header>
+    ${frame || '<p>'+escapeHtml(message)+'</p>'}
+    <footer><a href="${escapeHtml(external)}" target="_blank" rel="noopener">Google 거리뷰 열기 ↗</a>
+    <br><small>${frame && m.status !== "UNCONFIGURED" ? escapeHtml(message) : "가까운 도로가 표시될 수 있어요. 화면이 비면 다음 장소를 눌러 주세요."}</small></footer></body></html>`,
+    { headers: responseHeaders },
+  );
   return new Response(
     `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>거리뷰 · 나물의 작업실</title>
  <style>*{box-sizing:border-box}body{margin:auto;padding:16px;max-width:1440px;background:#f2efe7;color:#252521;font:15px/1.6 system-ui,sans-serif}h1{margin:8px 0;font-size:23px}small{display:block;color:#505850}p{margin:10px 0}iframe{display:block;width:100%;height:65vh;min-height:260px;border:0;border-radius:10px;background:white}nav{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}a{color:white;background:#24584b;text-decoration:none;padding:10px 14px;border-radius:8px}a+a{color:#24584b;background:white}</style>

@@ -9,6 +9,13 @@ const assert = require("node:assert/strict");
   };
   const get = (vars = env, args = query) =>
     onRequestGet({ request: new Request(path + args), env: vars });
+  for (let i=0;i<12;i++) {
+    const body=await (await get({GOOGLE_MAPS_EMBED_KEY:"test-embed"},"gallery=1&spot="+i)).text();
+    assert.match(body, /<iframe title="Google 스트리트 뷰"/);
+    const next=Number(body.match(/amp;spot=(\d+)/)[1]);
+    assert.ok(next!==i && next>=0 && next<12);
+  }
+  assert.doesNotMatch(await (await get({},"gallery=1")).text(), /<iframe/);
   const original = global.fetch;
   let calls = 0;
   let payload = {

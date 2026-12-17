@@ -383,10 +383,20 @@
       #analyzeAll {width:100%}
       .shortcuts {gap:12px}
     }
+  .modes{display:flex;gap:5px;padding:4px;background:#e1e7df;border-radius:14px;margin:12px 0}
+.modes a{flex:1;text-align:center;font-weight:700;padding:11px 4px;border-radius:11px;text-decoration:none;color:#24584b;background:transparent}
+.modes a[aria-current]{background:#24584b;color:white}
+    #photos{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:12px}
+    #photos .card{flex:0 0 min(85%,510px);scroll-snap-align:start}
+    #photos .card:only-child{flex-basis:100%}
+    #photos .card img,.place .preview img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;max-height:55vh}
+    .place .preview{width:100%;overflow:hidden}
+    #streetPhotos[hidden]{display:none}
   </style>
   <main>
     <a href="../">← 나물의 작업실</a>
     <p class="pill">BACKGROUND FINDER / v0.7</p>
+    <nav class="modes" aria-label="배경 탐색기"><a aria-current="page" href="/background-finder/">찾기</a><a href="/api/google-view?gallery=1">갤러리</a></nav>
     <h1>어떤 풍경을 찾으세요?</h1>
     <section>
       <textarea aria-label="원하는 풍경 설명"
@@ -490,7 +500,7 @@
         <p id="clipStatus" role="status"></p>
       </div>
       <div id="gallery" hidden>
-        <h3>건물 외관 갤러리</h3>
+        <h3>주변 건축 사진</h3>
         <p id="galleryQuery"></p>
         <p role="status" id="galleryMatchStatus"></p>
         <div class="row">
@@ -513,6 +523,14 @@
         </dialog>
       </div>
 
+    <div id="streetPhotos" hidden>
+      <h2>주변 거리 사진</h2>
+      <p class="status" id="photoStatus" role="status">
+        장소를 선택하면 주변 사진을 찾습니다.
+      </p>
+      <div id="mapAlt"></div>
+      <div id="photos" class="grid"></div>
+    </div>
       <div id="map"></div>
       <p class="muted">
         지도를 클릭해 검색 중심을 옮기세요. 실제 지도 지형의 선·위치와 주변
@@ -544,15 +562,7 @@
       <div id="places" class="grid"></div>
     </section>
     <section>
-      <h2>02. 공개 거리 사진</h2>
-      <p class="status" id="photoStatus" role="status">
-        장소를 선택하면 주변 사진을 찾습니다.
-      </p>
-      <div id="mapAlt"></div>
-      <div id="photos" class="grid"></div>
-    </section>
-    <section>
-      <h2>03. 구도 편집</h2>
+      <h2>02. 구도 편집</h2>
       <div class="layout">
         <div>
           <canvas id="view" width="640" height="360"></canvas>
@@ -589,7 +599,7 @@
       </div>
     </section>
     <section>
-      <h2>04. AI 재편집 요청문</h2>
+      <h2>03. AI 재편집 요청문</h2>
       <div class="row">
         <select id="style">
           <option>깔끔한 한국 웹툰 컬러</option>
@@ -809,6 +819,7 @@
           button("사진 찾기", () => {
             map?.setView([p.lat, p.lon], 16);
             findPhotos(p);
+            $("streetPhotos").scrollIntoView({block:"start"});
           }),
         );
         const osm = document.createElement("a");
@@ -909,6 +920,7 @@
     $("near").onclick = () => {
       try {
         findPhotos(center());
+        $("streetPhotos").scrollIntoView({block:"start"});
       } catch (e) {
         txt("photoStatus", e.message);
       }
@@ -922,6 +934,7 @@
         if (seq === photoSeq && p.country && !alt.childElementCount)
           mapLinks(alt, p);
       };
+      $("streetPhotos").hidden = false;
       $("photos").replaceChildren();
       txt("photoStatus", "거리 사진 검색 중…");
       try {
