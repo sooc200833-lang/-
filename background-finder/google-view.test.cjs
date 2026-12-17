@@ -9,13 +9,29 @@ const assert = require("node:assert/strict");
   };
   const get = (vars = env, args = query) =>
     onRequestGet({ request: new Request(path + args), env: vars });
-  for (let i=0;i<12;i++) {
-    const body=await (await get({GOOGLE_MAPS_EMBED_KEY:"test-embed"},"gallery=1&spot="+i)).text();
-    assert.match(body, /<iframe title="Google 스트리트 뷰"/);
-    const next=Number(body.match(/amp;spot=(\d+)/)[1]);
-    assert.ok(next!==i && next>=0 && next<12);
+  const seen=new Set();
+  let cookie="";
+  for(let round=0;round<10;round++){
+    const response=await onRequestGet({request:new Request(path+"gallery=1",{headers:{cookie}}),env});
+    cookie=response.headers.get("set-cookie").split(";")[0];
+    const grid=await response.text();
+    assert.equal(grid.match(/<iframe /g).length,10);
+    assert.doesNotMatch(grid,/test-secret/);
+    const tokens=[...grid.matchAll(/amp;spot=(\d+-\d+)/g)].map(m=>m[1]);
+    assert.equal(tokens.length,10);
+    for(const token of tokens)seen.add(token.split("-")[0]);
+    const body=await (await get({GOOGLE_MAPS_EMBED_KEY:"test"},"gallery=1&spot="+tokens[0])).text();
+    assert.equal(body.match(/location=([^&]+)/)[1],grid.match(/location=([^&]+)/)[1]);
   }
+  assert.equal(seen.size,100);
   assert.doesNotMatch(await (await get({},"gallery=1")).text(), /<iframe/);
+  const shots=Array.from({length:12},(_,i)=>"37."+String(50000+i)+",127.01000,90").join("~");
+  const first=await (await get(env,"gallery=1&shots="+shots)).text();
+  const last=await (await get(env,"gallery=1&shots="+shots+"&offset=10")).text();
+  assert.equal(first.match(/<article/g).length,10);
+  assert.equal(last.match(/<article/g).length,2);
+  assert.doesNotMatch(last,/id="more"/);
+  assert.match(last,/lat=37\.50010/);
   const original = global.fetch;
   let calls = 0;
   let payload = {

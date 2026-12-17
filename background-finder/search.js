@@ -514,10 +514,10 @@ const regions = {
     ["가마쿠라", 35.31, 139.536],
   ],
 };
-function rank(list, diverse = false) {
+function rank(list, diverse = false, limit = 16) {
   const sorted = [...list].sort((a, b) => b.score - a.score);
   const result = [];
-  while (sorted.length) {
+  while (sorted.length && result.length < limit) {
     const first = sorted[0],
       i = sorted.findIndex(
         (p) =>
@@ -532,7 +532,7 @@ function rank(list, diverse = false) {
       );
     result.push(...sorted.splice(Math.max(0, i), 1));
   }
-  return result.slice(0, 16);
+  return result;
 }
 async function scan(c, r, keys, text, spacing, region) {
   const query = S.query(c, r, keys, S.appearance(text));
@@ -727,6 +727,7 @@ async function searchScenes() {
   txt("facadeStatus", "");
   $("mapAlt").replaceChildren();
   rankedPlaces = [];
+  $("resultGallery").hidden = true;
   renderBuildings([], []);
   renderPlaces();
   $("photos").replaceChildren();
@@ -834,37 +835,50 @@ async function searchScenes() {
         pool.push(...part.places);
         notes.push(part.info);
         if (buildingRows.length && country) renderBuildings(buildingRows,pool);
-        if (!country && r < 20000 && !part.info.includes("외관 조회 실패") &&
-            (S.appearance(text).length ? buildingRows.filter(row=>!row.pending.length).length<3 : pool.filter(qualifies).length < 3)) {
-          txt("status", "후보 부족 · 반경 확장 중…");
-          const extra = await scan(
-            c,
-            Math.min(20000, r * 2),
-            keys,
-            text,
-            spacing,
-            "확장",
-          );
-          for (const row of extra.buildingsFound) buildingRows.push({...row,region:custom?.name || name});
-          for (const p of extra.places)
-            if (!pool.some((s) => S.distance(s, p) < 150)) {
-              if (custom) {
-                p.region = custom.name.split(",").slice(0, 2).join(",");
-                p.country = custom.country || p.country;
-              }
-              pool.push(p);
-            }
-          notes.push(extra.info);
-        }
       } catch (e) {
         notes.push(name + " · " + e.message);
         if (e.message.includes("429")) break;
+      }
+    }
+    // Probe neighboring tiles with small requests so each map query stays bounded.
+    // Explicit city searches keep their original centers as the basis for expansion.
+    const qualifiedCount = () => S.appearance(text).length
+      ? S.uniqueBuildings(buildingRows.filter(row => !row.pending.length)).length
+      : pool.filter(qualifies).length;
+    const probeRadius = Math.min(r, 2500);
+    const expansionCenters = areas.slice(0, 2);
+    if (!notes.some(note => /429|외관 조회 실패/.test(note))) {
+      for (let attempt = 0; attempt < 4 && qualifiedCount() < 20; attempt++) {
+        const [name, lat, lon] = expansionCenters[attempt % expansionCenters.length];
+        const probe = V.offset({lat, lon}, attempt * 90, probeRadius * 1.45);
+        txt("status", name + " 주변 도로 추가 검색 중… (" + (attempt + 1) + "/4)");
+        try {
+          const extra = await scan(probe, probeRadius, keys, text, spacing, name + " 주변");
+          for (const row of extra.buildingsFound) buildingRows.push({...row,region:custom?.name || name});
+          for (const p of extra.places) {
+            if (pool.some(existing => S.distance(existing, p) < 150)) continue;
+            if (custom) {
+              p.region = custom.name.split(",").slice(0, 2).join(",");
+              p.country = custom.country || p.country;
+            }
+            pool.push(p);
+          }
+          notes.push(extra.info);
+          if (/429|외관 조회 실패/.test(extra.info)) break;
+        } catch (e) {
+          notes.push(name + " 주변 · " + e.message);
+          if (e.message.includes("429")) break;
+        }
       }
     }
     const full = pool.filter(qualifies);
     const eligible = strict && full.length ? full : pool;
     renderBuildings(buildingRows,pool);
     rankedPlaces = rank(eligible, scope === "WORLD");
+    const shots = rank(eligible, scope === "WORLD", 80).map(p => [p.lat.toFixed(5),p.lon.toFixed(5),(Math.round(p.camera?.heading ?? 0)+360)%360].join(","));
+    const gallery = $("resultGallery");
+    gallery.href = "/api/google-view?gallery=1&shots=" + shots.join("~");
+    gallery.hidden = !shots.length;
     renderPlaces();
     if (map && rankedPlaces.length)
       map.fitBounds(L.latLngBounds(rankedPlaces.map((p) => [p.lat, p.lon])), {
