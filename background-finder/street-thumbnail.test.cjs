@@ -18,7 +18,7 @@ const {DatabaseSync} = require('node:sqlite');
     global.fetch = async url=>{
       calls++;
       if(url.includes('createSession'))return Response.json({session:'test',expiry:Date.now()/1000+600});
-      if(url.includes('metadata'))return Response.json({panoId:'demo',copyright:'© test',reportProblemLink:'https://cbks0.googleapis.com/report'});
+      if(url.includes('metadata'))return Response.json({panoId:'demo',copyright:'© test',addressComponents:[{types:['locality'],longName:'서울특별시'},{types:['route'],longName:'세종대로'},{types:['street_number'],longName:'1'}],reportProblemLink:'https://cbks0.googleapis.com/report'});
       assert.equal(new URL(url).searchParams.get('yaw'),'97');
       return new Response('image',{headers:{'content-type':'image/jpeg'}});
     };
@@ -27,6 +27,7 @@ const {DatabaseSync} = require('node:sqlite');
     assert.equal(calls,0);
     const result=await run();
     assert.equal(result.status,200);
+    assert.equal(decodeURIComponent(result.headers.get('X-Address')),'서울 세종대로');
     assert.equal(decodeURIComponent(result.headers.get('X-Credit')),'© test');
     assert.equal(result.headers.get('cache-control'),'private, no-store');
     assert.equal(calls,3);

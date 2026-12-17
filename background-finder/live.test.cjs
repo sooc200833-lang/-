@@ -62,9 +62,9 @@ const { chromium } = require("playwright-core"),
       "http://127.0.0.1:" + http.address().port + "/background-finder/",
     );
     await p.setViewportSize({width:320,height:740});
-    await p.locator('.modes a').last().tap();
+    await p.getByRole('link',{name:'갤러리',exact:true}).tap();
     await p.waitForURL('**/api/google-view?gallery=1');
-    const links=p.locator("article a");
+    const links=p.locator("article .preview-link");
     const batch=await links.evaluateAll(rows=>rows.map(a=>a.getAttribute("href")));
     if(batch.length!==10 || new Set(batch).size!==10) throw Error("grid");
     await p.locator("#more").scrollIntoViewIfNeeded();
@@ -168,6 +168,9 @@ const { chromium } = require("playwright-core"),
         null,
         { timeout: 190000 },
       );
+      const statusText = await p.locator("#status").textContent();
+      if (/before initialization|is not defined|Cannot access/.test(statusText))
+        throw Error(statusText);
       await p
         .locator("details")
         .first()
@@ -222,6 +225,7 @@ const { chromium } = require("playwright-core"),
         await p.locator("main article a").first().tap();
         await p.waitForURL("**/api/google-view?lat=*");
         console.log("검색 조건 거리뷰 갤러리",cards);
+        await p.goto("http://127.0.0.1:" + http.address().port + "/background-finder/");
         continue;
       }
       await p

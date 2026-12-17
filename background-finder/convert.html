@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진을 웹툰 배경으로 · 나물의 작업실</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:16px;background:#f2efe7;color:#20372f;font:15px/1.6 system-ui,sans-serif;word-break:keep-all}
+nav{display:flex;padding:4px;background:#e1e7df;border-radius:14px;font-size:clamp(12px,3.6vw,15px)}
+a,button,.pick{display:inline-block;font:inherit;text-align:center;cursor:pointer;text-decoration:none;font-weight:700;border:none;border-radius:10px;padding:11px 14px;background:#24584b;color:white}
+nav a{flex:1;color:#24584b;background:none;padding-inline:0}
+nav [aria-current]{background:#24584b;color:white}
+section{background:white;padding:18px;border-radius:18px}
+h1{font-size:clamp(23px,5vw,32px);margin:30px 0 4px}p{margin:6px 0 16px;color:#526059}
+canvas{width:100%;height:auto;max-height:60vh;object-fit:contain;display:block;margin-bottom:14px}
+footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+input[type=range]{accent-color:#24584b;flex:1;min-width:80px}
+label{display:flex;gap:12px;align-items:center;padding:10px 0}
+.pick{position:relative;overflow:hidden}.pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.pick:focus-within{outline:3px solid orange}
+button{background:#e1e7df;color:#24584b}
+[hidden]{display:none}
+</style>
+<nav aria-label="배경 탐색기"><a href="./">찾기</a><a href="/api/google-view?gallery=1">갤러리</a><a href="/api/google-view?gallery=1&amp;saved=1">즐겨찾기</a><a aria-current="page" href="./convert.html">AI 변환</a></nav>
+<h1>사진을 웹툰 배경으로</h1>
+<p>사진에서 대표 색을 학습해 색을 단순화하고 윤곽선을 그려요. 사진은 이 기기에서만 처리돼요.</p>
+<section>
+<canvas hidden></canvas>
+<div id="controls" hidden>
+<label>색상 수<input type="range" min="6" max="40" value="20" id="colors"><output>20</output></label>
+<label>선 강도<input type="range" min="0" max="100" value="60" id="lines"><output>60</output></label>
+</div>
+<p role="status">직접 찍었거나 편집할 권리가 있는 사진을 선택하세요.</p>
+<footer><label class="pick">사진 선택<input type="file" accept="image/jpeg,image/png,image/webp" aria-label="사진 선택"></label>
+<button hidden type="button">원본 보기</button><a id="download" download="namul-background.png" hidden>PNG 저장</a></footer>
+</section>
+<p>JPG · PNG · WebP / 긴 쪽 최대 1,600px</p>
+<script src="./convert.js"></script>
+</html>

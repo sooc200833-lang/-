@@ -90,9 +90,10 @@ function galleryHeaders(recent) {
 }
 const credit = '<small>도로 표본 · <a href="/background-finder/roads.mjs">ODbL</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://openmaptiles.org">OpenMapTiles</a></small>';
 function galleryGrid(env, recent, theme, query) {
+  const saved = query.get("saved") === "1";
   const source = (query.get("shots") || "").slice(0,3000);
   const shots = source.split("~").slice(0,80).filter(row => {
-    if (!/^-?\d{1,2}\.\d{5},-?\d{1,3}\.\d{5},\d{1,3}$/.test(row)) return false;
+    if (!/^-?\d{1,2}\.\d{5,6},-?\d{1,3}\.\d{5,6},\d{1,3}$/.test(row)) return false;
     const [lat,lon,heading] = row.split(",").map(Number);
     return Math.abs(lat)<=85 && Math.abs(lon)<=180 && heading<360;
   });
@@ -107,7 +108,7 @@ function galleryGrid(env, recent, theme, query) {
   const offset = Math.max(0,Math.min(shots.length,parseInt(query.get("offset"),10)||0));
   const nonce = crypto.randomUUID();
   const used = new Set();
-  const group = shots.length ? shots.slice(offset,offset+10) : Array.from({length:10}, () => draw(recent,used,theme));
+  const group = saved ? [] : shots.length ? shots.slice(offset,offset+10) : Array.from({length:10}, () => draw(recent,used,theme));
   const cards = group.map((i, index) => {
     const fromSearch = shots.length > 0;
     const region = regions[Number(labels[offset+index])];
@@ -117,12 +118,12 @@ function galleryGrid(env, recent, theme, query) {
     const params = new URLSearchParams({key:env.GOOGLE_MAPS_EMBED_KEY || "",location:lat+","+lon,heading,fov:90,pitch:0});
     const embedUrl = env.GOOGLE_MAPS_EMBED_KEY ? "https://www.google.com/maps/embed/v1/streetview?"+params : "";
     const tiles = env.STREET_THUMBNAILS === "enabled" && env.GOOGLE_TILES_KEY && env.STREET_USAGE ? heading : "";
-    return `<article data-tiles="${tiles}" data-embed="${escapeHtml(embedUrl)}" data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${escapeHtml(name)} 로드뷰 열기">로드뷰 열기 ↗</a></article>`;
+    return `<article data-tiles="${tiles}" data-embed="${escapeHtml(embedUrl)}" data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><button type="button" class="save" aria-label="즐겨찾기 추가" aria-pressed="false" data-shot="${Number(lat).toFixed(6)},${Number(lon).toFixed(6)},${heading}" data-name="${escapeHtml(name)}">☆</button><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${escapeHtml(name)} 로드뷰 열기">로드뷰 열기 ↗</a><div class="sources"></div><div class="address">${name === "검색 결과" ? "주소 정보 없음" : escapeHtml(name)+" 인근"}</div></article>`;
 
   }).join("");
   return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>거리뷰 갤러리 · 나물의 작업실</title>
+  <title>${saved?"즐겨찾기":"거리뷰 갤러리"} · 나물의 작업실</title>
   <style>
   *{box-sizing:border-box}body{margin:auto;padding:10px;max-width:1380px;background:#f2efe7;color:#252521;font:15px/1.5 system-ui,sans-serif}
   nav,header,article a{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -142,17 +143,28 @@ function galleryGrid(env, recent, theme, query) {
   article iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
   article .preview-link{min-height:215px}
   article img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+  #savedMore{margin:16px auto;padding:12px;border:0;background:#24584b;color:white;border-radius:12px}#savedMore:not([hidden]){display:block}
   article .photo-credit{position:static;display:block;font-size:11px;padding:4px 6px;overflow-wrap:anywhere}
   article:has(.google-credit) img{object-fit:contain;background:#202020}
   article .google-credit,article a.report{display:block;position:static;padding:3px 6px;background:#fff;color:#242424;font:12px/1.4 system-ui;text-align:right;overflow-wrap:anywhere}
-  article a.report{text-decoration:underline}
+  article a.report{text-decoration:underline;margin-left:auto;padding-inline:3px}
+  .sources details{font-size:12px;color:#242424}
+  .sources summary{cursor:pointer;padding:6px 2px;list-style:none;text-decoration:underline}
+  .sources summary::-webkit-details-marker{display:none}
+  .sources details div{position:absolute;left:4px;right:4px;bottom:100%;padding:8px;color:white;background:#16241bf5;border-radius:6px;overflow-wrap:anywhere}
+  .sources{position:relative;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px}.sources .google-credit{text-align:left}.sources .report{flex:none;font-size:11px}
+  .address{padding:7px 9px 10px;font-weight:650;font-size:14px;text-align:center;overflow-wrap:anywhere}
+  .save{position:absolute;right:6px;top:6px;z-index:2;border:0;border-radius:50%;width:42px;height:42px;background:#fffc;color:#183d34;cursor:pointer;font-size:25px}
+  .save[aria-pressed=true]{background:#24584b;color:#ffe090}
+  nav a{padding-inline:1px;font-size:clamp(12px,3.6vw,15px)}
   body[data-embedded] nav,body[data-embedded] .themes{display:none}
   </style><body ${embedded ? "data-embedded" : ""}>
-  <nav aria-label="배경 탐색기" class="modes"><a ${shots.length ? 'data-return' : ''} href="/background-finder/">찾기</a><a aria-current="page" href="?gallery=1">갤러리</a></nav>
-  <header class="themes" aria-label="풍경 유형">
+  <nav aria-label="배경 탐색기" class="modes"><a ${shots.length ? 'data-return' : ''} href="/background-finder/">찾기</a><a ${saved?'':'aria-current="page"'} href="?gallery=1">갤러리</a><a ${saved?'aria-current="page"':''} href="?gallery=1&amp;saved=1">즐겨찾기</a><a href="/background-finder/convert.html">AI 변환</a></nav>
+  <p id="saveStatus" role="status" style="margin:0;padding:0"></p>
+  <header ${saved?'style="display:none"':''} class="themes" aria-label="풍경 유형">
   <a href="?gallery=1">추천</a><a href="?gallery=1&amp;theme=coast">바닷가</a><a href="?gallery=1&amp;theme=historic">옛 거리</a><a href="?gallery=1&amp;theme=urban">도시 건물</a></header>
   <main>${cards}</main>
-  ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;"+context+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
+  ${saved ? '<button id="savedMore" hidden>더 보기</button>' : !shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;"+context+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
   ${credit}<script nonce="${nonce}">const more = document.querySelector('#more');
 const grid = document.querySelector('main');
 const queue = [];
@@ -250,12 +262,21 @@ async function googleThumbnail(card) {
   report.className = 'report';
   report.target = '_blank';
   report.rel = 'noopener';
-  report.textContent = '이미지 문제 신고';
+  report.textContent = '문제 신고';
+  report.setAttribute('aria-label','이미지 문제 신고');
   const credit = document.createElement('small');
   credit.className = 'google-credit';
-  credit.textContent = 'Google Maps · '+decodeURIComponent(response.headers.get('X-Credit'));
+  credit.textContent = 'Google Maps';
+  const details = document.createElement('details');
+  const summary = document.createElement('summary');
+  summary.textContent = '출처';
+  const copyright = document.createElement('div');
+  copyright.textContent = decodeURIComponent(response.headers.get('X-Credit'));
+  details.append(summary,copyright);
   card.querySelector('.preview-link').replaceChildren(photo);
-  card.append(credit,report);
+  card.querySelector('.sources').append(credit,details,report);
+  const address = decodeURIComponent(response.headers.get('X-Address') || '');
+  if (address) card.querySelector('.address').textContent = address;
   card.dataset.state = 'photo';
   visibleCards.unobserve(card);
   visible.delete(card);
@@ -284,15 +305,98 @@ async function loadPreview(card) {
     credit.target = '_blank';
     credit.rel = 'noopener';
     credit.textContent = photo.author+' · '+photo.provider+' · '+photo.license;
-    card.append(credit);
+    card.querySelector('.sources').append(credit);
     card.dataset.state = 'photo';
     visibleCards.unobserve(card);
     visible.delete(card);
     return;
   }
 }
+const storageKey = 'namul.street.favorites.v1';
+const savedMore = document.querySelector('#savedMore');
+const statusLine = document.querySelector('#saveStatus');
+function readSaved() {
+  try {
+    const items = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (!Array.isArray(items)) throw Error();
+    return items.filter(item=>typeof item?.name==='string' && typeof item.shot==='string');
+  } catch {
+    statusLine.textContent = '이 브라우저에서는 즐겨찾기를 읽을 수 없어요.';
+    return null;
+  }
+}
+function mark(button,items) {
+  const active = items.some(item=>item.shot===button.dataset.shot);
+  button.textContent = active?'★':'☆';
+  button.setAttribute('aria-pressed',String(active));
+  button.setAttribute('aria-label',active?'즐겨찾기 해제':'즐겨찾기 추가');
+}
+function describe(items) {
+  statusLine.textContent = items.length ? '이 기기에 저장한 장소 '+items.length+'곳' : '찾기나 갤러리에서 ☆을 눌러 저장해 보세요.';
+}
+grid.addEventListener('click',event=>{
+  const button=event.target.closest('.save');
+  if (!button) return;
+  const items=readSaved();
+  if (!items) return;
+  const {shot,name}=button.dataset;
+  const index=items.findIndex(item=>item.shot===shot);
+  if (index<0) items.unshift({shot,name});
+  else items.splice(index,1);
+  try { localStorage.setItem(storageKey,JSON.stringify(items)); }
+  catch { statusLine.textContent='저장 공간이나 브라우저 설정을 확인해 주세요.'; return; }
+  mark(button,items);
+  if (savedMore) {
+    const card=button.closest('article');
+    visibleCards.unobserve(card);
+    visible.delete(card);
+    playing.delete(card);
+    card.remove();
+    describe(items);
+    if (!grid.childElementCount && items.length) showSaved();
+  }
+});
+async function showSaved() {
+  const items=readSaved();
+  if (!items || savedMore.disabled) return;
+  describe(items);
+  const loaded=new Set([...grid.querySelectorAll('.save')].map(b=>b.dataset.shot));
+  const rest=items.filter(item=>!loaded.has(item.shot));
+  const page=rest.slice(0,10);
+  savedMore.hidden=rest.length<=10;
+  if (!page.length) return;
+  savedMore.disabled=true;
+  try {
+    const query=new URLSearchParams({gallery:'1',shots:page.map(item=>item.shot).join('~'),
+      regions:JSON.stringify(page.map(item=>item.name)),labels:page.map((_,i)=>i).join(',')});
+    const response=await fetch('?'+query);
+    if (!response.ok) throw Error();
+    const parsed=new DOMParser().parseFromString(await response.text(),'text/html');
+    const cards=parsed.querySelectorAll('main article');
+    if (cards.length!==page.length) throw Error();
+    grid.append(...cards);
+    watchPreviews();
+  } catch {
+    statusLine.textContent='즐겨찾기를 불러오지 못했어요.';
+    savedMore.textContent='다시 시도';
+    savedMore.hidden=false;
+  } finally { savedMore.disabled=false; }
+}
+if (savedMore) {
+  savedMore.addEventListener('click',showSaved);
+  showSaved();
+}
+function syncStars() {
+  if (savedMore) return location.reload();
+  const items=readSaved() || [];
+  grid.querySelectorAll('.save').forEach(button=>mark(button,items));
+}
+window.addEventListener('storage',e=>{if(e.key===storageKey) syncStars()});
+window.addEventListener('pageshow',e=>{if(e.persisted) syncStars()});
 function watchPreviews() {
+  const items=readSaved() || [];
   for(const card of grid.querySelectorAll('article:not([data-watched])')) {
+    mark(card.querySelector('.save'),items);
     card.dataset.watched = '1';
     visibleCards.observe(card);
   }

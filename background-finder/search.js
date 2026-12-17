@@ -881,10 +881,11 @@ async function searchScenes() {
     rankedPlaces = rank(eligible, scope === "WORLD");
     const galleryPlaces = rank(eligible, scope === "WORLD", 80);
     const shots = galleryPlaces.map(p => [p.lat.toFixed(5),p.lon.toFixed(5),(Math.round(p.camera?.heading ?? 0)+360)%360].join(","));
-    const regions = [...new Set(galleryPlaces.map(p => p.region || ""))];
-    const labels = galleryPlaces.map(p => regions.indexOf(p.region || "")).join(",");
+    const names = galleryPlaces.map(p => (p.local || (/^(중심|확장)/.test(p.region) ? "" : p.region) || "").slice(0,24));
+    const galleryRegions = [...new Set(names)];
+    const labels = names.map(name => galleryRegions.indexOf(name)).join(",");
     const gallery = $("resultGallery");
-    gallery.href = "/api/google-view?gallery=1&" + new URLSearchParams({shots:shots.join("~"),regions:JSON.stringify(regions),labels});
+    gallery.href = "/api/google-view?gallery=1&" + new URLSearchParams({shots:shots.join("~"),regions:JSON.stringify(galleryRegions),labels});
     gallery.hidden = !shots.length;
     if (shots.length) {
       $("resultFrames").src = gallery.href + "&embedded=1";
@@ -1138,10 +1139,7 @@ function showView(el, p) {
     headline.after(badge);
   }
   if (p.pic) {
-    const b = button("", () => {
-      findPhotos(p);
-      load(p.pic);
-    });
+    const b = button("", () => findPhotos(p));
     const im = new Image();
     im.src = p.pic.thumb || p.pic.image;
     im.alt = p.pic.provider + " 미리보기";

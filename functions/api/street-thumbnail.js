@@ -9,6 +9,18 @@ const headers = {
 };
 const empty = (status, stage = "configuration") => new Response(null, {status, headers:{...headers,"X-Preview-Stage":stage}});
 const endpoint = "https://tile.googleapis.com/v1/";
+function shortAddress(parts) {
+  if (!Array.isArray(parts)) return "";
+  const names = [];
+  for (const type of ["administrative_area_level_1","locality","sublocality_level_1","sublocality","neighborhood","route"]) {
+    const part = parts.find(p=>Array.isArray(p?.types) && p.types.includes(type));
+    const value = part?.longName || part?.shortName;
+    if (typeof value !== "string" || !value.trim()) continue;
+    const name = value.trim().replace(/특별시$|광역시$/,"");
+    if (!names.some(n=>n.includes(name))) names.push(name);
+  }
+  return (names.length>3 ? [names[0],...names.slice(-2)] : names).join(" ").slice(0,80);
+}
 let currentSession;
 
 async function session(key, signal) {
@@ -51,7 +63,7 @@ export async function onRequestGet({request,env}) {
     const metadata = await get("metadata",{lat,lng,radius:50});
     if (metadata.status === 404) return empty(204);
     if (!metadata.ok) return empty(502,"metadata-"+metadata.status);
-    const {panoId,copyright,reportProblemLink} = await metadata.json();
+    const {panoId,copyright,reportProblemLink,addressComponents} = await metadata.json();
     if (!panoId) return empty(204);
     const report = new URL(reportProblemLink);
     if (!copyright || report.protocol !== "https:" ||
@@ -62,6 +74,7 @@ export async function onRequestGet({request,env}) {
     const type = image.headers.get("Content-Type")?.split(";")[0];
     if (!image.ok || !["image/jpeg","image/png","image/webp"].includes(type)) return empty(502,"thumbnail-"+image.status);
     return new Response(image.body,{headers:{...headers,"Content-Type":type,
+      "X-Address":encodeURIComponent(shortAddress(addressComponents)),
       "X-Credit":encodeURIComponent(copyright),"X-Report":encodeURIComponent(report.href)}});
   } catch (e) {
     const reason = e instanceof TypeError ? "type" : e instanceof SyntaxError ? "json" : e.name === "TimeoutError" ? "timeout" : "unavailable";

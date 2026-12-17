@@ -384,7 +384,7 @@
       .shortcuts {gap:12px}
     }
   .modes{display:flex;gap:5px;padding:4px;background:#e1e7df;border-radius:14px;margin:12px 0}
-.modes a{flex:1;text-align:center;font-weight:700;padding:11px 4px;border-radius:11px;text-decoration:none;color:#24584b;background:transparent}
+.modes a{font-size:clamp(12px,3.6vw,15px);white-space:nowrap;flex:1;text-align:center;font-weight:700;padding:11px 4px;border-radius:11px;text-decoration:none;color:#24584b;background:transparent}
 .modes a[aria-current]{background:#24584b;color:white}
     #photos{display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:12px}
     #photos .card{flex:0 0 min(85%,510px);scroll-snap-align:start}
@@ -397,7 +397,7 @@
   <main>
     <a href="../">← 나물의 작업실</a>
     <p class="pill">BACKGROUND FINDER / v0.7</p>
-    <nav class="modes" aria-label="배경 탐색기"><a aria-current="page" href="/background-finder/">찾기</a><a href="/api/google-view?gallery=1">갤러리</a></nav>
+    <nav class="modes" aria-label="배경 탐색기"><a aria-current="page" href="/background-finder/">찾기</a><a href="/api/google-view?gallery=1">갤러리</a><a href="/api/google-view?gallery=1&amp;saved=1">즐겨찾기</a><a href="./convert.html">AI 변환</a></nav>
     <h1>어떤 풍경을 찾으세요?</h1>
     <section>
       <textarea aria-label="원하는 풍경 설명"
@@ -569,66 +569,6 @@
       <div id="places" class="grid"></div>
     </details>
     </section>
-    <section>
-      <h2>02. 구도 편집</h2>
-      <div class="layout">
-        <div>
-          <canvas id="view" width="640" height="360"></canvas>
-          <p id="source" class="muted">
-            사진을 선택하거나 로컬 파일을 불러오세요.
-          </p>
-        </div>
-        <div class="controls">
-          <label>허용된 로컬 이미지</label
-          ><input id="local" type="file" accept="image/*" /><label>모드</label
-          ><select id="mode">
-            <option value="flat">일반 사진</option>
-            <option value="pano">2:1 파노라마</option></select
-          ><label>비율</label
-          ><select id="aspect">
-            <option value="1.7777778">16:9</option>
-            <option value="1.3333333">4:3</option>
-            <option value="1">1:1</option>
-            <option value=".75">3:4</option>
-            <option value=".5625">9:16</option></select
-          ><label>좌우 방향</label
-          ><input id="yaw" type="range" min="-180" max="180" value="0" /><label
-            >상하 방향</label
-          ><input id="pitch" type="range" min="-80" max="80" value="0" /><label
-            >화각 / 확대</label
-          ><input id="fov" type="range" min="30" max="110" value="90" /><label
-            ><input id="rights" type="checkbox" /> 원본 가공 및 저장 권한과 출처
-            표기 조건을 확인했습니다.</label
-          ><button id="save" class="primary" disabled>
-            구도 PNG + 출처 JSON 저장
-          </button>
-          <p id="editStatus" class="status" role="status"></p>
-        </div>
-      </div>
-    </section>
-    <section>
-      <h2>03. AI 재편집 요청문</h2>
-      <div class="row">
-        <select id="style">
-          <option>깔끔한 한국 웹툰 컬러</option>
-          <option>수채화 삽화</option>
-          <option>중세 판타지 배경</option>
-          <option>애니메이션 셀셰이딩</option></select
-        ><select id="time">
-          <option>원본 시간대</option>
-          <option>아침</option>
-          <option>노을</option>
-          <option>밤</option>
-          <option>비 오는 날</option></select
-        ><button id="make">프롬프트 만들기</button
-        ><button id="copy">복사</button>
-      </div>
-      <textarea id="prompt" rows="5" readonly></textarea>
-      <p class="note">
-        유료 이미지 생성 API는 아직 활성화하지 않았습니다. 권한이 확인된
-        이미지와 요청문을 기존 이미지 AI에 전달할 수 있습니다.
-      </p>
-    </section>
     <p class="muted">
       지도 ©
       <a href="https://www.openstreetmap.org/copyright"
@@ -642,7 +582,7 @@
   <script src="./visibility.js?v=07"></script>
   <script src="./facade.js?v=07"></script>
   <script src="./exterior-index.js?v=07"></script>
-  <script src="./search.js?v=07"></script>
+  <script src="./search.js?v=09"></script>
   <script>
     "use strict";
     const $ = (id) => document.getElementById(id),
@@ -653,12 +593,8 @@
     let manual = new Set(),
       map,
       markers,
-      raw = null,
-      source = null,
       searchSeq = 0,
       photoSeq = 0,
-      loadSeq = 0,
-      frame = 0,
       rankedPlaces = [],
       coverageSeq = 0,
       photoCache = new Map();
@@ -1002,205 +938,9 @@
         fallback();
       }
     }
-    async function load(p) {
-      const seq = ++loadSeq;
-      raw = null;
-      source = null;
-      $("rights").checked = false;
-      $("save").disabled = true;
-      txt("editStatus", "이미지를 불러오는 중…");
-      try {
-        const im = new Image();
-        im.crossOrigin = "anonymous";
-        im.src = p.image || p.thumb;
-        await im.decode();
-        if (seq !== loadSeq) return;
-        setImage(im, p);
-      } catch (e) {
-        if (seq === loadSeq) {
-          txt(
-            "editStatus",
-            "이미지 제공자의 CORS 제한 또는 로딩 실패입니다. 권한이 있는 로컬 파일을 사용하세요.",
-          );
-          const a = document.createElement("a");
-          a.href = p.source;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer";
-          a.textContent = " 원본 서비스 열기";
-          $("editStatus").append(a);
-        }
-      }
+    function load(photo) {
+      const url = photo.source || photo.image || photo.thumb;
+      if (url?.startsWith("https://")) window.open(url, "_blank", "noopener,noreferrer");
     }
-    $("local").onchange = async () => {
-      const file = $("local").files[0];
-      if (!file) return;
-      const seq = ++loadSeq,
-        url = URL.createObjectURL(file);
-      try {
-        const im = new Image();
-        im.src = url;
-        await im.decode();
-        if (seq === loadSeq)
-          setImage(im, { provider: "로컬 파일", id: file.name });
-      } catch {
-        txt("editStatus", "파일을 열 수 없습니다.");
-      } finally {
-        URL.revokeObjectURL(url);
-      }
-    };
-    function setImage(im, p) {
-      const c = document.createElement("canvas"),
-        s = Math.min(1, 4096 / Math.max(im.naturalWidth, im.naturalHeight));
-      c.width = Math.max(1, Math.round(im.naturalWidth * s));
-      c.height = Math.max(1, Math.round(im.naturalHeight * s));
-      const ctx = c.getContext("2d");
-      ctx.drawImage(im, 0, 0, c.width, c.height);
-      raw = {
-        canvas: c,
-        w: c.width,
-        h: c.height,
-        pixels: ctx.getImageData(0, 0, c.width, c.height).data,
-      };
-      source = p;
-      $("rights").checked = false;
-      $("save").disabled = true;
-      $("mode").value =
-        p.pano && Math.abs(c.width / c.height - 2) < 0.12 ? "pano" : "flat";
-      $("yaw").value =
-        p.pano && p.delta != null
-          ? ((p.aim.heading - p.heading + 540) % 360) - 180
-          : 0;
-      $("pitch").value = p.pano && Number.isFinite(p.pitch) ? p.pitch : 0;
-      $("fov").value = p.pano && p.aim ? p.aim.fov : 90;
-      txt(
-        "source",
-        p.provider + " · " + (p.license || "원본별 이용조건 확인 필요"),
-      );
-      if (p.source) {
-        const a = document.createElement("a");
-        a.href = p.source;
-        a.textContent = " 원본/출처";
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        $("source").append(a);
-      }
-      txt("editStatus", "구도를 조절하세요.");
-      schedule();
-    }
-    function render(c, long = 640) {
-      if (!raw) return;
-      const a = +$("aspect").value,
-        w = Math.round(a >= 1 ? long : long * a),
-        h = Math.round(a >= 1 ? long / a : long);
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext("2d"),
-        yaw = +$("yaw").value,
-        pitch = +$("pitch").value,
-        fov = +$("fov").value;
-      if ($("mode").value === "flat") {
-        const fit = Math.max(w / raw.w, h / raw.h),
-          z = fit * (110 / fov),
-          dw = raw.w * z,
-          dh = raw.h * z;
-        ctx.drawImage(
-          raw.canvas,
-          ((w - dw) * (yaw + 180)) / 360,
-          ((h - dh) * (80 - pitch)) / 160,
-          dw,
-          dh,
-        );
-        return;
-      }
-      const out = ctx.createImageData(w, h),
-        t = Math.tan(rad(fov) / 2),
-        cy = Math.cos(rad(yaw)),
-        sy = Math.sin(rad(yaw)),
-        cp = Math.cos(rad(pitch)),
-        sp = Math.sin(rad(pitch));
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          let X = ((2 * (x + 0.5)) / w - 1) * t,
-            Y = ((1 - (2 * (y + 0.5)) / h) * t) / a,
-            Z = 1;
-          let yy = Y * cp + Z * sp,
-            zz = Z * cp - Y * sp,
-            xx = X * cy + zz * sy;
-          zz = zz * cy - X * sy;
-          let u = (Math.atan2(xx, zz) / (2 * Math.PI) + 0.5) * raw.w,
-            v = (0.5 - Math.atan2(yy, Math.hypot(xx, zz)) / Math.PI) * raw.h;
-          let i =
-              (clamp(Math.floor(v), 0, raw.h - 1) * raw.w +
-                (((Math.floor(u) % raw.w) + raw.w) % raw.w)) *
-              4,
-            j = (y * w + x) * 4;
-          out.data[j] = raw.pixels[i];
-          out.data[j + 1] = raw.pixels[i + 1];
-          out.data[j + 2] = raw.pixels[i + 2];
-          out.data[j + 3] = 255;
-        }
-      ctx.putImageData(out, 0, 0);
-    }
-    function schedule() {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => render($("view")));
-    }
-    for (const id of ["mode", "aspect", "yaw", "pitch", "fov"])
-      $(id).oninput = schedule;
-    $("rights").onchange = () =>
-      ($("save").disabled = !raw || !$("rights").checked);
-    function dl(blob, name) {
-      const u = URL.createObjectURL(blob),
-        a = document.createElement("a");
-      a.href = u;
-      a.download = name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(u), 30000);
-    }
-    $("save").onclick = () => {
-      if (!raw || !$("rights").checked) return;
-      const c = document.createElement("canvas");
-      render(c, 1600);
-      c.toBlob((b) => {
-        if (b) dl(b, "namul-background.png");
-      }, "image/png");
-      dl(
-        new Blob(
-          [
-            JSON.stringify(
-              {
-                source,
-                mode: $("mode").value,
-                aspect: $("aspect").value,
-                yaw: $("yaw").value,
-                pitch: $("pitch").value,
-                fov: $("fov").value,
-              },
-              null,
-              2,
-            ),
-          ],
-          { type: "application/json" },
-        ),
-        "namul-background-source.json",
-      );
-    };
-    $("make").onclick = () =>
-      ($("prompt").value =
-        "참조 이미지의 공간 구조와 원근을 유지하고 " +
-        $("style").value +
-        " 스타일의 창작 배경으로 재편집. 시간대: " +
-        $("time").value +
-        ". 장면: " +
-        ($("desc").value || "참조 이미지") +
-        "。 인물, 차량, 글자와 말풍선을 넣지 말고, 저작권 표시는 제거하지 않는다. 원본 이용조건을 준수한다.");
-    $("copy").onclick = async () => {
-      try {
-        await navigator.clipboard.writeText($("prompt").value);
-        $("copy").textContent = "복사 완료";
-      } catch {
-        $("prompt").select();
-      }
-    };
   </script>
 </html>
