@@ -5,6 +5,12 @@ const { chromium } = require("playwright-core"),
   const http = require("http")
     .createServer(async (req, res) => {
       const u = new URL(req.url, "http://localhost");
+      if (u.pathname === "/api/google-view") {
+        const view = await import("../functions/api/google-view.js");
+        const r = await view.onRequestGet({request:new Request(u),env:{}});
+        res.writeHead(r.status,Object.fromEntries(r.headers));
+        return res.end(await r.text());
+      }
       if (u.pathname === "/api/roadview") {
         const r = await rv.onRequestGet({ request: new Request(u), env: {} });
         res.writeHead(r.status, Object.fromEntries(r.headers));
@@ -55,6 +61,16 @@ const { chromium } = require("playwright-core"),
     await p.goto(
       "http://127.0.0.1:" + http.address().port + "/background-finder/",
     );
+    await p.setViewportSize({width:320,height:740});
+    await p.locator('.modes a').last().tap();
+    await p.waitForURL('**/api/google-view?gallery=1');
+    const first=await p.locator('h1').innerText();
+    await p.locator('header a').tap();
+    await p.waitForURL('**/*spot=*');
+    if(first===await p.locator('h1').innerText() || await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error("street gallery");
+    console.log("거리뷰 전환",first,await p.locator('h1').innerText());
+    await p.locator('.modes a').first().tap();
+    await p.waitForURL('**/background-finder/');
     for (const width of [320,360,390,430]) {
       await p.setViewportSize({width,height:844});
       const summary=p.locator("#filters summary");
