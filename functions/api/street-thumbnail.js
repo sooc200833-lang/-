@@ -17,11 +17,11 @@ async function session(key, signal) {
   const result = await fetch(endpoint + "createSession?" + new URLSearchParams({key}), {
     method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify({mapType:"streetview",language:"ko-KR",region:"KR"}),
-    signal, redirect:"error"
+    signal, redirect:"manual"
   });
   if (!result.ok) return {status:result.status};
   const data = await result.json();
-  if (!data.session) throw Error("session");
+  if (!data.session) return {status:"missing-token"};
   currentSession = {key, value:data.session, until:Number(data.expiry)*1000-60000};
   return data.session;
 }
@@ -47,7 +47,7 @@ export async function onRequestGet({request,env}) {
     const auth = {key,session:token};
     stage = "metadata";
     const get = (path,params) => fetch(endpoint+"streetview/"+path+"?"+
-      new URLSearchParams({...auth,...params}), {signal,redirect:"error"});
+      new URLSearchParams({...auth,...params}), {signal,redirect:"manual"});
     const metadata = await get("metadata",{lat,lng,radius:50});
     if (metadata.status === 404) return empty(204);
     if (!metadata.ok) return empty(502,"metadata-"+metadata.status);
@@ -63,7 +63,8 @@ export async function onRequestGet({request,env}) {
     if (!image.ok || !["image/jpeg","image/png","image/webp"].includes(type)) return empty(502,"thumbnail-"+image.status);
     return new Response(image.body,{headers:{...headers,"Content-Type":type,
       "X-Credit":encodeURIComponent(copyright),"X-Report":encodeURIComponent(report.href)}});
-  } catch {
-    return empty(503,stage);
+  } catch (e) {
+    const reason = e instanceof TypeError ? "type" : e instanceof SyntaxError ? "json" : e.name === "TimeoutError" ? "timeout" : "unavailable";
+    return empty(503,stage+"-"+reason);
   }
 }
