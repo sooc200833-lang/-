@@ -34,6 +34,13 @@ const assert = require("node:assert/strict");
   assert.equal(last.match(/<article/g).length,2);
   assert.doesNotMatch(last,/id="more"/);
   assert.match(last,/lat=37\.50010/);
+  const saved=await (await get(env,"gallery=1&saved=1")).text();
+  assert.doesNotMatch(saved,/<article/);
+  assert.match(saved,/id="savedMore"/);
+  new Function(saved.split(/<script nonce="[^"]+">/)[1].split("</script>")[0]);
+  const single=await (await get(env,"gallery=1&shots=37.500001,127.000000,0&labels=0&regions="+encodeURIComponent('["<주소>"]'))).text();
+  assert.match(single,/&lt;주소&gt; 인근/);
+  assert.match(single,/data-shot="37.500001,127.000000,0"/);
   const original = global.fetch;
   let calls = 0;
   let payload = {
