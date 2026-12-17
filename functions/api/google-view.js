@@ -51,30 +51,165 @@ async function metadata(location, key) {
     return { status: "ERROR" };
   }
 }
-const streets = [
-  ["서울 · 청계천", 37.569349, 126.977588, 97],
-  ["서울 · 광화문", 37.5751, 126.97685, 2],
-  ["서울 · 강남역", 37.49795, 127.02762, 20],
-  ["부산 · 광안리", 35.15345, 129.11817, 128],
-  ["부산 · 해운대", 35.1608, 129.1604, 183],
-  ["제주 · 탑동", 33.5171, 126.5255, 355],
-  ["교토 · 산조대교", 35.009052, 135.773294, 269],
-  ["도쿄 · 시부야", 35.6595, 139.7005, 320],
-  ["도쿄 · 도쿄역", 35.68125, 139.7647, 103],
-  ["오사카 · 도톤보리", 34.6687, 135.4998, 90],
-  ["삿포로 · 오도리 공원", 43.0602, 141.3525, 92],
-  ["요코하마 · 야마시타 공원", 35.4446, 139.649, 40],
-];
+import roads from "../../background-finder/roads.mjs";
+
+const regions = new Map();
+roads.forEach(([city], i) => {
+  if (!regions.has(city)) regions.set(city, []);
+  regions.get(city).push(i);
+});
+// City-level preferences. Each city still contributes varied road samples.
+const scenic = {
+  coast: new Set(["부산","인천","강릉","제주","울산","목포","포항","요코하마","고베","나하"]),
+  historic: new Set(["전주","경주","교토","나라","가나자와","히로시마"]),
+  urban: new Set(["서울","부산","대구","도쿄","오사카","요코하마","나고야","후쿠오카","삿포로","고베"]),
+};
+const featured = new Set([...scenic.coast,...scenic.historic,"춘천","센다이","시즈오카"]);
+const pick = list => list[Math.floor(Math.random()*list.length)];
+function draw(recent, used, theme = "") {
+  const cities = [...regions.keys()].filter(city => !used.has(city));
+  const preferred = cities.filter(city => (scenic[theme] || featured).has(city));
+  const city = pick(preferred.length && (theme || Math.random()<0.8) ? preferred : cities);
+  const pool = regions.get(city);
+  const fresh = pool.filter(id => !recent.includes(id));
+  const id = pick(fresh.length ? fresh : pool);
+  used.add(city);
+  recent.unshift(id);
+  return id+"-"+Math.floor(Math.random()*1000);
+}
+function point(token) {
+  const [id, seed] = token.split("-").map(Number);
+  const [city,a,b,c,d] = roads[id];
+  const t = .1 + seed%500/625;
+  const angle = Math.atan2((d-b)*Math.cos(a/1e6*Math.PI/180),c-a)*180/Math.PI;
+  return [city, ((a+(c-a)*t)/1e6).toFixed(6), ((b+(d-b)*t)/1e6).toFixed(6),
+    (Math.round(angle)+360+(seed>=500?180:0))%360];
+}
+function galleryHeaders(recent) {
+  return {...responseHeaders,"set-cookie":"streetRecent="+recent.slice(0,100).join(".")+"; Path=/api/google-view; Max-Age=604800; Secure; HttpOnly; SameSite=Lax"};
+}
+const credit = '<small>도로 표본 · <a href="/background-finder/roads.mjs">ODbL</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://openfreemap.org">OpenFreeMap</a> · <a href="https://openmaptiles.org">OpenMapTiles</a></small>';
+function galleryGrid(env, recent, theme, query) {
+  const source = (query.get("shots") || "").slice(0,3000);
+  const shots = source.split("~").slice(0,80).filter(row => {
+    if (!/^-?\d{1,2}\.\d{5},-?\d{1,3}\.\d{5},\d{1,3}$/.test(row)) return false;
+    const [lat,lon,heading] = row.split(",").map(Number);
+    return Math.abs(lat)<=85 && Math.abs(lon)<=180 && heading<360;
+  });
+  const offset = Math.max(0,Math.min(shots.length,parseInt(query.get("offset"),10)||0));
+  const nonce = crypto.randomUUID();
+  const used = new Set();
+  const group = shots.length ? shots.slice(offset,offset+10) : Array.from({length:10}, () => draw(recent,used,theme));
+  const cards = group.map(i => {
+    const fromSearch = shots.length > 0;
+    const [name, lat, lon, heading] = fromSearch ? ["검색 결과",...i.split(",")] : point(i);
+    const url = fromSearch ? "?lat="+lat+"&amp;lon="+lon+"&amp;heading="+heading : "?gallery=1&amp;spot=" + i + "&amp;theme=" + theme;
+    const params = new URLSearchParams({
+      key: env.GOOGLE_MAPS_EMBED_KEY || "", location: lat + "," + lon, heading, fov: 90, pitch: 0
+    });
+    const preview = env.GOOGLE_MAPS_EMBED_KEY
+      ? `<iframe inert tabindex="-1" loading="lazy" title="${name} 거리뷰" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps/embed/v1/streetview?${escapeHtml(params)}"></iframe>`
+      : "<p>미리보기 연결 전 · 장소를 선택해 Google 지도에서 확인하세요.</p>";
+    return `<article data-road="${(shots.length ? i : i.split("-")[0])}">${preview}<a href="${url}" aria-label="${name} 거리뷰 크게 보기">${env.GOOGLE_MAPS_EMBED_KEY ? "" : name}</a></article>`;
+  }).join("");
+  return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>거리뷰 갤러리 · 나물의 작업실</title>
+  <style>
+  *{box-sizing:border-box}body{margin:auto;padding:10px;max-width:1380px;background:#f2efe7;color:#252521;font:15px/1.5 system-ui,sans-serif}
+  nav,header,article a{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  nav{padding:4px;background:#e1e7df;border-radius:14px}
+  a{color:#24584b;text-decoration:none;font-weight:700;padding:11px 8px;border-radius:10px}
+  nav a{flex:1;text-align:center}header a,nav [aria-current]{background:#24584b;color:white}
+  header{margin:16px 0}h1{font-size:21px;margin:0}small,span{color:#526059;font-size:12px}span{white-space:nowrap}
+  main{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+  @media(min-width:432px){main{grid-template-columns:repeat(2,minmax(200px,1fr))}}
+  @media(min-width:900px){main{grid-template-columns:repeat(3,minmax(200px,1fr))}}
+  @media(min-width:1200px){main{grid-template-columns:repeat(5,minmax(200px,1fr))}iframe{height:230px}}
+  article{background:white;border-radius:0 0 12px 12px}article a{flex-wrap:wrap}article a:hover{background:#e1e7df}
+  article{position:relative;overflow:hidden}article a{position:absolute;inset:0;display:block}article a:hover{background:transparent;box-shadow:inset 0 0 0 3px #24584b}article a:focus-visible{outline:3px solid #24584b;outline-offset:-4px}article p{padding-top:38px}
+  .themes{display:flex;gap:4px;flex-wrap:wrap}.themes a[aria-current]{background:#24584b;color:white}#more,#galleryEnd{display:block;margin:12px auto;text-align:center}
+  iframe{display:block;border:0;width:100%;height:clamp(215px,28vw,345px)}p{padding:10px}
+  </style><body>
+  <nav aria-label="배경 탐색기" class="modes"><a ${shots.length ? 'data-return' : ''} href="/background-finder/">찾기</a><a aria-current="page" href="?gallery=1">갤러리</a></nav>
+  <header class="themes" aria-label="풍경 유형">
+  <a href="?gallery=1">추천</a><a href="?gallery=1&amp;theme=coast">바닷가</a><a href="?gallery=1&amp;theme=historic">옛 거리</a><a href="?gallery=1&amp;theme=urban">도시 건물</a></header>
+  <main>${cards}</main>
+  ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;offset="+(offset+10) : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
+  ${credit}<script nonce="${nonce}">const more = document.querySelector('#more');
+const grid = document.querySelector('main');
+const finder = new URL('/background-finder/', location.origin);
+const referrer = document.referrer ? new URL(document.referrer) : null;
+if (referrer?.origin === finder.origin && referrer.pathname === finder.pathname && history.length > 1) {
+  document.addEventListener('click', event => {
+    if (!event.target.closest('[data-return]') || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    history.back();
+  });
+}
+let busy = false;
+async function appendPhotos(event) {
+  event?.preventDefault();
+  if (busy) return;
+  busy = true;
+  more.setAttribute('aria-busy','true');
+  try {
+    const response = await fetch(more.href,{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if (!response.ok) throw Error('gallery');
+    const page = new DOMParser().parseFromString(await response.text(),'text/html');
+    const batch = page.querySelectorAll('main article');
+    const next = page.querySelector('#more');
+    if (!batch.length) throw Error('gallery');
+    const seen = new Set([...grid.querySelectorAll('[data-road]')].map(card=>card.dataset.road));
+    grid.append(...[...batch].filter(card=>!seen.has(card.dataset.road)));
+    if (!next) {
+      observer.disconnect();
+      const end = page.querySelector('#galleryEnd');
+      if (end) more.replaceWith(end);
+      else more.remove();
+      return;
+    }
+    more.href = next.getAttribute('href');
+    more.textContent = '사진 더 보기';
+    observer.unobserve(more);
+    observer.observe(more);
+  } catch {
+    more.textContent = '다시 불러오기';
+  } finally {
+    busy = false;
+    more.removeAttribute('aria-busy');
+  }
+}
+const observer = new IntersectionObserver(entries=>{
+  if(entries.some(entry=>entry.isIntersecting)) appendPhotos();
+}, {rootMargin:'160px'});
+if(more) observer.observe(more);
+more?.addEventListener('click',appendPhotos);</script></body></html>`,
+  {headers:{...galleryHeaders(recent),"content-security-policy":responseHeaders["content-security-policy"]+"; connect-src 'self'; script-src 'nonce-"+nonce+"'"}});
+
+}
 
 export async function onRequestGet({ request, env }) {
   const u = new URL(request.url),
     q = u.searchParams;
   let street, next;
+  const recent = (request.headers.get("cookie")?.match(/(?:^|; *)streetRecent=([0-9.]+)/)?.[1] || "")
+    .split(".").filter(Boolean).slice(0,100).map(Number).filter(i=>roads[i]);
   if (q.get("gallery") === "1") {
-    const id = Number(q.get("spot") ?? -1);
-    const index = Number.isInteger(id) && streets[id] ? id : Math.floor(Math.random() * streets.length);
-    street = streets[index];
-    next = (index + 1 + Math.floor(Math.random() * (streets.length - 1))) % streets.length;
+    const value = q.get("theme");
+    const theme = Object.hasOwn(scenic,value) ? value : "";
+    if (!q.has("spot")) {
+      const previous = (q.get("prev") || "").slice(0,160).split(",")
+        .filter(token => /^\d{1,5}-\d{1,3}$/.test(token))
+        .map(token => Number(token.split("-")[0])).filter(id => roads[id]);
+      return galleryGrid(env, [...new Set([...previous,...recent])], theme, q);
+    }
+    const raw = q.get("spot");
+    const valid = /^\d{1,5}-\d{1,3}$/.test(raw) && roads[Number(raw.split("-")[0])];
+    const token = valid ? raw : draw(recent,new Set());
+    if(valid) recent.unshift(Number(raw.split("-")[0]));
+    street = point(token);
+    next = draw([...recent],new Set([street[0]]),theme);
     ["lat","lon","heading","pitch","fov"].forEach((key,i) =>
       q.set(key, [street[1],street[2],street[3],0,90][i]));
   }
@@ -156,12 +291,12 @@ export async function onRequestGet({ request, env }) {
     iframe{display:block;width:100%;height:68vh;height:calc(100dvh - 225px);min-height:275px;border:0}
     footer{padding:10px 0}footer a{color:#24584b}</style>
     <body><nav class="modes" aria-label="배경 탐색기"><a href="/background-finder/">찾기</a><a aria-current="page" href="/api/google-view?gallery=1">갤러리</a></nav>
-    <header><div><small>한국 · 일본 무작위 거리뷰</small><h1>${street[0]}</h1></div>
+    <header><div><small><a href="?gallery=1" style="background:none;color:#24584b;padding:0">← 격자 보기</a></small><h1>${street[0]}</h1></div>
     <a href="?gallery=1&amp;spot=${next}">다음 장소 →</a></header>
     ${frame || '<p>'+escapeHtml(message)+'</p>'}
     <footer><a href="${escapeHtml(external)}" target="_blank" rel="noopener">Google 거리뷰 열기 ↗</a>
-    <br><small>${frame && m.status !== "UNCONFIGURED" ? escapeHtml(message) : "가까운 도로가 표시될 수 있어요. 화면이 비면 다음 장소를 눌러 주세요."}</small></footer></body></html>`,
-    { headers: responseHeaders },
+    <br><small>${frame && m.status !== "UNCONFIGURED" ? escapeHtml(message) : "가까운 도로가 표시될 수 있어요. 화면이 비면 다음 장소를 눌러 주세요."}</small></footer>${credit}</body></html>`,
+    { headers: galleryHeaders(recent) },
   );
   return new Response(
     `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>거리뷰 · 나물의 작업실</title>

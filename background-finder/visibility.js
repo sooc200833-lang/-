@@ -627,12 +627,14 @@
             .length +
           "동",
       );
+    if (p.keys.includes("언덕길")) p.tests.도로경사 = null;
     if (p.axis != null) {
       const [a, b] = await Promise.all(
         [-50, 50].map((m) => elevation(offset(p, p.axis, m))),
       );
       if (a != null && b != null) {
         const grade = Math.abs(a - b);
+        if ("도로경사" in p.tests) p.tests.도로경사 = grade >= 4;
         p.notes.push("도로축 경사 약 " + grade.toFixed(1) + "%");
         if (
           p.keys.includes("언덕길") &&
@@ -656,14 +658,39 @@
         if (e.visibility.includes("미검출")) p.clear += buildings ? 1 : 0.55;
       }),
     );
-    verticalFrame(p.camera, p.targets);
     const coast = p.targets.find((e) =>
       ["해안", "하천", "마을", "호수"].includes(e.key),
     );
-    if ("내려다봄" in p.tests && coast?.drop != null) {
-      p.tests.내려다봄 = coast.drop >= 5;
-      p.notes.push(coast.key + " 대비 " + Math.round(coast.drop) + "m");
+
+    if ("내려다봄" in p.tests && coast) {
+      const shots = [coast];
+      if (coast.key === "해안" && coast.shape && coast.axis != null) {
+        for (const metres of [-55, 55]) {
+          const edge = S.closest(offset(coast.point, coast.axis, metres), coast.shape, 35);
+          if (!edge || S.distance(edge, coast.point) < 20) continue;
+          const sample = {...coast, point:edge, distance:S.distance(p,edge), bearing:S.bearing(p,edge)};
+          sample.visibility = await sight(p, sample, buildings);
+          shots.push(sample);
+        }
+      }
+      const visible = shots.find(e => e.drop >= 5 && e.visibility.includes("미검출"));
+      if (visible && visible !== coast) {
+        if (coast.obstacle) p.blocked--;
+        if (!coast.visibility.includes("미검출")) p.clear += buildings ? 1 : 0.55;
+        delete coast.obstacle;
+        Object.assign(coast,visible);
+        p.camera = frame(p.targets.map(e=>e.bearing));
+      }
+      p.tests.내려다봄 = visible ? true : shots.some(e=>e.drop != null) ? false : null;
+      if (coast.drop != null) p.notes.push(coast.key + " 대비 " + Math.round(coast.drop) + "m");
     }
+    if ("평행" in p.tests && p.tests.평행 === true) {
+      const pair = p.targets.filter(e => ["하천","해안","철도"].includes(e.key));
+      p.tests.같은화각 = pair.length >= 2 ? frame(pair.map(e=>e.bearing)).fits : null;
+      p.tests.동시조망 = pair.length < 2 || pair.some(e=>e.drop == null)
+        ? null : p.tests.같은화각 && pair.every(e=>e.visibility.includes("미검출"));
+    }
+    verticalFrame(p.camera, p.targets);
     score(p);
   }
   function photos(p, list) {
