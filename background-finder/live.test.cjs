@@ -15,7 +15,7 @@ const { chromium } = require("playwright-core"),
         return res.end();
       }
       const f = u.pathname.split("/").pop() || "index.html";
-      if (!/^(index.html|scene-finder.js|visibility.js|search.js)$/.test(f)) {
+      if (!/^(index.html|scene-finder.js|visibility.js|facade.js|search.js)$/.test(f)) {
         res.writeHead(404);
         return res.end();
       }
@@ -28,7 +28,8 @@ const { chromium } = require("playwright-core"),
     .listen(0, "127.0.0.1");
   const b = await chromium.launch({ channel: "chrome", headless: true });
   try {
-    const p = await b.newPage({ viewport: { width: 390, height: 844 } });
+    const p = await b.newPage({ viewport: { width: Number(process.env.PHONE_WIDTH)||390, height: 844 }, isMobile:true, hasTouch:true });
+    p.setDefaultTimeout(30000);
     p.on("pageerror", (e) => {
       process.exitCode = 1;
       console.error(e.message);
@@ -41,11 +42,22 @@ const { chromium } = require("playwright-core"),
         console.log(r.status(), r.url().slice(0, 42));
     });
     p.on("console", (m) => {
-      if (m.type() === "error") console.log(m.text().slice(0, 120));
+      if (m.type() === "error" || m.text().includes("외관 분석")) console.log(m.text().slice(0, 120));
     });
     await p.goto(
       "http://127.0.0.1:" + http.address().port + "/background-finder/",
     );
+    for (const width of [320,360,390,430]) {
+      await p.setViewportSize({width,height:844});
+      const summary=p.locator("#filters summary");
+      await summary.tap();
+      await p.locator("#chips button").first().tap();
+      if (await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error("mobile overflow "+width);
+      await p.locator("#chips button").first().tap();
+      await summary.tap();
+      console.log("mobile",width,await p.locator("#galleryMatch").textContent());
+    }
+    await p.setViewportSize({width:Number(process.env.PHONE_WIDTH)||390,height:844});
     for (const item of process.argv.length > 2
       ? process.argv.slice(2)
       : ["서울/하천과다리"]) {
@@ -67,6 +79,42 @@ const { chromium } = require("playwright-core"),
       await p.fill("#desc", desc);
       await p.selectOption("#range", { index: 0 });
       const start = Date.now();
+      if (process.env.CHECK_GALLERY==="1") {
+        if (process.env.CHECK_GALLERY_AUTO==="1") await p.click("#search");
+        else await p.click("#galleryStart");
+        await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:70000});
+        console.log(city,await p.locator("#galleryCount").innerText(),(await p.locator("#galleryGrid strong").allTextContents()).slice(0,4));
+        if (!(await p.locator(".galleryOpen img").count())) {process.exitCode=1; continue;}
+        if (process.env.CHECK_GALLERY_MATCH==="1") {
+          await p.click("#galleryMatch");
+          await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:220000});
+          const scores=await p.locator(".photoMatch").allTextContents();
+          console.log("사진 비교",await p.locator("#galleryMatchStatus").innerText(),scores.slice(0,3));
+          const points=scores.map(v=>Number(v.match(/(\d+)점/)[1]));
+          if (!scores.length || points.some((n,i)=>i && n>points[i-1])) throw Error("사진 정렬 실패");
+        }
+        if (process.env.CHECK_GALLERY_AI==="1") {
+          await p.click("#galleryAnalyze");
+          await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:180000});
+          console.log("갤러리 분석",await p.locator("#galleryAnalysis").innerText());
+          if (await p.locator("#galleryLarge").isEnabled()) {
+            await p.check("#galleryLarge");
+            console.log("큰 건물",await p.locator("#galleryGrid strong").allTextContents());
+            await p.uncheck("#galleryLarge");
+          } else process.exitCode=1;
+        }
+        const first=p.locator(".galleryOpen img").first();
+        await first.scrollIntoViewIfNeeded();
+        await p.waitForFunction(()=>document.querySelector(".galleryOpen img")?.naturalWidth>0,null,{timeout:20000});
+        await first.tap();
+        await p.locator("#galleryDialog[open]").waitFor({timeout:3000});
+        await p.locator("#galleryDialog button").click();
+        await p.locator("#galleryGrid button").filter({hasText:"촬영 위치"}).first().click();
+        await p.locator("#map .leaflet-popup").waitFor({timeout:4000});
+        if (await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error("gallery overflow");
+        console.log("갤러리 확인",await p.evaluate(()=>[document.documentElement.scrollWidth,document.querySelectorAll("#galleryGrid img").length]));
+        continue;
+      }
       await p.click("#search");
       await p.waitForFunction(
         () => !document.querySelector("#search").disabled,
@@ -77,6 +125,29 @@ const { chromium } = require("playwright-core"),
         .locator("details")
         .first()
         .evaluateAll((els) => els.forEach((el) => (el.open = true)));
+      if (process.env.CHECK_BUILDINGS==="1") {
+        const list=p.locator("#buildingList");
+        console.log("건물 목록",await p.locator("#buildingCount").innerText(),await list.locator("article").count());
+        if (await list.locator("article").count()) {
+          console.log("건물 상세",(await list.locator("article").first().innerText()).slice(0,180));
+          await list.getByText("지도에서 보기",{exact:true}).first().click();
+          await p.locator("#map .leaflet-tooltip").first().waitFor({timeout:4000});
+          if (await p.locator("#buildingFull").isEnabled()) {
+            await p.check("#buildingFull");
+            if (await list.getByText(/^미확인 · /).count()) throw Error("Partial match in complete list");
+            await p.uncheck("#buildingFull");
+          }
+          if (await p.locator("#moreBuildings").isVisible()) await p.click("#moreBuildings");
+          await list.getByText("주변 사진",{exact:true}).first().click();
+          await p.waitForFunction(()=>!document.querySelector("#photoStatus").textContent.includes("검색 중"));
+          console.log("건물 주변",await p.locator("#photoStatus").innerText());
+        }
+      }
+      console.log("촬영점 비교", await p.evaluate(() => ({
+        moved: rankedPlaces.filter(p => p.notes.some(n => n.includes("m 이동"))).length,
+        changed: rankedPlaces.filter(p => p.notes.some(n => n.includes("대상 변경"))).length,
+        matched: rankedPlaces.filter(qualifies).length,
+      })));
       console.log(
         "추천 권역",
         await p.evaluate(() => [...new Set(rankedPlaces.map((p) => p.region))]),
@@ -110,6 +181,20 @@ const { chromium } = require("playwright-core"),
           { timeout: 65000 },
         );
         await p.waitForTimeout(1200);
+        if (process.env.CHECK_FACADE==="1") {
+          await p.click("#facade");
+          await p.waitForFunction(()=>!document.querySelector("#facade").disabled,null,{timeout:180000});
+          console.log("외관 검증",await p.locator("#facadeStatus").innerText(),
+            await p.locator(".facadeResult figcaption, .facadeResult p").allTextContents());
+          const figure=p.locator(".facadeResult").filter({has:p.locator("canvas")}).first();
+          if (!(await figure.count())) process.exitCode=1;
+          else {
+            await figure.getByText("원본과 비교").click();
+            await figure.locator("img").waitFor({state:"visible",timeout:4000});
+            await figure.getByText("건물 영역 보기").click();
+            await figure.locator("canvas").waitFor({state:"visible",timeout:4000});
+          }
+        }
         const links = p.locator(".fallback");
         if (await links.count()) {
           console.log(
