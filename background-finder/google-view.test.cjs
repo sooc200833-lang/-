@@ -16,6 +16,7 @@ const assert = require("node:assert/strict");
     cookie=response.headers.get("set-cookie").split(";")[0];
     const grid=await response.text();
     assert.doesNotMatch(grid,/<iframe /);
+    assert.equal(grid.match(/data-embed="https:/g).length,10);
     assert.equal(grid.match(/class="preview-link"/g).length,10);
     assert.doesNotMatch(grid,/test-secret/);
     const tokens=[...grid.matchAll(/amp;spot=(\d+-\d+)/g)].map(m=>m[1]);
