@@ -65,7 +65,7 @@ const { chromium } = require("playwright-core"),
     await p.locator('.modes a').last().tap();
     await p.waitForURL('**/api/google-view?gallery=1');
     const links=p.locator("article a");
-    const batch=await links.allTextContents();
+    const batch=await links.evaluateAll(rows=>rows.map(a=>a.getAttribute("href")));
     if(batch.length!==10 || new Set(batch).size!==10) throw Error("grid");
     await p.locator("#more").scrollIntoViewIfNeeded();
     await p.waitForFunction(()=>document.querySelectorAll("main article").length>=20);
@@ -208,6 +208,22 @@ const { chromium } = require("playwright-core"),
           .allInnerTexts()
           .then((a) => a.slice(0, 1)),
       );
+      if (process.env.CHECK_RESULT_GALLERY === "1") {
+        await p.frameLocator("#resultFrames").locator("main article").first().waitFor();
+        if (process.env.CHECK_REAL_THUMB === "1") {
+          await p.frameLocator("#resultFrames").locator("img").first().waitFor({timeout:20000});
+          console.log("정지 썸네일 실제 로딩",await p.frameLocator("#resultFrames").locator("img").first().evaluate(img=>img.naturalWidth));
+        }
+        if(await p.locator("#resultDetails").getAttribute("open")!==null) throw Error("details should start closed");
+        await p.locator("#resultGallery").tap();
+        await p.waitForURL("**/*shots=*");
+        const cards = await p.locator("main article").count();
+        if (!cards) throw Error("조건에 맞는 거리뷰 후보가 없습니다.");
+        await p.locator("main article a").first().tap();
+        await p.waitForURL("**/api/google-view?lat=*");
+        console.log("검색 조건 거리뷰 갤러리",cards);
+        continue;
+      }
       await p
         .locator(".leaflet-tile-loaded")
         .first()
@@ -215,6 +231,7 @@ const { chromium } = require("playwright-core"),
       if (!(await p.locator(".leaflet-tile-loaded").count()))
         process.exitCode = 1;
       if (await p.locator(".place").count()) {
+        await p.locator("#resultDetails summary").click();
         await p.locator(".place .row button").first().click();
         await p.waitForFunction(
           () =>
@@ -298,15 +315,6 @@ const { chromium } = require("playwright-core"),
           );
         }
         console.log(await p.locator("#photoStatus").innerText());
-      }
-      if (process.env.CHECK_RESULT_GALLERY === "1") {
-        await p.locator("#resultGallery").tap();
-        await p.waitForURL("**/*shots=*");
-        const cards = await p.locator("main article").count();
-        if (!cards) throw Error("조건에 맞는 거리뷰 후보가 없습니다.");
-        await p.locator("main article a").first().tap();
-        await p.waitForURL("**/api/google-view?lat=*");
-        console.log("검색 조건 거리뷰 갤러리",cards);
       }
       console.log(
         await p.evaluate(() => [

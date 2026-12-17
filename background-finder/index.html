@@ -392,6 +392,7 @@
     #photos .card img,.place .preview img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover;max-height:55vh}
     .place .preview{width:100%;overflow:hidden}
     #streetPhotos[hidden]{display:none}
+    #resultFrames{display:block;width:100%;height:75vh;min-height:450px;border:0}
   </style>
   <main>
     <a href="../">← 나물의 작업실</a>
@@ -523,6 +524,12 @@
         </dialog>
       </div>
 
+    <section id="resultViews" hidden aria-label="검색 결과 로드뷰">
+      <iframe id="resultFrames" title="검색 결과 로드뷰" referrerpolicy="same-origin"></iframe>
+      <a id="resultGallery" hidden>전체 화면으로 보기</a>
+    </section>
+    <details id="resultDetails">
+      <summary>지도와 촬영 후보 정보</summary>
     <div id="streetPhotos" hidden>
       <h2>주변 거리 사진</h2>
       <p class="status" id="photoStatus" role="status">
@@ -559,8 +566,8 @@
         <button id="moreBuildings">건물 더 보기</button>
         <h3>촬영 지점 추천</h3>
       </div>
-      <a id="resultGallery" hidden>검색 결과를 사진으로 보기</a>
       <div id="places" class="grid"></div>
+    </details>
     </section>
     <section>
       <h2>02. 구도 편집</h2>
@@ -926,6 +933,9 @@
         txt("photoStatus", e.message);
       }
     };
+    $("resultDetails").addEventListener("toggle", () => {
+      if ($("resultDetails").open) map?.invalidateSize();
+    });
     async function findPhotos(p) {
       const seq = ++photoSeq;
       const alt = $("mapAlt");

@@ -728,9 +728,13 @@ async function searchScenes() {
   $("mapAlt").replaceChildren();
   rankedPlaces = [];
   $("resultGallery").hidden = true;
+  $("resultViews").hidden = true;
+  $("resultFrames").removeAttribute("src");
+  $("resultDetails").open = false;
   renderBuildings([], []);
   renderPlaces();
   $("photos").replaceChildren();
+  $("streetPhotos").hidden = true;
   txt("photoStatus", "추천 지점을 확인 중입니다.");
   try {
     const text = $("desc").value,
@@ -879,6 +883,11 @@ async function searchScenes() {
     const gallery = $("resultGallery");
     gallery.href = "/api/google-view?gallery=1&shots=" + shots.join("~");
     gallery.hidden = !shots.length;
+    if (shots.length) {
+      $("resultFrames").src = gallery.href + "&embedded=1";
+      $("resultViews").hidden = false;
+      $("resultViews").scrollIntoView({block:"start"});
+    }
     renderPlaces();
     if (map && rankedPlaces.length)
       map.fitBounds(L.latLngBounds(rankedPlaces.map((p) => [p.lat, p.lon])), {
@@ -906,7 +915,9 @@ async function searchScenes() {
         notes.join(" / "),
     );
     txt("photoStatus", "장소를 선택하면 사진을 조회합니다.");
-    if (rankedPlaces.length) checkCoverage();
+    if (rankedPlaces.length) {
+      checkCoverage();
+    }
   } catch (e) {
     txt("status", e.message);
   } finally {
@@ -1024,12 +1035,7 @@ async function checkCoverage() {
   renderPlaces();
   $("coverage").disabled = false;
   updateAI();
-  if (
-    rankedPlaces[0]?.pic &&
-    !$("photos").children.length &&
-    $("photoStatus").textContent.startsWith("장소를")
-  )
-    findPhotos(rankedPlaces[0]);
+
 }
 function photoLabel(x) {
   return (

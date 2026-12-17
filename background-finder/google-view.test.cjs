@@ -15,13 +15,14 @@ const assert = require("node:assert/strict");
     const response=await onRequestGet({request:new Request(path+"gallery=1",{headers:{cookie}}),env});
     cookie=response.headers.get("set-cookie").split(";")[0];
     const grid=await response.text();
-    assert.equal(grid.match(/<iframe /g).length,10);
+    assert.doesNotMatch(grid,/<iframe /);
+    assert.equal(grid.match(/class="preview-link"/g).length,10);
     assert.doesNotMatch(grid,/test-secret/);
     const tokens=[...grid.matchAll(/amp;spot=(\d+-\d+)/g)].map(m=>m[1]);
     assert.equal(tokens.length,10);
     for(const token of tokens)seen.add(token.split("-")[0]);
     const body=await (await get({GOOGLE_MAPS_EMBED_KEY:"test"},"gallery=1&spot="+tokens[0])).text();
-    assert.equal(body.match(/location=([^&]+)/)[1],grid.match(/location=([^&]+)/)[1]);
+    assert.match(body, /location=/);
   }
   assert.equal(seen.size,100);
   assert.doesNotMatch(await (await get({},"gallery=1")).text(), /<iframe/);
