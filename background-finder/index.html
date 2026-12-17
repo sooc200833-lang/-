@@ -354,69 +354,55 @@
       #map { height:clamp(255px,42svh,410px) }
       #galleryDialog {width:96vw;padding:10px}
       #galleryGrid .galleryOpen img {height:clamp(200px,65vw,320px)}
-      #galleryMatch,#galleryAnalyze {width:100%}
-      #galleryMatch {color:white;background:#225547}
+
       #galleryGrid .row {display:flex;flex-wrap:wrap}
       #map,#places,#galleryStart,#desc,#photoStatus {scroll-margin-top:12px}
       #photos { grid-template-columns:repeat(2,minmax(0,1fr)) }
       #photos .card { min-width:0;overflow-wrap:anywhere }
     }
+    #mapReport:has(#status:empty) {display:none}
+    #mapReport summary {cursor:pointer;font-size:14px;color:#555;padding:8px 0}
+    #searchSummary {color:#24584b;font-weight:600}
+    #searchSummary:empty,#jumpBuildings[hidden] {display:none}
+    .quickSearch {display:grid;grid-template-columns:1fr 1fr minmax(105px,0.4fr);gap:10px;align-items:end;margin-bottom:14px}
+    .quickSearch label {min-width:0;font-size:13px;color:#4b574c;padding:0;margin:0}
+    .quickSearch select,.quickSearch button {width:100%;height:48px;display:block;margin-top:5px;font-size:16px}
+    .quickSearch #search,#analyzeAll {background:#20584a;min-height:46px}
+    .extras {border-top:1px solid #ded8cc;padding:2px 0}
+    .extras summary {padding:12px 0;color:#225547;cursor:pointer;font-weight:600}
+    #aiPanel {background:#e7efe6;padding:12px;border-radius:12px;margin:12px 0}
+    #aiPanel small {display:block;margin-top:8px;color:#38493e}
+    #aiPanel p:empty,#gallery p:empty {display:none}
+    #galleryGrid:empty {display:none}
+    .shortcuts {gap:18px;margin:8px 0}
+    #galleryStart {width:auto;font-size:15px;background:#fff;color:#20584a;margin:0}
+    #gallery h3 {margin-bottom:4px}
+    @media(max-width:600px) {
+      .quickSearch {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+      .quickSearch button {grid-column:1/-1;margin-top:0}
+      #analyzeAll {width:100%}
+      .shortcuts {gap:12px}
+    }
   </style>
   <main>
     <a href="../">← 나물의 작업실</a>
-    <p class="pill">BACKGROUND FINDER / v0.6</p>
-    <h1>실제 풍경을 찾아<br />만화 배경으로.</h1>
-    <p>
-      키 발급 없이 장소와 공개 거리 사진을 탐색합니다. 사진 제공 범위와 원본
-      이용조건은 공급자마다 다릅니다.
-    </p>
+    <p class="pill">BACKGROUND FINDER / v0.7</p>
+    <h1>어떤 풍경을 찾으세요?</h1>
     <section>
-      <h2>01. 장면 조건</h2>
-      <nav class="phoneNav" aria-label="빠른 이동">
-        <a href="#search">검색</a><a href="#map">지도</a><a href="#galleryStart">갤러리</a><a href="#places">추천</a>
-      </nav>
       <textarea aria-label="원하는 풍경 설명"
         id="desc"
-        rows="3"
+        rows="2"
         placeholder="예: 일본 산으로 둘러싸인 시골 마을 · 가마쿠라 바다와 철길"
       ></textarea>
-      <div class="row" id="lookExamples">
-        <button type="button">빨간 벽돌 건물</button>
-        <button type="button">파란 지붕 흰색 2층 주택</button>
-        <button type="button">박공 지붕 목조 단독주택</button>
-      </div>
-      <small>촬영지 기준 예시 · 하천 100m 이내, 다리 50m 이상 / 골목 폭 4m 이하 / 고층건물 높이 40m 이상<br>건물 외관 · 빨간 벽돌 건물 / 파란 지붕 흰색 주택 / 박공 지붕 목조 주택</small>
-      <details id="filters" open><summary>지형·건물 유형과 사진 분석</summary>
-      <div class="row chips" id="chips"></div>
-
-      <div class="row">
-        <label
-          ><input type="checkbox" id="strict" checked /> 모든 조건 충족
-          우선</label
-        ><select id="spacing" aria-label="풍경 요소 간 거리">
-          <option value="normal">일반 거리</option>
-          <option value="tight">가까이 모인 풍경</option>
-          <option value="wide">넓게 펼쳐진 풍경</option></select
-        ><button id="coverage" disabled>상위 3곳 사진 확인</button
-        ><button id="verify">사진 내용 비교 · CLIP (최초 약 150MB)</button>
-      </div>
-      <button id="facade">건물 영역·대표색 분석 (첫 실행 모델 다운로드)</button>
-      <p id="facadeStatus" role="status"></p>
-      <p id="clipStatus" role="status"></p>
-      </details>
-      <p class="muted" id="parsed"></p>
-      <label
-        >검색 범위
-        <select id="scope">
+      <div class="quickSearch">
+        <label>검색 범위        <select id="scope" aria-label="검색 범위">
           <option value="">선택한 중심</option>
-          <option value="KR" selected>한국 · 장면별 권역 표본</option>
-          <option value="JP">일본 · 장면별 권역 표본</option>
-          <option value="WORLD">세계 · 장면별 6개 권역 비교</option>
-        </select></label
-      >
-      <div class="row">
-        <select id="city">
-          <option disabled value="">직접 지정한 위치</option>
+          <option value="KR" selected>한국 주요 지역</option>
+          <option value="JP">일본 주요 지역</option>
+          <option value="WORLD">세계 6개 지역</option>
+        </select></label>
+        <label>도시 선택        <select id="city" aria-label="도시 선택">
+          <option disabled value="">지도 중심</option>
           <option value="35.967,126.737">군산</option>
           <option value="37.5665,126.978">서울</option>
           <option value="35.0116,135.7681">교토</option>
@@ -430,7 +416,33 @@
           <option value="34.6937,135.5023">오사카</option>
           <option value="36.2048,138.2529">일본 내륙</option>
           <option value="35.3606,138.7274">후지산 주변</option></select
-        ><input
+></label>
+        <button class="primary" id="search">찾기</button>
+      </div>
+      <div class="row" id="lookExamples">
+        <button type="button">빨간 벽돌 건물</button>
+        <button type="button">파란 지붕 흰색 2층 주택</button>
+        <button type="button">하천과 다리</button>
+      </div>
+      <p class="muted" id="parsed"></p>
+      <details class="extras" id="filters"><summary>유형 · 거리 조건</summary>
+      <small>예시 · 하천 100m 이내, 다리 50m 이상</small>
+      <div class="row chips" id="chips"></div>
+
+      <div class="row">
+        <label
+          ><input type="checkbox" id="strict" checked /> 모든 조건 충족
+          우선</label
+        ><select id="spacing" aria-label="풍경 요소 간 거리">
+          <option value="normal">일반 거리</option>
+          <option value="tight">가까이 모인 풍경</option>
+          <option value="wide">넓게 펼쳐진 풍경</option></select
+        ><button id="coverage" disabled>상위 3곳 사진 확인</button
+        >
+      </div>
+      </details>
+      <details class="extras" id="regionOptions"><summary>세부 지역 · 반경 · 좌표</summary>
+      <div class="row"><input
           id="lat"
           type="number"
           step="any"
@@ -448,7 +460,6 @@
           <option value="5000">5 km</option>
           <option value="10000">10 km</option>
           <option value="20000">20 km</option></select
-        ><button id="search" class="primary">장소 추천</button
         ><button id="near">현재 중심 사진</button
         ><button id="centerView">중심 구글 거리뷰 ↗</button>
       </div>
@@ -462,7 +473,46 @@
       </div>
       <small id="cityState" role="status"></small>
       <div id="cityMatches" class="row"></div>
-      <p class="status" id="status" role="status"></p>
+      </details>
+      <div class="row shortcuts">
+        <button id="galleryStart">지역 사진만 보기</button>
+        <a href="#map">지도</a><a href="#places">촬영점</a>
+      </div>
+      <p id="searchSummary" role="status"></p>
+      <details id="mapReport"><summary>지도 검색 상태 · 상세 정보</summary>
+        <p class="status" id="status" role="status"></p>
+      </details>
+      <div id="aiPanel" hidden>
+        <button id="analyzeAll" class="primary">AI로 사진 비교</button>
+        <small id="aiCost">선택 기능 · 처음 사용할 때 기기에서 분석 모델을 받습니다. CLIP 약 150MB와 건물 분석 모델이 필요해 Wi-Fi를 권장합니다. 일반 검색은 다운로드 없이 가능합니다.</small>
+        <p role="status" id="aiStatus"></p>
+        <p id="facadeStatus" role="status"></p>
+        <p id="clipStatus" role="status"></p>
+      </div>
+      <div id="gallery" hidden>
+        <h3>건물 외관 갤러리</h3>
+        <p id="galleryQuery"></p>
+        <p role="status" id="galleryMatchStatus"></p>
+        <div class="row">
+          <select id="galleryKind" aria-label="건물 사진 유형">
+            <option value="">전체 유형</option><option>주택</option><option>상업</option>
+            <option>공공</option><option>종교</option><option>기타</option>
+          </select>
+          <label><input type="checkbox" id="galleryLarge"> 건물이 크게 나온 사진만 (20% 이상)</label>
+          <button id="galleryClose">접기</button>
+          <a href="#map">지도 보기</a>
+          <a href="#buildings" id="jumpBuildings" hidden>건물 목록</a>
+        </div>
+        <p id="galleryAnalysis" role="status"></p>
+        <p id="galleryCount" role="status"></p>
+        <div id="galleryGrid" class="grid"></div>
+        <button hidden id="galleryMore">사진 더 보기</button>
+        <dialog id="galleryDialog" aria-label="건물 외관 사진 확대">
+          <form method="dialog"><button>닫기</button></form>
+          <img id="galleryImage" alt=""><div id="galleryInfo"></div>
+        </dialog>
+      </div>
+
       <div id="map"></div>
       <p class="muted">
         지도를 클릭해 검색 중심을 옮기세요. 실제 지도 지형의 선·위치와 주변
@@ -481,31 +531,8 @@
           >OpenStreetMap contributors</a
         >
       </p>
-      <button id="galleryStart">이 지역 건물 외관 갤러리</button>
-      <small>선택한 중심 주변의 공개 사진 · 검색창의 외관 조건으로 비교</small>
-      <div id="gallery" hidden>
-        <h3>건물 외관 갤러리</h3>
-        <p id="galleryQuery"></p>
-        <p role="status" id="galleryMatchStatus"></p>
-        <div class="row">
-          <select id="galleryKind" aria-label="건물 사진 유형">
-            <option value="">전체 유형</option><option>주택</option><option>상업</option>
-            <option>공공</option><option>종교</option><option>기타</option>
-          </select>
-          <button id="galleryMatch" hidden>외관 비교 · 8장씩 (CLIP 최초 약 150MB)</button>
-          <button id="galleryAnalyze">건물 비중 분석 · 8장씩 (최초 모델 다운로드)</button>
-          <label><input type="checkbox" id="galleryLarge"> 건물이 크게 나온 사진만 (20% 이상)</label>
-          <button id="galleryClose">접기</button>
-        </div>
-        <p id="galleryAnalysis" role="status"></p>
-        <p id="galleryCount" role="status"></p>
-        <div id="galleryGrid" class="grid"></div>
-        <button hidden id="galleryMore">사진 더 보기</button>
-        <dialog id="galleryDialog" aria-label="건물 외관 사진 확대">
-          <form method="dialog"><button>닫기</button></form>
-          <img id="galleryImage" alt=""><div id="galleryInfo"></div>
-        </dialog>
-      </div>
+      <p class="muted">건물 자료 · 서울·도쿄 일부 지역 2026-12-12 기준 / 그 외 실시간 조회 ·
+        <a href="./exterior-data/README.md">자료 범위와 출처</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 기여자</a></p>
       <div id="buildings" hidden>
         <h3>건물 외관 모아보기</h3>
         <p id="buildingCount" class="muted"></p>
@@ -593,10 +620,11 @@
     </p>
   </main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="./scene-finder.js?v=06-mobile"></script>
-  <script src="./visibility.js?v=06-mobile"></script>
-  <script src="./facade.js?v=06-mobile"></script>
-  <script src="./search.js?v=06-mobile"></script>
+  <script src="./scene-finder.js?v=07"></script>
+  <script src="./visibility.js?v=07"></script>
+  <script src="./facade.js?v=07"></script>
+  <script src="./exterior-index.js?v=07"></script>
+  <script src="./search.js?v=07"></script>
   <script>
     "use strict";
     const $ = (id) => document.getElementById(id),
@@ -666,6 +694,7 @@
         resetCity();
         $("scope").value = "";
       };
+    $("city").selectedIndex=0;
     $("city").onchange = () => {
       $("scope").value = "";
       setCenter(...$("city").value.split(",").map(Number));
@@ -822,23 +851,30 @@
         locateCity();
     };
     $("scope").onchange = () => {
-      if ($("scope").value) resetCity();
+      if ($("scope").value) { resetCity(); $("city").selectedIndex=0; }
     };
-    $("facade").onclick = inspectFacades;
-    if (matchMedia("(max-width:600px)").matches) {
-      $("filters").open=false;
-      for (const id of ["galleryMatch","galleryAnalyze"])
-        $(id).textContent=$(id).textContent.replace("8장씩","4장씩");
-    }
-    $("galleryStart").onclick=()=>openGallery();
-    $("galleryMore").onclick=()=>openGallery(true);
-    $("galleryMatch").onclick=matchGallery;
+    $("analyzeAll").onclick=analyzeSelection;
+    $("desc").onkeydown=e=>{
+      if (e.key==="Enter" && !e.isComposing && !e.shiftKey) {e.preventDefault();$("search").click();}
+    };
+    $("galleryStart").onclick=()=>{
+      const first=regions[$("scope").value]?.[0];
+      openGallery(false,false,first ? {lat:first[1],lon:first[2],label:first[0]} : null);
+    };
+
+
     $("galleryKind").onchange=drawGallery;
     $("galleryLarge").onchange=drawGallery;
-    $("galleryAnalyze").onclick=analyzeGallery;
-    $("galleryClose").onclick=()=>{ $("gallery").hidden=true; galleryPin?.remove(); };
-    $("verify").onclick = verifyPictures;
+
+    $("galleryClose").onclick=()=>{ $("gallery").hidden=true; galleryPin?.remove(); updateAI(); };
+
     $("search").onclick = searchScenes;
+    new MutationObserver(()=>{
+      const status=$("status").textContent.trim();
+      const summary=status.split("\n")[0];
+      txt("searchSummary",summary+(!summary || !summary.startsWith("0개 후보") ? "" :
+        status.includes("실패") ? " · 지도 조회 불가" : " · 조건 또는 범위를 바꿔보세요"));
+    }).observe($("status"),{childList:true,subtree:true,characterData:true});
     function photoKey(p) {
       return p.lat.toFixed(5) + "," + p.lon.toFixed(5);
     }

@@ -14,8 +14,13 @@ const { chromium } = require("playwright-core"),
         res.writeHead(204);
         return res.end();
       }
+      if (/^\/background-finder\/exterior-data\/(catalog\.json|[A-Za-z]+(?:-\d+-\d+)?\.bin)$/.test(u.pathname)) {
+        const path="."+u.pathname;
+        if (!fs.existsSync(path)) {res.writeHead(404);return res.end();}
+        return fs.createReadStream(path).pipe(res);
+      }
       const f = u.pathname.split("/").pop() || "index.html";
-      if (!/^(index.html|scene-finder.js|visibility.js|facade.js|search.js)$/.test(f)) {
+      if (!/^(index.html|scene-finder.js|visibility.js|facade.js|exterior-index.js|search.js)$/.test(f)) {
         res.writeHead(404);
         return res.end();
       }
@@ -44,6 +49,9 @@ const { chromium } = require("playwright-core"),
     p.on("console", (m) => {
       if (m.type() === "error" || m.text().includes("외관 분석")) console.log(m.text().slice(0, 120));
     });
+    if (process.env.CHECK_OUTAGE==="1") {
+      await p.route(/overpass|openfreemap|tile\.openstreetmap|elevation-tiles-prod/i,route=>route.abort());
+    }
     await p.goto(
       "http://127.0.0.1:" + http.address().port + "/background-finder/",
     );
@@ -55,13 +63,14 @@ const { chromium } = require("playwright-core"),
       if (await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error("mobile overflow "+width);
       await p.locator("#chips button").first().tap();
       await summary.tap();
-      console.log("mobile",width,await p.locator("#galleryMatch").textContent());
+      console.log("mobile",width,await p.locator("#analyzeAll").textContent());
     }
     await p.setViewportSize({width:Number(process.env.PHONE_WIDTH)||390,height:844});
     for (const item of process.argv.length > 2
       ? process.argv.slice(2)
       : ["서울/하천과다리"]) {
       const [city, desc] = item.split("/");
+      await p.locator("#regionOptions").evaluate(el=>el.open=true);
       if (["KR", "JP", "WORLD"].includes(city))
         await p.selectOption("#scope", city);
       else if (city.startsWith("@")) {
@@ -79,14 +88,29 @@ const { chromium } = require("playwright-core"),
       await p.fill("#desc", desc);
       await p.selectOption("#range", { index: 0 });
       const start = Date.now();
+      if (process.env.CHECK_OUTAGE==="1") {
+        await p.click("#search");
+        await p.waitForFunction(()=>!document.querySelector("#search").disabled &&
+          !document.querySelector("#galleryStart").disabled,null,{timeout:85000});
+        const count=await p.locator("#galleryGrid article").count();
+        const buildings=await p.locator("#buildingList article").count();
+        console.log("장애 시험",city,count,buildings,await p.locator("#status").textContent());
+        if(!await p.locator("#searchSummary").textContent()) throw Error("missing status");
+        if (!count || (city==="서울" && !buildings)) throw Error("fallback missing");
+        if (await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth)) throw Error("overflow");
+        continue;
+      }
       if (process.env.CHECK_GALLERY==="1") {
         if (process.env.CHECK_GALLERY_AUTO==="1") await p.click("#search");
         else await p.click("#galleryStart");
         await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:70000});
         console.log(city,await p.locator("#galleryCount").innerText(),(await p.locator("#galleryGrid strong").allTextContents()).slice(0,4));
         if (!(await p.locator(".galleryOpen img").count())) {process.exitCode=1; continue;}
+        if (process.env.CHECK_GALLERY_MATCH==="1" || process.env.CHECK_GALLERY_AI==="1") {
+          await p.click("#analyzeAll");
+          await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:240000});
+        }
         if (process.env.CHECK_GALLERY_MATCH==="1") {
-          await p.click("#galleryMatch");
           await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:220000});
           const scores=await p.locator(".photoMatch").allTextContents();
           console.log("사진 비교",await p.locator("#galleryMatchStatus").innerText(),scores.slice(0,3));
@@ -94,7 +118,7 @@ const { chromium } = require("playwright-core"),
           if (!scores.length || points.some((n,i)=>i && n>points[i-1])) throw Error("사진 정렬 실패");
         }
         if (process.env.CHECK_GALLERY_AI==="1") {
-          await p.click("#galleryAnalyze");
+
           await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:180000});
           console.log("갤러리 분석",await p.locator("#galleryAnalysis").innerText());
           if (await p.locator("#galleryLarge").isEnabled()) {
@@ -155,7 +179,7 @@ const { chromium } = require("playwright-core"),
       console.log(
         city,
         Date.now() - start,
-        await p.locator("#status").innerText(),
+        await p.locator("#status").textContent(),
         await p
           .locator(".place")
           .allInnerTexts()
@@ -182,8 +206,8 @@ const { chromium } = require("playwright-core"),
         );
         await p.waitForTimeout(1200);
         if (process.env.CHECK_FACADE==="1") {
-          await p.click("#facade");
-          await p.waitForFunction(()=>!document.querySelector("#facade").disabled,null,{timeout:180000});
+          await p.click("#analyzeAll");
+          await p.waitForFunction(()=>!document.querySelector("#galleryStart").disabled,null,{timeout:180000});
           console.log("외관 검증",await p.locator("#facadeStatus").innerText(),
             await p.locator(".facadeResult figcaption, .facadeResult p").allTextContents());
           const figure=p.locator(".facadeResult").filter({has:p.locator("canvas")}).first();
@@ -236,9 +260,9 @@ const { chromium } = require("playwright-core"),
             null,
             { timeout: 60000 },
           );
-          await p.click("#verify");
+          await p.click("#analyzeAll");
           await p.waitForFunction(
-            () => !document.querySelector("#verify").disabled,
+            () => !document.querySelector("#galleryStart").disabled,
             null,
             { timeout: 200000 },
           );
