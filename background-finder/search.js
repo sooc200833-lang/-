@@ -1,7 +1,7 @@
 const V = ViewEngine,
   S = SceneFinder;
 const requests = new Map();
-async function osm(q) {
+async function osm(q,timeout) {
   if (requests.has(q) && Date.now() - requests.get(q).time < 600000)
     return requests.get(q).promise;
   const promise = (async () => {
@@ -11,6 +11,7 @@ async function osm(q) {
         const data = await json("https://" + host + "/api/interpreter", {
           method: "POST",
           body: new URLSearchParams({ data: q }),
+          signal: AbortSignal.timeout(timeout ?? (/\["(?:building:(?:colour|material|levels)|roof:(?:colour|shape))/.test(q) ? 35000 : 70000)),
         });
         if (
           !Array.isArray(data.elements) ||
@@ -534,7 +535,7 @@ function rank(list, diverse = false) {
   return result.slice(0, 16);
 }
 async function scan(c, r, keys, text, spacing, region) {
-  const query = S.query(c, r, keys);
+  const query = S.query(c, r, keys, S.appearance(text));
   const buildings =
     "way(around:" +
     Math.min(r, 1400) +
@@ -543,11 +544,22 @@ async function scan(c, r, keys, text, spacing, region) {
     "," +
     c.lon +
     ")[building];out geom 1200;";
-  let d;
-  if (
+  let d, exteriorStatus="";
+  const targeted=S.exteriorQuery(c,r,text);
+  let buildingData;
+  if (targeted) {
+    const [base, scoped] = await Promise.allSettled([localTiles(c,r),osm(targeted,20000)]);
+    if (base.status==="rejected" && scoped.status==="rejected") throw Error("지도와 외관 서버 연결 실패");
+    d=base.status==="fulfilled" ? base.value : {elements:[],remark:"도로 미확인"};
+    if (scoped.status==="fulfilled") {
+      buildingData=S.parse(scoped.value.elements);
+      exteriorStatus=scoped.value.remark ? "외관 일부 조회" :
+        buildingData.length ? "외관 기록 "+buildingData.length+"동 조회" : "외관 태그 일치 없음";
+    } else exteriorStatus="외관 조회 실패 · 일반 지도만 표시";
+  } else if (
     (r <= 2500 &&
       !keys.some((k) =>
-        ["골목", "터널", "공장", "성곽", "상점가", "학교"].includes(k),
+        ["골목", "터널", "공장", "성곽", "상점가", "학교", "건물외관"].includes(k),
       )) ||
     !["중심", "확장"].includes(region)
   )
@@ -587,8 +599,39 @@ async function scan(c, r, keys, text, spacing, region) {
       }),
     };
   }
-  const fs = S.parse(d.elements),
-    blocks = fs.filter((f) => f.tags.building);
+  const fs = S.parse(d.elements);
+  if (buildingData?.length) {
+    // Vector tiles may represent the same building with a different ID.
+    // Use OSM geometry for targets and omit overlapping vector copies as blockers.
+    for (const f of fs) {
+      if (!f.tags.building) continue;
+      f.categories=f.categories.filter(k=>k!=="건물외관" && k!=="고층건물");
+      const [a,b,c,d]=f.box;
+      f.replaced=buildingData.some(({box:[e,g,h,j]})=>{
+        const overlap=Math.max(0,Math.min(c,h)-Math.max(a,e))*Math.max(0,Math.min(d,j)-Math.max(b,g));
+        return overlap>0.8*Math.max((c-a)*(d-b),(h-e)*(j-g));
+      });
+    }
+    fs.push(...buildingData);
+  }
+  const blocks = fs.filter(f=>f.tags.building && !f.replaced);
+  const exterior = S.appearance(text);
+  const buildingsFound=S.buildingsByLook(fs,exterior,keys,c,r);
+  if (exterior.length) {
+    // Keep all buildings as potential occluders, even when excluded as targets.
+    const buildings = fs.filter(f => S.closest(c,f,r)?.distance<=r && f.categories.includes("건물외관") &&
+      (!keys.includes("고층건물") || f.categories.includes("고층건물")));
+    const matches = buildings.map(f => {
+      const states = exterior.map(rule => S.facadeMatch(f.tags, rule));
+      return states.includes(false) ? -1 : states.filter(Boolean).length;
+    });
+    const best = Math.max(0, ...matches);
+    const eligible = new Set(buildings.filter((_, i) => matches[i] === best));
+    for (const f of fs)
+      if (!eligible.has(f)) f.categories = f.categories.filter(k =>
+        k !== "건물외관" && k !== "고층건물");
+  }
+  const adjust = V.prepare(text, keys);
   const result = S.recommend(
     d.elements,
     c,
@@ -596,8 +639,9 @@ async function scan(c, r, keys, text, spacing, region) {
     keys,
     false,
     spacing,
-    V.prepare(text, keys),
+    adjust,
     named ? 800 : 0,
+    fs,
   );
   const limited =
     d.remark ||
@@ -605,7 +649,9 @@ async function scan(c, r, keys, text, spacing, region) {
     result.roadCount >= 650 ||
     Object.values(result.counts).some((v) => v >= 220);
   txt("status", region + " · 고도와 건물 차폐 분석 중…");
-  const places = result.places;
+  const groups = V.refine(result.places.filter(p => p.kind === "road"),
+    fs, c, r, keys, spacing, adjust, named ? 800 : 0, V.limits(text, keys));
+  const places = groups.flat();
   await Promise.all(
     places.map(async (p) => {
       p.region = region;
@@ -635,8 +681,14 @@ async function scan(c, r, keys, text, spacing, region) {
       p.missing = keys.filter((k) => !p.evidence.some((e) => e.key === k));
     }),
   );
+  const winners = groups.map(g => V.bestView(g, qualifies)).filter(p => p.hits)
+    .sort((a, b) => Number(qualifies(b)) - Number(qualifies(a)) || b.score - a.score);
+  const distinct = [];
+  for (const p of winners)
+    if (!distinct.some(q => S.distance(p, q) < 50)) distinct.push(p);
   return {
-    places: places.filter((p) => p.hits && p.kind === "road"),
+    buildingsFound,
+    places: distinct,
     info:
       region +
       (d.remark === "벡터 지도 표본" ? " OpenFreeMap 중심 표본 최대 " : " ") +
@@ -645,7 +697,7 @@ async function scan(c, r, keys, text, spacing, region) {
       result.roadCount +
       " · 건물 " +
       blocks.length +
-      (limited ? " (일부 조회)" : ""),
+      (limited ? " (일부 조회)" : "") + (exteriorStatus ? " · "+exteriorStatus : ""),
   };
 }
 async function searchScenes() {
@@ -654,8 +706,10 @@ async function searchScenes() {
   ++photoSeq;
   $("search").disabled = $("coverage").disabled = true;
   txt("clipStatus", "");
+  txt("facadeStatus", "");
   $("mapAlt").replaceChildren();
   rankedPlaces = [];
+  renderBuildings([], []);
   renderPlaces();
   $("photos").replaceChildren();
   txt("photoStatus", "추천 지점을 확인 중입니다.");
@@ -665,7 +719,14 @@ async function searchScenes() {
       r = +$("range").value,
       spacing = $("spacing").value,
       strict = $("strict").checked;
-    if (!keys.length) throw Error("장면 설명 또는 장소 조건을 선택하세요.");
+    if (!keys.length) {
+      if (S.photoRules(text).length && !$("scope").value) {
+        await openGallery(false,true);
+        txt("status","지도 태그로 확인할 수 없는 조건입니다. 아래 갤러리에서 사진을 비교하세요.");
+        return;
+      }
+      throw Error("장면 설명 또는 장소 조건을 선택하세요.");
+    }
     let scope = $("scope").value;
     if (scope && /일본|日本/.test(text) && !text.includes("한국")) scope = "JP";
     if (scope && text.includes("한국")) scope = "KR";
@@ -678,6 +739,9 @@ async function searchScenes() {
     $("scope").value = scope;
     const country = regions[scope],
       c = country ? null : center();
+    if (galleryBusy) txt("galleryQuery","이전 사진 작업 중입니다. 완료 후 갤러리를 다시 열어 새 조건을 적용하세요.");
+    else if (!country && S.photoRules(text).length) openGallery(false,true);
+    else $("gallery").hidden=true;
     const rural =
       scope === "KR" && keys.some((k) => ["산", "마을", "논밭"].includes(k));
     let areas = rural
@@ -706,6 +770,7 @@ async function searchScenes() {
         else throw Error(city + " 지역은 지도에서 검색 중심을 선택해 주세요.");
       }
     }
+    const buildingRows=[];
     const custom = !scope ? chosenCity : null;
     const notes = [],
       pool = [];
@@ -734,9 +799,11 @@ async function searchScenes() {
             p.region = custom.name.split(",").slice(0, 2).join(",");
             p.country = custom.country || p.country;
           }
+        for (const row of part.buildingsFound) buildingRows.push({...row,region:custom?.name || name});
         pool.push(...part.places);
         notes.push(part.info);
-        if (!country && r < 20000 && pool.filter(qualifies).length < 3) {
+        if (!country && r < 20000 && !part.info.includes("외관 조회 실패") &&
+            (S.appearance(text).length ? buildingRows.filter(row=>!row.pending.length).length<3 : pool.filter(qualifies).length < 3)) {
           txt("status", "후보 부족 · 반경 확장 중…");
           const extra = await scan(
             c,
@@ -746,6 +813,7 @@ async function searchScenes() {
             spacing,
             "확장",
           );
+          for (const row of extra.buildingsFound) buildingRows.push({...row,region:custom?.name || name});
           for (const p of extra.places)
             if (!pool.some((s) => S.distance(s, p) < 150)) {
               if (custom) {
@@ -763,6 +831,7 @@ async function searchScenes() {
     }
     const full = pool.filter(qualifies);
     const eligible = strict && full.length ? full : pool;
+    renderBuildings(buildingRows,pool);
     rankedPlaces = rank(eligible, scope === "WORLD");
     renderPlaces();
     if (map && rankedPlaces.length)
@@ -779,6 +848,11 @@ async function searchScenes() {
           new Set(full.map((p) => p.region)).size +
           "곳 · "
         : "") +
+        (buildingRows.length ? "외관 후보 "+S.uniqueBuildings(buildingRows).length+"동 · 촬영점 " : "") +
+        (!buildingRows.length && notes.some(n=>n.includes("외관 조회 실패")) ? "외관 조회 실패 · 미검증 후보 " :
+        !buildingRows.length && S.appearance(text).length && rankedPlaces.length &&
+          !rankedPlaces.some(p => p.exterior?.some(rule => p.tests[rule.label] === true))
+          ? "외관 기록 일치 없음 · 아래는 미검증 후보입니다. " : "") +
         rankedPlaces.length +
         "개 후보" +
         (!full.length && pool.length ? " · 부분 일치" : "") +
@@ -822,6 +896,7 @@ function canPreview(x) {
   return promise;
 }
 async function checkCoverage() {
+  txt("facadeStatus", "");
   const seq = ++coverageSeq;
   $("coverage").disabled = true;
   const top = rankedPlaces.slice(0, 3);
@@ -873,6 +948,7 @@ async function checkCoverage() {
       const loaded = await Promise.all(pics.map(canPreview));
       if (seq !== coverageSeq) return;
       pics = pics.filter((x, i) => loaded[i]);
+      delete p.facade;
       p.frames = pics;
       pics.sort((a, b) => b.quality - a.quality);
       if (p.pic?.id !== pics[0]?.id) p.visual = null;
@@ -928,7 +1004,13 @@ function showView(el, p) {
   info.textContent = [
     p.visual == null
       ? "사진 내용 미확인"
-      : "사진 CLIP 상대 점수 " + p.visual + "%",
+      : "사진 CLIP 상대 점수 " + p.visual + "점 / 100점 (확률 아님)" +
+        (p.pic?.reason ? " · " + p.pic.reason + " · 순위 반영 제외" : ""),
+    ...(p.visual != null && p.visualDetail ? [p.visualDetail] : []),
+    ...(p.exterior?.length ? ["외관 · " + p.exterior.map(r =>
+      r.label + " " + (p.tests[r.label] == null ? "미확인" : p.tests[r.label] ? "지도 일치" : "불일치")
+    ).join(" · ")] : []),
+    ...(p.exterior?.length && p.visual != null ? ["사진 전체 비교 · 같은 건물인지 미확인"] : []),
     p.region + " · " + p.lat.toFixed(5) + ", " + p.lon.toFixed(5),
     cam
       ? compass(cam.heading) +
@@ -952,11 +1034,19 @@ function showView(el, p) {
     ),
     ...p.notes,
     ...p.targets.map(
-      (t) =>
-        t.key +
-        " · " +
-        t.visibility +
-        (t.tags.height ? " · 높이 " + t.tags.height : ""),
+      (t) => {
+        const o = t.obstacle;
+        return [
+          t.key + "까지 약 " + Math.round(t.distance) + "m",
+          "북쪽 기준 시계 방향 " + Math.round(t.bearing) % 360 + "°",
+          t.drop == null ? "고도 미확인" :
+            "대상 지면 " + (Math.round(-t.drop) > 0 ? "+" : "") + Math.round(-t.drop) + "m (촬영지 대비)",
+          t.tags.height && "지도 높이 " + t.tags.height,
+          t.visibility === "고도 미확인" ? "시야 판정 보류" : t.visibility,
+          o && "약 " + Math.round(o.distance) + "m 앞 " + o.kind +
+            (o.height ? " " + o.height + "m (" + o.source + ")" : ""),
+        ].filter(Boolean).join(" · ");
+      },
     ),
   ].join("\n");
   const details = document.createElement("details"),
@@ -966,6 +1056,7 @@ function showView(el, p) {
     (p.blocked ? "차폐 가능" : p.clear ? "시야 분석" : "시야 미확인");
   details.append(summary, info);
   el.append(details);
+  if (p.facade) showFacade(el,p);
   const headline = document.createElement("strong");
   headline.className = "aim";
   headline.textContent =
@@ -980,6 +1071,14 @@ function showView(el, p) {
         (cam.fits ? "" : " · 초과")
       : "방향 미확인");
   el.querySelector("h3").after(headline);
+  if (p.exterior?.length) {
+    const badge = document.createElement("p");
+    badge.className = "muted";
+    badge.textContent = p.exterior.map(r => r.label +
+      (p.tests[r.label] === true ? " · 지도 일치" :
+       p.tests[r.label] === false ? " · 불일치" : " · 미확인")).join(" / ");
+    headline.after(badge);
+  }
   if (p.pic) {
     const b = button("", () => {
       findPhotos(p);
@@ -1226,7 +1325,7 @@ async function localTiles(c, r) {
   };
 }
 const labels =
-  "mountain|river|bridge|rural village|skyscraper|forest|sea coast|school|railway|farm field|factory|park|lookout|tunnel|narrow alley|shopping street|residential street|lake|train station|harbor|town square|castle|steep street".split(
+  "mountain|river|bridge|rural village|skyscraper|forest|sea coast|school|railway|farm field|factory|park|lookout|tunnel|narrow alley|shopping street|residential street|lake|train station|harbor|town square|castle|steep street|building facade".split(
     "|",
   );
 let classifier;
@@ -1240,38 +1339,33 @@ async function verifyPictures() {
   $("verify").disabled = true;
   try {
     txt("clipStatus", "기기에서 CLIP 준비 중 · 첫 실행은 모델을 내려받습니다.");
-    const { pipeline, env } =
-      await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
-    env.allowLocalModels = false;
-    env.backends.onnx.wasm.numThreads = 1;
-    classifier ??= await pipeline(
-      "zero-shot-image-classification",
-      "Xenova/clip-vit-base-patch32",
-      { quantized: true },
-    );
-    let count = 0;
+    classifier=await getClassifier();
+    let count = 0, failed = 0;
     for (const p of picks) {
       if (seq !== searchSeq) return;
       const options = p.frames.filter((x) => !x.pano).slice(0, 3);
       let best = null;
-      const query = p.keys
-        .map((k) => labels[Object.keys(S.types).indexOf(k)])
-        .join(" and ");
+      const parts = p.keys.map(k => k === "건물외관" && p.exterior?.length
+        ? "a building with " + p.exterior.map(r => r.term).join(" and ")
+        : labels[Object.keys(S.types).indexOf(k)]);
+      const query = parts.join(" and ");
+      const controls = [
+        p.exterior?.length ? "a building with a different facade and roof" : "an ordinary road without the requested scenery",
+        "a closeup of an object or a sign",
+        "an indoor scene",
+      ];
+      const prompts = [...new Set([query, ...controls, ...parts])];
       for (const photo of options)
         try {
-          const result = await classifier(photo.thumb || photo.image, [
-            query,
-            "an ordinary road without the requested scenery",
-            "a closeup of an object or a sign",
-            "an indoor scene",
-          ]);
+          const result = await classifier(photo.thumb || photo.image, prompts);
           if (seq !== searchSeq) return;
-          const value = result.find((x) => x.label === query).score;
-          const combined = photo.quality + (value * 100 - 25) / 15;
+          const { value, detail } = V.compareScene(result, query, controls, parts, p.keys);
+          const combined = photo.quality + (photo.reason ? 0 : (value * 100 - 25) / 15);
           if (!best || combined > best.combined)
-            best = { photo, value, combined };
+            best = { photo, value, combined, detail };
           count++;
-        } catch {}
+        } catch { failed++; }
+      if (seq !== searchSeq) return;
       if (best) {
         p.coverage.label = p.coverage.label.replace(
           photoLabel(p.pic),
@@ -1279,6 +1373,7 @@ async function verifyPictures() {
         );
         p.pic = best.photo;
         p.visual = Math.round(best.value * 100);
+        p.visualDetail = best.detail;
         p.photoBonus = Math.max(0, Math.round(p.pic.quality));
         V.score(p);
       }
@@ -1288,13 +1383,440 @@ async function verifyPictures() {
     txt(
       "clipStatus",
       count +
-        "장 비교 · 4개 설명 중 상대 점수입니다. 방향·공간 관계는 확인할 수 없습니다." +
-        (count < picks.length ? " 일부 이미지 접근 실패" : ""),
+        "건 비교 · 장면과 개별 요소를 대조한 상대 점수입니다. 실제 존재·방향은 미확인입니다." +
+        (failed ? " 비교 실패 " + failed + "장" : ""),
     );
   } catch (e) {
     txt("clipStatus", "모델을 불러오지 못했습니다. 지도 점수를 유지합니다.");
     console.warn(e.message);
   } finally {
     $("verify").disabled = false;
+  }
+}
+
+async function inspectFacades() {
+  if ($("coverage").disabled) {
+    txt("facadeStatus","사진 조회가 끝나면 다시 눌러주세요.");
+    return;
+  }
+  const seq=searchSeq, batch=coverageSeq;
+  const active=()=>seq===searchSeq && batch===coverageSeq;
+  const status=$("facadeStatus");
+  const picks=rankedPlaces.slice(0,3);
+  $("facade").disabled=true;
+  let tried=0, found=0, errors=0;
+  const cache=new Map(), analyzed=new Set();
+  try {
+    for (const p of picks) {
+      const photos=(p.frames||[]).filter(x=>!x.pano && ["KartaView","Panoramax"].includes(x.provider)).slice(0,3);
+      let best;
+      for (const photo of photos) {
+        if (!active()) return;
+        const url=photo.thumb || photo.image;
+        status.textContent="기기에서 건물 영역 분석 중 · " + (tried+1);
+        try {
+          if (!cache.has(url)) cache.set(url,Facade.analyze(photo));
+          const result=await cache.get(url);
+          if (!active()) return;
+          tried++;
+          analyzed.add(url);
+          const target=p.targets.find(t=>t.key==="건물외관") ||
+            p.targets.find(t=>t.key==="고층건물");
+          const location=Facade.locate(photo,result,target,p.blocks);
+          const trace=Facade.trace(photo,result,p.blocks);
+          if (trace.candidate) {
+            trace.visibility=await V.sight(photo,trace.candidate,p.blocks);
+            if (!active()) return;
+            trace.same=target?.id===trace.candidate.id;
+          }
+          const quality=(trace.candidate && !trace.visibility.includes("차폐 추정") ? 3 : 0) +
+            (location.matched ? 10 : 0) + (result.mask ? 3 : 0) +
+            (result.name ? 1 : 0) + (photo.reason ? 0 : 2) + (location.worst || 0);
+          if (!best || quality>best.quality) best={photo,result,location,quality,trace};
+          if (result.name && (location.matched || (!target && trace.candidate))) break;
+        } catch(e) {
+          console.warn("외관 분석",e.message);
+          errors++;
+        }
+      }
+      if (best) { p.facade=best; if (best.result.name) found++; }
+    }
+    if (!active()) return;
+    renderPlaces();
+    status.textContent=tried ? "사진 URL " + analyzed.size + "개 · 후보 대조 " + tried + "건 · 대표색 추정 " + found +
+      "곳 · 밝은 부분만 분석했습니다. 지붕·창문·그림자가 섞일 수 있어 순위에 반영하지 않습니다." :
+      errors ? "사진 또는 분석 모델 연결 실패" : "분석할 공개 일반 사진이 없습니다.";
+    if (tried && errors) status.textContent+=" · 분석 실패 "+errors+"건";
+  } finally {
+    $("facade").disabled=false;
+  }
+}
+function showFacade(el,p) {
+  const {photo,result,location}=p.facade;
+  const box=document.createElement("figure");
+  box.style.margin="8px 0";
+  box.className="facadeResult";
+  const caption=document.createElement("figcaption");
+  const rule=p.exterior?.find(r=>r.tag==="building:colour");
+  const match=rule && result.name && location.matched ?
+    (rule.label==="외벽 "+result.name ? " · 요청색과 유사" : " · 요청색과 다름") : "";
+  caption.textContent=(result.reason || ("건물 영역 "+result.area+"% · "+
+    (result.name ? result.name+" 계열 "+result.portion+"%" : "대표색 미확인")+match))+
+    " · "+Math.round(photo.distance)+"m 거리 사진 · "+(photo.reason || "촬영 방향 일치 추정");
+  box.append(caption);
+  const comparison=document.createElement("p");
+  comparison.textContent="지도 대조 · "+location.reason+
+    (location.stats ? " · "+location.stats : "");
+  const {trace}=p.facade;
+  if (location.reason!=="지도상 비교할 건물 없음") box.append(comparison);
+  if (!trace?.candidate && result.mask && trace.reason!==location.reason) {
+    const note=document.createElement("p");
+    note.textContent="사진에서 건물 찾기 보류 · "+trace.reason;
+    box.append(note);
+  }
+  if (trace?.candidate) {
+    const t=trace.candidate, point=t.point;
+    const report=document.createElement("p");
+    const target=p.targets.some(e=>["건물외관","고층건물"].includes(e.key));
+    report.textContent="사진에서 찾은 윤곽 · "+
+      (target ? (trace.same ? "추천 건물과 같은 윤곽" : "추천과 다른 건물") : "주변 건물 후보")+
+      " · "+(t.shape.name || "이름 미확인")+" · "+trace.visibility+" · "+trace.stats+
+      " · 촬영 방향 "+Math.round(photo.heading)+"°";
+    box.append(report);
+    addMapLink(box,"건물 위치","https://www.openstreetmap.org/?mlat="+point.lat+"&mlon="+point.lon+"#map=19/"+point.lat+"/"+point.lon);
+    addMapLink(box,"사진 촬영점","https://www.openstreetmap.org/?mlat="+photo.lat+"&mlon="+photo.lon+"#map=19/"+photo.lat+"/"+photo.lon);
+  }
+  if (result.canvas) {
+    result.canvas.style.cssText="display:block;width:100%;max-width:360px;height:auto";
+    box.append(result.canvas);
+  }
+  if (result.canvas) {
+    const toggle=button("원본과 비교",()=>{
+      const showOriginal=result.canvas.hidden;
+      result.canvas.hidden=!showOriginal;
+      result.canvas.style.display=showOriginal ? "block" : "none";
+      original.hidden=showOriginal;
+      original.style.display=showOriginal ? "none" : "block";
+      toggle.textContent=showOriginal ? "원본과 비교" : "건물 영역 보기";
+    });
+    const original=document.createElement("img");
+    original.alt="분석에 사용한 주변 사진";
+    original.src=photo.thumb || photo.image;
+    original.style.cssText="display:none;width:100%;max-width:360px;height:auto";
+    box.append(original,toggle,document.createElement("br"));
+  }
+  const link=document.createElement("a");
+  link.textContent=photo.provider+" 원본 · "+(photo.license || "출처에서 이용 조건 확인");
+  link.href=photo.image || photo.source;
+  link.target="_blank"; link.rel="noopener noreferrer";
+  box.append(link);
+  el.append(box);
+}
+
+let buildingLayer;
+function renderBuildings(rows, shots) {
+  if (buildingLayer) { buildingLayer.remove(); buildingLayer=null; }
+  const box=$("buildings"), list=$("buildingList");
+  list.replaceChildren();
+  const unique=S.uniqueBuildings(rows);
+  $("buildingCount").textContent="";
+  box.hidden=!unique.length;
+  if (!unique.length) return;
+  const full=unique.filter(row=>!row.pending.length);
+  const heading=$("buildingCount");
+  heading.textContent="외관 기록 전체 일치 "+full.length+"동 · 일부 일치 "+(unique.length-full.length)+
+    "동 · 권역별 최대 100동 표본입니다. 주변 환경은 거리 참고용입니다. 건물 위치는 윤곽 중심 추정입니다.";
+  const only=$("buildingFull");
+  only.checked=false;
+  only.disabled=!full.length;
+  function draw() {
+    list.replaceChildren();
+    const selected=only.checked ? full : unique;
+    let i=0;
+    function more() {
+      const end=Math.min(i+8,selected.length);
+      for (;i<end;i++) {
+        const {f,point,matched,pending,nearby,region}=selected[i];
+        const shot=shots.filter(p=>p.targets.some(e=>e.id===f.id)).sort((a,b)=>b.score-a.score)[0];
+        const el=document.createElement("article");
+        el.className="place";
+        const line=(tag,value)=>{
+          const node=document.createElement(tag);
+          node.textContent=value; el.append(node); return node;
+        };
+        line("small",matched.length+"/"+(matched.length+pending.length)+" 외관 일치 · "+region).className="badge";
+        line("h3",f.name || "건물 "+(i+1));
+        line("div",matched.map(r=>r.label).join(" · "));
+        if (pending.length) line("small","미확인 · "+pending.map(r=>r.label).join(" · "));
+        if (nearby.length) line("p","주변 · "+nearby.join(" · "));
+        const address=["addr:city","addr:district","addr:street","addr:housenumber"]
+          .map(k=>f.tags[k]).filter(Boolean).join(" ");
+        const coord=point.lat.toFixed(6)+","+point.lon.toFixed(6);
+        line("p",(address ? "지도 주소 · "+address+" · " : "")+coord);
+        const row=line("div",""); row.className="row";
+        row.append(button("지도에서 보기",()=>{
+          if (!map) return window.open("https://www.google.com/maps/search/?api=1&query="+coord,"_blank","noopener");
+          if (buildingLayer) buildingLayer.remove();
+          buildingLayer=L.featureGroup().addTo(map);
+          for (const l of f.lines) if(l.length>2)
+            L.polygon(l.map(q=>[q.lat,q.lon]),{color:"#ad4214",weight:3}).addTo(buildingLayer);
+          L.marker([point.lat,point.lon]).addTo(buildingLayer).bindTooltip(f.name || "선택한 건물").openTooltip();
+          if (shot) L.polyline([[shot.lat,shot.lon],[point.lat,point.lon]],{dashArray:"5 5"}).addTo(buildingLayer);
+          map.fitBounds(buildingLayer.getBounds(),{padding:[25,25],maxZoom:19});
+          $("map").scrollIntoView({block:"center"});
+        }));
+        row.append(button("주변 사진",()=>{
+          findPhotos(shot || {...point,targets:[]});
+          $("photoStatus").scrollIntoView({block:"center"});
+        }));
+        const file=f.tags.wikimedia_commons;
+        if (/^File:.+\.(jpe?g|png|webp)$/i.test(file || ""))
+          addMapLink(row,"지도에 연결된 사진","https://commons.wikimedia.org/wiki/"+encodeURIComponent(file));
+        if (shot) addMapLink(row,"추천점 거리뷰",googleViewUrl(shot));
+        else addMapLink(row,"주변 거리뷰",googleViewUrl(point));
+        addMapLink(row,"위치 검색","https://www.google.com/maps/search/?api=1&query="+coord);
+        if (!shot) line("small","촬영 지점 미확인 · 거리뷰는 인근 도로로 이동할 수 있습니다.");
+        list.append(el);
+      }
+      $("moreBuildings").hidden=i>=selected.length;
+    }
+    $("moreBuildings").onclick=more;
+    more();
+  }
+  only.onchange=draw;
+  draw();
+}
+
+// Only request public, geotagged images. A camera point is not a building address.
+let galleryRules=[];
+const galleryBatchSize=matchMedia("(max-width:600px)").matches ? 4 : 8;
+const galleryCache=new Map(),galleryScores=new Map();
+let galleryPin, galleryData=[], galleryOrigin, galleryToken, galleryBusy=false;
+function galleryItem(p) {
+  const info=p.imageinfo?.[0], pos=p.coordinates?.[0], meta=info?.extmetadata;
+  if (!info || !Number.isFinite(pos?.lat) || !Number.isFinite(pos?.lon) ||
+      !/^https:\/\/(?:upload|thumb)\.wikimedia\.org\//.test(info.thumburl) ||
+      !/^https:\/\/commons\.wikimedia\.org\//.test(info.descriptionurl) ||
+      !/\.(jpe?g|png|webp)$/i.test(p.title)) return;
+  const title=p.title.replace(/^File:/,"").replace(/\.[^.]+$/,"").replaceAll("_"," ");
+  const words=title+" "+(p.categories || []).map(c=>c.title).join(" ");
+  if (/food vendors|alleyways?|festival|parade|protests?|rally|sporting|buses in|vehicles in|interiors?|inside|lobb(y|ies)|portrait|statues?|monuments?|memorials?|plaque|signboards?|subway|metro station|platforms?|underground|panoramas?|aerial|maps of|demolished|ruins|crossroads|天井|ホーム|内部|屋内|跡|石碑|실내|내부|기념비/i.test(words)) return;
+  const kind=[
+    ["주택",/\b(houses?|homes?|apartments?|villas?|residen(ce|tial)s?|mansions?|townhouses?)\b|町家|住宅|邸|주택|아파트/i],
+    ["상업",/hotels?|office buildings?|shops? in|department stores?|banks? in|ビル|ホテル|은행|호텔|상가/i],
+    ["공공",/city halls?|city government|town halls?|museums?|schools?|libraries|government buildings?|palaces?|市役所|学校|시청|도서관|학교|시청/i],
+    ["종교",/temples?|shrines?|church(es)?|cathedrals?|神社|寺院|성당|교회/i],
+    ["기타",/buildings?|façades?|facades?|exterior|architecture|skyscrapers?|towers?|건물|외관|外観/i],
+  ].find(([,pattern])=>pattern.test(words))?.[0];
+  const license=meta?.LicenseShortName?.value;
+  if (!kind || !/^(CC BY(?:-SA)? [\d.]+|CC0|Public domain)$/i.test(license)) return;
+  const raw=meta.Artist?.value || "";
+  const artist=new DOMParser().parseFromString(raw.replace(/<[^>]*>/g," "),"text/html").body.textContent.trim().replace(/\s+/g," ");
+  if (!artist && license.startsWith("CC BY")) return;
+  return {id:p.pageid,kind,title,license,artist,source:info.descriptionurl,thumb:info.thumburl,
+    licenseUrl:meta.LicenseUrl?.value,lat:pos.lat,lon:pos.lon};
+}
+async function galleryPage(c, token) {
+  const index=token || 0;
+  const probe=index ? V.offset(c,((index-1)*135)%360, Math.min(c.radius*.58,2200)) : c;
+  const q=new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",
+    generator:"geosearch",ggsnamespace:"6",ggsradius:String(c.radius),
+    ggscoord:probe.lat.toFixed(6)+"|"+probe.lon.toFixed(6),ggslimit:"50",colimit:"max",prop:"coordinates|imageinfo|categories",
+    clshow:"!hidden",cllimit:"500",iiprop:"url|extmetadata",iiurlwidth:"800",
+    iiextmetadatafilter:"Artist|LicenseShortName|LicenseUrl"});
+  const url="https://commons.wikimedia.org/w/api.php?"+q;
+  if (galleryCache.has(url)) return galleryCache.get(url);
+  const request=(async()=>{
+    let d=await json(url,{signal:AbortSignal.timeout(18000)});
+    if (d.error?.code==="cirrussearch-too-busy-error") {
+      txt("galleryCount","사진 서버 혼잡 · 5초 후 한 번 더 확인합니다.");
+      await new Promise(resolve=>setTimeout(resolve,5000));
+      d=await json(url,{signal:AbortSignal.timeout(18000),cache:"reload"});
+    }
+    if (d.error) throw Error(d.error.code==="cirrussearch-too-busy-error" ?
+      "사진 서버 혼잡 · 잠시 후 다시 시도하세요." : d.error.code);
+    return {rows:(d.query?.pages || []).map(galleryItem).filter(x=>x && S.distance(x,c)<=c.radius),
+      next:index<8 ? index+1 : null};
+  })();
+  if (galleryCache.size>=16) galleryCache.delete(galleryCache.keys().next().value);
+  galleryCache.set(url,request);
+  try { return await request; } catch(e) {galleryCache.delete(url); throw e;}
+}
+function drawGallery() {
+  const grid=$("galleryGrid"), kind=$("galleryKind").value;
+  grid.replaceChildren();
+  const items=galleryData.filter(x=>(!kind || x.kind===kind) &&
+    (!$("galleryLarge").checked || x.area>=20)).sort((a,b)=>galleryScore(b)-galleryScore(a) || (b.area||0)-(a.area||0));
+  updateMatchButton();
+  $("galleryAnalyze").disabled=galleryBusy || !galleryData.some(x=>(!kind || x.kind===kind) && x.area==null);
+  $("galleryLarge").disabled=!galleryData.some(x=>x.area!=null);
+  $("galleryCount").textContent=items.length+"장 · "+galleryOrigin.lat.toFixed(4)+", "+galleryOrigin.lon.toFixed(4)+
+    " 주변 최대 "+galleryOrigin.radius/1000+"km · 파일명과 분류 기준이라 실내나 거리 풍경이 섞일 수 있습니다.";
+  for (const x of items) {
+    const card=document.createElement("article");
+    const image=document.createElement("img");
+    image.loading="lazy"; image.alt=x.title; image.src=x.thumb;
+    image.onerror=()=>image.replaceWith("미리보기 실패 · 출처에서 확인");
+    const open=button("",()=>{
+      $("galleryImage").src=x.thumb;
+      $("galleryImage").onerror=()=>{ $("galleryImage").alt="원본 출처에서 사진을 확인하세요."; };
+      $("galleryImage").alt=x.title;
+      $("galleryInfo").replaceChildren(card.querySelector("footer").cloneNode(true));
+      $("galleryDialog").showModal();
+    });
+    open.className="galleryOpen"; open.append(image);
+    const title=document.createElement("strong");
+    title.textContent=x.kind+" · "+x.title;
+    if (x.area!=null) title.textContent+=(x.area ? " · 건물 약 "+x.area+"%"+(x.color ? " · "+x.color+" 계열" : "") : " · 단일 건물 영역 미확인");
+    const row=document.createElement("div"); row.className="row";
+    row.append(button("촬영 위치",()=>{
+      if (!map) return window.open("https://www.openstreetmap.org/?mlat="+x.lat+"&mlon="+x.lon,"_blank","noopener");
+      galleryPin?.remove();
+      const label=document.createElement("span"); label.textContent=x.title;
+      galleryPin=L.marker([x.lat,x.lon]).addTo(map).bindPopup(label).openPopup();
+      map.setView([x.lat,x.lon],18);
+      $("map").scrollIntoView({block:"center"});
+    }));
+    addMapLink(row,"거리뷰",googleViewUrl(x));
+    const credit=document.createElement("footer");
+    credit.append(x.artist+" · ");
+    if (/^https?:\/\/creativecommons\.org\//.test(x.licenseUrl)) addMapLink(credit,x.license,x.licenseUrl);
+    else credit.append(x.license);
+    credit.append(" · "); addMapLink(credit,"Wikimedia Commons",x.source);
+    card.append(open,title);
+    const score=galleryScores.get(x.id);
+    if (score) {
+      const detail=document.createElement("div");
+      detail.className="photoMatch";
+      detail.textContent="사진 유사도 "+galleryScore(x)+"점 · "+
+        score.parts.map(p=>p.label+" "+Math.round(100*p.value)).join(" / ")+
+        (galleryRules.some(r=>r.tag==="building:colour") && x.color ? " · 대표색 보정 포함" : "");
+      card.append(detail);
+    }
+    card.append(row,credit); grid.append(card);
+  }
+  $("galleryMore").hidden=!galleryToken;
+}
+async function openGallery(more=false, automatic=false) {
+  if (galleryBusy) return;
+  const panel=$("gallery");
+  panel.hidden=false;
+  galleryBusy=true;
+  $("galleryMore").disabled=$("galleryStart").disabled=true;
+  try {
+    if (!more) {
+      galleryOrigin={...center(),radius:Math.min(10000,Number($("range").value))};
+      galleryToken=null; galleryData=[]; galleryPin?.remove();
+      galleryScores.clear();
+      galleryRules=S.photoRules($("desc").value);
+      txt("galleryQuery",galleryRules.length ? "사진 비교 조건 · "+galleryRules.map(r=>r.label).join(" · ")+
+        " · 아래 외관 비교 버튼을 누르면 유사도순으로 정렬합니다." : "지역 사진 모아보기 · 색상, 자재, 지붕 모양을 검색창에 입력해보세요.");
+      txt("galleryMatchStatus","");
+      updateMatchButton();
+      $("galleryLarge").checked=false; $("galleryAnalysis").textContent="";
+      $("galleryKind").value=""; $("galleryGrid").replaceChildren(); $("galleryMore").hidden=true;
+    }
+    if (!automatic) panel.scrollIntoView({block:"start"});
+    $("galleryCount").textContent="공개 건축 사진을 찾고 있습니다…";
+    const before=galleryData.length;
+    for(let i=0;i<3;i++) {
+      const page=await galleryPage(galleryOrigin,galleryToken);
+      for(const x of page.rows) if (!galleryData.some(y=>y.id===x.id)) galleryData.push(x);
+      galleryToken=page.next;
+      if (!galleryToken || galleryData.length>=before+8) break;
+    }
+    drawGallery();
+  } catch(e) {
+    if (galleryData.length) drawGallery();
+    $("galleryCount").textContent=(galleryData.length ? "일부 사진만 표시 · " : "")+"사진 검색 실패 · "+e.message;
+  } finally {
+    galleryBusy=false;
+    $("galleryMore").disabled=$("galleryStart").disabled=false;
+    $("galleryAnalyze").disabled=!galleryData.some(x=>x.area==null);
+    updateMatchButton();
+  }
+}
+
+async function analyzeGallery() {
+  if (galleryBusy) return;
+  const batch=galleryData.filter(x=>x.area==null &&
+    (!$("galleryKind").value || x.kind===$("galleryKind").value)).slice(0,galleryBatchSize);
+  if (!batch.length) return;
+  galleryBusy=true;
+  const controls=["galleryMore","galleryStart","galleryAnalyze","galleryKind","galleryLarge","galleryMatch"];
+  for (const id of controls) $(id).disabled=true;
+  let failed=0, n=0;
+  try {
+    for (const item of batch) {
+      $("galleryAnalysis").textContent="건물 영역 분석 중 "+(++n)+" / "+batch.length;
+      try {
+        const result=await Facade.analyze({provider:"Wikimedia Commons",thumb:item.thumb});
+        item.area=result.area || 0;
+        item.color=result.name;
+      } catch {failed++;}
+    }
+    const good=galleryData.filter(x=>x.area>=20);
+    $("galleryAnalysis").textContent="전체 분석 "+galleryData.filter(x=>x.area!=null).length+
+      "장 · 건물 비중 20% 이상 "+good.length+"장 · 가장 큰 연결 영역 기준"+
+      (failed ? " · 이번 분석 실패 "+failed+"장" : "");
+  } finally {
+    galleryBusy=false;
+    for (const id of controls) $(id).disabled=false;
+    drawGallery();
+  }
+}
+
+let classifierPromise;
+function getClassifier() {
+  return classifierPromise ??= (async()=>{
+    const {pipeline,env}=await import("https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2");
+    env.allowLocalModels=false;
+    env.backends.onnx.wasm.numThreads=1;
+    return pipeline("zero-shot-image-classification","Xenova/clip-vit-base-patch32",{quantized:true});
+  })().catch(e=>{classifierPromise=null;throw e;});
+}
+function galleryScore(x) {
+  const match=galleryScores.get(x.id);
+  if (!match) return -1;
+  const color=galleryRules.find(r=>r.tag==="building:colour");
+  if (!color || !x.color) return match.score;
+  return Math.max(0,Math.min(100,match.score+(color.label==="외벽 "+x.color ? 5 : -5)));
+}
+function updateMatchButton() {
+  $("galleryMatch").hidden=!galleryRules.length;
+  $("galleryMatch").disabled=galleryBusy || !galleryData.some(x=>!galleryScores.has(x.id) &&
+    (!$("galleryKind").value || x.kind===$("galleryKind").value) &&
+    (!$("galleryLarge").checked || x.area>=20));
+}
+async function matchGallery() {
+  if (galleryBusy || !galleryRules.length) return;
+  const batch=galleryData.filter(x=>!galleryScores.has(x.id) &&
+    (!$("galleryKind").value || x.kind===$("galleryKind").value) &&
+    (!$("galleryLarge").checked || x.area>=20)).slice(0,galleryBatchSize);
+  if (!batch.length) return;
+  const plan=S.photoPrompts(galleryRules);
+  galleryBusy=true;
+  const controls=["galleryMore","galleryStart","galleryMatch","galleryAnalyze","galleryKind","galleryLarge","verify"];
+  const previous=controls.map(id=>$(id).disabled);
+  controls.forEach(id=>$(id).disabled=true);
+  let failed=0;
+  try {
+    txt("galleryMatchStatus","기기에서 CLIP 준비 중…");
+    const classify=await getClassifier();
+    for (const [index,item] of batch.entries()) {
+      txt("galleryMatchStatus","외관 비교 "+(index+1)+" / "+batch.length);
+      try {
+        const output=await classify(item.thumb,plan.labels);
+        galleryScores.set(item.id,S.photoSimilarity(plan,output));
+      } catch {failed++;}
+    }
+    txt("galleryMatchStatus",galleryScores.size+"장 비교 · 미분석 사진은 뒤에 표시합니다. 상대 점수는 확률이 아닙니다."+
+      (failed ? " · 비교 실패 "+failed+"장" : ""));
+  } catch {
+    txt("galleryMatchStatus","모델을 불러오지 못했습니다. 사진 목록을 유지합니다.");
+  } finally {
+    controls.forEach((id,i)=>$(id).disabled=previous[i]);
+    galleryBusy=false;
+    drawGallery();
   }
 }

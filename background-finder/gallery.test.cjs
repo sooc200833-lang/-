@@ -1,0 +1,17 @@
+const assert=require("node:assert/strict");
+require("./scene-finder.js");
+const S=SceneFinder;
+const rules=S.photoRules("낡은 빨간 벽돌 건물");
+assert.deepEqual(rules.map(r=>r.label),["외벽 빨강","벽돌","오래된 외관"]);
+const plan=S.photoPrompts(rules);
+assert.equal(new Set(plan.labels).size,plan.labels.length);
+const result=plan.labels.map(label=>({label,score:plan.groups.some(g=>g.positive===label)||plan.scene===label?0.9:0.1}));
+const match=S.photoSimilarity(plan,result);
+assert.equal(match.score,90);
+result.find(x=>x.label===plan.groups[1].positive).score=0.01;
+assert.ok(S.photoSimilarity(plan,result).score<match.score);
+assert.throws(()=>S.photoSimilarity(plan,[]));
+assert.deepEqual(S.photoRules("하천과 철도"),[]);
+assert.equal(S.photoRules("파란 지붕 흰색 2층 주택").length,4);
+assert.equal(S.photoRules("담쟁이덩굴이 덮인 한옥").length,2);
+console.log("Gallery comparison checks passed");

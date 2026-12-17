@@ -104,8 +104,148 @@
     }
     return null;
   }
+  // Explicit limits refer to the nearest mapped feature from the camera.
+  function limits(text, keys) {
+    const rules = [];
+    const pattern = /([가-힣]+)\s*(\d+(?:\.\d+)?)\s*(km|m|킬로미터|미터|층)\s*(이내|이하|이상|미만|초과)/gi;
+    for (const [, noun, n, unit, op] of text.matchAll(pattern)) {
+      const word = noun.replace(/(?:까지|에서|은|는)$/, "");
+      const metric = /^(도로폭|폭|너비|차도폭)$/.test(word) ? "도로 폭" :
+        /^(건물높이|높이|빌딩높이)$/.test(word) ? "건물 높이" :
+        unit === "층" && /^(고층건물|빌딩|건물)$/.test(word) ? "층수" : "거리";
+      if ((unit === "층") !== (metric === "층수")) continue;
+      const matches = S.keysFor(word).filter(k => keys.includes(k));
+      const key = metric === "거리" ? (matches.length === 1 ? matches[0] : null) :
+        metric === "도로 폭" ? "골목" : "고층건물";
+      if (!key || !keys.includes(key)) continue;
+      const value = Number(n) * (/^(km|킬로미터)$/i.test(unit) ? 1000 : 1);
+      if (!Number.isFinite(value)) continue;
+      const suffix = metric === "층수" ? "층" : "m";
+      const label = key + " " + metric + " " + value + suffix + " " + op;
+      rules.push({ key, metric, value, op, label, suffix });
+    }
+    return rules;
+  }
+  function checkLimits(p, rules) {
+    for (const r of rules) {
+      const e = p.evidence.find(t => t.key === r.key);
+      const x = !e ? null : r.metric === "거리" ? S.distance(p, e.point) :
+        r.metric === "도로 폭" ? metres(e.tags.width) :
+        r.metric === "건물 높이" ? metres(e.tags.height) :
+        Number(e.tags["building:levels"]) || null;
+      p.tests[r.label] = !Number.isFinite(x) ? null :
+        r.op === "미만" ? x < r.value : r.op === "초과" ? x > r.value :
+        r.op === "이상" ? x >= r.value : x <= r.value;
+      if (Number.isFinite(x))
+        p.notes.push(r.key + " " + r.metric + " 약 " + +x.toFixed(1) + r.suffix);
+    }
+  }
+  // Shortlist alternatives locally, then inspect their sight lines before thinning.
+  function viewpoints(seed, center, radius) {
+    const points = [seed];
+    if (seed.kind !== "road" || seed.axis == null) return points;
+    for (const m of [-30, -15, 15, 30]) {
+      const t = S.closest(offset(seed, seed.axis, m), seed.anchor, 10);
+      if (!t || t.distance > 10 || S.distance(center, t) > radius ||
+          points.some(q => S.distance(q, t) < 8)) continue;
+      points.push({ lat: t.lat, lon: t.lon });
+    }
+    return points;
+  }
+  function optionsAt(point, features, key, range) {
+    const nearest = [];
+    for (const f of features) {
+      const bound = nearest.length < 3 ? range : nearest[2].distance;
+      const hit = S.closest(point, f, bound);
+      if (!hit || hit.distance > bound) continue;
+      nearest.push(hit);
+      nearest.sort((a, b) => a.distance - b.distance);
+      if (nearest.length > 3) nearest.pop();
+    }
+    return nearest.map(t => ({
+      key, shape: t.feature, id: t.feature.id, tags: t.feature.tags,
+      name: t.feature.name, axis: t.axis, point: { lat: t.lat, lon: t.lon },
+      distance: Math.round(t.distance),
+      bearing: Math.round(t.distance) < 4 ? null : Math.round(S.bearing(point, t)),
+    }));
+  }
+  function refine(seeds, features, center, radius, keys, spacing, adjust, riverRange, rules = []) {
+    const scale = spacing === "tight" ? 0.6 : spacing === "wide" ? 1.5 : 1;
+    const groups = keys.map(key => ({
+      nearestOnly: rules.some(r => r.key === key && r.metric === "거리"),
+      key, features: features.filter(f => f.categories.includes(key)),
+      range: (key === "하천" && riverRange || S.types[key].radius) * scale,
+    }));
+    return seeds.map((seed, index) => {
+      if (index >= 16) return [seed];
+      const shots = [];
+      for (const point of viewpoints(seed, center, radius)) {
+        const choices = groups.map(g => {
+          const options = optionsAt(point, g.features, g.key, g.range);
+          return g.nearestOnly ? options.slice(0, 1) : options;
+        })
+          .filter(a => a.length);
+        if (choices.length < seed.hits) continue;
+        // Nearest set, single replacements and paired replacements. Bound dense scenes.
+        const base = choices.map(a => a[0]);
+        const sets = [base];
+        for (let changes = 1; changes <= 2; changes++) {
+          for (let i = 0; i < choices.length && sets.length < 32; i++)
+            for (const x of choices[i].slice(1)) {
+              const variant = base.slice();
+              variant[i] = x;
+              if (changes === 1) sets.push(variant);
+              else for (let j = i + 1; j < choices.length; j++)
+                for (const y of choices[j].slice(1)) {
+                  if (sets.length >= 32) break;
+                  const pair = variant.slice();
+                  pair[j] = y;
+                  sets.push(pair);
+                }
+            }
+        }
+        for (const set of sets) {
+          const evidence = set.map(e => ({ ...e }));
+          shots.push({
+            lat: point.lat, lon: point.lon, kind: seed.kind, anchor: seed.anchor,
+            d: Math.round(S.distance(center, point)), hits: evidence.length, evidence,
+            name: seed.anchor.name || evidence.find(e => e.name)?.name ||
+              evidence.map(e => e.key).join(" · "),
+          });
+        }
+      }
+      adjust(shots, features);
+      shots.sort((a, b) => b.score - a.score ||
+        (a.camera?.fov ?? 180) - (b.camera?.fov ?? 180));
+      const picks = [seed];
+      const distinct = t => !picks.some(q => S.distance(q, t) < 8);
+      const sameView = t => picks.some(q => S.distance(q, t) < 8 &&
+        t.evidence.every(e => q.evidence.some(x => x.key === e.key && x.id === e.id)));
+      // Keep the original, best new composition and two different camera positions.
+      for (const shot of shots) {
+        if (sameView(shot) || (picks.length > 1 && !distinct(shot))) continue;
+        picks.push(shot);
+        if (picks.length === 4) break;
+      }
+      if (shots.length) for (const p of picks)
+        p.notes.push("구도 " + shots.length + "개 검토 · 시야 검사 " + picks.length + "건");
+      return picks;
+    });
+  }
+  function bestView(group, matches = () => false) {
+    const seed = group[0];
+    const best = [...group].sort((a, b) => Number(matches(b)) - Number(matches(a)) ||
+      b.score - a.score ||
+      (a.blocked || 0) - (b.blocked || 0) || b.hits - a.hits)[0];
+    if (best !== seed) {
+      const shift = Math.round(S.distance(seed, best));
+      best.notes.push((shift ? "도로 위 약 " + shift + "m 이동" : "같은 위치에서 대상 변경") +
+        " · 구도 비교 " + seed.score + "점 → " + best.score + "점");
+    }
+    return best;
+  }
   function prepare(text, keys) {
-    const rel = relations(text);
+    const rel = relations(text), rules = limits(text, keys), exterior = S.appearance(text);
     return (places, features) => {
       const mountains = features.filter((f) => f.categories.includes("산")),
         towers = features.filter((f) => f.categories.includes("고층건물"));
@@ -118,6 +258,19 @@
           alley = get("골목");
         p.tests = {};
         p.notes = [];
+        checkLimits(p, rules);
+        if (keys.includes("건물외관")) {
+          const facade = get("건물외관");
+          p.exterior = exterior;
+          for (const rule of exterior) {
+            const value = facade?.tags?.[rule.tag];
+            p.tests[rule.label] = S.facadeMatch(facade?.tags, rule);
+            if (value) p.notes.push(rule.label + " · 지도 기록 " + value);
+          }
+          p.tests.외관조망 = facade ? facade.distance >= 6 : null;
+          if (keys.includes("고층건물"))
+            p.tests.동일건물 = facade && get("고층건물") ? facade.id === get("고층건물").id : null;
+        }
         p.keys = keys;
         p.rel = rel;
         const road = p.kind === "road" ? S.closest(p, p.anchor) : null;
@@ -279,7 +432,7 @@
         Math.round(
           n +
             (p.photoBonus || 0) +
-            (p.visual == null ? 0 : (p.visual - 25) / 15),
+            (p.visual == null || p.pic?.reason ? 0 : (p.visual - 25) / 15),
         ),
       ),
     );
@@ -335,6 +488,10 @@
     return s >= 0 && s <= 1 && t > 0 && t < 1 ? t : null;
   }
   async function sight(p, e, buildings, dem = elevation) {
+    delete e.obstacle;
+    delete e.drop;
+    delete e.pitch;
+    if (!(e.distance > 0)) return "근거리 · 지형 판정 보류";
     const b = e.point,
       steps = Math.ceil(e.distance / 25),
       samples = [];
@@ -344,23 +501,37 @@
         lon: p.lon + ((b.lon - p.lon) * i) / steps,
       });
     const z = await Promise.all(samples.map(dem));
-    if (z.some((h) => h == null)) return "고도 미확인";
+    if (z.some((h) => !Number.isFinite(h))) return "고도 미확인";
     const eye = z[0] + 1.6,
       end = z.at(-1) + height(e.tags),
       line = (t) => eye + (end - eye) * t;
     e.drop = z[0] - z.at(-1);
     e.pitch = Math.atan2(end - eye, e.distance) / rad;
     for (let i = 1; i < steps; i++)
-      if (z[i] > line(i / steps) + 2) return "지형 차폐 추정";
+      if (z[i] > line(i / steps) + 2) {
+        e.obstacle = { kind: "지형", distance: e.distance * i / steps };
+        break;
+      }
     for (const f of buildings || []) {
       if (f.id === e.id) continue;
       for (const l of f.lines)
         for (let j = 1; j < l.length; j++) {
           const t = crossing(p, b, l[j - 1], l[j]);
-          if (t && z[Math.round(t * steps)] + height(f.tags) > line(t))
-            return "건물 차폐 추정";
+          if (!t || t * e.distance >= (e.obstacle?.distance ?? Infinity)) continue;
+          // Interpolate ground at the facade between DEM samples.
+          const x = t * steps, i = Math.min(Math.floor(x), steps - 1);
+          const ground = z[i] + (z[i + 1] - z[i]) * (x - i);
+          const h = height(f.tags);
+          if (ground + h > line(t)) {
+            e.obstacle = {
+              kind: "건물", distance: t * e.distance, height: h,
+              source: metres(f.tags.height) ? "지도 높이" :
+                Number(f.tags["building:levels"]) > 0 ? "층수 환산" : "기본값",
+            };
+          }
         }
     }
+    if (e.obstacle) return e.obstacle.kind + " 차폐 추정";
     if (steps < 2) return "근거리 · 지형 판정 보류";
     return buildings ? "차폐 미검출" : "지형 차폐 미검출 · 건물 미확인";
   }
@@ -545,7 +716,21 @@
       })
       .sort((a, b) => b.quality - a.quality);
   }
+  // Compare each prompt with the same three controls in one model pass.
+  function compareScene(result, query, controls, parts, keys) {
+    const weights = new Map(result.map(x => [x.label, x.score]));
+    const base = controls.reduce((sum, c) => sum + weights.get(c), 0);
+    const relative = label => weights.get(label) / (weights.get(label) + base);
+    const scores = parts.map(relative);
+    const value = relative(query) * 0.7 + Math.min(...scores) * 0.3;
+    if (!Number.isFinite(value)) throw Error("사진 비교값 누락");
+    const detail = "사진 속 요소별 상대 점수 · " +
+      keys.map((k, i) => k + " " + Math.round(scores[i] * 100)).join(" · ");
+    return { value, detail };
+  }
   root.ViewEngine = {
+    compareScene,
+    refine, bestView, viewpoints, limits, checkLimits,
     verticalFrame,
     follows,
     crossesWater,

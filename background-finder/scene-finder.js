@@ -112,6 +112,7 @@
     언덕길: def("언덕|경사로|오르막|내리막|slope|hill road", 250, [
       ["incline", "up|down|[-+]?[0-9]+([.][0-9]+)?%", "highway"],
     ]),
+    건물외관: def("건물외관|건물 외관", 220, [["building", ".+"]]),
   };
   const road = def("", 200, [
     [
@@ -162,10 +163,144 @@
           : Object.hasOwn(tags, extra)))
     );
   }
+  const colors = [
+    [/빨간|빨강|붉은|적색|레드/, "red", "빨강", "red|darkred|firebrick|#ff0000|#f00"],
+    [/파란|파랑|푸른|청색/, "blue", "파랑", "blue|navy|skyblue|#0000ff|#00f"],
+    [/흰색|흰|하얀|화이트|백색/, "white", "흰색", "white|#ffffff|#fff"],
+    [/검은|검정|검은색|검정색|블랙/, "black", "검정", "black|#000000|#000"],
+    [/회색|회빛/, "gray", "회색", "gray|grey|#808080"],
+    [/노란|노랑|황색/, "yellow", "노랑", "yellow|#ffff00|#ff0"],
+    [/초록|녹색|초록색/, "green", "초록", "green|darkgreen|#008000"],
+    [/갈색|밤색/, "brown", "갈색", "brown|#a52a2a"],
+  ];
+  function appearance(text) {
+    const rules = [];
+    const add = (tag, label, term, values) =>
+      rules.push({tag, label, term, values: values.split("|")});
+    for (const [re, en, ko, values] of colors) {
+      const match = re.exec(text);
+      if (!match) continue;
+      const tail = text.slice(match.index + match[0].length).replace(/^색?\s*(?:의\s*)?/, "");
+      if (/^(?:기와\s*)?지붕/.test(tail))
+        add("roof:colour", "지붕 " + ko, en + " roof", values);
+      else if (/^(?:벽돌|콘크리트|유리|목조|나무)?\s*(?:\d+층\s*)?(?:단독\s*)?(?:외벽|벽면|건물|집|주택|빌딩|고층|아파트|벽돌)/.test(tail))
+        add("building:colour", "외벽 " + ko, en + " facade", values);
+    }
+    if (/건물|외벽|빌딩|주택|집|아파트/.test(text)) {
+      if (/벽돌/.test(text)) add("building:material","벽돌","brick walls","brick|bricks");
+      if (/유리/.test(text)) add("building:material","유리","glass facade","glass");
+      if (/목조|나무 외벽/.test(text)) add("building:material","목재","wooden walls","wood|timber");
+      if (/콘크리트/.test(text)) add("building:material","콘크리트","concrete walls","concrete");
+    }
+    if (/박공|삼각형?\s*지붕/.test(text)) add("roof:shape","박공 지붕","gable roof","gabled");
+    if (/평지붕|평평한\s*지붕/.test(text)) add("roof:shape","평지붕","flat roof","flat");
+    if (/돔형?\s*지붕/.test(text)) add("roof:shape","돔 지붕","domed roof","dome");
+    const floors=text.match(/(?:^|[^\d.])(\d{1,3})\s*층(?!\s*(?:이상|이하|미만|초과))/);
+    if (floors && Number(floors[1])>0 && /집|주택|건물|빌딩|아파트|학교|상가/.test(text))
+      add("building:levels",floors[1]+"층",floors[1]+" story building",floors[1]);
+    if (/단독\s*주택/.test(text)) add("building","단독주택","detached house","detached");
+    else if (/주택(?!가)/.test(text) && rules.length)
+      add("building","주택","residential house","house|detached|terrace|semidetached_house|residential|bungalow");
+    if (/아파트/.test(text)) add("building","아파트","apartment building","apartments");
+    if (/맨사드/.test(text)) add("roof:shape","맨사드 지붕","mansard roof","mansard");
+    if (/우진각|모임지붕/.test(text)) add("roof:shape","우진각 지붕","hipped roof","hipped");
+    return rules;
+  }
+  // Photo-only descriptions don't assert the presence of any OSM tag.
+  function photoRules(text) {
+    const rules=appearance(text);
+    const add=(label,term,alternative)=>rules.push({label,term,alternative});
+    if (/덩굴|담쟁이/.test(text)) add("덩굴","ivy covering the walls","bare walls");
+    if (/낡은|오래된|노후/.test(text)) add("오래된 외관","weathered exterior","new modern exterior");
+    if (/둥근 모서리|곡면|곡선형/.test(text)) add("곡면","curved facade","angular rectangular facade");
+    if (/한옥/.test(text)) add("한옥","traditional Korean hanok","modern apartment block");
+    if (/고층|마천루/.test(text)) add("고층","high-rise tower","low-rise building");
+    if (/학교/.test(text)) add("학교","school building","office tower");
+    if (/주택(?!가)/.test(text) && !rules.some(r=>r.tag==="building"))
+      add("주택","residential house","office tower");
+    return rules;
+  }
+  function photoPrompts(rules) {
+    const alternatives={
+      "roof:shape":["gable roof","flat roof","hipped roof","domed roof"],
+      "building:material":["brick walls","concrete walls","glass facade","wooden walls"],
+      "building:colour":colors.map(c=>c[1]+" facade"),
+      "roof:colour":colors.map(c=>c[1]+" roof"),
+      "building:levels":["1 story building","2 story building","3 story building","multi-story tower"],
+      building:["apartment building","residential house","office building"],
+    };
+    const prompt=term=>"an exterior photo of a building with "+term;
+    const groups=rules.map(r=>({
+      label:r.label,positive:prompt(r.term),
+      negatives:(alternatives[r.tag] || [r.alternative]).filter(t=>t && t!==r.term).map(prompt)
+    }));
+    const scene=prompt(rules.map(r=>r.term).join(" and "));
+    const other=["a street without a prominent building","an interior room","a different building exterior"];
+    return {groups,scene,other,labels:[...new Set([scene,...other,...groups.flatMap(g=>[g.positive,...g.negatives])])]};
+  }
+  function photoSimilarity(plan,output) {
+    const weights=new Map(output.map(x=>[x.label,x.score]));
+    const compare=(pos,neg)=>{
+      const a=weights.get(pos), b=Math.max(...neg.map(x=>weights.get(x)));
+      if (!Number.isFinite(a+b)) throw Error("사진 설명 비교 누락");
+      return a+b>0 ? a/(a+b) : 0;
+    };
+    const parts=plan.groups.map(g=>({label:g.label,value:compare(g.positive,g.negatives)}));
+    const scene=compare(plan.scene,plan.other);
+    const mean=parts.reduce((n,p)=>n+p.value,0)/parts.length;
+    return {score:Math.round(100*(scene*.35+mean*.4+Math.min(...parts.map(p=>p.value))*.25)),parts};
+  }
+  function facadeMatch(tags, rule) {
+    const value = String(tags?.[rule.tag] || "").trim().toLowerCase();
+    if (!value || value === "unknown") return null;
+    if (rule.tag==="building" && (value==="yes" || (value==="residential" && rule.label!=="주택") || (value==="house" && rule.label==="단독주택"))) return null;
+    if (rule.tag==="building:levels" && !/^\d+$/.test(value)) return null;
+    if (rule.values.includes(value)) return true;
+    if (rule.tag.endsWith("colour") && !colors.some(c => c[3].split("|").includes(value))) return null;
+    return false;
+  }
+  function buildingsByLook(fs, rules, keys, center, radius) {
+    if (!rules.length) return [];
+    const context=keys.filter(k=>!["건물외관","고층건물"].includes(k));
+    const groups=context.map(key=>({key,items:fs.filter(f=>f.categories.includes(key))}));
+    const rows=[];
+    for (const f of fs) {
+      if (!f.categories.includes("건물외관") || f.tags.building==="no" ||
+          (keys.includes("고층건물") && !f.categories.includes("고층건물"))) continue;
+      const states=rules.map(r=>facadeMatch(f.tags,r));
+      if (states.includes(false) || !states.includes(true)) continue;
+      const hit=closest(center,f,radius);
+      if (!hit || hit.distance>radius) continue;
+      const [s,w,n,e]=f.box, point={lat:(s+n)/2,lon:(w+e)/2};
+      const matched=rules.filter((_,i)=>states[i]);
+      const pending=rules.filter((_,i)=>!states[i]);
+      rows.push({f,point,matched,pending,distance:hit.distance,nearby:[]});
+    }
+    const shortlist=rows.sort((a,b)=>b.matched.length-a.matched.length || a.distance-b.distance).slice(0,100);
+    for (const row of shortlist) for (const {key,items} of groups) {
+      let best=Infinity;
+      for (const item of items) {
+        const t=closest(row.point,item,Math.min(best,types[key].radius));
+        if (t && t.distance<=types[key].radius) best=Math.min(best,t.distance);
+      }
+      if (Number.isFinite(best)) row.nearby.push(key+" 약 "+Math.round(best)+"m");
+    }
+    return shortlist;
+  }
+  function uniqueBuildings(rows) {
+    const seen=new Set();
+    return rows.slice().sort((a,b)=>b.matched.length-a.matched.length ||
+      b.nearby.length-a.nearby.length || a.distance-b.distance).filter(row=>{
+      if (seen.has(row.f.id)) return false;
+      seen.add(row.f.id);
+      return true;
+    });
+  }
   function keysFor(text, manual = []) {
     return [
       ...new Set([
         ...manual,
+        ...(appearance(text).length ? ["건물외관"] : []),
         ...Object.keys(types).filter((k) =>
           types[k].words.test(
             text.replace(
@@ -177,7 +312,25 @@
       ]),
     ].filter((k) => types[k]);
   }
-  function query(c, r, keys) {
+  function exteriorQuery(c,r,text) {
+    const rules=appearance(text);
+    if (!rules.length || !valid(c) || !Number.isFinite(r) || r<100 || r>25000) return null;
+    const dy=r/111320, dx=dy/Math.max(.05,Math.cos(c.lat*R));
+    const bbox=[c.lat-dy,c.lon-dx,c.lat+dy,c.lon+dx].map(v=>v.toFixed(6)).join(",");
+    // Only fixed tag names and values produced by appearance() enter the query.
+    const conditions=rules.map(rule=>{
+      const values=rule.values.join("|");
+      return '["'+rule.tag+'"~"^('+values+')$",i]';
+    });
+    const base="way("+bbox+")[building]";
+    const exact=base+conditions.join("")+";";
+    const parts=conditions.map((cond,i)=>({cond,tag:rules[i].tag}))
+      .sort((a,b)=>Number(a.tag.startsWith("building") && !a.tag.includes("colour") && !a.tag.includes("material"))-
+        Number(b.tag.startsWith("building") && !b.tag.includes("colour") && !b.tag.includes("material")));
+    const partial=parts.length>1 ? parts.map(({cond})=>base+cond+";out geom 65;").join("") : "";
+    return "[out:json][timeout:15];"+exact+"out geom 120;"+partial;
+  }
+  function query(c, r, keys, exterior = []) {
     if (
       !valid(c) ||
       Math.abs(c.lat) > 85 ||
@@ -208,7 +361,18 @@
     const parts = keys.map(
       (k, i) =>
         "(" +
-        types[k].filters.map((f) => selector(f, "nw")).join("") +
+        (k === "건물외관" && exterior.length
+          ? [...new Set(exterior.map(r => r.tag))]
+              .filter(tag => ["building:colour", "building:material", "roof:colour", "roof:shape","building:levels","building"].includes(tag))
+               .map(tag => {
+                const rule=exterior.find(r=>r.tag===tag);
+                if (tag==="building" && exterior.length>1) return "";
+                if (tag==="building") return 'way'+around+'["building"~"^(house|detached|apartments)$"];';
+                if (tag==="building:levels" && /^\d{1,3}$/.test(rule.values[0]))
+                  return 'way'+around+'[building]["building:levels"="'+rule.values[0]+'"];';
+                return 'way' + around + '[building]["' + tag + '"];';
+              }).join("")
+          : types[k].filters.map((f) => selector(f, "nw")).join("")) +
         ")->.g" +
         i +
         ";.g" +
@@ -362,8 +526,9 @@
     spacing = "normal",
     adjust,
     riverRange = 0,
+    parsed = null,
   ) {
-    const fs = parse(elements),
+    const fs = parsed || parse(elements),
       roads = fs.filter((f) => f.isRoad),
       groups = Object.fromEntries(
         keys.map((k) => [k, fs.filter((f) => f.categories.includes(k))]),
@@ -506,7 +671,7 @@
     closest,
     samples,
     types,
-    keysFor,
+    photoRules, photoPrompts, photoSimilarity, keysFor, exteriorQuery, appearance, facadeMatch, buildingsByLook, uniqueBuildings,
     query,
     parse,
     recommend,
