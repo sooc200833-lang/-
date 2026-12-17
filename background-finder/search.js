@@ -548,14 +548,28 @@ async function scan(c, r, keys, text, spacing, region) {
   const targeted=S.exteriorQuery(c,r,text);
   let buildingData;
   if (targeted) {
-    const [base, scoped] = await Promise.allSettled([localTiles(c,r),osm(targeted,20000)]);
+    const records=async()=>{
+      let local;
+      try { local=await ExteriorIndex.lookup(c,r,S.appearance(text)); }
+      catch { exteriorStatus="저장 자료 연결 실패 · "; }
+      if (local) return {...local,snapshot:true};
+      return osm(targeted,8500);
+    };
+    const [base, scoped] = await Promise.allSettled([localTiles(c,r),records()]);
     if (base.status==="rejected" && scoped.status==="rejected") throw Error("지도와 외관 서버 연결 실패");
     d=base.status==="fulfilled" ? base.value : {elements:[],remark:"도로 미확인"};
+    if (base.status==="rejected") exteriorStatus+="지도 연결 실패 · 도로 미확인 · ";
     if (scoped.status==="fulfilled") {
       buildingData=S.parse(scoped.value.elements);
-      exteriorStatus=scoped.value.remark ? "외관 일부 조회" :
-        buildingData.length ? "외관 기록 "+buildingData.length+"동 조회" : "외관 태그 일치 없음";
-    } else exteriorStatus="외관 조회 실패 · 일반 지도만 표시";
+      const source=scoped.value;
+      exteriorStatus+=source.snapshot ? "저장 자료 "+source.date+(source.partial?" 일부":"")+" · " : "실시간 · ";
+      exteriorStatus+=source.remark ? "외관 일부 조회" :
+        buildingData.length ? "건물 기록 "+buildingData.length+"동 조회" : "일치 기록 없음";
+    } else {
+      const why=String(scoped.reason?.message || "");
+      exteriorStatus+="외관 조회 실패 · "+(/429/.test(why)?"지도 요청 한도 초과":
+        /timeout|timed out/i.test(why)?"지도 응답 시간 초과":"외부 지도 연결 불가")+" · 사진은 별도 조회";
+    }
   } else if (
     (r <= 2500 &&
       !keys.some((k) =>
@@ -700,12 +714,16 @@ async function scan(c, r, keys, text, spacing, region) {
       (limited ? " (일부 조회)" : "") + (exteriorStatus ? " · "+exteriorStatus : ""),
   };
 }
+let searchRunning=false;
 async function searchScenes() {
+  if (searchRunning || aiBusy) return;
+  searchRunning=true;
   const seq = ++searchSeq;
   ++coverageSeq;
   ++photoSeq;
   $("search").disabled = $("coverage").disabled = true;
   txt("clipStatus", "");
+  $("aiPanel").hidden=true;
   txt("facadeStatus", "");
   $("mapAlt").replaceChildren();
   rankedPlaces = [];
@@ -719,16 +737,23 @@ async function searchScenes() {
       r = +$("range").value,
       spacing = $("spacing").value,
       strict = $("strict").checked;
+    if (!keys.length && !text.trim()) {
+      const place=regions[$("scope").value]?.[0];
+      await openGallery(false,true,place ? {lat:place[1],lon:place[2],label:place[0]} : null);
+      txt("status","지역 사진을 먼저 보여드려요. 원하는 풍경이나 건물을 입력하면 장소도 찾을 수 있어요.");
+      return;
+    }
     if (!keys.length) {
-      if (S.photoRules(text).length && !$("scope").value) {
-        await openGallery(false,true);
+      if (S.photoRules(text).length) {
+        const first=regions[$("scope").value]?.[0];
+        await openGallery(false,true,first ? {lat:first[1],lon:first[2],label:first[0]} : null);
         txt("status","지도 태그로 확인할 수 없는 조건입니다. 아래 갤러리에서 사진을 비교하세요.");
         return;
       }
       throw Error("장면 설명 또는 장소 조건을 선택하세요.");
     }
     let scope = $("scope").value;
-    if (scope && /일본|日本/.test(text) && !text.includes("한국")) scope = "JP";
+    if (scope && /일본|日本|도쿄|東京|교토|오사카/.test(text) && !text.includes("한국")) scope = "JP";
     if (scope && text.includes("한국")) scope = "KR";
     if (
       scope === "KR" &&
@@ -739,9 +764,7 @@ async function searchScenes() {
     $("scope").value = scope;
     const country = regions[scope],
       c = country ? null : center();
-    if (galleryBusy) txt("galleryQuery","이전 사진 작업 중입니다. 완료 후 갤러리를 다시 열어 새 조건을 적용하세요.");
-    else if (!country && S.photoRules(text).length) openGallery(false,true);
-    else $("gallery").hidden=true;
+    const looks=S.photoRules(text);
     const rural =
       scope === "KR" && keys.some((k) => ["산", "마을", "논밭"].includes(k));
     let areas = rural
@@ -754,6 +777,9 @@ async function searchScenes() {
       : country || [["중심", c.lat, c.lon]];
     if (scope === "WORLD") areas = worldAreas(keys);
     if (scope === "JP") areas = japanAreas(keys, text);
+    if (scope==="JP" && S.appearance(text).length &&
+        (/도쿄|東京/.test(text) || !japanSites.some(site=>site[3].test(text))))
+      areas=[["도쿄",35.6762,139.6503],...areas.filter(a=>!a[0].includes("도쿄"))].slice(0,/도쿄|東京/.test(text)?1:4);
     if (scope === "KR") {
       areas = koreaAreas(keys, text, areas);
       const city = text.match(
@@ -770,6 +796,11 @@ async function searchScenes() {
         else throw Error(city + " 지역은 지도에서 검색 중심을 선택해 주세요.");
       }
     }
+    if (galleryBusy) txt("galleryQuery","이전 사진 작업 중 · 완료 후 다시 검색하세요.");
+    else if (looks.length || keys.includes("건물외관")) {
+      const first=areas[0];
+      if (first) openGallery(false,true,{lat:first[1],lon:first[2],label:first[0]});
+    } else $("gallery").hidden=true;
     const buildingRows=[];
     const custom = !scope ? chosenCity : null;
     const notes = [],
@@ -802,6 +833,7 @@ async function searchScenes() {
         for (const row of part.buildingsFound) buildingRows.push({...row,region:custom?.name || name});
         pool.push(...part.places);
         notes.push(part.info);
+        if (buildingRows.length && country) renderBuildings(buildingRows,pool);
         if (!country && r < 20000 && !part.info.includes("외관 조회 실패") &&
             (S.appearance(text).length ? buildingRows.filter(row=>!row.pending.length).length<3 : pool.filter(qualifies).length < 3)) {
           txt("status", "후보 부족 · 반경 확장 중…");
@@ -864,7 +896,9 @@ async function searchScenes() {
   } catch (e) {
     txt("status", e.message);
   } finally {
-    if (seq === searchSeq) $("search").disabled = false;
+    searchRunning=false;
+    if (seq === searchSeq && !aiBusy && !galleryBusy) $("search").disabled = false;
+    updateAI();
   }
 }
 // Share actual image decoding between ranking and the gallery.
@@ -975,6 +1009,7 @@ async function checkCoverage() {
   rankedPlaces = rank(rankedPlaces, $("scope").value === "WORLD");
   renderPlaces();
   $("coverage").disabled = false;
+  updateAI();
   if (
     rankedPlaces[0]?.pic &&
     !$("photos").children.length &&
@@ -1336,7 +1371,6 @@ async function verifyPictures() {
     txt("clipStatus", "상위 후보의 일반 사진이 필요합니다.");
     return;
   }
-  $("verify").disabled = true;
   try {
     txt("clipStatus", "기기에서 CLIP 준비 중 · 첫 실행은 모델을 내려받습니다.");
     classifier=await getClassifier();
@@ -1389,8 +1423,6 @@ async function verifyPictures() {
   } catch (e) {
     txt("clipStatus", "모델을 불러오지 못했습니다. 지도 점수를 유지합니다.");
     console.warn(e.message);
-  } finally {
-    $("verify").disabled = false;
   }
 }
 
@@ -1403,7 +1435,6 @@ async function inspectFacades() {
   const active=()=>seq===searchSeq && batch===coverageSeq;
   const status=$("facadeStatus");
   const picks=rankedPlaces.slice(0,3);
-  $("facade").disabled=true;
   let tried=0, found=0, errors=0;
   const cache=new Map(), analyzed=new Set();
   try {
@@ -1447,9 +1478,7 @@ async function inspectFacades() {
       "곳 · 밝은 부분만 분석했습니다. 지붕·창문·그림자가 섞일 수 있어 순위에 반영하지 않습니다." :
       errors ? "사진 또는 분석 모델 연결 실패" : "분석할 공개 일반 사진이 없습니다.";
     if (tried && errors) status.textContent+=" · 분석 실패 "+errors+"건";
-  } finally {
-    $("facade").disabled=false;
-  }
+  } catch { status.textContent="건물 영역 분석 실패"; }
 }
 function showFacade(el,p) {
   const {photo,result,location}=p.facade;
@@ -1521,6 +1550,7 @@ function renderBuildings(rows, shots) {
   const unique=S.uniqueBuildings(rows);
   $("buildingCount").textContent="";
   box.hidden=!unique.length;
+  $("jumpBuildings").hidden=!unique.length;
   if (!unique.length) return;
   const full=unique.filter(row=>!row.pending.length);
   const heading=$("buildingCount");
@@ -1591,6 +1621,7 @@ function renderBuildings(rows, shots) {
 let galleryRules=[];
 const galleryBatchSize=matchMedia("(max-width:600px)").matches ? 4 : 8;
 const galleryCache=new Map(),galleryScores=new Map();
+let galleryVisible=8;
 let galleryPin, galleryData=[], galleryOrigin, galleryToken, galleryBusy=false;
 function galleryItem(p) {
   const info=p.imageinfo?.[0], pos=p.coordinates?.[0], meta=info?.extmetadata;
@@ -1647,12 +1678,11 @@ function drawGallery() {
   grid.replaceChildren();
   const items=galleryData.filter(x=>(!kind || x.kind===kind) &&
     (!$("galleryLarge").checked || x.area>=20)).sort((a,b)=>galleryScore(b)-galleryScore(a) || (b.area||0)-(a.area||0));
-  updateMatchButton();
-  $("galleryAnalyze").disabled=galleryBusy || !galleryData.some(x=>(!kind || x.kind===kind) && x.area==null);
+  updateAI();
   $("galleryLarge").disabled=!galleryData.some(x=>x.area!=null);
-  $("galleryCount").textContent=items.length+"장 · "+galleryOrigin.lat.toFixed(4)+", "+galleryOrigin.lon.toFixed(4)+
+  $("galleryCount").textContent=items.length+"장 · "+(galleryOrigin.label || "선택 지역")+" · "+galleryOrigin.lat.toFixed(4)+", "+galleryOrigin.lon.toFixed(4)+
     " 주변 최대 "+galleryOrigin.radius/1000+"km · 파일명과 분류 기준이라 실내나 거리 풍경이 섞일 수 있습니다.";
-  for (const x of items) {
+  for (const x of items.slice(0,galleryVisible)) {
     const card=document.createElement("article");
     const image=document.createElement("img");
     image.loading="lazy"; image.alt=x.title; image.src=x.thumb;
@@ -1695,24 +1725,31 @@ function drawGallery() {
     }
     card.append(row,credit); grid.append(card);
   }
-  $("galleryMore").hidden=!galleryToken;
+  const remaining=items.length-galleryVisible;
+  $("galleryMore").hidden=!galleryToken && remaining<=0;
+  $("galleryMore").textContent=remaining>0 ? "사진 "+Math.min(8,remaining)+"장 더 보기" : "주변 사진 추가 검색";
+  $("galleryMore").onclick=()=>{
+    if(remaining>0) {galleryVisible+=8;drawGallery();}
+    else {galleryVisible+=8;openGallery(true);}
+  };
 }
-async function openGallery(more=false, automatic=false) {
-  if (galleryBusy) return;
+async function openGallery(more=false, automatic=false, origin=null) {
+  if (galleryBusy || aiBusy) return;
   const panel=$("gallery");
   panel.hidden=false;
   galleryBusy=true;
-  $("galleryMore").disabled=$("galleryStart").disabled=true;
+  $("galleryMore").disabled=$("galleryStart").disabled=$("search").disabled=true;
   try {
     if (!more) {
-      galleryOrigin={...center(),radius:Math.min(10000,Number($("range").value))};
-      galleryToken=null; galleryData=[]; galleryPin?.remove();
+      txt("aiStatus","");
+      galleryOrigin={...(origin || center()),radius:Math.min(10000,Number($("range").value))};
+      galleryVisible=8; galleryToken=null; galleryData=[]; galleryPin?.remove();
       galleryScores.clear();
       galleryRules=S.photoRules($("desc").value);
       txt("galleryQuery",galleryRules.length ? "사진 비교 조건 · "+galleryRules.map(r=>r.label).join(" · ")+
-        " · 아래 외관 비교 버튼을 누르면 유사도순으로 정렬합니다." : "지역 사진 모아보기 · 색상, 자재, 지붕 모양을 검색창에 입력해보세요.");
+        " · AI 사진 분석을 누르면 유사도순으로 정렬합니다." : "지역 사진 모아보기 · 색상, 자재, 지붕 모양을 검색창에 입력해보세요.");
       txt("galleryMatchStatus","");
-      updateMatchButton();
+      updateAI();
       $("galleryLarge").checked=false; $("galleryAnalysis").textContent="";
       $("galleryKind").value=""; $("galleryGrid").replaceChildren(); $("galleryMore").hidden=true;
     }
@@ -1732,19 +1769,14 @@ async function openGallery(more=false, automatic=false) {
   } finally {
     galleryBusy=false;
     $("galleryMore").disabled=$("galleryStart").disabled=false;
-    $("galleryAnalyze").disabled=!galleryData.some(x=>x.area==null);
-    updateMatchButton();
+    $("search").disabled=searchRunning || aiBusy;
+    updateAI();
   }
 }
 
-async function analyzeGallery() {
-  if (galleryBusy) return;
-  const batch=galleryData.filter(x=>x.area==null &&
-    (!$("galleryKind").value || x.kind===$("galleryKind").value)).slice(0,galleryBatchSize);
+async function analyzeGallery(batch) {
   if (!batch.length) return;
   galleryBusy=true;
-  const controls=["galleryMore","galleryStart","galleryAnalyze","galleryKind","galleryLarge","galleryMatch"];
-  for (const id of controls) $(id).disabled=true;
   let failed=0, n=0;
   try {
     for (const item of batch) {
@@ -1761,7 +1793,6 @@ async function analyzeGallery() {
       (failed ? " · 이번 분석 실패 "+failed+"장" : "");
   } finally {
     galleryBusy=false;
-    for (const id of controls) $(id).disabled=false;
     drawGallery();
   }
 }
@@ -1782,23 +1813,62 @@ function galleryScore(x) {
   if (!color || !x.color) return match.score;
   return Math.max(0,Math.min(100,match.score+(color.label==="외벽 "+x.color ? 5 : -5)));
 }
-function updateMatchButton() {
-  $("galleryMatch").hidden=!galleryRules.length;
-  $("galleryMatch").disabled=galleryBusy || !galleryData.some(x=>!galleryScores.has(x.id) &&
-    (!$("galleryKind").value || x.kind===$("galleryKind").value) &&
-    (!$("galleryLarge").checked || x.area>=20));
+let aiBusy=false;
+function galleryBatch() {
+  const kind=$("galleryKind").value;
+  return galleryData.filter(x=>(!kind || x.kind===kind) &&
+    (!$("galleryLarge").checked || x.area>=20) &&
+    (x.area==null || (galleryRules.length && !galleryScores.has(x.id)))).slice(0,galleryBatchSize);
 }
-async function matchGallery() {
-  if (galleryBusy || !galleryRules.length) return;
-  const batch=galleryData.filter(x=>!galleryScores.has(x.id) &&
-    (!$("galleryKind").value || x.kind===$("galleryKind").value) &&
-    (!$("galleryLarge").checked || x.area>=20)).slice(0,galleryBatchSize);
+function updateAI() {
+  const gallery=!$("gallery").hidden && galleryData.length;
+  const batch=gallery ? galleryBatch() : [];
+  const streets=rankedPlaces.some(p=>p.frames?.some(x=>!x.pano));
+  $("aiPanel").hidden=!gallery && !streets && !aiBusy;
+  $("analyzeAll").disabled=aiBusy || galleryBusy ||
+    (gallery ? !batch.length : $("coverage").disabled || !streets);
+  $("analyzeAll").textContent=aiBusy ? "사진 분석 중…" : gallery ?
+    (batch.length ? "AI로 사진 "+batch.length+"장 분석" : "현재 사진 분석 완료") :
+    "추천 지점 사진 분석";
+}
+async function analyzeSelection() {
+  if (aiBusy || galleryBusy) return;
+  aiBusy=true;
+  const gallery=!$("gallery").hidden && galleryData.length;
+  const batch=gallery ? galleryBatch() : [];
+  const controls=["search","galleryStart","galleryMore","galleryClose","galleryKind","galleryLarge"];
+  const wasSearching=$("search").disabled, before=searchSeq;
+  for (const id of controls) $(id).disabled=true;
+  updateAI();
+  try {
+    txt("aiStatus","기기에서 분석 중입니다. 사진은 외부 AI 서비스로 보내지 않습니다.");
+    if (gallery) {
+      const todo=batch.filter(x=>x.area==null);
+      if(todo.length) await analyzeGallery(todo);
+      const pending=batch.filter(x=>!galleryScores.has(x.id));
+      if (galleryRules.length && pending.length) await matchGallery(pending);
+    } else {
+      await verifyPictures();
+      await inspectFacades();
+    }
+  } catch {
+    txt("aiStatus","분석을 완료하지 못했습니다. 기존 사진은 그대로 볼 수 있습니다.");
+    return;
+  } finally {
+    aiBusy=false;
+    for(const id of controls) $(id).disabled=false;
+    if (wasSearching && before===searchSeq && searchRunning) $("search").disabled=true;
+    if (gallery) drawGallery();
+    updateAI();
+  }
+  txt("aiStatus","");
+}
+async function matchGallery(batch) {
   if (!batch.length) return;
   const plan=S.photoPrompts(galleryRules);
   galleryBusy=true;
-  const controls=["galleryMore","galleryStart","galleryMatch","galleryAnalyze","galleryKind","galleryLarge","verify"];
-  const previous=controls.map(id=>$(id).disabled);
-  controls.forEach(id=>$(id).disabled=true);
+
+
   let failed=0;
   try {
     txt("galleryMatchStatus","기기에서 CLIP 준비 중…");
@@ -1815,7 +1885,7 @@ async function matchGallery() {
   } catch {
     txt("galleryMatchStatus","모델을 불러오지 못했습니다. 사진 목록을 유지합니다.");
   } finally {
-    controls.forEach((id,i)=>$(id).disabled=previous[i]);
+
     galleryBusy=false;
     drawGallery();
   }
