@@ -116,7 +116,8 @@ function galleryGrid(env, recent, theme, query) {
     const coords = new URLSearchParams({lat,lon,radius:350});
     const params = new URLSearchParams({key:env.GOOGLE_MAPS_EMBED_KEY || "",location:lat+","+lon,heading,fov:90,pitch:0});
     const embedUrl = env.GOOGLE_MAPS_EMBED_KEY ? "https://www.google.com/maps/embed/v1/streetview?"+params : "";
-    return `<article data-embed="${escapeHtml(embedUrl)}" data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${escapeHtml(name)} 로드뷰 열기">로드뷰 열기 ↗</a></article>`;
+    const tiles = env.STREET_THUMBNAILS === "enabled" && env.GOOGLE_TILES_KEY && env.STREET_USAGE ? heading : "";
+    return `<article data-tiles="${tiles}" data-embed="${escapeHtml(embedUrl)}" data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${escapeHtml(name)} 로드뷰 열기">로드뷰 열기 ↗</a></article>`;
 
   }).join("");
   return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8">
@@ -139,9 +140,12 @@ function galleryGrid(env, recent, theme, query) {
   iframe{display:block;border:0;width:100%;height:clamp(215px,28vw,345px)}p{padding:10px}
   article .preview-link{position:relative;display:grid;place-items:center;aspect-ratio:4/3;padding:0;background:#e1e7df;border-radius:0}
   article iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
-  article:has(iframe) .preview-link{aspect-ratio:auto;min-height:215px}
+  article .preview-link{min-height:215px}
   article img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
   article .photo-credit{position:static;display:block;font-size:11px;padding:4px 6px;overflow-wrap:anywhere}
+  article:has(.google-credit) img{object-fit:contain;background:#202020}
+  article .google-credit,article a.report{display:block;position:static;padding:3px 6px;background:#fff;color:#242424;font:12px/1.4 system-ui;text-align:right;overflow-wrap:anywhere}
+  article a.report{text-decoration:underline}
   body[data-embedded] nav,body[data-embedded] .themes{display:none}
   </style><body ${embedded ? "data-embedded" : ""}>
   <nav aria-label="배경 탐색기" class="modes"><a ${shots.length ? 'data-return' : ''} href="/background-finder/">찾기</a><a aria-current="page" href="?gallery=1">갤러리</a></nav>
@@ -151,48 +155,122 @@ function galleryGrid(env, recent, theme, query) {
   ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;"+context+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
   ${credit}<script nonce="${nonce}">const more = document.querySelector('#more');
 const grid = document.querySelector('main');
-const visibleCards = new IntersectionObserver(entries => {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    visibleCards.unobserve(entry.target);
-    queue.push(entry.target);
-  }
-  loadPreviews();
-},{rootMargin:'120px'});
 const queue = [];
 let active = 0;
-function loadPreviews() {
-  while (active < 3 && queue.length) {
-    active++;
-    loadPreview(queue.shift()).finally(() => { active--; loadPreviews(); });
+const MAX_STREET_PREVIEWS = 3;
+const visible = new Set();
+const playing = new Set();
+
+function refreshStreetViews() {
+  for (const card of playing) {
+    if (visible.has(card)) continue;
+    card.querySelector('.preview-link').replaceChildren('로드뷰 열기 ↗');
+    playing.delete(card);
+  }
+  for (const card of visible) {
+    if (playing.size >= MAX_STREET_PREVIEWS) break;
+    if (card.dataset.state !== 'street' || !card.dataset.embed || playing.has(card)) continue;
+    const frame = document.createElement('iframe');
+    frame.title = 'Google 거리뷰 미리보기';
+    frame.inert = true;
+    frame.tabIndex = -1;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.src = card.dataset.embed;
+    card.querySelector('.preview-link').replaceChildren(frame);
+    playing.add(card);
   }
 }
-function insertStreetView(card, link) {
-  if (!card.dataset.embed) return;
-  const frame = document.createElement('iframe');
-  frame.title = 'Google 거리뷰 미리보기';
-  frame.inert = true;
-  frame.tabIndex = -1;
-  frame.loading = 'lazy';
-  frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  frame.src = card.dataset.embed;
-  link.replaceChildren(frame);
+
+const visibleCards = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    const card = entry.target;
+    if (!entry.isIntersecting) {
+      visible.delete(card);
+      continue;
+    }
+    visible.add(card);
+    if (!card.dataset.state) {
+      card.dataset.state = 'queued';
+      queue.push(card);
+    }
+  }
+  refreshStreetViews();
+  loadPreviews();
+});
+
+function loadPreviews() {
+  while (active < 3 && queue.length) {
+    const card = queue.shift();
+    if (!visible.has(card)) {
+      delete card.dataset.state;
+      continue;
+    }
+    active++;
+    card.dataset.state = 'loading';
+    loadPreview(card).then(async () => {
+      if (card.dataset.state === "street") await googleThumbnail(card);
+    }).catch(() => {
+      card.dataset.state = 'street';
+    }).finally(() => {
+      active--;
+      refreshStreetViews();
+      loadPreviews();
+    });
+  }
+}
+
+async function googleThumbnail(card) {
+  if (!card.dataset.tiles || !visible.has(card)) return false;
+  const response = await fetch('/api/street-thumbnail?'+card.dataset.query+'&heading='+card.dataset.tiles,
+    {cache:'no-store', signal:AbortSignal.timeout(12000)});
+  if (response.status === 204) {
+    card.dataset.state = 'unavailable';
+    card.querySelector('.preview-link').textContent = '주변 지도 보기 ↗';
+    return true;
+  }
+  if (response.status !== 200 || !response.headers.has('X-Report')) return false;
+  const photo = new Image();
+  photo.alt = 'Google 거리뷰';
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    photo.src = url;
+    await photo.decode();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const report = document.createElement('a');
+  report.href = decodeURIComponent(response.headers.get('X-Report'));
+  report.className = 'report';
+  report.target = '_blank';
+  report.rel = 'noopener';
+  report.textContent = '이미지 문제 신고';
+  const credit = document.createElement('small');
+  credit.className = 'google-credit';
+  credit.textContent = 'Google Maps · '+decodeURIComponent(response.headers.get('X-Credit'));
+  card.querySelector('.preview-link').replaceChildren(photo);
+  card.append(credit,report);
+  card.dataset.state = 'photo';
+  visibleCards.unobserve(card);
+  visible.delete(card);
+  return true;
 }
 async function loadPreview(card) {
-  const link = card.querySelector('.preview-link');
-  try {
-    const response = await fetch('/api/roadview?'+card.dataset.query,{signal:AbortSignal.timeout(12000)});
-    if (!response.ok) return insertStreetView(card, link);
-    const {photos} = await response.json();
-    const photo = photos.find(p => p.thumb && p.thumb.startsWith("https://") &&
-      typeof p.author === "string" && p.author && p.source?.startsWith("https://") &&
-      /^(cc[- ]by(?:[- ]sa)?(?:[- ]4\\.0)?|cc0(?:[- ]1\\.0)?)$/i.test(p.license || ''));
-    if (!photo) return insertStreetView(card, link);
+  const response = await fetch('/api/roadview?'+card.dataset.query,{signal:AbortSignal.timeout(12000)});
+  if (!response.ok) { card.dataset.state = "street"; return; }
+  const {photos} = await response.json();
+  const eligible = photos.filter(p => p.thumb?.startsWith('https://') &&
+    typeof p.author === 'string' && p.author && p.source?.startsWith('https://') &&
+    /^(cc[- ]by(?:[- ]sa)?(?:[- ]4[.]0)?|cc0(?:[- ]1[.]0)?)$/i.test(p.license || ''));
+  for (const photo of eligible.slice(0,3)) {
     const img = new Image();
     img.alt = '주변 도로 사진';
     img.src = photo.thumb;
-    await img.decode();
-    link.replaceChildren(img);
+    try {
+      await img.decode();
+    } catch {
+      continue;
+    }
+    card.querySelector('.preview-link').replaceChildren(img);
     const credit = document.createElement('a');
     credit.className = 'photo-credit';
     credit.href = photo.source;
@@ -200,7 +278,12 @@ async function loadPreview(card) {
     credit.rel = 'noopener';
     credit.textContent = photo.author+' · '+photo.provider+' · '+photo.license;
     card.append(credit);
-  } catch { insertStreetView(card, link); }
+    card.dataset.state = 'photo';
+    visibleCards.unobserve(card);
+    visible.delete(card);
+    return;
+  }
+  card.dataset.state = 'street';
 }
 function watchPreviews() {
   for(const card of grid.querySelectorAll('article:not([data-watched])')) {
@@ -258,7 +341,7 @@ const observer = new IntersectionObserver(entries=>{
 }, {rootMargin:'160px'});
 if(more) observer.observe(more);
 more?.addEventListener('click',appendPhotos);</script></body></html>`,
-  {headers:{...galleryHeaders(recent),"content-security-policy":(embedded ? responseHeaders["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'") : responseHeaders["content-security-policy"])+"; connect-src 'self'; img-src https:; script-src 'nonce-"+nonce+"'"}});
+  {headers:{...galleryHeaders(recent),"content-security-policy":(embedded ? responseHeaders["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'") : responseHeaders["content-security-policy"])+"; connect-src 'self'; img-src https: blob:; script-src 'nonce-"+nonce+"'"}});
 
 }
 

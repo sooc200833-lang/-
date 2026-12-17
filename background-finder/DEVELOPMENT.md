@@ -116,3 +116,6 @@ Chrome 390px 실사진 검사에서 교토 회색 콘크리트 건물 8장(최�
 거리뷰 격자: 32개 도시 도로 표본에서 10개 도시를 골라 구간 내 위치와 양방향을 추첨. 최근 100개 구간은 7일간 쿠키로 제외. 실제 파노라마 중복과 촬영 공백은 가능. Google Embed 최소 200px 준수. 432px부터 2열, 900px부터 3열, 1200px부터 5열. spot 지정 시 단일 뷰.
 
 갤러리에서 도시 단위 풍경 유형을 선택하고 스크롤로 10장씩 추가한다. 사진 선택 시 개별 파노라마와 장소 정보를 표시한다. 유형은 도시 기준이며 개별 도로 풍경과 Google 촬영 여부는 보장되지 않는다.
+
+### Google 거리뷰 정지 미리보기 (기본 꺼짐)
+Map Tiles API 전용 서버 비밀값 GOOGLE_TILES_KEY, D1 바인딩 STREET_USAGE, STREET_THUMBNAILS=enabled가 모두 필요하다. D1 초기화 SQL은 CREATE TABLE IF NOT EXISTS street_usage(day TEXT PRIMARY KEY, used INTEGER NOT NULL); 이다. UTC 하루 최대 1,500회 예약하고 실패도 포함한다. 결제 계정 합산 무료 잔여량과 프로젝트 사용량을 확인하고 Google 콘솔에서도 한도를 설정한 후 켠다. 이미지 저장 없이 표시하며 누락 시 기존 뷰어로 전환한다.
