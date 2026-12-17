@@ -94,6 +94,7 @@ export async function onRequestGet({ request, env }) {
                 "equirectangular",
             heading: pr["view:azimuth"],
             license: pr.license || f.license || null,
+            author: pr["geovisio:producer"] || pr.providers?.find(p=>p.roles?.includes("producer"))?.name || null,
             source:
               safe(f.links?.find((l) => l.rel === "self")?.href) ||
               "https://panoramax.xyz/",
@@ -147,8 +148,9 @@ export async function onRequestGet({ request, env }) {
             ),
             pano: false,
             heading: m.heading == null || m.heading === "" ? null : +m.heading,
-            license: null,
-            source: "https://kartaview.org/",
+            license: "CC-BY-SA-4.0",
+            author: m.username || m.userName || null,
+            source: "https://kartaview.org/details/"+encodeURIComponent(m.sequenceId || "")+"/"+encodeURIComponent(m.sequenceIndex ?? 0),
           }));
       },
     ],

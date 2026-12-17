@@ -96,6 +96,7 @@ function galleryGrid(env, recent, theme, query) {
     const [lat,lon,heading] = row.split(",").map(Number);
     return Math.abs(lat)<=85 && Math.abs(lon)<=180 && heading<360;
   });
+  const embedded = shots.length > 0 && query.get("embedded") === "1";
   const offset = Math.max(0,Math.min(shots.length,parseInt(query.get("offset"),10)||0));
   const nonce = crypto.randomUUID();
   const used = new Set();
@@ -104,13 +105,9 @@ function galleryGrid(env, recent, theme, query) {
     const fromSearch = shots.length > 0;
     const [name, lat, lon, heading] = fromSearch ? ["검색 결과",...i.split(",")] : point(i);
     const url = fromSearch ? "?lat="+lat+"&amp;lon="+lon+"&amp;heading="+heading : "?gallery=1&amp;spot=" + i + "&amp;theme=" + theme;
-    const params = new URLSearchParams({
-      key: env.GOOGLE_MAPS_EMBED_KEY || "", location: lat + "," + lon, heading, fov: 90, pitch: 0
-    });
-    const preview = env.GOOGLE_MAPS_EMBED_KEY
-      ? `<iframe inert tabindex="-1" loading="lazy" title="${name} 거리뷰" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.google.com/maps/embed/v1/streetview?${escapeHtml(params)}"></iframe>`
-      : "<p>미리보기 연결 전 · 장소를 선택해 Google 지도에서 확인하세요.</p>";
-    return `<article data-road="${(shots.length ? i : i.split("-")[0])}">${preview}<a href="${url}" aria-label="${name} 거리뷰 크게 보기">${env.GOOGLE_MAPS_EMBED_KEY ? "" : name}</a></article>`;
+    const coords = new URLSearchParams({lat,lon,radius:350});
+    return `<article data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${name} 로드뷰 열기">로드뷰 열기 ↗</a></article>`;
+
   }).join("");
   return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -130,14 +127,66 @@ function galleryGrid(env, recent, theme, query) {
   article{position:relative;overflow:hidden}article a{position:absolute;inset:0;display:block}article a:hover{background:transparent;box-shadow:inset 0 0 0 3px #24584b}article a:focus-visible{outline:3px solid #24584b;outline-offset:-4px}article p{padding-top:38px}
   .themes{display:flex;gap:4px;flex-wrap:wrap}.themes a[aria-current]{background:#24584b;color:white}#more,#galleryEnd{display:block;margin:12px auto;text-align:center}
   iframe{display:block;border:0;width:100%;height:clamp(215px,28vw,345px)}p{padding:10px}
-  </style><body>
+  article .preview-link{position:relative;display:grid;place-items:center;aspect-ratio:4/3;padding:0;background:#e1e7df;border-radius:0}
+  article img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+  article .photo-credit{position:static;display:block;font-size:11px;padding:4px 6px;overflow-wrap:anywhere}
+  body[data-embedded] nav,body[data-embedded] .themes{display:none}
+  </style><body ${embedded ? "data-embedded" : ""}>
   <nav aria-label="배경 탐색기" class="modes"><a ${shots.length ? 'data-return' : ''} href="/background-finder/">찾기</a><a aria-current="page" href="?gallery=1">갤러리</a></nav>
   <header class="themes" aria-label="풍경 유형">
   <a href="?gallery=1">추천</a><a href="?gallery=1&amp;theme=coast">바닷가</a><a href="?gallery=1&amp;theme=historic">옛 거리</a><a href="?gallery=1&amp;theme=urban">도시 건물</a></header>
   <main>${cards}</main>
-  ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;offset="+(offset+10) : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
+  ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
   ${credit}<script nonce="${nonce}">const more = document.querySelector('#more');
 const grid = document.querySelector('main');
+const visibleCards = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    visibleCards.unobserve(entry.target);
+    queue.push(entry.target);
+  }
+  loadPreviews();
+},{rootMargin:'120px'});
+const queue = [];
+let active = 0;
+function loadPreviews() {
+  while (active < 3 && queue.length) {
+    active++;
+    loadPreview(queue.shift()).finally(() => { active--; loadPreviews(); });
+  }
+}
+async function loadPreview(card) {
+  const link = card.querySelector('.preview-link');
+  try {
+    const response = await fetch('/api/roadview?'+card.dataset.query,{signal:AbortSignal.timeout(12000)});
+    if (!response.ok) return;
+    const {photos} = await response.json();
+    const photo = photos.find(p => p.thumb && p.thumb.startsWith("https://") &&
+      typeof p.author === "string" && p.author && p.source?.startsWith("https://") &&
+      /^(cc[- ]by(?:[- ]sa)?(?:[- ]4\\.0)?|cc0(?:[- ]1\\.0)?)$/i.test(p.license || ''));
+    if (!photo) return;
+    const img = new Image();
+    img.alt = '주변 도로 사진';
+    img.src = photo.thumb;
+    await img.decode();
+    link.replaceChildren(img);
+    const credit = document.createElement('a');
+    credit.className = 'photo-credit';
+    credit.href = photo.source;
+    credit.target = '_blank';
+    credit.rel = 'noopener';
+    credit.textContent = photo.author+' · '+photo.provider+' · '+photo.license;
+    card.append(credit);
+  } catch {}
+}
+function watchPreviews() {
+  for(const card of grid.querySelectorAll('article:not([data-watched])')) {
+    card.dataset.watched = '1';
+    visibleCards.observe(card);
+  }
+}
+watchPreviews();
+
 const finder = new URL('/background-finder/', location.origin);
 const referrer = document.referrer ? new URL(document.referrer) : null;
 if (referrer?.origin === finder.origin && referrer.pathname === finder.pathname && history.length > 1) {
@@ -162,6 +211,7 @@ async function appendPhotos(event) {
     if (!batch.length) throw Error('gallery');
     const seen = new Set([...grid.querySelectorAll('[data-road]')].map(card=>card.dataset.road));
     grid.append(...[...batch].filter(card=>!seen.has(card.dataset.road)));
+    watchPreviews();
     if (!next) {
       observer.disconnect();
       const end = page.querySelector('#galleryEnd');
@@ -185,7 +235,7 @@ const observer = new IntersectionObserver(entries=>{
 }, {rootMargin:'160px'});
 if(more) observer.observe(more);
 more?.addEventListener('click',appendPhotos);</script></body></html>`,
-  {headers:{...galleryHeaders(recent),"content-security-policy":responseHeaders["content-security-policy"]+"; connect-src 'self'; script-src 'nonce-"+nonce+"'"}});
+  {headers:{...galleryHeaders(recent),"content-security-policy":(embedded ? responseHeaders["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'") : responseHeaders["content-security-policy"])+"; connect-src 'self'; img-src https:; script-src 'nonce-"+nonce+"'"}});
 
 }
 
