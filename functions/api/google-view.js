@@ -96,17 +96,27 @@ function galleryGrid(env, recent, theme, query) {
     const [lat,lon,heading] = row.split(",").map(Number);
     return Math.abs(lat)<=85 && Math.abs(lon)<=180 && heading<360;
   });
+  let regions = [];
+  try {
+    const values = JSON.parse((query.get("regions") || "[]").slice(0,2500));
+    if (Array.isArray(values)) regions = values.slice(0,80);
+  } catch {}
+  const labels = (query.get("labels") || "").slice(0,320).split(",");
+  const context = escapeHtml(new URLSearchParams({regions:JSON.stringify(regions),labels:labels.join(",")}));
   const embedded = shots.length > 0 && query.get("embedded") === "1";
   const offset = Math.max(0,Math.min(shots.length,parseInt(query.get("offset"),10)||0));
   const nonce = crypto.randomUUID();
   const used = new Set();
   const group = shots.length ? shots.slice(offset,offset+10) : Array.from({length:10}, () => draw(recent,used,theme));
-  const cards = group.map(i => {
+  const cards = group.map((i, index) => {
     const fromSearch = shots.length > 0;
-    const [name, lat, lon, heading] = fromSearch ? ["검색 결과",...i.split(",")] : point(i);
-    const url = fromSearch ? "?lat="+lat+"&amp;lon="+lon+"&amp;heading="+heading : "?gallery=1&amp;spot=" + i + "&amp;theme=" + theme;
+    const region = regions[Number(labels[offset+index])];
+    const [name, lat, lon, heading] = fromSearch ? [typeof region === "string" && region ? region.slice(0,80) : "검색 결과",...i.split(",")] : point(i);
+    const url = fromSearch ? "?lat="+lat+"&amp;lon="+lon+"&amp;heading="+heading+"&amp;area="+encodeURIComponent(name === "검색 결과" ? "" : name) : "?gallery=1&amp;spot=" + i + "&amp;theme=" + theme;
     const coords = new URLSearchParams({lat,lon,radius:350});
-    return `<article data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${name} 로드뷰 열기">로드뷰 열기 ↗</a></article>`;
+    const params = new URLSearchParams({key:env.GOOGLE_MAPS_EMBED_KEY || "",location:lat+","+lon,heading,fov:90,pitch:0});
+    const embedUrl = env.GOOGLE_MAPS_EMBED_KEY ? "https://www.google.com/maps/embed/v1/streetview?"+params : "";
+    return `<article data-embed="${escapeHtml(embedUrl)}" data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${escapeHtml(name)} 로드뷰 열기">로드뷰 열기 ↗</a></article>`;
 
   }).join("");
   return new Response(`<!doctype html><html lang="ko"><meta charset="utf-8">
@@ -128,6 +138,8 @@ function galleryGrid(env, recent, theme, query) {
   .themes{display:flex;gap:4px;flex-wrap:wrap}.themes a[aria-current]{background:#24584b;color:white}#more,#galleryEnd{display:block;margin:12px auto;text-align:center}
   iframe{display:block;border:0;width:100%;height:clamp(215px,28vw,345px)}p{padding:10px}
   article .preview-link{position:relative;display:grid;place-items:center;aspect-ratio:4/3;padding:0;background:#e1e7df;border-radius:0}
+  article iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+  article:has(iframe) .preview-link{aspect-ratio:auto;min-height:215px}
   article img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
   article .photo-credit{position:static;display:block;font-size:11px;padding:4px 6px;overflow-wrap:anywhere}
   body[data-embedded] nav,body[data-embedded] .themes{display:none}
@@ -136,7 +148,7 @@ function galleryGrid(env, recent, theme, query) {
   <header class="themes" aria-label="풍경 유형">
   <a href="?gallery=1">추천</a><a href="?gallery=1&amp;theme=coast">바닷가</a><a href="?gallery=1&amp;theme=historic">옛 거리</a><a href="?gallery=1&amp;theme=urban">도시 건물</a></header>
   <main>${cards}</main>
-  ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
+  ${!shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;"+context+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
   ${credit}<script nonce="${nonce}">const more = document.querySelector('#more');
 const grid = document.querySelector('main');
 const visibleCards = new IntersectionObserver(entries => {
@@ -155,16 +167,27 @@ function loadPreviews() {
     loadPreview(queue.shift()).finally(() => { active--; loadPreviews(); });
   }
 }
+function insertStreetView(card, link) {
+  if (!card.dataset.embed) return;
+  const frame = document.createElement('iframe');
+  frame.title = 'Google 거리뷰 미리보기';
+  frame.inert = true;
+  frame.tabIndex = -1;
+  frame.loading = 'lazy';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.src = card.dataset.embed;
+  link.replaceChildren(frame);
+}
 async function loadPreview(card) {
   const link = card.querySelector('.preview-link');
   try {
     const response = await fetch('/api/roadview?'+card.dataset.query,{signal:AbortSignal.timeout(12000)});
-    if (!response.ok) return;
+    if (!response.ok) return insertStreetView(card, link);
     const {photos} = await response.json();
     const photo = photos.find(p => p.thumb && p.thumb.startsWith("https://") &&
       typeof p.author === "string" && p.author && p.source?.startsWith("https://") &&
       /^(cc[- ]by(?:[- ]sa)?(?:[- ]4\\.0)?|cc0(?:[- ]1\\.0)?)$/i.test(p.license || ''));
-    if (!photo) return;
+    if (!photo) return insertStreetView(card, link);
     const img = new Image();
     img.alt = '주변 도로 사진';
     img.src = photo.thumb;
@@ -177,7 +200,7 @@ async function loadPreview(card) {
     credit.rel = 'noopener';
     credit.textContent = photo.author+' · '+photo.provider+' · '+photo.license;
     card.append(credit);
-  } catch {}
+  } catch { insertStreetView(card, link); }
 }
 function watchPreviews() {
   for(const card of grid.querySelectorAll('article:not([data-watched])')) {
@@ -292,11 +315,13 @@ export async function onRequestGet({ request, env }) {
   const map =
     "https://www.google.com/maps/search/?" +
     new URLSearchParams({ api: 1, query: location });
+  const korea = lat >= 33 && lat <= 39 && lon >= 124 && lon <= 132;
+  const nearby = korea ? '<a href="https://map.kakao.com/link/roadview/'+location+'" target="_blank" rel="noopener">카카오 로드뷰 ↗</a><a href="https://map.naver.com/p/search/'+encodeURIComponent(location)+'" target="_blank" rel="noopener">네이버 지도 ↗</a>' : "";
   const embed = env.GOOGLE_MAPS_EMBED_KEY;
   const m = embed
     ? await metadata(location, env.GOOGLE_STREETVIEW_METADATA_KEY)
     : { status: "UNCONFIGURED" };
-  let message = "이 위치의 촬영 여부는 미확인입니다.",
+  let message = "Google 촬영 여부를 확인하지 못했습니다. 화면이 비면 다른 지도에서 주변 도로를 확인하세요.",
     frame = "";
   if (!embed)
     message =
@@ -344,17 +369,17 @@ export async function onRequestGet({ request, env }) {
     <header><div><small><a href="?gallery=1" style="background:none;color:#24584b;padding:0">← 격자 보기</a></small><h1>${street[0]}</h1></div>
     <a href="?gallery=1&amp;spot=${next}">다음 장소 →</a></header>
     ${frame || '<p>'+escapeHtml(message)+'</p>'}
-    <footer><a href="${escapeHtml(external)}" target="_blank" rel="noopener">Google 거리뷰 열기 ↗</a>
+    <footer>${nearby}<a href="${escapeHtml(external)}" target="_blank" rel="noopener">Google 거리뷰 열기 ↗</a>
     <br><small>${frame && m.status !== "UNCONFIGURED" ? escapeHtml(message) : "가까운 도로가 표시될 수 있어요. 화면이 비면 다음 장소를 눌러 주세요."}</small></footer>${credit}</body></html>`,
     { headers: galleryHeaders(recent) },
   );
   return new Response(
     `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>거리뷰 · 나물의 작업실</title>
  <style>*{box-sizing:border-box}body{margin:auto;padding:16px;max-width:1440px;background:#f2efe7;color:#252521;font:15px/1.6 system-ui,sans-serif}h1{margin:8px 0;font-size:23px}small{display:block;color:#505850}p{margin:10px 0}iframe{display:block;width:100%;height:65vh;min-height:260px;border:0;border-radius:10px;background:white}nav{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}a{color:white;background:#24584b;text-decoration:none;padding:10px 14px;border-radius:8px}a+a{color:#24584b;background:white}</style>
- <body><small>나물의 작업실 · 촬영 지점</small><h1>Google 스트리트 뷰</h1>
+ <body><small>나물의 작업실 · 촬영 지점</small><h1>${escapeHtml(q.get("area")?.trim().slice(0,80) || "Google 스트리트 뷰")}</h1>
  <small>${location}${heading === null ? "" : " · 방향 " + heading + "°"} · 화각 ${settings.fov}°</small>
- <p>${escapeHtml(message)}</p>${frame}
- <nav><a href="${escapeHtml(external)}">Google 거리뷰 열기 ↗</a><a href="${escapeHtml(map)}">Google 지도에서 위치 보기 ↗</a></nav>
+ <p>${escapeHtml(message)}</p>
+ <nav>${nearby}<a href="${escapeHtml(external)}">Google 거리뷰 열기 ↗</a><a href="${escapeHtml(map)}">Google 지도에서 위치 보기 ↗</a></nav>${frame}
  <small>실제 촬영 위치와 방향은 추천 구도와 다를 수 있습니다. 이 탭을 닫으면 검색 결과로 돌아갑니다.</small></body></html>`,
     { headers: responseHeaders },
   );
