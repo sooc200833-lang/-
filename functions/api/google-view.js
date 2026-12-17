@@ -163,6 +163,10 @@ const playing = new Set();
 
 function refreshStreetViews() {
   for (const card of playing) {
+    if (card.dataset.state !== 'street') {
+      playing.delete(card);
+      continue;
+    }
     if (visible.has(card)) continue;
     card.querySelector('.preview-link').replaceChildren('로드뷰 열기 ↗');
     playing.delete(card);
@@ -207,10 +211,13 @@ function loadPreviews() {
     }
     active++;
     card.dataset.state = 'loading';
-    loadPreview(card).then(async () => {
-      if (card.dataset.state === "street") await googleThumbnail(card);
-    }).catch(() => {
-      card.dataset.state = 'street';
+    loadPreview(card).catch(() => false).then(async () => {
+      if (card.dataset.state === 'photo') return;
+      if (!visible.has(card)) {
+        delete card.dataset.state;
+        return;
+      }
+      if (!await googleThumbnail(card).catch(() => false)) card.dataset.state = 'street';
     }).finally(() => {
       active--;
       refreshStreetViews();
@@ -256,7 +263,7 @@ async function googleThumbnail(card) {
 }
 async function loadPreview(card) {
   const response = await fetch('/api/roadview?'+card.dataset.query,{signal:AbortSignal.timeout(12000)});
-  if (!response.ok) { card.dataset.state = "street"; return; }
+  if (!response.ok) return;
   const {photos} = await response.json();
   const eligible = photos.filter(p => p.thumb?.startsWith('https://') &&
     typeof p.author === 'string' && p.author && p.source?.startsWith('https://') &&
@@ -283,7 +290,6 @@ async function loadPreview(card) {
     visible.delete(card);
     return;
   }
-  card.dataset.state = 'street';
 }
 function watchPreviews() {
   for(const card of grid.querySelectorAll('article:not([data-watched])')) {
