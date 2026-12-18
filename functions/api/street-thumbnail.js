@@ -60,10 +60,10 @@ export async function onRequestGet({request,env}) {
     stage = "metadata";
     const get = (path,params) => fetch(endpoint+"streetview/"+path+"?"+
       new URLSearchParams({...auth,...params}), {signal,redirect:"manual"});
-    const metadata = await get("metadata",{lat,lng,radius:50});
+    const metadata = await get("metadata",{lat,lng,radius:300});
     if (metadata.status === 404) return empty(204);
     if (!metadata.ok) return empty(502,"metadata-"+metadata.status);
-    const {panoId,copyright,reportProblemLink,addressComponents} = await metadata.json();
+    const {panoId,copyright,reportProblemLink,addressComponents,lat:photoLat,lng:photoLng} = await metadata.json();
     if (!panoId) return empty(204);
     const report = new URL(reportProblemLink);
     if (!copyright || report.protocol !== "https:" ||
@@ -74,6 +74,9 @@ export async function onRequestGet({request,env}) {
     const type = image.headers.get("Content-Type")?.split(";")[0];
     if (!image.ok || !["image/jpeg","image/png","image/webp"].includes(type)) return empty(502,"thumbnail-"+image.status);
     return new Response(image.body,{headers:{...headers,"Content-Type":type,
+      ...(Number.isFinite(photoLat) && Number.isFinite(photoLng) ? {
+        "X-Distance":String(Math.round(111320*Math.hypot(photoLat-lat,(photoLng-lng)*Math.cos(lat*Math.PI/180))))
+      } : {}),
       "X-Address":encodeURIComponent(shortAddress(addressComponents)),
       "X-Credit":encodeURIComponent(copyright),"X-Report":encodeURIComponent(report.href)}});
   } catch (e) {
