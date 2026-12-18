@@ -43,9 +43,11 @@ button.primary{color:white;background:#24584b}button:disabled{opacity:.55}
 #offsets label{display:inline-flex;margin-right:8px}#offsets input{width:85px}
 #visibility label{gap:4px}input[type=checkbox]{accent-color:#24584b}
 #layerBox p,section p{font-size:14px}#gridStatus,#copyStatus,#cropStatus{overflow-wrap:anywhere}
+.workTitle{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:22px}
+.workTitle h1{margin:0}#newWork,#resetRequest{font-size:14px;padding:10px 12px}
 </style>
 <nav aria-label="배경 탐색기"><a href="./">찾기</a><a href="/api/google-view?gallery=1">갤러리</a><a href="/api/google-view?gallery=1&amp;saved=1">즐겨찾기</a><a aria-current="page" href="./convert.html">AI 변환</a></nav>
-<h1>사진을 웹툰 배경으로</h1>
+<header class="workTitle"><h1>사진을 웹툰 배경으로</h1><button id="newWork">새 작업</button></header>
 <p>사진 선택 → GPT에 구도와 선화 요청 → 4칸 이미지로 PSD 만들기</p>
 <section>
 <h2>1. 사진 가져오기</h2>
@@ -79,7 +81,7 @@ button.primary{color:white;background:#24584b}button:disabled{opacity:.55}
 <small>가운데 부근은 더 세밀하게 조절돼요. 숫자로도 0.1m씩 지정할 수 있어요.</small>
 </div>
 <label>카메라 방향<select id="angle"><option value="auto">이동에 맞춰 자동 조정</option><option>원본의 주 피사체를 바라보기</option><option>수평</option><option>위로 올려다보기</option><option>아래로 내려다보기</option><option>수직으로 내려다보기</option></select></label>
-<label for="wish">추가 요청</label>
+<footer style="justify-content:space-between"><label for="wish">추가 요청</label><button id="resetRequest">요청문 초기화</button></footer>
 <textarea id="wish" rows="2" placeholder="예시 · 해 질 무렵, 얇고 또렷한 펜선, 사람 제외"></textarea>
 <details><summary>GPT 요청문 미리보기</summary><textarea id="request" rows="12" readonly></textarea></details>
 <footer><button id="copyRequest" class="primary">요청문 복사</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT 열기 ↗</a></footer>
@@ -101,7 +103,11 @@ button.primary{color:white;background:#24584b}button:disabled{opacity:.55}
 <p>GPT가 구도를 다르게 그렸다면 채색을 기준으로 선화와 명암을 옮겨 보세요.</p>
 <div id="offsets"></div>
 </details>
-<button id="exportPSD" class="primary">4레이어 PSD 저장</button>
+<footer><button id="exportPSD" class="primary">4레이어 PSD 저장</button>
+<button id="makeZip">iPad용 PSD 묶기</button></footer>
+<p id="zipStatus" role="status"></p>
+<a id="saveZip" download="namul-layers.zip" hidden>PSD가 든 ZIP 다운로드</a>
+<p>iPad에서는 ZIP을 다운로드한 뒤 파일 앱에서 탭해 압축을 풀고, 클립스튜디오의 파일 → 열기에서 namul-layers.psd를 선택하세요. 각 칸의 PNG는 한 장짜리 이미지예요.</p>
 <p>위에서부터 선화 · 명암 · 채색은 곱하기로 겹칩니다. 원본 변환은 맨 아래에 보통으로 두고 처음에는 숨깁니다.</p>
 </div>
 </section>
@@ -112,7 +118,7 @@ button.primary{color:white;background:#24584b}button:disabled{opacity:.55}
     return controller.signal;
   };
 }</script>
-<script src="./convert.js?v=2"></script>
+<script src="./convert.js?v=3"></script>
 <script src="./background-psd.js?v=2"></script>
-<script src="./background-layers.js?v=5"></script>
+<script src="./background-layers.js?v=7"></script>
 </html>

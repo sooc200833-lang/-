@@ -16,7 +16,7 @@ function convert(){
   const id=version;
   statusLine.textContent='색과 윤곽을 정리하는 중…';
   timer=setTimeout(()=>{
-    const fail=()=>{statusLine.textContent='변환하지 못했어요. 다른 사진을 선택해 주세요.'};
+    const fail=()=>{if(id!==version)return;statusLine.textContent='변환하지 못했어요. 다른 사진을 선택해 주세요.'};
     try {
       worker=new Worker('./palette-worker.js');
       worker.onerror=fail;
