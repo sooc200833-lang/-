@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const canvas=$('canvas'), ctx=canvas.getContext('2d',{willReadFrequently:true});
-const statusLine=$('[role=status]'), save=$('#download'), compare=$('button');
+const statusLine=$('[role=status]'), save=$('#download'), compare=$('#compare');
 let original, result, worker, timer, version=0;
 function stop(){
   version++;
@@ -37,12 +37,15 @@ function convert(){
     } catch {fail()}
   },120);
 }
-$('input[type=file]').onchange=async e=>{
+$('#photoInput').onchange=$('#camera').onchange=e=>{
   const file=e.target.files[0];
-  if(!file)return;
   e.target.value='';
+  if(file) openPhoto(file);
+};
+async function openPhoto(file){
   stop();
   const id=version;
+  resetCapture();
   canvas.hidden=$('#controls').hidden=true;
   statusLine.textContent='사진을 여는 중…';
   const url=URL.createObjectURL(file);
@@ -58,6 +61,7 @@ $('input[type=file]').onchange=async e=>{
     ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
     original=ctx.getImageData(0,0,canvas.width,canvas.height);
+    prepareCapture(img);
     canvas.hidden=$('#controls').hidden=false;
     convert();
   }catch{
@@ -69,7 +73,7 @@ compare.onclick=()=>{
   ctx.putImageData(show?original:result,0,0);
   compare.textContent=show?'변환본 보기':'원본 보기';
 };
-document.querySelectorAll('input[type=range]').forEach(input=>{
+document.querySelectorAll('#controls input[type=range]').forEach(input=>{
   input.oninput=()=>{
     input.nextElementSibling.value=input.value;
     convert();

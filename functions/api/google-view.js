@@ -19,7 +19,7 @@ const responseHeaders = {
 async function metadata(location, key) {
   if (!key) return { status: "UNCONFIGURED" };
   try {
-    const q = new URLSearchParams({ location, key });
+    const q = new URLSearchParams({ location, key, radius:300 });
     const result = await fetch(
       "https://maps.googleapis.com/maps/api/streetview/metadata?" + q,
       {
@@ -114,8 +114,8 @@ function galleryGrid(env, recent, theme, query) {
     const region = regions[Number(labels[offset+index])];
     const [name, lat, lon, heading] = fromSearch ? [typeof region === "string" && region ? region.slice(0,80) : "검색 결과",...i.split(",")] : point(i);
     const url = fromSearch ? "?lat="+lat+"&amp;lon="+lon+"&amp;heading="+heading+"&amp;area="+encodeURIComponent(name === "검색 결과" ? "" : name) : "?gallery=1&amp;spot=" + i + "&amp;theme=" + theme;
-    const coords = new URLSearchParams({lat,lon,radius:350});
-    const params = new URLSearchParams({key:env.GOOGLE_MAPS_EMBED_KEY || "",location:lat+","+lon,heading,fov:90,pitch:0});
+    const coords = new URLSearchParams({lat,lon,radius:300});
+    const params = new URLSearchParams({key:env.GOOGLE_MAPS_EMBED_KEY || "",location:lat+","+lon,radius:300,heading,fov:90,pitch:0});
     const embedUrl = env.GOOGLE_MAPS_EMBED_KEY ? "https://www.google.com/maps/embed/v1/streetview?"+params : "";
     const tiles = env.STREET_THUMBNAILS === "enabled" && env.GOOGLE_TILES_KEY && env.STREET_USAGE ? heading : "";
     return `<article data-tiles="${tiles}" data-embed="${escapeHtml(embedUrl)}" data-query="${escapeHtml(coords)}" data-road="${(shots.length ? i : i.split("-")[0])}"><button type="button" class="save" aria-label="즐겨찾기 추가" aria-pressed="false" data-shot="${Number(lat).toFixed(6)},${Number(lon).toFixed(6)},${heading}" data-name="${escapeHtml(name)}">☆</button><a class="preview-link" href="${url}" ${embedded ? 'target="_blank" rel="noopener"' : ""} aria-label="${escapeHtml(name)} 로드뷰 열기">로드뷰 열기 ↗</a><div class="sources"></div><div class="address">${name === "검색 결과" ? "주소 정보 없음" : escapeHtml(name)+" 인근"}</div></article>`;
@@ -165,7 +165,14 @@ function galleryGrid(env, recent, theme, query) {
   <a href="?gallery=1">추천</a><a href="?gallery=1&amp;theme=coast">바닷가</a><a href="?gallery=1&amp;theme=historic">옛 거리</a><a href="?gallery=1&amp;theme=urban">도시 건물</a></header>
   <main>${cards}</main>
   ${saved ? '<button id="savedMore" hidden>더 보기</button>' : !shots.length || offset+10<shots.length ? '<a id="more" href="?gallery=1&amp;'+(shots.length ? "shots="+shots.join("~")+"&amp;"+context+"&amp;offset="+(offset+10)+(embedded ? "&amp;embedded=1" : "") : "theme="+theme+"&amp;prev="+group.join(","))+'">사진 더 보기</a>' : '<p id="galleryEnd" role="status">검색 결과를 모두 봤어요. <a data-return href="/background-finder/">찾기로 돌아가기</a></p>'}
-  ${credit}<script nonce="${nonce}">const more = document.querySelector('#more');
+  ${credit}<script nonce="${nonce}">if(typeof AbortSignal!=='undefined' && !AbortSignal.timeout){
+  AbortSignal.timeout=function(ms){
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(),ms);
+    return controller.signal;
+  };
+}
+const more = document.querySelector('#more');
 const grid = document.querySelector('main');
 const queue = [];
 let active = 0;
@@ -221,15 +228,22 @@ function loadPreviews() {
       delete card.dataset.state;
       continue;
     }
+    if (consecutiveMissing >= 20 && more?.isConnected) {
+      queue.unshift(card);
+      break;
+    }
     active++;
     card.dataset.state = 'loading';
     loadPreview(card).catch(() => false).then(async () => {
-      if (card.dataset.state === 'photo') return;
+      if (card.dataset.state === 'photo') { consecutiveMissing=0; return; }
       if (!visible.has(card)) {
         delete card.dataset.state;
         return;
       }
-      if (!await googleThumbnail(card).catch(() => false)) card.dataset.state = 'street';
+      if (!await googleThumbnail(card).catch(() => false)) {
+        card.dataset.state = 'street';
+        if (card.dataset.tiles) card.querySelector('.preview-link').textContent = '미리보기 연결 실패 · 거리뷰 열기 ↗';
+      }
     }).finally(() => {
       active--;
       refreshStreetViews();
@@ -238,13 +252,45 @@ function loadPreviews() {
   }
 }
 
+// Compact the grid so the next ranked result (or same gallery theme) fills the gap.
+const skippedRoads = new Set();
+let consecutiveMissing = 0;
+function skipMissing(card) {
+  const star = card.querySelector('.save');
+  if (savedMore || star.getAttribute('aria-pressed') === 'true') {
+    card.dataset.state = 'unavailable';
+    card.querySelector('.preview-link').textContent = '300m 내 거리뷰 없음 · 지도 보기 ↗';
+    return;
+  }
+  skippedRoads.add(card.dataset.road);
+  visibleCards.unobserve(card);
+  visible.delete(card);
+  card.remove();
+  consecutiveMissing++;
+  if (!grid.childElementCount && !more?.isConnected) {
+    statusLine.textContent = '검색 후보 300m 안에서 거리뷰를 찾지 못했어요.';
+  }
+  if (!more?.isConnected) return;
+  if (consecutiveMissing >= 20) {
+    observer.unobserve(more);
+    more.textContent = '다른 후보 더 보기';
+    return;
+  }
+  if (grid.childElementCount < 10) appendPhotos();
+}
+
 async function googleThumbnail(card) {
   if (!card.dataset.tiles || !visible.has(card)) return false;
   const response = await fetch('/api/street-thumbnail?'+card.dataset.query+'&heading='+card.dataset.tiles,
     {cache:'no-store', signal:AbortSignal.timeout(12000)});
+  if (response.status === 429 || response.status === 403) {
+    card.dataset.state = 'street';
+    card.querySelector('.preview-link').textContent = response.status === 429
+      ? '오늘 미리보기 한도 도달 · 거리뷰 열기 ↗' : '미리보기 차단 · 거리뷰 열기 ↗';
+    return true;
+  }
   if (response.status === 204) {
-    card.dataset.state = 'unavailable';
-    card.querySelector('.preview-link').textContent = '주변 지도 보기 ↗';
+    skipMissing(card);
     return true;
   }
   if (response.status !== 200 || !response.headers.has('X-Report')) return false;
@@ -276,7 +322,11 @@ async function googleThumbnail(card) {
   card.querySelector('.preview-link').replaceChildren(photo);
   card.querySelector('.sources').append(credit,details,report);
   const address = decodeURIComponent(response.headers.get('X-Address') || '');
-  if (address) card.querySelector('.address').textContent = address;
+  const label = card.querySelector('.address');
+  if (address) label.textContent = address;
+  const distance = Number(response.headers.get('X-Distance'));
+  if (distance > 50) label.textContent += ' · 약 '+distance+'m 인근';
+  consecutiveMissing = 0;
   card.dataset.state = 'photo';
   visibleCards.unobserve(card);
   visible.delete(card);
@@ -306,6 +356,24 @@ async function loadPreview(card) {
     credit.rel = 'noopener';
     credit.textContent = photo.author+' · '+photo.provider+' · '+photo.license;
     card.querySelector('.sources').append(credit);
+    if (/^(cc[- ]by(?:[- ]sa)?[- ]4[.]0|cc0(?:[- ]1[.]0)?)$/i.test(photo.license)) {
+      const transfer=document.createElement('a');
+      transfer.className='photo-credit';
+      transfer.textContent='구도 캡처 · AI 변환';
+      transfer.href='/background-finder/convert.html';
+      transfer.target='_blank';
+      transfer.rel='noopener';
+      transfer.onclick=event=>{
+        event.preventDefault();
+        const key='photo-'+crypto.randomUUID();
+        try {
+          const {thumb,author,source,provider,license}=photo;
+          sessionStorage.setItem(key,JSON.stringify({thumb,author,source,provider,license,time:Date.now()}));
+          window.top.location.href=transfer.href+'#'+key;
+        } catch { statusLine.textContent='이 브라우저에서는 사진을 넘길 수 없어요.'; }
+      };
+      card.querySelector('.sources').append(transfer);
+    }
     card.dataset.state = 'photo';
     visibleCards.unobserve(card);
     visible.delete(card);
@@ -415,7 +483,12 @@ if (referrer?.origin === finder.origin && referrer.pathname === finder.pathname 
 let busy = false;
 async function appendPhotos(event) {
   event?.preventDefault();
-  if (busy) return;
+  if (busy || !more?.isConnected) return;
+  if (event) {
+    consecutiveMissing = 0;
+    loadPreviews();
+  }
+  if (consecutiveMissing >= 20) return;
   busy = true;
   more.setAttribute('aria-busy','true');
   try {
@@ -426,7 +499,7 @@ async function appendPhotos(event) {
     const next = page.querySelector('#more');
     if (!batch.length) throw Error('gallery');
     const seen = new Set([...grid.querySelectorAll('[data-road]')].map(card=>card.dataset.road));
-    grid.append(...[...batch].filter(card=>!seen.has(card.dataset.road)));
+    grid.append(...[...batch].filter(card=>!seen.has(card.dataset.road) && !skippedRoads.has(card.dataset.road)));
     watchPreviews();
     if (!next) {
       observer.disconnect();
@@ -523,7 +596,7 @@ export async function onRequestGet({ request, env }) {
     message =
       "이 지점 근처에서 Google 거리뷰를 찾지 못했습니다. 지도에서 인근 도로를 확인하세요.";
   else {
-    const params = new URLSearchParams({ key: embed, location, ...settings });
+    const params = new URLSearchParams({ key: embed, location, radius:300, ...settings });
     if (m.status === "OK") {
       params.set("pano", m.id);
       const meters = Math.round(

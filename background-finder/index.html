@@ -578,6 +578,13 @@
     </p>
   </main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>if(typeof AbortSignal!=='undefined' && !AbortSignal.timeout){
+  AbortSignal.timeout=function(ms){
+    const controller=new AbortController();
+    setTimeout(()=>controller.abort(),ms);
+    return controller.signal;
+  };
+}</script>
   <script src="./scene-finder.js?v=07"></script>
   <script src="./visibility.js?v=07"></script>
   <script src="./facade.js?v=07"></script>
