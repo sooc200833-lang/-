@@ -73,7 +73,12 @@ $('#capture').onclick=()=>{
     $('#cropStatus').textContent=w+' × '+h+' 참고 이미지 준비 완료. PNG를 저장해 GPT에 첨부하세요.';
   });
 };
+let requestRevision=0;
+const defaultCopyNote=$('#copyStatus').textContent;
+const initialStatus=statusLine.textContent;
 function refreshRequest(){
+  requestRevision++;
+  $('#copyStatus').textContent=defaultCopyNote;
   const h=heightInput.valueAsNumber;
   const ok=heightInput.checkValidity() && Number.isFinite(h);
   $('#copyRequest').disabled=!ok;
@@ -159,10 +164,13 @@ $('#basis').onchange=()=>{
 for(const input of [heightInput,$('#wish'),$('#angle')])input.oninput=refreshRequest;
 $('#copyRequest').onclick=async()=>{
   refreshRequest();
+  const revision=requestRevision;
   try{
     await navigator.clipboard.writeText(requestText.value);
+    if(revision!==requestRevision)return;
     $('#copyStatus').textContent='복사했어요. ChatGPT에 참고 PNG와 요청문을 함께 보내세요.';
   }catch{
+    if(revision!==requestRevision)return;
     requestText.closest('details').open=true;
     requestText.select();
     $('#copyStatus').textContent='선택된 요청문을 직접 복사해 주세요.';
@@ -173,7 +181,9 @@ refreshRequest();
 const titles=['원본 변환','선화','명암','채색'], english=['Reference','Line art','Shading','Color'];
 let sourceGrid, tiles=[], shift=[], enabled=[], gridId=0, renderId=0;
 const notice=$('#gridStatus');
+let exportRevision=0;
 function releaseTiles(){
+  clearZip();
   renderId++;
   $('#tiles').querySelectorAll('a').forEach(revoke);
   $('#tiles').replaceChildren();
@@ -194,6 +204,7 @@ function offsetControl(index,axis){
   const label=document.createElement('label');
   label.append(titles[index]+' '+(axis?'Y':'X'),input);
   input.oninput=()=>{
+    clearZip();
     shift[index][axis]=Math.max(-512,Math.min(512,Math.round(input.valueAsNumber||0)));
     composite();
   };
@@ -263,13 +274,19 @@ $('#gridFile').onchange=e=>{
 };
 $('#matte').onchange=splitGrid;
 $('#pasteGrid').onclick=async()=>{
+  const current=gridId;
   try{
     for(const entry of await navigator.clipboard.read()){
       const type=entry.types.find(t=>t.startsWith('image/'));
-      if(type)return readGrid(await entry.getType(type));
+      if(type){
+        const file=await entry.getType(type);
+        if(current===gridId)await readGrid(file);
+        return;
+      }
     }
+    if(current!==gridId)return;
     notice.textContent='복사한 이미지가 없어요.';
-  }catch{notice.textContent='4칸 이미지 선택으로 파일을 열어 주세요.'}
+  }catch{if(current!==gridId)return;notice.textContent='4칸 이미지 선택으로 파일을 열어 주세요.'}
 };
 document.addEventListener('paste',e=>{
   const file=Array.from(e.clipboardData.files).find(f=>f.type.startsWith('image/'));
@@ -311,8 +328,89 @@ async function receivePhoto(){
   }
 }
 receivePhoto();
-$('#exportPSD').onclick=async()=>{
-  const button=$('#exportPSD');
+
+function resetRequest(){
+  $('#basis').value='absolute';
+  heightInput.min='0';
+  heightInput.value=heightInput.defaultValue;
+  $('#angle').selectedIndex=0;
+  $('#wish').value='';
+  refreshRequest();
+}
+$('#resetRequest').onclick=()=>{
+  resetRequest();
+  $('#copyStatus').textContent='기본 요청문으로 돌아왔어요. 높이는 눈높이 1.6m, 방향은 자동입니다.';
+};
+$('#newWork').onclick=()=>{
+  if(!confirm('현재 사진과 요청 설정, 분리한 레이어를 모두 비울까요? 저장한 파일과 즐겨찾기는 유지됩니다.'))return;
+  stop();
+  gridId++;
+  releaseTiles();
+  original=result=sourceGrid=null;
+  shift=[];enabled=[];
+  canvas.hidden=$('#controls').hidden=$('#layerBox').hidden=true;
+  resetCapture();
+  for(const c of [canvas,photo,$('#merged')])c.width=c.height=0;
+  for(const id of ['#attribution','#offsets','#visibility'])$(id).replaceChildren();
+  for(const input of document.querySelectorAll('input[type=file]'))input.value='';
+  for(const input of document.querySelectorAll('#controls input')){
+    input.value=input.defaultValue;
+    input.nextElementSibling.value=input.value;
+  }
+  $('#matte').checked=false;
+  for(const panel of document.querySelectorAll('details'))panel.open=false;
+  notice.textContent='';
+  statusLine.textContent=initialStatus;
+  resetRequest();
+  window.scrollTo(0,0);
+};
+// Single stored ZIP entry. Stream the CRC to avoid another full PSD copy on tablets.
+async function zipPSD(blob){
+  const table=Uint32Array.from({length:256},(_,i)=>{
+    for(let k=0;k<8;k++)i=(i>>>1)^((i&1)?0xedb88320:0);
+    return i;
+  });
+  let crc=0xffffffff;
+  for(let start=0;start<blob.size;start+=1048576){
+    const bytes=new Uint8Array(await blob.slice(start,start+1048576).arrayBuffer());
+    for(const b of bytes)crc=(crc>>>8)^table[(crc^b)&255];
+  }
+  crc=(crc^0xffffffff)>>>0;
+  const name=new TextEncoder().encode('namul-layers.psd');
+  const now=new Date();
+  const time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+  const date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  const record=(...fields)=>{
+    const data=new Uint8Array(fields.reduce((n,f)=>n+(Array.isArray(f)?4:2),0));
+    const view=new DataView(data.buffer);
+    let pos=0;
+    for(const f of fields){
+      if(Array.isArray(f)){view.setUint32(pos,f[0],true);pos+=4}
+      else{view.setUint16(pos,f,true);pos+=2}
+    }
+    return data;
+  };
+  const common=[20,0,0,time,date,[crc],[blob.size],[blob.size],name.length,0];
+  const local=record([0x04034b50],...common);
+  const directory=record([0x02014b50],20,...common,0,0,0,[0],[0]);
+  const end=record([0x06054b50],0,0,1,1,[directory.length+name.length],[local.length+name.length+blob.size],0);
+  return new Blob([local,name,blob,directory,name,end],{type:'application/zip'});
+}
+function clearZip(){
+  exportRevision++;
+  const link=$('#saveZip');
+  revoke(link);
+  link.hidden=true;
+  $('#zipStatus').textContent='';
+}
+
+$('#exportPSD').onclick=()=>exportLayers(false);
+$('#makeZip').onclick=()=>exportLayers(true);
+async function exportLayers(zip){
+  clearZip();
+  const revision=exportRevision;
+  const button=$(zip?'#makeZip':'#exportPSD'),title=button.textContent;
+  $('#makeZip').disabled=$('#exportPSD').disabled=true;
   button.disabled=true;button.textContent='PSD 만드는 중…';
   const w=tiles[0].width,h=tiles[0].height,id=renderId;
   const layers=[1,2,3,0].map(i=>{
@@ -325,12 +423,22 @@ $('#exportPSD').onclick=async()=>{
   });
   try{
     const blob=await psdWrite(w,h,layers);
-    if(id!==renderId)return;
+    if(revision!==exportRevision)return;
+    if(zip){
+      const archive=await zipPSD(blob);
+      if(revision!==exportRevision)return;
+      const link=$('#saveZip');
+      link.href=URL.createObjectURL(archive);
+      link.hidden=false;
+      $('#zipStatus').textContent='준비됐어요. 아래 버튼으로 ZIP을 저장하세요.';
+      link.focus();
+      return;
+    }
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(blob);a.download='namul-layers.psd';
+    a.href=URL.createObjectURL(blob.slice(0,blob.size,'application/octet-stream'));a.download='namul-layers.psd';
     document.body.append(a);a.click();a.remove();
     setTimeout(()=>revoke(a),60000);
     notice.textContent='4레이어 PSD를 만들었어요.';
-  }catch{notice.textContent='PSD 생성 실패. 작은 이미지로 다시 시도하세요.'}
-  finally{button.disabled=false;button.textContent='4레이어 PSD 저장'}
+  }catch{if(id!==renderId)return;notice.textContent='PSD 생성 실패. 작은 이미지로 다시 시도하세요.'}
+  finally{$('#makeZip').disabled=$('#exportPSD').disabled=false;button.textContent=title}
 };
