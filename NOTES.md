@@ -1475,3 +1475,9 @@ arcForm, deviceId, folderMemo, gdBase, gdLast, gdLinked, ideaText, mangaDataVer,
 일본 검색 권역과 능선·철길 시야 판정 보완. 한국 공개 사진 부족 시 지명·좌표와 외부 지도 연결. background-finder/ROADVIEW.md와 DEVELOPMENT.md 참고.
 전 세계 도시·마을 지명 검색 및 장면별 6권역 표본 비교, 상하 시야각 판정 추가. 검증 기록은 background-finder/DEVELOPMENT.md 참고.
 2026-12-16 배경 탐색기 Google 스트리트 뷰 전용 화면. 설정은 background-finder/ROADVIEW.md 참고. 운영 키는 저장소에 포함하지 않음.
+
+## 2026-12-25 · 3D 점토 머리, 시트 얼굴 씌우기 삭제, 인물 색
+- 3D 머리를 `assets/3d/head/clay_head.glb`(12,000면, 451KB, 표정 키 12개, 회색 점토)로 바꿨다. 만든 곳은 `blender_trial/shape/site_head.py`. 예전 `mannequin.glb`는 되돌릴 때를 위해 남겼다(`D3_HEAD_URL`). 이 머리는 머리카락 없이 쓴다(`bald`, 사용자: 머리카락·채색 필요 없음). 모자·후드·헬멧·안경은 그대로.
+- **삭제(다시 넣지 않는다, 사용자 요청)**: 캐릭터 시트 얼굴을 3D 머리에 씌우기(d3FaceTex 등)와 「3D 얼굴 맞추기」「얼굴 맞추기」 화면. 시트 그림과 저장값 `ch.serial.ff`·`ffoff`는 지우지 않고 읽지만 않는다.
+- 인물 색은 `PC_COLS`(12색) 한 표에서 나온다: 저장 색(`B.imageActorColors`, 예전 값 유지) → 3D에 칠하는 또렷한 색 → 한글 이름 → GPT 요청문 이름. `d3Tint`가 윗옷·아래옷·얼굴을 그 색의 진하기로 칠하고 GPT 입체 블록도 같은 색을 쓴다. 2단계 인물 카드 「3D 색」에서 바꾸며, 다른 인물이 쓰는 색이면 서로 바뀐다. 색 지정이 없는 구도 도감에서 둘 이상이면 순서대로 칠한다.
+- 피부 재질만 부드러운 그늘(`soft`)이다. 옷·배경은 전처럼 3단 그늘.

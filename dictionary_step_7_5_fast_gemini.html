@@ -1294,7 +1294,7 @@ body.dk-drag, body.dk-drag *{user-select:none!important; -webkit-user-select:non
 #ct-chars{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr)); gap:14px 12px; margin:0 0 1rem}
 .ct-ch{border:1px solid var(--line,#ddd);border-radius:12px;padding:.6rem}.ct-chh{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem}.ct-chh b{font-size:1.05rem}.ct-ch>canvas{max-width:180px}
 /* [[CSS:bible]] 인물 설정집 */ .ct-bible{border-top:1px dashed var(--rule);padding-top:.3rem}.ct-bible>summary{cursor:pointer;color:var(--ink-3)}.ct-bible>div,.ct-bible>label,.ct-bible>p{margin:.3rem 0}.ct-bible .chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}.ct-bisw{display:inline-flex;align-items:center;gap:.25rem}.ct-bisw input[type=color]{width:1.7rem;height:1.3rem;padding:0;border:1px solid var(--rule);background:none}.ct-bix{border:0;background:none;cursor:pointer;padding:0 .15rem;color:var(--ink-3)}.ct-bip{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}.ct-bip input{flex:1;min-width:9rem;font:inherit}.ct-bior{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;margin:.2rem 0}.ct-bior input{font:inherit}.ct-bior input[type=number]{width:4.2rem}.ct-bior input[type=text]{flex:1;min-width:9rem}.ct-biimgs{display:flex;gap:.4rem;flex-wrap:wrap}.ct-biimgs figure{margin:0;width:5.5rem}.ct-biimgs img{width:100%;height:5.5rem;object-fit:contain;background:#fff;border:1px solid var(--rule)}.ct-bipv{word-break:break-word;color:var(--ink-2)}
-.ct-chmore summary{cursor:pointer;color:var(--ink-3)}.ct-shed{border:1px solid var(--line,#ddd);border-radius:8px;display:grid;gap:.25rem;padding:.4rem}.ct-shed textarea{width:100%;font:inherit;font-size:.84rem}
+.ct-chcol summary{cursor:pointer}.ct-chcol i{display:inline-block;width:1.1em;height:1.1em;border-radius:50%;vertical-align:-.2em;border:1px solid #0003}.ct-pcol{width:36px;height:36px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer}.ct-pcol[aria-pressed=true]{border-color:var(--ink,#222);box-shadow:0 0 0 2px var(--paper,#fff) inset}.ct-chmore summary{cursor:pointer;color:var(--ink-3)}.ct-shed{border:1px solid var(--line,#ddd);border-radius:8px;display:grid;gap:.25rem;padding:.4rem}.ct-shed textarea{width:100%;font:inherit;font-size:.84rem}
 .ct-ch{display:grid; gap:4px; align-content:start; min-width:0}
 .ct-ch canvas{display:block; width:100%; aspect-ratio:4/3}
 .ct-ch b{font-family:"Hahmlet",serif; font-size:.98rem}
@@ -16158,10 +16158,10 @@ function renderChars(){
     else if(reference){ f.insertAdjacentHTML('beforeend','<img class="ct-shimg" alt="'+cesc(ch.name)+' 원본 참고 이미지" src="'+cesc(reference)+'"><p class="small">원본에서 가져온 캐릭터 참고</p>'); }
     else {   // 시트 그림이 없을 때만 3D 얼굴로 생김새 미리보기
       var cv=document.createElement('canvas'); cv.dataset.k='bs'; cv.dataset.seed=900+i; cv.dataset.x='.5'; cv.dataset.nolabel='1';
-      cv.dataset.who=JSON.stringify([{name:ch.name, look:ch.look||{}}]); cv.setAttribute('role','img'); cv.setAttribute('aria-label', ch.name+' 생김새');
+      cv.dataset.who=JSON.stringify([{name:ch.name, look:ch.look||{}}]); var pcE=ch.name&&pcEntry(ch); if(pcE) cv.dataset.actorColors=JSON.stringify([pcE]); cv.setAttribute('role','img'); cv.setAttribute('aria-label', ch.name+' 생김새');
       if(ro) ro.observe(cv); else setTimeout(function(){ queue(cv); },0); f.appendChild(cv); }
     f.insertAdjacentHTML('beforeend','<div class="ct-tags">'+lookTags(ch.look)+'</div>'+(ch.sheet?'<dl class="ct-sheet small">'+[['성격','pers'],['말투','speech'],['원함','want'],['약점','fear'],['관계','rel'],['생김새','look']].map(function(r){ return ch.sheet[r[1]]?'<dt>'+r[0]+'</dt><dd>'+cesc(ch.sheet[r[1]])+'</dd>':''; }).join('')+'</dl>':(ch.note?'<span class="small">'+cesc(ch.note)+'</span>':''))+
-      ((function(){ try{ return sheetEmoOpts(ch.name).length; }catch(e){ return 0; } })()?'<details class="ct-chff"><summary class="small">🙂 3D 얼굴 맞추기</summary><div class="ct-chffx" data-nm="'+cesc(ch.name)+'"></div></details>':'')+
+      chColHTML(ch, i)+
       '<div class="filterbar ct-chb">'+(su?'<button class="chip" type="button" data-shedit="'+i+'">✂ 시트 따기</button>':'')+'<label class="chip sv-up">'+(ch.sheetArt?'시트 바꾸기':'📥 시트 그림 넣기')+'<input type="file" accept="image/*" hidden data-shup="'+i+'"></label><button class="chip" type="button" data-cg="'+i+'">🖌 GPT 시트</button><button class="chip" type="button" data-ce="'+i+'">✎ 고치기</button></div>'+
       '<details class="ct-chmore"><summary class="small">더 보기 <span class="small">설정집·등장인물·지우기</span></summary>'+bibHTML(ch,i)+'<div class="filterbar">'+(window.__castUpsert?'<button class="chip" type="button" data-cs="'+i+'">'+(window.__castFind&&window.__castFind(ch.name)?'등장인물 페이지에 반영':'등장인물 페이지에 넣기')+'</button>':'')+'<button class="chip" type="button" data-cd="'+i+'">지우기</button></div></details>');
     tdBind(f.querySelector('.ct-chmore'),'char'+i);
@@ -16874,7 +16874,7 @@ function d3Sprite(sp, hpx){
   hpx=clamp(Math.round(hpx||100),24,440); var key=JSON.stringify(sp||{})+'|'+hpx; if(SPR[key]) return SPR[key];
   var T=window.THREE, R=D3.R, sc=new T.Scene(), L=D3.L; L.hemi.intensity=1.5; L.sun.intensity=2.4; sc.add(L.hemi); sc.add(L.sun); sc.add(L.sun.target);
   L.sun.position.set(-2,5,4); L.sun.target.position.set(0,0,0);
-  var F=d3Fig((sp&&sp.look)||{}, POSE3[sp&&sp.pose]?sp.pose:'', {emo:sp&&sp.emo, prop:sp&&sp.prop, face:sp&&sp.faceUrl?d3FaceTexU(sp.faceUrl, sp.faceFit, sp.faceNoAuto):null}); F.root.rotation.y=((sp&&sp.yaw)||0)*D3_DEG; sc.add(F.root);
+  var F=d3Fig((sp&&sp.look)||{}, POSE3[sp&&sp.pose]?sp.pose:'', {emo:sp&&sp.emo, prop:sp&&sp.prop}); F.root.rotation.y=((sp&&sp.yaw)||0)*D3_DEG; sc.add(F.root);
   var W, cam;
   if(sp && sp.head){ W=hpx; cam=new T.OrthographicCamera(-.3, .3, .3, -.3, .1, 40); cam.position.set(0, 1.69, 12); cam.lookAt(0, 1.69, 0); }   // 머리 가운데(1.69)에서 ±0.3
   else { W=Math.round(hpx*SPR_W/SPR_H); cam=new T.OrthographicCamera(-SPR_W/2, SPR_W/2, SPR_H-.55, -.55, .1, 40); cam.position.set(0, .55, 12); cam.lookAt(0, .55, 0); }
@@ -16940,7 +16940,8 @@ function d3Init(){
   G.boxE=new T.EdgesGeometry(G.box); G.cylE=new T.EdgesGeometry(G.cyl, 40); G.cyl8E=new T.EdgesGeometry(G.cyl8, 40); G.cone4E=new T.EdgesGeometry(G.cone4);
   var grad=new T.DataTexture(new Uint8Array([105,105,105,255, 182,182,182,255, 255,255,255,255]), 3, 1, T.RGBAFormat); grad.minFilter=grad.magFilter=T.NearestFilter; grad.needsUpdate=true;
   var toon=function(c){ return new T.MeshToonMaterial({color:c, gradientMap:grad}); };
-  D3.M={body:toon(0xf6f3ec), skin:toon(0xf6f3ec), cloth:toon(0xe4e1da), hairD:toon(0x2b2a28), hairL:toon(0x8f8b83), prop:toon(0x9d9990), mark:toon(0xd14b3a),
+  var soft=new T.DataTexture(new Uint8Array([118,118,118,255, 150,150,150,255, 205,205,205,255, 240,240,240,255, 255,255,255,255]), 5, 1, T.RGBAFormat); soft.minFilter=soft.magFilter=T.LinearFilter; soft.needsUpdate=true;   // 피부는 점토처럼 부드러운 그늘(얼굴 굴곡이 얼룩지지 않게, 2026-12-25)
+  D3.M={body:toon(0xf6f3ec), skin:new T.MeshToonMaterial({color:0xf6f3ec, gradientMap:soft}), cloth:toon(0xe4e1da), hairD:toon(0x2b2a28), hairL:toon(0x8f8b83), prop:toon(0x9d9990), mark:toon(0xd14b3a),
     ink:new T.MeshBasicMaterial({color:0x161616}), out:new T.MeshBasicMaterial({color:0x161616, side:T.BackSide}), bg:toon(0xe9e6de),
     floor:toon(0xe4e1d9), wall:toon(0xeeebe4), wall2:toon(0xdcd8cf), dark:toon(0x4a4c48), road:toon(0xc9c6be), grass:toon(0xdfe0d4), leaf:toon(0xc4c7b9), glass:toon(0xf4f2ee), wood:toon(0xcfc6b6),
     joint:toon(0xd8d1c3), jointC:toon(0xcac5bb),   // 관절 공(몸·옷보다 한 톤 어둡게 — 마디가 읽히게)
@@ -18080,7 +18081,7 @@ function c3Figures(sc, S, cast, inferred){
   return S.p.map(function(p,i){ var c=cast[i]||null, has=c&&c.look&&Object.keys(c.look).some(function(q){ return q!=='pose'&&q!=='face'; }),
       lk=Object.assign({}, has?c.look:C3_LOOK[i%C3_LOOK.length]), pose=(c&&c.pose)||(c&&c.look&&(c.look.pose3||c.look.pose))||(inferred&&inferred[i])||p.p||'', emo=(c&&c.emo)||p.e||'', P0=POSE3[pose];
     delete lk.pose; delete lk.face; if(P0&&P0.mouth&&!emo) emo='shout';
-    var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:(c&&c.prop)||p.pr||'', face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa}), fc=c&&d3Face(c.face);
+    var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:(c&&c.prop)||p.pr||'', pa:c&&c.pa}), fc=c&&d3Face(c.face);
     F.root.position.set(p.x, p.y||0, p.z); F.root.rotation.y=(fc!=null?fc:p.ry)*D3_DEG; sc.add(F.root); F.c=c; F.i=c?i:-2; return F; });
 }
 // 클로즈업에 쓸 손: 몸 앞·위로 더 나온 쪽
@@ -18643,6 +18644,14 @@ function d3Fist(par, s){ var G=D3.G, M=D3.M; d3Mesh(G.sph, M.skin, .043, .045, .
   [-.027,-.009,.009,.027].forEach(function(x){ d3Mesh(G.sph, M.skin, .0105, .022, .0135, par, x, -.066, .027); });
   var t=d3Mesh(G.lim, M.skin, .017, .026, .017, par, s*.006, -.04, .042); t.rotation.z=s*1.3; }
 // 인형 하나: look(머리·체격·안경·모자·옷), pose 이름 → {root, head(세계 좌표 얻을 그룹), hr(머리 반지름)}
+// 인물 색 입히기(2026-12-25, 사용자: 「색깔로 인물구별하는걸 강화하자」): 윗옷 = 또렷한 색, 아래옷 = 짙은 색, 얼굴·손 = 옅은 색, 머리카락 = 아주 짙은 색. 눈·입·소품·외곽선·신발은 그대로
+var PC_COLS=[['#1758bd','#2f7bf0','파랑','blue'],['#bc3800','#ff7a14','주황','orange'],['#08734c','#17a861','초록','green'],['#96258c','#a93fd6','보라','purple'],['#006d88','#12bfd0','청록','teal'],['#a52040','#dc1f45','진홍','crimson'],['#795300','#94612c','갈색','brown'],['#5131a8','#4a35c4','남보라','violet'],
+  ['#b88a00','#f5c70f','노랑','yellow'],['#c23b8a','#ff70b5','분홍','pink'],['#6b8f00','#9ad42a','연두','lime'],['#46505e','#5d6b7f','회청','slate']];
+function d3TintMats(hex){ var M=D3.M, T=window.THREE, k='pc'+hex; if(M[k]) return M[k]; var c=new T.Color(pcShow(hex)), mk=function(to, a, src){ var m=(src||M.cloth).clone(); m.color.copy(c).lerp(new T.Color(to), a); return m; };
+  return M[k]={top:mk(0xffffff,0), bot:mk(0x14161c,.5), skin:mk(0xfffaf2,.62,M.skin), hair:mk(0x14161c,.72)}; }
+function d3Tint(F, hex){ var M=D3.M, t=d3TintMats(hex), pm=new Set(); if(F.pm) F.pm.traverse(function(n){ pm.add(n); });
+  F.root.traverse(function(n){ if(!n.isMesh || pm.has(n)) return; var m=n.material;
+    if(m===M.skin) n.material=t.skin; else if(m===M.hairD || m===M.hairL) n.material=t.hair; else if(m===F.top || m===M.body || m===M.joint) n.material=t.top; else if(m===M.cloth || m===M.jointC) n.material=n.userData.bot?t.bot:t.top; }); }
 function d3Fig(look, pose, ex){
   var T=window.THREE, G=D3.G, M=D3.M, lk=look||{}, P=POSE3[pose]||POSE3[''], root=new T.Group();
   ex=ex||{}; var prop=ex.prop||lk.prop||''; if(prop && D3_ARM[prop] && D3_IDLE[pose||'']) P=Object.assign({}, P, D3_ARM[prop]);
@@ -18663,20 +18672,22 @@ function d3Fig(look, pose, ex){
   if(mq) d3Mesh(Q.neck, M.skin, 1, 1.7, 1, sp, 0, .395, 0);
   var hd=d3Group(sp, 0, .66, 0); d3Rot(hd, P.hd); bn.hd=hd;
   // 블렌더 만화풍 머리(assets/3d/head/head.glb, 2026-11-28)가 받아져 있으면 머리·눈·눈썹·입은 그 메시 + 표정 키, 아니면 예전 공 머리와 도형 얼굴
-  var ek=ex.emo||lk.emo||'', HDm=d3Head(/긴|단발|묶은|한쪽만/.test(lk.hair||'')?'f':'m'), FT=HDm&&HDm.plain&&ex.face||null, HDf=(HDm&&!HDm.plain)||!!FT, hr=.12;   // HDf: 얼굴(눈·입)까지 든 머리 모델. 마네킹 머리(plain)는 도형 눈·입을 그대로 그린다
-  if(HDm) d3HeadPut(hd, HDm, ek, lk, P, FT); else { d3Mesh(G.egg, M.skin, 1, 1, 1, hd, 0, 0, 0); d3Mesh(G.jaw, M.skin, 1, 1, 1, hd, 0, 0, 0);   // 마네킹 계란형 머리 + 덧붙인 턱
+  var ek=ex.emo||lk.emo||'', HDm=d3Head(/긴|단발|묶은|한쪽만/.test(lk.hair||'')?'f':'m'), HDf=!!HDm&&!HDm.plain, bald=HDf&&!HDm.vroid, hr=.12;   // bald: 표정 있는 점토 머리는 머리카락 없이 쓴다(사용자 2026-12-25)
+    // HDf: 얼굴(눈·입)까지 든 머리 모델. 마네킹 머리(plain)는 도형 눈·입을 그대로 그린다
+  if(HDm) d3HeadPut(hd, HDm, ek, lk, P); else { d3Mesh(G.egg, M.skin, 1, 1, 1, hd, 0, 0, 0); d3Mesh(G.jaw, M.skin, 1, 1, 1, hd, 0, 0, 0);   // 마네킹 계란형 머리 + 덧붙인 턱
     [-1,1].forEach(function(s){ var ea=d3Mesh(G.sph, M.skin, .012, .036, .027, hd, s*.117, -.01, -.006); ea.rotation.set(0, s*.6, s*-.1); }); }   // 귀: 눈~입 사이 높이, 살짝 앞을 보게
   // 얼굴: 눈·입(정면이 +z)
   var E=D3_EMO[ek]||D3_EMO[''], ew=(lk.eyes==='감은'||E.eye==='closed')?[.024,.004,.01]:[.016,.019,.012];
-  [-1,1].forEach(function(s){ var ex0=s*.045;
-    if(lk.eyepatch && s===1){ d3Mesh(G.sph, M.ink, .03, .026, .012, hd, ex0, .012, .116, true); }
+  var EY=bald?{x:.037,y:-.01,z:-.022}:{x:.045,y:.012,z:0};   // 점토 머리는 눈이 조금 안쪽·아래·깊은 곳에 있다
+  [-1,1].forEach(function(s){ var ex0=s*EY.x;
+    if(lk.eyepatch && s===1){ d3Mesh(G.sph, M.ink, .03, .026, .012, hd, ex0, EY.y, .116+EY.z, true); }
     else if(HDf){}
     else if(E.eye==='arc' && lk.eyes!=='감은') d3Mesh(G.arc, M.ink, .019, .02, .03, hd, ex0, .004, .108, true);
     else if(E.eye==='wide' && lk.eyes!=='감은'){ d3Mesh(G.tor, M.ink, .02, .023, .03, hd, ex0, .014, .108, true); d3Mesh(G.sph, M.ink, .006, .006, .006, hd, ex0, .014, .117, true); }
     else d3Mesh(G.sph, M.ink, ew[0], ew[1], ew[2], hd, ex0, .012, .111, true);
     if(!HDf){ var br=d3Mesh(G.box, M.ink, .036, .007, .008, hd, ex0, .037+(E.by||0), .112, true); br.rotation.z=s*(E.brow||0); }
-    if(E.tear) d3Mesh(G.sph, M.tear, .009, .016, .006, hd, ex0+s*.008, HDf?-.02:-.012, .114, true);
-    if(E.blush) d3Mesh(G.sph, M.blush, .026, .011, .006, hd, s*.066, -.03, HDf?.098:.1, true); });
+    if(E.tear) d3Mesh(G.sph, M.tear, .009, .016, .006, hd, ex0+s*.008, bald?-.034:HDf?-.02:-.012, bald?.088:.114, true);
+    if(E.blush) d3Mesh(G.sph, M.blush, bald?.014:.026, bald?.005:.011, .006, hd, s*(bald?.052:.066), bald?-.044:-.03, bald?.082:HDf?.098:.1, true); });
   var mo=E.mouth, my=-.062;
   if(HDf){}
   else if(P.mouth || mo==='big') d3Mesh(G.sph, M.ink, .034, .03, .012, hd, 0, my, .107, true);
@@ -18684,17 +18695,17 @@ function d3Fig(look, pose, ex){
   else if(mo==='smile'){ var sm=d3Mesh(G.arc, M.ink, .028, .02, .03, hd, 0, my+.008, .108, true); sm.rotation.z=Math.PI; }
   else if(mo==='frown') d3Mesh(G.arc, M.ink, .024, .014, .03, hd, 0, my-.008, .108, true);
   else d3Mesh(G.box, M.ink, .045, .005, .006, hd, 0, my, .118, true);
-  if(E.sweat) d3Mesh(G.sph, M.tear, .014, .024, .01, hd, .118, .07, .02, true);
-  if(E.vein){ var vn=d3Group(hd, .075, .1, .07); [0,1].forEach(function(q){ var v=d3Mesh(G.box, M.mark, .03, .007, .006, vn, 0, 0, 0, true); v.rotation.z=q?.8:-.8; }); }
-  if(lk.glasses){ [-1,1].forEach(function(s){ var r=d3Mesh(G.tor, M.ink, .03, .026, .03, hd, s*.045, .012, .118, true); }); d3Mesh(G.box, M.ink, .03, .005, .005, hd, 0, .016, .122, true); }
+  if(E.sweat) d3Mesh(G.sph, M.tear, .014, .024, .01, hd, bald?.092:.118, .07, .02, true);
+  if(E.vein){ var vn=d3Group(hd, bald?.062:.075, .1, bald?.076:.07); [0,1].forEach(function(q){ var v=d3Mesh(G.box, M.mark, .03, .007, .006, vn, 0, 0, 0, true); v.rotation.z=q?.8:-.8; }); }
+  if(lk.glasses){ [-1,1].forEach(function(s){ var r=d3Mesh(G.tor, M.ink, .03, .026, .03, hd, s*(bald?.041:.045), EY.y, bald?.102:.118, true); if(bald) d3Mesh(G.box, M.ink, .004, .006, .1, hd, s*.082, EY.y+.004, .052, true); }); d3Mesh(G.box, M.ink, bald?.018:.03, .005, .005, hd, 0, EY.y+.004, bald?.106:.122, true); }
   // 머리카락
   var hm=lk.dark?M.hairD:M.hairL, hair=lk.hair||'', HV=null;
-  var HA=(!FT && HDm && HDm.plain && hair!=='민머리' && !lk.hood && !lk.helmet)?d3HeadU(D3_HAIR_SET, '__hairset'):null, hap=HA&&HA.parts.filter(function(p){ return p.name==='Hair_'+(D3_HAIR_STYLE[hair]||'short'); })[0];
+  var HA=(HDm && HDm.plain && hair!=='민머리' && !lk.hood && !lk.helmet)?d3HeadU(D3_HAIR_SET, '__hairset'):null, hap=HA&&HA.parts.filter(function(p){ return p.name==='Hair_'+(D3_HAIR_STYLE[hair]||'short'); })[0];
   if(hap){ var hmh=new window.THREE.Mesh(hap.geo, hm); hmh.castShadow=true; hmh.add(new window.THREE.Mesh(hap.geo, d3OutlineSkin())); hd.add(hmh); HV=true; }   // 애니풍 머리카락(색은 검은 머리/밝은 머리 재질, 외곽선)
-  else if(!FT && HDm && HDm.plain && hair!=='민머리' && !lk.hood && !lk.helmet){ HV=d3HairV(/긴|단발|묶은|한쪽만/.test(hair)?'f':'m'); if(HV && HV.vroid){ var hg=d3Group(hd, 0, -.004, -.004); hg.scale.setScalar(1.04); d3HeadPutV(hg, HV, {}, lk, P, true); if(/긴|단발|묶은|한쪽만/.test(hair)){ var bk=lk.dark?'bobVd':'bobV'; if(!M[bk]) M[bk]=new window.THREE.MeshBasicMaterial({color:lk.dark?0x15121c:0x2c2538, side:window.THREE.DoubleSide}); d3Mesh(G.bobF, M[bk], .138, .15, .136, hd, 0, -.004, -.012, true); } } else HV=null; }   // VRoid 머리카락(받는 동안은 예전 덮개)
-  if(!FT && hair!=='민머리' && !lk.hood && !lk.helmet && !(HDm && HDm.vroid) && !HV){   // VRoid 머리는 자기 애니 머리카락이 있다
+  else if(HDm && HDm.plain && hair!=='민머리' && !lk.hood && !lk.helmet){ HV=d3HairV(/긴|단발|묶은|한쪽만/.test(hair)?'f':'m'); if(HV && HV.vroid){ var hg=d3Group(hd, 0, -.004, -.004); hg.scale.setScalar(1.04); d3HeadPutV(hg, HV, {}, lk, P, true); if(/긴|단발|묶은|한쪽만/.test(hair)){ var bk=lk.dark?'bobVd':'bobV'; if(!M[bk]) M[bk]=new window.THREE.MeshBasicMaterial({color:lk.dark?0x15121c:0x2c2538, side:window.THREE.DoubleSide}); d3Mesh(G.bobF, M[bk], .138, .15, .136, hd, 0, -.004, -.012, true); } } else HV=null; }   // VRoid 머리카락(받는 동안은 예전 덮개)
+  if(!bald && hair!=='민머리' && !lk.hood && !lk.helmet && !(HDm && HDm.vroid) && !HV){   // VRoid 머리는 자기 애니 머리카락이 있다
     if(hair==='단발' || hair==='긴' || hair==='한쪽만 긴') d3Mesh(G.bobF, hm, .126, .148, .134, hd, 0, .006, -.006, true); else d3Mesh(G.capF, hm, .124, .146, .132, hd, 0, .01, -.008, true);   // 블렌더 머리면 얼굴 앞이 트인 덮개(열린 덮개의 뒷면 외곽선이 얼굴 앞에 비치지 않게 외곽선 없이)
-    if(hair!=='각진' && !FT) d3Mesh(G.sph, hm, .1, .045, .05, hd, 0, .085, .085);   // 앞머리(시트 얼굴을 씌우면 그 그림의 앞머리를 쓴다)
+    if(hair!=='각진') d3Mesh(G.sph, hm, .1, .045, .05, hd, 0, .085, .085);   // 앞머리
     if(hair==='긴') d3Mesh(G.box, hm, .25, .32, .07, hd, 0, -.14, -.075);
     if(hair==='한쪽만 긴') d3Mesh(G.box, hm, .07, .26, .08, hd, -.1, -.1, .01);
     if(hair==='묶은'){ d3Mesh(G.sph, hm, .06, .06, .06, hd, 0, .04, -.15); d3Mesh(G.lim, hm, .055, .16, .055, hd, 0, -.07, -.17); }
@@ -18758,7 +18769,7 @@ function d3Fig(look, pose, ex){
     else if(prop==='bag') d3Mesh(G.box, M.dark, .32, .24, .1, pg, hr2.x, hr2.y-.12, hr2.z); }
   if(BD) d3BodyBind(root, bn, BD, {Top:cloth, Bottom:M.cloth, Skin:M.skin, Shoes:M.ink});
   if(BD && ex.fist) [['la',1],['ra',-1]].forEach(function(A){ var h=hands[A[0]]; if(!h) return; h.scale.setScalar(.3); var fg=d3Group(h, 0, 0, 0); fg.scale.setScalar(1/.3); d3Fist(fg, A[1]); });   // 블렌더 몸: 편 손을 줄이고 주먹을 씌운다
-  return {root:root, head:hd, hr:hr*bs, j:bn, pm:pm&&pm.children.length?pm:null};
+  return {root:root, top:cloth, head:hd, hr:hr*bs, j:bn, pm:pm&&pm.children.length?pm:null};
 }
 // ----- 배경 세트 -----
 // 인물은 원점 둘레(가로 ±1.5, 깊이 ±1)에 서고 카메라는 +z 쪽에서 본다. 세트는 그 둘레를 비워 두고 뒤(-z)·옆에 깐다.
@@ -18854,7 +18865,7 @@ function d3BodyParse(buf){ var T=window.THREE, dv=new DataView(buf), jl=dv.getUi
 // 같은 읽기로 MPFB 사람 머리(assets/3d/head/mpfb/head.glb, Brow·Lash 그림·EyeWhite·EyeIris)도 쓸 수 있다 — D3_HEAD_URL만 바꾸면 된다.
 // 원점 = 머리 가운데(hd 그룹), 턱~정수리 .27. 표정 키(좌우 합침): eyeBlink eyeSquint eyeWide browDown browInnerUp browOuterUp mouthSmile mouthFrown jawOpen noseSneer mouthUpperUp mouthStretch
 // 사전 표정(D3_EMO 열쇠) → 키 세기 D3_EMO_KEYS (만화에서 읽히게 조금 세게)
-var D3_HEAD_URL='assets/3d/head/mannequin.glb';   // 마네킹 머리(블렌더, build_mannequin_head.py). 비우면 D3_HEADS(VRoid, 지금은 꺼 둠)를 인물에 따라 고른다
+var D3_HEAD_URL='assets/3d/head/clay_head.glb';   // 점토 머리 + 표정 키 12개(2026-12-25, 만든 곳 blender_trial/shape/site_head.py). 예전 마네킹 머리는 mannequin.glb. 비우면 D3_HEADS(VRoid, 지금은 꺼 둠)를 인물에 따라 고른다
 // VRoid CC0 샘플(HairSample_Female/Male, VRoid 공식 안내·파일 메타 모두 CC0)에서 떼어 낸 머리: 얼굴·애니 머리카락·표정 키(joy angry sorrow fun surprised blink a i u e o)
 // 만든 곳 assets/3d/head/vroid/build_vroid_head.py. 긴·단발·묶은 머리 인물은 여자, 나머지는 남자 모델
 var D3_HEADS={};   // VRoid 애니 머리(f:'assets/3d/head/vroid/female.glb', m:'…/male.glb')는 사용자가 마네킹 계란형 머리(G.egg)를 골라 꺼 둠(2026-11-28)
@@ -18867,64 +18878,7 @@ var D3_EMO_KEYS={'':{}, smile:{mouthSmile:1.1, eyeSquint:.7}, laugh:{mouthSmile:
 var D3_EMO_KEYS_A={'':{}, smile:{eyeSquint:1, mouthSmile:1}, laugh:{eyeSquint:1, mouthSmile:1, jawOpen:.7}, anger:{browDown:1, mouthFrown:1}, rage:{browDown:1, eyeWide:.6, jawOpen:.6, mouthStretch:.5},
   shout:{browDown:.7, jawOpen:1, mouthStretch:.6}, sad:{browInnerUp:1, mouthFrown:.8}, cry:{eyeBlink:1, browInnerUp:1, mouthFrown:.8, jawOpen:.3}, shock:{eyeWide:1, browOuterUp:1, browInnerUp:.6, jawOpen:.8},
   blush:{mouthSmile:.6, browInnerUp:.5}, closed:{eyeBlink:1}};
-// 캐릭터 시트 얼굴을 마네킹 머리 앞면에 씌운다(2026-11-28): 인물 이름으로 연재 표정 시트(ch.serial.emo 정면 열 2) → 없으면 「🎭 표정 시트」(faceUrl) 칸을 고른다.
-// 3D 머리가 스스로 돌기 때문에 늘 정면 칸을 쓴다. 머리 uv(정면 투영 .24×.28)에 그림 비율을 지켜 가운데 맞춤, 바깥은 투명. 앞을 보는 면에만 붙인다(뒤통수에 비치지 않게).
-var D3_FACE_EMO={smile:'smile', laugh:'smile', anger:'angry', rage:'angry', shout:'angry', sad:'sad', cry:'sad', shock:'shock', blush:'shy', panic:'shy'}, D3FT={};
-function d3FaceUrl(nm, emo){ if(!nm) return ''; var k=(emo in D3_SHEETK)?emo:(D3_FACE_EMO[emo]||'n'), S=null, u=''; try{ S=serOf(nm); }catch(e){} if(S) u=serEmoOk(S, serEmoKey(k)+'.2')||serEmoOk(S, 'n.2')||'';
-  if(!u){ try{ u=faceUrl(nm, k); }catch(e){} } return u||''; }
-function d3FaceTex(nm, emo){ var S=null; try{ var ch=chOf(nm); S=ch&&ch.serial; }catch(e){} return d3FaceTexU(d3FaceUrl(nm, emo), S&&S.ff, S&&S.ffoff); }
-// ff = 맞추기 {s 크기%, x 좌우%, y 위아래%(+ 위), r 기울기°} — 시트의 「3D 얼굴 맞추기」에서 인물마다 직접 조절(ch.serial.ff)
-var D3FI={}, D3FT_N=0, D3FA={};   // D3FA[그림] = 이목구비로 구한 맞춤값 {s,x,y,ok,eyes,mouth} (이 탭에서만, 그림이 읽힐 때 한 번)
-// 이목구비 찾기(2026-11-28, 사용자: 「시트 이목구비 판단해서 딱 맞춰줄 순 없엉?」): 가운데 아래쪽 밝은 색 = 피부, 피부가 아닌 덩어리 중 테두리·배경에 닿지 않는 것 = 눈·눈썹·입.
-// 높이가 비슷하고 좌우로 떨어진 큰 한 쌍 = 눈(가늘고 위에 있으면 눈썹으로 보고 덜 고름), 눈 아래 가운데 = 입. 두 눈 가운데·간격을 3D 머리 눈 자리(x ±.045, y .012)에 맞춘다
-// 표정 칸은 보통 상반신까지 있다(사용자, 2026-11-28): 먼저 얼굴을 찾는다 — 밝고 따뜻한 색(피부 후보) 덩어리 중 그림 위쪽에서 가장 큰 것 = 얼굴(목이 붙으면 폭의 1.35배 높이까지만).
-// 그 안에서 피부가 아닌 덩어리 중 얼굴 상자 밖·배경에 닿지 않는 것 = 이목구비 → 눈 한 쌍·입. 눈을 못 찾으면 얼굴 상자로 맞춘다
-function d3FaceFeat(im){ var W0=im.naturalWidth, H0=im.naturalHeight; if(!W0||!H0) return null; var sc=Math.min(1, 260/Math.max(W0,H0)), W=Math.max(8,Math.round(W0*sc)), H=Math.max(8,Math.round(H0*sc));
-  var cv=document.createElement('canvas'); cv.width=W; cv.height=H; var g=cv.getContext('2d'); g.drawImage(im,0,0,W,H); var d; try{ d=g.getImageData(0,0,W,H).data; }catch(e){ return null; }
-  var n=W*H, A=new Uint8Array(n), Lm=new Float32Array(n), anyT=false, i, x, y; for(i=0;i<n;i++){ Lm[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]; A[i]=d[i*4+3]>128?1:0; if(!A[i]) anyT=true; }
-  if(!anyT) for(i=0;i<n;i++) if(Lm[i]>246) A[i]=0;   // 배경을 안 지운 그림: 거의 흰색은 배경
-  var comps=function(M, inBox){ var lab=new Int32Array(n).fill(-1), C=[], st=[]; for(var i=0;i<n;i++){ if(!M[i]||lab[i]>=0) continue; var c={n:0,sx:0,sy:0,x0:W,x1:0,y0:H,y1:0,out:false,px:[]}, id=C.length; C.push(c); st.push(i); lab[i]=id;
-      while(st.length){ var p=st.pop(), px=p%W, py=(p-px)/W; c.n++; c.sx+=px; c.sy+=py; c.px.push(p); if(px<c.x0)c.x0=px; if(px>c.x1)c.x1=px; if(py<c.y0)c.y0=py; if(py>c.y1)c.y1=py;
-        for(var k=0;k<4;k++){ var qx=px+(k===0?1:k===1?-1:0), qy=py+(k===2?1:k===3?-1:0); if(qx<0||qy<0||qx>=W||qy>=H||(inBox&&!inBox(qx,qy))){ c.out=true; continue; } var q=qy*W+qx; if(!A[q]){ c.out=true; continue; } if(!M[q]||lab[q]>=0) continue; lab[q]=id; st.push(q); } } } return C; };
-  var K=new Uint8Array(n); for(i=0;i<n;i++) if(A[i]){ var r=d[i*4], gg=d[i*4+1], bb=d[i*4+2]; if(r>130 && r>=gg-6 && gg>=bb-14 && r-bb>8 && gg-bb<72 && Lm[i]>118) K[i]=1; }
-  var face=null; comps(K).forEach(function(c){ if(c.n<n*.008 || c.sy/c.n>H*.72) return; var sco=c.n*(1.2-c.sy/c.n/H); if(!face || sco>face.sco){ c.sco=sco; face=c; } });
-  var sr, sg, sb, fx0, fx1, fy0, fy1, med=function(a){ a.sort(function(p,q){ return p-q; }); return a[a.length>>1]; }, R=[], G2=[], B2=[];
-  if(face){ face.px.forEach(function(p){ R.push(d[p*4]); G2.push(d[p*4+1]); B2.push(d[p*4+2]); }); fx0=face.x0; fx1=face.x1; fy0=face.y0; fy1=Math.min(face.y1, fy0+Math.round((fx1-fx0+1)*1.35)); }
-  else { for(y=Math.round(H*.2);y<H*.6;y++) for(x=Math.round(W*.28);x<W*.72;x++){ i=y*W+x; if(A[i]&&Lm[i]>105){ R.push(d[i*4]); G2.push(d[i*4+1]); B2.push(d[i*4+2]); } } if(R.length<25) return null; fx0=0; fx1=W-1; fy0=0; fy1=H-1; }
-  sr=med(R); sg=med(G2); sb=med(B2); var fw=fx1-fx0+1, fh=fy1-fy0+1, skin=[sr,sg,sb], box=[fx0/W, fy0/H, (fx1+1)/W, (fy1+1)/H];
-  var hair=null; if(face){ var HR=[], HG=[], HB=[], pad=Math.round(fw*.25), hx0=Math.max(0,fx0-pad), hx1=Math.min(W-1,fx1+pad), hy1=Math.min(H-1, fy0+Math.round(fh*.45));   // 2026-11-29: 시트의 머리카락 색 → 3D 머리카락을 그 색으로
-    for(y=0;y<=hy1;y++) for(x=hx0;x<=hx1;x++){ i=y*W+x; if(!A[i]||K[i]) continue; if(y>=fy0 && x>=fx0 && x<=fx1) continue; var r3=d[i*4], g3=d[i*4+1], b3=d[i*4+2], q3=(r3-sr)*(r3-sr)+(g3-sg)*(g3-sg)+(b3-sb)*(b3-sb); if(q3<3600 || Lm[i]>242 || Lm[i]<28) continue; HR.push(r3); HG.push(g3); HB.push(b3); }
-    if(HR.length>fw*fh*.05) hair=[med(HR), med(HG), med(HB)]; }
-  var inB=function(x,y){ return x>=fx0&&x<=fx1&&y>=fy0&&y<=fy1; }, S=new Uint8Array(n); for(i=0;i<n;i++) if(A[i]){ var dr=d[i*4]-sr, dg=d[i*4+1]-sg, db=d[i*4+2]-sb; if(dr*dr+dg*dg+db*db>=3600){ x=i%W; y=(i-x)/W; if(inB(x,y)) S[i]=1; } }   // S = 얼굴 상자 안의 피부 아닌 것
-  var In=comps(S, inB).filter(function(c){ return !c.out && c.n>=fw*fh*.0012; }).map(function(c){ return {n:c.n, cx:c.sx/c.n, cy:c.sy/c.n, w:c.x1-c.x0+1, h:c.y1-c.y0+1}; });
-  var best=null, bs=0, fcx=(fx0+fx1)/2; for(var a=0;a<In.length;a++) for(var b=a+1;b<In.length;b++){ var P=In[a], Q=In[b], dy=Math.abs(P.cy-Q.cy), dx=Math.abs(P.cx-Q.cx);
-    if(dy>fh*.09 || dx<fw*.16 || dx>fw*.75 || Math.max(P.n,Q.n)/Math.min(P.n,Q.n)>3.2) continue; var mid=(P.cx+Q.cx)/2; if(Math.abs(mid-fcx)>fw*.18) continue; var yy=((P.cy+Q.cy)/2-fy0)/fh; if(yy<.12||yy>.75) continue;
-    var thin=(P.h/P.w<.32?.45:1)*(Q.h/Q.w<.32?.45:1), sco=(P.n+Q.n)*thin*(1-dy/(fh*.09)*.5)*(.6+yy); if(sco>bs){ bs=sco; best=P.cx<Q.cx?[P,Q]:[Q,P]; } }
-  if(!best) return {eyes:null, skin:skin, hair:hair, face:face?box:null};
-  var ey=(best[0].cy+best[1].cy)/2, mo=null, mn=0; In.forEach(function(c){ if(c===best[0]||c===best[1]) return; if(c.cy>ey+fh*.1 && Math.abs(c.cx-(best[0].cx+best[1].cx)/2)<fw*.2 && c.n>mn){ mn=c.n; mo=c; } });
-  return {eyes:[[best[0].cx/W, best[0].cy/H],[best[1].cx/W, best[1].cy/H]], mouth:mo?[mo.cx/W, mo.cy/H]:null, skin:skin, hair:hair, face:face?box:null}; }
-function d3FaceFit(im, F){ if(!F || !F.face) return null; var a=im.naturalWidth/Math.max(1,im.naturalHeight), ha=.24/.28, su=1, sv=1; if(a>ha) sv=ha/a; else su=a/ha;
-  var k, mu, mv, ty, ok=1;
-  { var fb=F.face, fwn=fb[2]-fb[0]; if(fwn<.05) return null; k=(.19/.24)/(fwn*su)*1.9; mu=(fb[0]+fb[2])/2; mv=(fb[1]+fb[3])/2; ty=-.035; ok=2; }   // 2026-11-29 사용자: 크기 190·위아래 30이 딱 맞음 → 그걸 기본(0)으로   // 눈을 못 찾으면: 얼굴 상자 폭을 3D 얼굴 폭에, 가운데를 얼굴 가운데에
-  var SU=su*k, SV=sv*k, cx=.5-(mu-.5)*SU, cy=(.5-(ty-.003)/.28)-(mv-.5)*SV;
-  return {s:clamp(Math.round(k*100),30,900), x:Math.round((cx-.5)*1000)/10, y:Math.round((.5-cy)*1000)/10+(ok===2?30:0), ok:ok, mouth:!!F.mouth}; }
-function d3FaceTexU(u, ff, noAuto){ if(!u || !window.THREE) return null; var I=D3FI[u];
-  if(!I){ I=D3FI[u]={st:1}; var im=new Image(); im.onload=function(){ I.im=im; I.st=2; try{ var FF=d3FaceFeat(im); D3FA[u]=Object.assign(d3FaceFit(im, FF)||{ok:0}, {skin:FF&&FF.skin, hair:FF&&FF.hair}); }catch(e){ D3FA[u]={ok:0}; } SPR={}; SPR_N=0; d3RedrawAll(); }; im.onerror=function(){ I.st=-1; }; im.src=u; return null; }
-  if(I.st!==2) return null; ff=ff||{}; var AF=(!noAuto && D3FA[u] && D3FA[u].ok)?D3FA[u]:null;   // 자동 맞춤 + 손으로 고친 값(크기는 곱, 자리·기울기는 더함)
-  var fs=+(ff.s||100)*(AF?AF.s/100:1), fx=+(ff.x||0)+(AF?AF.x:0), fy=+(ff.y||0)+(AF?AF.y:0), fr=+(ff.r||0), key=u+'|'+[fs,fx,fy,fr].join(','); if(D3FT[key]) return D3FT[key];
-  if(++D3FT_N>80){ D3FT={}; D3FT_N=1; }
-  var T=window.THREE, im2=I.im, t=new T.Texture(im2), a=im2.naturalWidth/Math.max(1,im2.naturalHeight), ha=.24/.28, su=1, sv=1; if(a>ha) sv=ha/a; else su=a/ha;
-  su*=fs/100; sv*=fs/100; var Sx=1/su, Sy=1/sv, rot=fr*Math.PI/180, c=Math.cos(rot), sn=Math.sin(rot), dx=fx/100, dy=-fy/100;   // uv는 위가 0이라 위로 올리면 -
-  t.colorSpace=T.SRGBColorSpace; t.flipY=false; t.wrapS=t.wrapT=T.ClampToEdgeWrapping; t.center.set(.5,.5); t.rotation=rot; t.repeat.set(Sx, Sy); t.offset.set(-Sx*(c*dx+sn*dy), -Sy*(-sn*dx+c*dy)); t.needsUpdate=true;
-  if(D3FA[u] && D3FA[u].skin) t.__skin=D3FA[u].skin;
-  if(D3FA[u] && D3FA[u].hair) t.__hair=D3FA[u].hair;   // 시트 머리카락 색(3D 머리카락을 그 색으로)   // 시트 얼굴 피부색(머리를 그 색으로)
-  return D3FT[key]=t; }
-function d3FrontGeo(geo){ if(geo.__front) return geo.__front; var T=window.THREE, p=geo.attributes.position, ix=geo.index, n=ix?ix.count:p.count, keep=[], A=new T.Vector3(), Bv=new T.Vector3(), C=new T.Vector3();
-  for(var i=0;i<n;i+=3){ var a=ix?ix.getX(i):i, b=ix?ix.getX(i+1):i+1, c=ix?ix.getX(i+2):i+2; A.fromBufferAttribute(p,a); Bv.fromBufferAttribute(p,b); C.fromBufferAttribute(p,c);
-    var cz=(A.z+Bv.z+C.z)/3, N=geo.attributes.normal, nz=N?(N.getZ(a)+N.getZ(b)+N.getZ(c))/3:Bv.clone().sub(A).cross(C.clone().sub(A)).normalize().z; if(cz>.01 && nz>.12) keep.push(a,b,c); }
-  var g=new T.BufferGeometry(); g.setAttribute('position', p); if(geo.attributes.normal) g.setAttribute('normal', geo.attributes.normal); if(geo.attributes.uv) g.setAttribute('uv', geo.attributes.uv); g.setIndex(keep);
-  return geo.__front=g; }
-window.__d3FaceUrl=function(nm, emo){ return d3FaceUrl(nm, emo); };   // 시험용
+// 시트 얼굴을 3D 머리에 씌우던 기능(d3FaceTex·3D 얼굴 맞추기)은 사용자 요청으로 뺐다(2026-12-25). 다시 넣지 않는다. 인물은 색(d3Tint)으로 가른다. 저장값 ch.serial.ff는 남겨 두고 읽지 않는다
 function d3Head(kind){ var url=D3_HEAD_URL||D3_HEADS[kind||'m']; if(!url) return null; return d3HeadU(url, '__head_'+(D3_HEAD_URL?'one':kind)); }
 // 마네킹 머리 위 머리카락(2026-11-28, 사용자: 「3D 모델에서 머리카락 따놓은 거 아니었음?」): VRoid CC0 샘플의 머리카락만 쓴다. 긴·단발·묶은·한쪽만 긴 머리는 여자 샘플(트윈테일), 나머지는 남자 샘플
 var D3_HAIRS={f:'assets/3d/head/vroid/female.glb', m:'assets/3d/head/vroid/male.glb'};
@@ -18956,10 +18910,9 @@ function d3HeadParse(buf){ var T=window.THREE, dv=new DataView(buf), jl=dv.getUi
         part.tex=createImageBitmap(blob, {imageOrientation:'flipY'}).then(function(bmp){ var t=new T.Texture(bmp); t.flipY=false; t.colorSpace=T.SRGBColorSpace; t.needsUpdate=true; part.map=t; }, function(){}); }
       parts.push(part); }); });
   return {parts:parts, vroid:parts.some(function(p){ return /HAIR/.test(p.mat); }), plain:!parts.some(function(p){ return p.names.length || p.tex; })}; }   // plain: 표정 키·그림 없는 마네킹 머리   // VRoid 머리: 머리카락이 들어 있다
-function d3HeadPut(hd, H, ek, lk, P, FT){ var T=window.THREE, M=D3.M, anime=H.parts.some(function(p){ return p.name==='LidSmile'; }), k=Object.assign({}, (H.vroid?D3_EMO_KEYS_V:anime?D3_EMO_KEYS_A:D3_EMO_KEYS)[ek]||{});
+function d3HeadPut(hd, H, ek, lk, P){ var T=window.THREE, M=D3.M, anime=H.parts.some(function(p){ return p.name==='LidSmile'; }), k=Object.assign({}, (H.vroid?D3_EMO_KEYS_V:anime?D3_EMO_KEYS_A:D3_EMO_KEYS)[ek]||{});
   if(H.vroid) return d3HeadPutV(hd, H, k, lk, P);
-  if(H.plain){ var skm=M.skin; if(FT && FT.__skin){ var sk=FT.__skin, shk='sk'+sk.join('_'); if(!M[shk]){ M[shk]=M.skin.clone(); M[shk].color=new T.Color('rgb('+sk.join(',')+')'); } skm=M[shk]; }   // 시트 얼굴이 있으면 머리를 그 피부색으로(얼굴 그림 테두리가 가면처럼 보이지 않게)
-  H.parts.forEach(function(p){ var m=new T.Mesh(p.geo, skm), o=new T.Mesh(p.geo, M.out); o.scale.setScalar(1.035); m.add(o); hd.add(m); if(FT){ if(!FT.__m) FT.__m=new T.MeshBasicMaterial({map:FT, transparent:true, alphaTest:.12, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}); var fm=new T.Mesh(d3FrontGeo(p.geo), FT.__m); fm.renderOrder=2; hd.add(fm); } }); return; }   // 마네킹 머리: 피부 + 법선으로 부풀린 외곽선
+  if(H.plain){ H.parts.forEach(function(p){ var m=new T.Mesh(p.geo, M.skin), o=new T.Mesh(p.geo, M.out); o.scale.setScalar(1.035); m.add(o); hd.add(m); }); return; }   // 표정 키 없는 마네킹 머리
   if(lk.eyes==='감은'){ k.eyeBlink=1; k.eyeWide=0; k.eyeSquint=0; } if(P.mouth){ k.jawOpen=1; k.mouthStretch=.4; }
   if(!M.mouthIn){ M.mouthIn=new T.MeshBasicMaterial({color:0x2a0d10}); M.white=new T.MeshBasicMaterial({color:0xf6f4f0}); M.iris=new T.MeshBasicMaterial({color:0x1d1a18}); }
   H.parts.forEach(function(p){ var mat;
@@ -18990,7 +18943,7 @@ function d3OutlineSkin(){ if(D3.M.outS) return D3.M.outS; var T=window.THREE, m=
 function d3BodyBind(root, bn, BD, mats){ var T=window.THREE, keys=Object.keys(bn), sv={}, rr=root.rotation.clone(), ms=[];
   keys.forEach(function(k){ var o=bn[k], b=D3_BIND[k]||[0,0,0]; sv[k]={r:o.rotation.clone(), p:o.position.clone()}; o.rotation.set(b[0]*D3_DEG, b[1]*D3_DEG, b[2]*D3_DEG); });
   bn.hips.position.set(0, .95, 0); root.rotation.set(0,0,0);
-  BD.parts.forEach(function(p){ var m=new T.SkinnedMesh(p.geo, mats[p.mat]||mats.Top); m.castShadow=true; m.frustumCulled=false; root.add(m); ms.push(m);
+  BD.parts.forEach(function(p){ var m=new T.SkinnedMesh(p.geo, mats[p.mat]||mats.Top); m.userData.bot=p.mat==='Bottom'; m.castShadow=true; m.frustumCulled=false; root.add(m); ms.push(m);
     var o=new T.SkinnedMesh(p.geo, d3OutlineSkin()); o.frustumCulled=false; root.add(o); ms.push(o); });
   root.updateMatrixWorld(true);
   var bones=BD.names.map(function(n){ return bn[n] || bn[n.replace(/^(el|hn)\./,'sh.')] || bn.sp; }), sk=new T.Skeleton(bones);   // 빈 소매처럼 없는 뼈는 가까운 위 뼈로
@@ -19239,7 +19192,7 @@ function draw3d(D, kind){
     var P0=POSE3[pose]; if(staged) fc=null; else if(fc==null && P0 && P0.side && !/^(two|stand|ots|back|crowd)$/.test(k)) yaw=x>.05?-68:68;   // 움직임이 큰 자세는 옆에서 보여야 읽힌다
     var tx=d3TextFor(o, cast, i), emo=(c&&c.emo)||lk.emo||d3Find(D3_EMO_RX, tx)||(i===0 && o.shock?'shock':''), prop=(c&&c.prop)||lk.prop||(pt&&pt.prop)||d3Find(D3_PROP_RX, tx);
     if(P0 && P0.mouth && !emo) emo='shout';
-    var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:prop, face:d3FaceTex(c&&c.name, emo), pa:c&&c.pa, fist:!!(pt&&pt.fist)}); F.root.position.set(x,0,z); F.root.rotation.y=(fc!=null?fc:yaw||0)*D3_DEG; sc.add(F.root); F.c=c; F.i=i; F.pose=P0?pose:''; F.propName=prop; figs.push(F); return F; }
+    var F=d3Fig(lk, P0?pose:'', {emo:emo, prop:prop, pa:c&&c.pa, fist:!!(pt&&pt.fist)}); F.root.position.set(x,0,z); F.root.rotation.y=(fc!=null?fc:yaw||0)*D3_DEG; sc.add(F.root); F.c=c; F.i=i; F.pose=P0?pose:''; F.propName=prop; figs.push(F); return F; }
   var n=Math.max(1, Math.min(3, cast.length||1)), xs=(o.pos3||o.pos)?JSON.parse(o.pos3||o.pos):null, xf=function(i,def){ var v=xs&&xs[i]!=null?+xs[i]:def; return (v-.5)*vw*.9; };
   var tx=0, tz=0, camPos=null, look=null, dyS=0, camPosClock=false;
   var STG=null; try{ STG=o.stg?JSON.parse(o.stg):null; }catch(e){} if(STG && !(STG.all&&STG.all.length)) STG=null;
@@ -19369,7 +19322,7 @@ function draw3d(D, kind){
   // [[MOD:blockref]] GPT 참고 그림용 「입체 블록」(2026-12-06, 손·소품 인서트는 인형 그대로): 자세를 잡은 인형의 관절 자리로 사람마다 한 색의 직육면체 하나(+눈높이 검은 띠로 보는 방향)를 세우고 인형은 숨긴다. 원근·자리·크기·자세 방향은 그대로, 손가락·얼굴 같은 세부는 없다(세부 동작은 요청문 글이 맡는다)
   if(o.blocks && !o.hideActors && !/^(insert|pov)$/.test(k)){ var bc=o.actorColors?JSON.parse(o.actorColors):[], bk=['#1758bd','#bc3800','#08734c','#96258c','#006d88','#a52040'];
     figs.forEach(function(F, fi){ if(!F||!F.root||F.root.visible===false||!F.j) return; F.root.updateMatrixWorld(true);
-      var en=bc.find(function(x){ return x.name===(F.c&&F.c.name); }), mat=new T.MeshStandardMaterial({color:(en&&en.color)||bk[fi%bk.length], roughness:.9});
+      var en=bc.find(function(x){ return x.name===(F.c&&F.c.name); }), mat=new T.MeshStandardMaterial({color:pcShow((en&&en.color)||bk[fi%bk.length]), roughness:.9});
       var W=function(node, lx, ly, lz){ var v=new T.Vector3(lx||0, ly||0, lz||0); return node?node.localToWorld(v):null; };
       var seg=function(a, b, t, d){ if(!a||!b) return; var dir=new T.Vector3().subVectors(b,a), len=dir.length(); if(len<.02) return; var m=d3Box(sc, mat, t, len, d||t, (a.x+b.x)/2, (a.y+b.y)/2, (a.z+b.z)/2, true); m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), dir.normalize()); m.userData.who=F.c&&F.c.name; };
       var J=F.j, hdW=W(F.head||J.hd), hipW=W(J.hips), neck=hdW&&hipW?new T.Vector3().lerpVectors(hipW, hdW, .78):null, hr=F.hr||.12;
@@ -19426,22 +19379,9 @@ function draw3d(D, kind){
   if(o.measOn){ D.cv._meas=null; try{ if(!o.hideActors && !o.objOnly && !PF && !/^(insert|empty|pov|bird)$/.test(k)) D.cv._meas=d3Meas(cam, figs, VIS, !!o.mir, STG && STG.ots?[STG.ots[1]]:(k==='ots'?figs.slice(1).map(function(F){ return F.c && F.c.name; }):[])); }catch(e){} }   // [[MOD:shotcalc]] 7단계 참고 격자: 그린 카메라·그려진 것(블록이면 블록) 그대로 잰다
   if(o.popLayer){ var keepS=new Set(figs.map(function(F){return F.root;}).concat(figureDetails, objG.filter(function(g){return g.userData&&g.userData.stageKind==='crowd';})));   // [[MOD:panels]] 인물 층: 배경·바닥·사물은 숨긴다
     sc.children.forEach(function(ch){ if(!ch.isLight && ch!==L.sun.target && !keepS.has(ch)) ch.visible=false; }); }
-  var actorColors=o.actorColors?JSON.parse(o.actorColors):[], brushMaterials=[];
-  if(!o.hideActors&&!o.blocks&&actorColors.length){   // 입체 블록(blockref)일 땐 인형을 칠하지 않는다(남긴 의자까지 칠해졌다)
-    figs.forEach(function(F){
-      var entry=actorColors.find(function(item){return item.name===F.c?.name;});
-      if(!entry) return;
-      var material=new T.MeshStandardMaterial({color:entry.color,roughness:.85});
-      brushMaterials.push(material);
-      var preserve=new Set();
-      [F.j?.hd||F.head,F.pm].forEach(function(group){group?.traverse(function(node){preserve.add(node);});});
-      F.root.traverse(function(node){
-        if(node.isMesh&&!preserve.has(node)&&!node.material?.map&&node.material!==D3.M.out) node.material=material;
-      });
-    });
-  }
+  if(!o.hideActors&&!o.blocks){ var actorColors=o.actorColors?JSON.parse(o.actorColors):[], many=figs.filter(function(F){ return F.i>=0; }).length>1;   // 입체 블록(blockref)일 땐 인형을 칠하지 않는다. 콘티 밖(구도 도감 등)에서 둘 이상이면 순서대로 색을 준다
+    figs.forEach(function(F, fi){ var en=actorColors.find(function(x){ return x.name===F.c?.name; }), hex=en?en.color:(!actorColors.length&&many&&F.i>=0?PC_COLS[fi%PC_COLS.length][0]:''); if(hex) d3Tint(F, hex); }); }
   R.setSize(W, H+EXPX, false); R.render(sc, cam);
-  brushMaterials.forEach(function(material){material.dispose();});
   var mir=!!o.mir; if(mir){ D.ctx.save(); D.ctx.translate(w,0); D.ctx.scale(-1,1); }
   D.ctx.drawImage(R.domElement, 0, -PEX, w, h+PEX); if(mir) D.ctx.restore();
   if(o.measOn && D.cv._meas){ try{ D.cv._meas.flat=d3Flat(D.cv); }catch(e){} }   // [[MOD:shotcalc]] 참고 그림이 거의 한 색(카메라가 블록·인형에 붙음)
@@ -22109,7 +22049,7 @@ function gptNoPeople(c){ if(!c) return ''; var w=[]; try{ w=whoOf(c)||[]; }catch
 window.__gptx.add('objref', function(c, ko){ if(gptNoPeople(c)!=='obj') return ''; return ko?'참고 그림의 회색 도형은 사물 자리·크기·카메라만 알려 주는 모형이다. 도형 모양 그대로 그리지 말고 장면글의 실제 사물로 그린다.':'The gray shapes in the reference image are stand-ins for the objects: use them only for placement, size and camera — draw the real objects described, not the shapes.'; });
 function gptRefBlocks(){ try{ var v=localStorage.getItem('gptRefMode'); return v===null?true:v==='blocks'; }catch(e){ return true; } }   // [[MOD:blockref]] GPT 참고 그림 방식(blocks = 입체 블록). 저장된 값이 없으면(처음) 블록이 기본(2026-12-06). 사용자가 끈 값('' 또는 'doll')은 그대로 따른다
 function gptRefBlocksSet(){ try{ return localStorage.getItem('gptRefMode')==='blocks'; }catch(e){ return false; } }   // 사용자가 직접 켠 경우만 참(저장값이 없을 때의 기본 블록은 7단계 묶음에서만 쓴다)
-function gptBlockMap(c, all){ var pal=[]; try{ pal=cutActorPalette(B,c); }catch(e){} var nm={'#1758bd':'blue','#bc3800':'orange','#08734c':'green','#96258c':'purple','#006d88':'teal','#a52040':'crimson','#795300':'brown','#5131a8':'violet'}; var w=[]; try{ w=whoOf(c).map(function(p){ return p.name; }); }catch(e){} return pal.filter(function(x){ return all || w.indexOf(x.name)>-1; }).map(function(x){ return {name:x.name, en:nm[String(x.color).toLowerCase()]||x.color}; }); }   // 이 컷에 나오는 사람의 블록 색 [{name, en}](all=true면 이 판의 모든 인물) — blockref 줄과 짧은 요청문(gtsPeople)이 함께 쓴다
+function gptBlockMap(c, all){ var pal=[]; try{ pal=cutActorPalette(B,c); }catch(e){} var w=[]; try{ w=whoOf(c).map(function(p){ return p.name; }); }catch(e){} return pal.filter(function(x){ return all || w.indexOf(x.name)>-1; }).map(function(x){ return {name:x.name, en:(pcOf(x.color)||[])[3]||x.color}; }); }   // 이 컷에 나오는 사람의 블록 색 [{name, en}](all=true면 이 판의 모든 인물) — blockref 줄과 짧은 요청문(gtsPeople)이 함께 쓴다
 window.__gptx.add('blockref', function(c, ko){ if(!(ko?gptRefBlocks():gptRefBlocksSet()) || /^(insert|pov)$/.test(c&&c.k||'')) return '';   // 손·소품 인서트는 그림이 인형 그대로라 블록 줄을 붙이지 않는다
   var L=gptBlockMap(c).map(function(x){ return x.name+' = '+x.en+(ko?' 블록':' block'); });
   if(!L.length) return '';
@@ -22352,7 +22292,7 @@ var CT_IMAGE_STEPS=[[1,'이미지 분석'],[2,'인물 정리'],[2.5,'캐릭터·
 function ctVisibleSteps(){return ctImageMode?CT_IMAGE_STEPS:STEPS;}
 var CSTEP=(function(){ try{ var v=+localStorage.getItem('ctStep')||1;return v===7.5?6:v; }catch(e){ return 1; } })();
 function stepDone(n){ var st=(document.getElementById('ct-story')||{}).value||'';
-  if(ctImageMode&&n<=4&&n!==2.5){   // 2.5 연재 시트(표정 시트·3D 얼굴 맞추기)는 이미지 구성기도 콘티와 같다(2026-11-28 사용자 요청)
+  if(ctImageMode&&n<=4&&n!==2.5){   // 2.5 연재 시트(표정 시트)는 이미지 구성기도 콘티와 같다(2026-11-28 사용자 요청)
     if(!B?.imageComposer) return false;
     if(n===1) return !!B.cuts.length;
     if(n===2) return !!B.chars.length;
@@ -26009,7 +25949,7 @@ function renderSerial(){
     '<div class="filterbar"><button class="chip ct-go" type="button" data-ser="gpt-'+k+'">🖌 GPT로 그리기</button><button class="chip" type="button" data-ser="cp-'+k+'">요청문 복사</button><button class="chip" type="button" data-ser="sh-'+k+'">보기</button>'+
     '<label class="chip sv-up">'+(u(k)?'그림 바꾸기':'📥 그린 그림 넣기')+'<input type="file" accept="image/*" hidden data-serup="'+k+'"></label>'+(u(k)?'<button class="chip" type="button" data-ser="rm-'+k+'">빼기</button>':'')+'</div>'+(SER_SHOW===ch.name+k?'<textarea class="pk-pr" rows="8" readonly>'+cesc(k==='head'?serHead(ch):k==='body'?serBody(ch):k==='esh'?serEmo(ch):serAsm(ch,SER_POSES))+'</textarea>':'')+'</div>'; };
   var nH=S.head?1:0, nF=S.body?1:0, nE=Object.keys(S.emo||{}).length;
-  box.innerHTML='<p class="small">인물마다 시트 2장: <b>①머리 각도</b>(위아래·좌우 30칸) <b>②몸통</b>(5×3). 등록하면 콘티에서 컷의 카메라·인물 방향에 맞춰 실시간으로 조합한다. 표정 얼굴은 2단계 캐릭터 시트 아래 줄 얼굴 6개를 쓰고, 3D 인형 얼굴은 컷 편집 창 인물 줄 「🙂 얼굴 맞추기」에서 맞춘다.</p>'+
+  box.innerHTML='<p class="small">인물마다 시트 2장: <b>①머리 각도</b>(위아래·좌우 30칸) <b>②몸통</b>(5×3). 등록하면 콘티에서 컷의 카메라·인물 방향에 맞춰 실시간으로 조합한다. 표정 얼굴은 2단계 캐릭터 시트 아래 줄 얼굴 6개를 쓴다. 3D 인형은 인물 색으로 구별한다.</p>'+
     '<div class="filterbar"><label class="ce-chk small"><input type="checkbox" id="se-use"'+(B.serUse===false?'':' checked')+'> 콘티 컷 구성에 자동으로 쓰기</label>'+(nH||nF||nE?'<span class="small">등록됨: '+cesc(ch.name)+' 머리 시트 '+nH+'장 · 표정 '+nE+'칸 · 몸통 시트 '+nF+'장</span><button class="chip" type="button" data-ser="recomp">이 인물 컷 구성 다시 맞추기</button>':'<span class="small">'+cesc(ch.name)+'은 아직 등록 안 됨</span>')+'</div>'+
     '<label class="small">인물 <select id="se-who">'+cs.map(function(x,k){ return '<option value="'+k+'"'+(k===i?' selected':'')+'>'+cesc(x.name)+'</option>'; }).join('')+'</select></label>'+
     row('head',1,'머리 다각도 시트','5×6 — 좌우 돌림 × 위아래, 마지막 줄은 뒤통수','')+
@@ -26017,25 +25957,6 @@ function renderSerial(){
     row('body',2,'몸통 다각도 시트','5×3 — 돌림 × 시점 높이, 머리 없이 목 아래부터','')+
     '<div class="se-st"><b>3. 콘티에서 실시간 자동 조합</b><p class="small">머리·몸통 원본 시트를 등록하면 컷의 카메라·인물 방향에 맞춰 자동으로 조합합니다. 맞지 않는 방향은 제외하며 전신 시트 저장은 필요 없습니다.</p></div>';
 }
-// 🙂 얼굴 맞추기(편집 창 인물 줄, 2026-11-28 — 사용자: 슬라이더가 어디 있는지 모르겠다): 미리보기 정면·3/4 + 크기·좌우·위아래·기울기 + 자동 맞춤. 값은 인물마다(ch.serial.ff), 바로 저장
-window.__faceFitUI=function(el, nm){ return faceFitUI(el, nm); };   // 캐릭터 카드(다른 묶음)에서 부른다
-function faceFitUI(el, nm){ var ch=chOf(nm); if(!ch) return; ch.serial=ch.serial||{}; var S=ch.serial, opts=sheetEmoOpts(nm), emo=(opts[0]||['n'])[0], tq=0;
-  var R=function(l,k,mn,mx,def){ var v=(S.ff||{})[k]!=null?S.ff[k]:def; return '<label class="small" style="display:grid;grid-template-columns:4.5em 1fr 3em;align-items:center;gap:.4em;margin:.1em 0"><span>'+l+'</span><input style="width:100%;margin:0" type="range" data-fk="'+k+'" min="'+mn+'" max="'+mx+'" value="'+v+'"><output>'+v+'</output></label>'; };
-  el.innerHTML='<div class="ff-v" style="display:flex;gap:.4em;min-height:60px;margin:.3em 0"><span class="small">미리보기 준비 중…</span></div>'+
-    '<label class="small">미리보기 표정 <select data-fe="1">'+opts.map(function(o){ return '<option value="'+o[0]+'">'+o[1]+'</option>'; }).join('')+'</select></label>'+
-    R('크기 %','s',40,250,100)+R('좌우','x',-40,40,0)+R('위아래','y',-40,40,0)+R('기울기°','r',-30,30,0)+
-    '<div class="filterbar"><label class="small" style="display:inline-flex;align-items:center;gap:.35em"><input style="width:auto;margin:0" type="checkbox" data-fa="1"'+(S.ffoff?'':' checked')+'> 👁 얼굴 위치 자동 맞춤</label><button class="chip" type="button" data-fr="1">원래대로</button></div><p class="small ff-st"></p>';
-  function prev(tries){ var u=d3FaceUrl(nm, emo), box=el.querySelector('.ff-v'), st=el.querySelector('.ff-st'); if(!box) return; if(!u){ box.innerHTML='<span class="small">얼굴 칸이 없다</span>'; return; }
-    if(!D3.st) d3Load(); var ready=d3Ready() && !!d3Head('m') && !!d3FaceTexU(u, S.ff||{}, !!S.ffoff), fa=D3FA[u];
-    if(st) st.textContent=S.ffoff?'자동 맞춤 끔 — 슬라이더 값만 쓴다':!fa?'':fa.ok===2?'얼굴 위치와 크기를 맞췄다 — 슬라이더로 손본다':fa.ok?'눈'+(fa.mouth?'·입':'')+' 자리를 찾아 맞췄다 — 슬라이더는 그 위에 더하는 손보기':'얼굴을 못 찾았다 — 슬라이더로 맞춘다';
-    var ims=!ready?[null]:[0,35].map(function(y){ return d3Sprite({head:1, force:1, faceUrl:u, faceFit:S.ff||{}, faceNoAuto:!!S.ffoff, yaw:y, look:Object.assign({}, ch.look||{}, {hair:(ch.look&&ch.look.hair)||''})}, 160); });
-    if(ims.some(function(x){ return !x; })){ tries=(tries||0)+1; if(tries<25){ clearTimeout(el.__t); el.__t=setTimeout(function(){ prev(tries); }, 400); } return; }
-    box.innerHTML=''; ims.forEach(function(x){ x.style.cssText='width:130px;height:130px;background:#eee;border-radius:6px'; box.appendChild(x); }); }
-  function done(){ clearTimeout(el.__s); el.__s=setTimeout(function(){ save(); SPR={}; SPR_N=0; d3RedrawAll(); var lv=el.closest('.ct-ed'); lv=lv&&lv.querySelector('.ct-camv'); if(lv && !lv.hidden && lv.__draw) lv.__draw(); }, 400); }
-  el.addEventListener('input', function(e){ var t=e.target; if(t.dataset.fk==null) return; var k=t.dataset.fk, v=+t.value, ff=S.ff=S.ff||{}; if(v===(k==='s'?100:0)) delete ff[k]; else ff[k]=v; t.parentNode.querySelector('output').textContent=v; cancelAnimationFrame(tq); tq=requestAnimationFrame(function(){ prev(); }); done(); });
-  el.addEventListener('change', function(e){ var t=e.target; if(t.dataset.fe){ emo=t.value; prev(); } if(t.dataset.fa){ if(t.checked) delete S.ffoff; else S.ffoff=1; prev(); done(); } });
-  el.addEventListener('click', function(e){ if(!e.target.closest('[data-fr]')) return; delete S.ff; done(); faceFitUI(el, nm); });
-  prev(); }
 // 표정 시트가 있는 인물의 표정 칸 = 시트 요청문의 표정 그대로(2026-11-28): 연재 표정 시트(SER_EMO 이름) + 🎭 표정 시트(그 모듈 이름)
 var SHEET_EMO_KO={n:'보통',smile:'미소',grin:'활짝',shy:'수줍',panic:'당황',shock:'충격',angry:'화남',sad:'슬픔',cry:'울음',smirk:'비웃음',think:'생각',menace:'위압'}, SHEET_EMO_ORD=['n','smile','grin','shy','panic','shock','angry','sad','cry','smirk','think','menace'];
 var CHSHEET_EMO_KO={n:'무표정',smile:'미소',angry:'화남',sad:'슬픔',shock:'놀람',shy:'당황',panic:'겁먹음'};   // 캐릭터 시트 요청문(chGptOne) 아래 줄 순서·이름
@@ -26044,26 +25965,6 @@ function sheetEmoOpts(nm){ var o={}, S=null; try{ S=serOf(nm); }catch(e){} var F
   if(S&&S.emo) SER_EMO.forEach(function(q){ if(S.emo[q[0]+'.2']) o[q[0]]=q[1]; });
   var ord=(S&&S.emo)||chs?SER_EMO.map(function(q){ return q[0]; }).concat(['panic'], SHEET_EMO_ORD):SHEET_EMO_ORD, seen={};   // 연재 시트가 있으면 그 요청문 순서
   return ord.filter(function(k){ if(!o[k]||seen[k]) return false; seen[k]=1; return true; }).map(function(k){ return [k, o[k]]; }); }
-// 3D 얼굴 맞추기(2026-11-28): 마네킹 머리 앞면에 씌우는 정면 표정 칸의 크기·자리·기울기를 인물마다 직접 조절(ch.serial.ff). 미리보기 정면·3/4·옆
-var SER_FFE='n', SER_FFT=0, SER_FFQ=0;
-function serFitHTML(S){ var ff=S.ff||{}, R=function(l,k,mn,mx,def){ var v=ff[k]!=null?ff[k]:def; return '<label class="small">'+l+' <input type="range" data-ff="'+k+'" min="'+mn+'" max="'+mx+'" value="'+v+'"> <output>'+v+'</output></label>'; };
-  return '<div class="ser-fit" style="margin:.6em 0;padding:.5em;border:1px solid var(--line,#ccc);border-radius:8px"><b class="small">3D 얼굴 맞추기</b> <span class="small">3D 인물(마네킹 머리) 얼굴에 정면 표정 칸을 씌운다. 미리보기를 보며 맞추면 콘티 3D 컷에 그대로 쓴다.</span>'+
-    '<div id="se-fitv" style="display:flex;gap:.4em;flex-wrap:wrap;margin:.4em 0;min-height:60px"><span class="small">3D 미리보기 준비 중…</span></div>'+
-    '<div style="display:flex;flex-wrap:wrap;gap:.3em 1em">'+R('크기 %','s',40,250,100)+R('좌우','x',-40,40,0)+R('위아래','y',-40,40,0)+R('기울기°','r',-30,30,0)+
-    '<label class="small">미리보기 표정 <select data-ffe="1">'+SER_EMO.map(function(q){ return '<option value="'+q[0]+'"'+(q[0]===SER_FFE?' selected':'')+'>'+q[1]+'</option>'; }).join('')+'</select></label></div>'+
-    '<div class="filterbar"><label class="small" style="display:inline-flex;align-items:center;gap:.35em"><input style="width:auto;margin:0" type="checkbox" data-ffauto="1"'+(S.ffoff?'':' checked')+'> 👁 얼굴 위치 자동 맞춤</label><span class="small" id="se-ffst"></span><button class="chip" type="button" data-ser="ffreset">원래대로</button></div>'+
-    '<p class="small">표정 칸마다 얼굴 영역의 위치와 크기를 3D 머리에 맞춰요. 슬라이더로 미세 조정할 수 있어요.</p></div>'; }
-function serFitPreview(ch, tries){ var box=document.getElementById('se-fitv'); if(!box) return; var S=ch.serial||{}, u=serEmoOk(S, SER_FFE+'.2')||serEmoOk(S, 'n.2'); if(!u){ box.innerHTML='<span class="small">정면(가운데 열) 표정 칸이 없다</span>'; return; }
-  if(!D3.st) d3Load(); var ready=d3Ready() && !!d3Head('m') && !!d3FaceTexU(u, S.ff||{}, !!S.ffoff);   // 얼굴 그림이 다 읽히기 전에 그리면 그린 눈·입으로 굳는다
-  var ims=!ready?[null]:[0,35,90].map(function(y){ return d3Sprite({head:1, force:1, faceUrl:u, faceFit:S.ff||{}, faceNoAuto:!!S.ffoff, yaw:y, emo:'', look:{hair:'민머리'}}, 150); });
-  var st=document.getElementById('se-ffst'), fa=D3FA[u]; if(st) st.textContent=S.ffoff?'(자동 맞춤 끔)':!fa?'':fa.ok===2?'— 얼굴 위치와 크기를 맞췄다(슬라이더로 손본다)':fa.ok?'— 눈'+(fa.mouth?'·입':'')+' 자리를 찾아 맞췄다':'— 얼굴을 못 찾아 그림 전체를 씌웠다(슬라이더로 맞춘다)';
-  if(ims.some(function(x){ return !x; })){ tries=(tries||0)+1; if(tries<25) { clearTimeout(SER_FFT); SER_FFT=setTimeout(function(){ serFitPreview(ch, tries); }, 400); } return; }
-  box.innerHTML=''; ims.forEach(function(x, i){ x.style.cssText='width:120px;height:120px;background:#eee;border-radius:6px'; x.title=['정면','3/4','옆'][i]; box.appendChild(x); }); }
-document.addEventListener('input', function(e){ var t=e.target; if(!t.dataset || t.dataset.ff==null || !t.closest('#ct-serialbox')) return; var ch=chars()[SER_OPEN_I]; if(!ch||!ch.serial) return;
-  var k=t.dataset.ff, v=+t.value, def=k==='s'?100:0, ff=ch.serial.ff=ch.serial.ff||{}; if(v===def) delete ff[k]; else ff[k]=v; var o=t.parentNode.querySelector('output'); if(o) o.textContent=v;
-  cancelAnimationFrame(SER_FFQ); SER_FFQ=requestAnimationFrame(function(){ serFitPreview(ch); }); clearTimeout(t.__sv); t.__sv=setTimeout(function(){ save(); SPR={}; SPR_N=0; d3RedrawAll(); }, 500); });
-document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || !t.dataset.ffauto || !t.closest('#ct-serialbox')) return; var ch=chars()[SER_OPEN_I]; if(!ch||!ch.serial) return; if(t.checked) delete ch.serial.ffoff; else ch.serial.ffoff=1; save(); SPR={}; SPR_N=0; d3RedrawAll(); serFitPreview(ch); });
-document.addEventListener('change', function(e){ var t=e.target; if(!t.dataset || !t.dataset.ffe || !t.closest('#ct-serialbox')) return; SER_FFE=t.value; var ch=chars()[SER_OPEN_I]; if(ch) serFitPreview(ch); });
 document.addEventListener('change', function(e){ var t=e.target; if(!t.closest || !t.closest('#ct-serialbox')) return;
   if(t.id==='se-who'){ SER_OPEN_I=+t.value; SER_SHOW=''; renderSerial(); return; }
   if(t.id==='se-po'){ SER_POSES=t.value.trim()||SER_POSES; return; }
@@ -26089,7 +25990,6 @@ document.addEventListener('click', function(e){ var b=e.target.closest && e.targ
   var m=b.dataset.ser.split('-'), a=m[0], k=m[1], A=window.__ppArt, S=ch.serial||{}, img=function(id,nm){ return id&&A&&A.get(id)?{name:nm,u:A.get(id)}:null; };
   var po=document.getElementById('se-po'); if(po) SER_POSES=po.value.trim()||SER_POSES;
   if(a==='eslice'){ serEmoSlice(ch); return; }
-  if(a==='ffreset'){ if(ch.serial) delete ch.serial.ff; save(); SPR={}; SPR_N=0; d3RedrawAll(); renderSerial(); return; }
   if(a==='efix'){ SER_EFIX=SER_EFIX===b.dataset.k?'':b.dataset.k; renderSerial(); return; }
   if(a==='eovok'){ SER_EFIX=''; renderSerial(); return; }
   if(a==='eovr'){ var pr=SER_EFIX.split('.'), rr=SER_EMO.findIndex(function(q){ return q[0]===pr[0]; }); if(ch.serial.eov) delete ch.serial.eov[rr+'.'+pr[1]]; save(); serEmoSlice(ch); return; }
@@ -26218,7 +26118,7 @@ function openEdit(f,show3d){
         '<select class="ct-wpf" aria-label="방향">'+WP_FACE.map(function(o){ return '<option value="'+o[0]+'"'+((w.face||'')===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'+
         (drawMode()==='3d'?'<select class="ct-wpe" aria-label="표정"><option value="">표정 자동</option>'+(sheetEmoOpts(nm).length?sheetEmoOpts(nm):D3_EMO_KO.slice(1)).map(function(o){ return '<option value="'+o[0]+'"'+((w.emo||'')===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'+
           '<select class="ct-wpo" aria-label="소품"><option value="">소품 자동</option>'+D3_PROP_KO.slice(1).map(function(o){ return '<option value="'+o[0]+'"'+((w.prop||'')===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'+
-          '<button class="chip ct-wpd'+(w.pa&&Object.keys(w.pa).length?' on':'')+'" type="button" aria-expanded="false">🦴 몸동작</button>'+(nm&&sheetEmoOpts(nm).length?'<button class="chip ct-wff" type="button" aria-expanded="false">🙂 얼굴 맞추기</button><div class="ct-ffx" hidden></div>':'')+'<div class="ct-pd" hidden></div>':'')+'</div>'; }).join(''); }
+          '<button class="chip ct-wpd'+(w.pa&&Object.keys(w.pa).length?' on':'')+'" type="button" aria-expanded="false">🦴 몸동작</button>'+'<div class="ct-pd" hidden></div>':'')+'</div>'; }).join(''); }
   wpRows();
   // 몸동작 세부(2026-11-28): 부위를 고르고 슬라이더 3개. 값은 고른 자세에 더하는 각도(wp[이름].pa), 미리보기(🎥)에 바로 보인다
   var pdPart='la';
@@ -26228,7 +26128,6 @@ function openEdit(f,show3d){
       '<div class="filterbar"><button class="chip" type="button" data-pdr="part">이 부위 처음대로</button><button class="chip" type="button" data-pdr="all">전부 처음대로</button></div>'; }
   function pdShow(){ var lv=ed.querySelector('.ct-camv'), b=ed.querySelector('.ct-camb'); if(lv && lv.hidden && b) b.click(); else if(lv && lv.__draw) lv.__draw(); }
   wpBox.addEventListener('click', function(e){ var r=e.target.closest('.ct-wr'); if(!r) return; var k=r.getAttribute('data-k'), pd=r.querySelector('.ct-pd'), w=wpCur[k]||(wpCur[k]={});
-    var wf=e.target.closest('.ct-wff'); if(wf){ var fx=r.querySelector('.ct-ffx'), op=fx.hidden; fx.hidden=!op; wf.setAttribute('aria-expanded', String(op)); if(op) faceFitUI(fx, k); else fx.innerHTML=''; return; }
     if(e.target.closest('.ct-wpd')){ var open=pd.hidden; [].slice.call(wpBox.querySelectorAll('.ct-pd')).forEach(function(x){ x.hidden=true; x.innerHTML=''; }); if(open){ pd.innerHTML=pdHTML(k); pd.hidden=false; pdShow(); } e.target.closest('.ct-wpd').setAttribute('aria-expanded', String(open)); return; }
     var pp=e.target.closest('[data-pdp]'); if(pp){ pdPart=pp.dataset.pdp; pd.innerHTML=pdHTML(k); return; }
     var rr=e.target.closest('[data-pdr]'); if(rr){ if(w.pa){ if(rr.dataset.pdr==='all') delete w.pa; else { delete w.pa[pdPart]; if(!Object.keys(w.pa).length) delete w.pa; } } pd.innerHTML=pdHTML(k); r.querySelector('.ct-wpd').classList.toggle('on', !!w.pa); pdShow(); } });
@@ -29580,9 +29479,9 @@ window.__ctSHOTS=SHOTS; window.__ctANGS=ANGS; window.__ctShotName=shotName; wind
 window.__d3Sprite=d3Sprite; window.__d3Sets=D3_SETS; window.__d3EmoKo=D3_EMO_KO; window.__d3PropKo=D3_PROP_KO; window.__setDraw=setDraw; window.__drawMode=drawMode; window.__ctCutData=function(cv,c){ return cutData(cv,c); }; window.__ctWhoOf=function(c){ return whoOf(c); }; window.__ctApplyBest=applyBest;
 document.getElementById('ct-sheet').addEventListener('click', makeSheets);
 document.getElementById('ct-addch').addEventListener('click', function(){ ensureB(); ciAddChar(B,{name:'인물 '+(B.chars.length+1), role:'', look:{}, note:''}); save(); renderChars(); editChar(B.chars.length-1); });
-document.getElementById('ct-chars').addEventListener('toggle', function(e){ var d=e.target; if(!d.classList || !d.classList.contains('ct-chff')) return; var x=d.querySelector('.ct-chffx'); if(d.open){ if(window.__faceFitUI) window.__faceFitUI(x, x.dataset.nm); } else x.innerHTML=''; }, true);   // 🙂 캐릭터 카드에서 3D 얼굴 맞추기
 document.getElementById('ct-chars').addEventListener('click', function(e){
   var t=e.target.closest('button'); if(!t||!B) return;
+  if(t.dataset.pcol!=null){ chColSet(chars()[+t.dataset.pcol], t.dataset.c); return; }
   if(t.dataset.ce!=null) editChar(+t.dataset.ce);
   if(t.dataset.cs!=null && window.__castUpsert){ var cc=chars()[+t.dataset.cs]; if(cc){ var r=window.__castUpsert({name:cc.name, role:cc.role, desc:cc.note, fig:cc.look, kit:chKit(cc)});
     stat(r==='new'?'「'+cc.name+'」을(를) 등장인물 페이지에 넣었다.':'등장인물 페이지의 「'+cc.name+'」 생김새를 맞췄다.'); renderChars(); } }
@@ -30977,13 +30876,22 @@ async function comicApply(){
     comicStatus(err.message);
   }finally{comicBusy=false;comicUpdate();}
 }
+// 인물 색(2026-12-25): [저장되는 색, 3D 인형·블록에 칠하는 또렷한 색, 이름, GPT 요청문 영어 이름]. 앞의 여덟 저장 색은 예전 콘티와 이어지므로 바꾸지 않는다
+function pcOf(hex){ hex=String(hex||'').toLowerCase(); return PC_COLS.filter(function(q){ return q[0]===hex; })[0]||null; }
+function pcShow(hex){ var q=pcOf(hex); return q?q[1]:String(hex||'').replace(/^hsl\((\d+) (\d+%) (\d+%)\)$/,'hsl($1, $2, $3)'); }   // 예전에 저장된 띄어쓰기 hsl은 three.js가 못 읽는다
+function pcEntry(ch){ return imageActorPalette(B, chars().map(function(x){ return x.name; }).filter(Boolean)).filter(function(x){ return x.name===ch.name; })[0]||null; }
+function chColHTML(ch, i){ var en=ch.name&&pcEntry(ch); if(!en) return ''; var q=pcOf(en.color);
+  return '<details class="ct-chcol"><summary class="small"><i style="background:'+pcShow(en.color)+'"></i> 3D 색 '+(q?q[2]:'')+'</summary><div class="filterbar">'+PC_COLS.map(function(c){ return '<button type="button" class="ct-pcol" data-pcol="'+i+'" data-c="'+c[0]+'" title="'+c[2]+'" aria-label="'+c[2]+'" aria-pressed="'+(c[0]===en.color)+'" style="background:'+c[1]+'"></button>'; }).join('')+'</div></details>'; }
+function chColSet(ch, hex){ var en=ch&&pcEntry(ch); if(!en || !pcOf(hex) || en.color===hex) return;   // 다른 인물이 쓰던 색이면 서로 바꾼다
+  (B.imageActorColors||[]).forEach(function(x){ if(x!==en && x.color===hex) x.color=en.color; }); en.color=hex; save(); renderChars(); renderBoard(); d3RedrawAll();
+  try{ batchArtRevision++; if(batchVisible(B)) batchSchedulePreparation(); }catch(e){} stat('「'+ch.name+'」의 3D 색을 '+pcOf(hex)[2]+'(으)로 바꿨다.'); }
 function imageActorPalette(board,names){
-  var colors=['#1758bd','#bc3800','#08734c','#96258c','#006d88','#a52040','#795300','#5131a8'];
+  var colors=PC_COLS.map(function(q){return q[0];});
   var saved=udHistory.restoring()?(board.imageActorColors||[]).slice():(board.imageActorColors||(board.imageActorColors=[]));
   names.forEach(function(name){
     if(saved.some(function(entry){return entry.name===name;})) return;
-    var i=saved.length;
-    saved.push({name:name,color:colors[i]||'hsl('+Math.round(i*137.508%360)+' 68% '+(i%2?34:47)+'%)'});
+    var i=saved.length, free=colors.filter(function(x){return !saved.some(function(entry){return entry.color===x;});})[0];   // 안 쓴 색부터
+    saved.push({name:name,color:free||'hsl('+Math.round(i*137.508%360)+', 68%, '+(i%2?34:47)+'%)'});
   });
   return saved.filter(function(entry){return names.includes(entry.name);});
 }
@@ -32119,7 +32027,7 @@ function renderBatch(){
 var GPT_LEN_WARN=2500, GTS_CUT_MAX=200, GTS_ALL_MAX=2400;   // 요청문 주의 기준 · 컷 하나 목표 · 묶음 하나 목표(넘으면 아래 GTS_DROP 순서로 줄을 뺀다)
 var GTS_DROP=['beat','role','tech','extra','shape','bg','hold'];
 var GTS_EMO={angry:'화남',surprised:'놀람',sad:'슬픔',smile:'미소',shy:'당황'};
-var GTS_BLK={blue:'파랑',orange:'주황',green:'초록',purple:'보라',teal:'청록',crimson:'진홍',brown:'갈색',violet:'남보라'};
+var GTS_BLK={blue:'파랑',orange:'주황',green:'초록',purple:'보라',teal:'청록',crimson:'진홍',brown:'갈색',violet:'남보라',yellow:'노랑',pink:'분홍',lime:'연두',slate:'회청'};
 var GTS_ANG={high:'부감(위에서 내려다봄)',low:'앙각(아래에서 올려다봄)',dutch:'더치(기울어진 화면)'};
 var GTS_KNOWN=['objref','blockref','side','hold','role','bubble','tech','beat'];   // 아래에서 칸마다 따로 다루는 창구 줄 — 그 밖에 나중에 등록되는 줄은 「연출」 끝에 그대로 붙는다
 function gtsOn(){ try{ return localStorage.getItem('gptShort')!=='0'; }catch(e){ return true; } }
